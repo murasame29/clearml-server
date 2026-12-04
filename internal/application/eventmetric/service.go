@@ -32,20 +32,24 @@ func NewRegistration() model.Registration {
 	return model.Registration{Register: Register}
 }
 
-// Register registers the endpoints using the clients from the dependencies.
-func Register(registry model.Registry, deps model.Dependencies) error {
+// NewServiceFromDependencies builds the service from the shared clients.
+func NewServiceFromDependencies(deps model.Dependencies) *Service {
 	logger := deps.Logger
 	if logger == nil {
 		logger = slog.Default()
 	}
-	svc := NewService(
+	return NewService(
 		newElasticAdapter(deps.Elastic),
 		newMongoEntities(deps.Mongo),
 		newRedisStates(deps.Redis),
 		DefaultSettings(),
 		logger,
 	)
-	return svc.Register(registry)
+}
+
+// Register registers the endpoints using the clients from the dependencies.
+func Register(registry model.Registry, deps model.Dependencies) error {
+	return NewServiceFromDependencies(deps).Register(registry)
 }
 
 type endpointFunc func(ctx context.Context, company string, r *reader) (any, error)

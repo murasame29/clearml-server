@@ -77,7 +77,7 @@ func registrationProviders() []any {
 		project.NewRegistration,
 		newModelRegistration,
 		organization.NewRegistration,
-		report.NewRegistration,
+		newReportRegistration,
 	}
 }
 
@@ -127,6 +127,12 @@ func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
 
 func newModelRegistration(deps model.Dependencies) model.Registration {
 	return modelapp.NewRegistrationWithEvents(newEventAdapter(deps))
+}
+
+func newReportRegistration(deps model.Dependencies) model.Registration {
+	return report.NewRegistrationWithEvents(report.ServiceEventsProvider{
+		Service: eventmetric.NewServiceFromDependencies(deps),
+	})
 }
 
 func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies, error) {
