@@ -12,7 +12,6 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
-	redisstore "github.com/clearml/clearml-server/internal/infrastructure/redis/platformapi"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -28,9 +27,6 @@ type Service struct {
 
 func Register(registry model.Registry, deps model.Dependencies) error {
 	svc := &Service{Settings: settings.Load(deps.Config, nil), Now: deps.Now}
-	if deps.WorkersRedis != nil {
-		svc.Store = redisstore.NewServingStore(deps.WorkersRedis, deps.Now, deps.Logger)
-	}
 	if deps.WorkersElastic != nil {
 		svc.Stats = elasticstats.New(deps.WorkersElastic, elasticstats.Options{
 			ServingMinChartIntervalSec: svc.Settings.ServingMinChartInterval, Now: deps.Now,
@@ -161,7 +157,7 @@ func (s *Service) registerContainer(ctx context.Context, req *model.Request) (an
 }
 
 func containerKey(company, containerID string) string {
-	return redisstore.ContainerKey(company, containerID)
+	return port.ContainerKey(company, containerID)
 }
 
 func (s *Service) unregisterContainer(ctx context.Context, req *model.Request) (any, error) {

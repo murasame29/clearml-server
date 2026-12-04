@@ -1,6 +1,14 @@
 package port
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
+
+// ContainerKey returns the Redis key of a serving container entry.
+func ContainerKey(company, containerID string) string {
+	return fmt.Sprintf("serving_container_%s_%s", company, containerID)
+}
 
 type ReferenceItem struct {
 	Type  string `json:"type"`

@@ -8,8 +8,6 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
-	mongostore "github.com/clearml/clearml-server/internal/infrastructure/mongo/platformapi"
-	redisstore "github.com/clearml/clearml-server/internal/infrastructure/redis/platformapi"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -20,13 +18,6 @@ func NewRegistration() model.Registration { return NewRegistrationWith(nil) }
 func NewRegistrationWith(tasks port.TaskOperations) model.Registration {
 	return model.Registration{Register: func(registry model.Registry, deps model.Dependencies) error {
 		svc := &Service{Tasks: tasks}
-		if deps.Mongo != nil {
-			db := deps.Mongo.Database(mongostore.DatabaseName(deps.Config.Mongo.BackendURI, "backend"))
-			svc.Repo = mongostore.NewPipelineRepository(db)
-		}
-		if deps.WorkersRedis != nil {
-			svc.Workers = redisstore.NewWorkerStore(deps.WorkersRedis, deps.Now)
-		}
 		return svc.Register(registry)
 	}}
 }

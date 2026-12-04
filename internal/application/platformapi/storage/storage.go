@@ -12,7 +12,6 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
-	mongostore "github.com/clearml/clearml-server/internal/infrastructure/mongo/platformapi"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -27,10 +26,6 @@ type Service struct {
 
 func Register(registry model.Registry, deps model.Dependencies) error {
 	svc := &Service{Settings: settings.Load(deps.Config, nil), Getenv: os.Getenv}
-	if deps.Mongo != nil {
-		db := deps.Mongo.Database(mongostore.DatabaseName(deps.Config.Mongo.BackendURI, "backend"))
-		svc.Repo = mongostore.NewStorageRepository(db, deps.Now)
-	}
 	return svc.Register(registry)
 }
 

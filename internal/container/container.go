@@ -11,18 +11,8 @@ import (
 	authapp "github.com/clearml/clearml-server/internal/application/auth"
 	"github.com/clearml/clearml-server/internal/application/debug"
 	"github.com/clearml/clearml-server/internal/application/eventingest"
-	"github.com/clearml/clearml-server/internal/application/eventmetric"
-	modelapp "github.com/clearml/clearml-server/internal/application/modelfamily"
-	"github.com/clearml/clearml-server/internal/application/organization"
-	"github.com/clearml/clearml-server/internal/application/platformapi"
 	"github.com/clearml/clearml-server/internal/application/platformapi/taskops"
-	"github.com/clearml/clearml-server/internal/application/project"
-	"github.com/clearml/clearml-server/internal/application/queue"
 	"github.com/clearml/clearml-server/internal/application/registry"
-	"github.com/clearml/clearml-server/internal/application/report"
-	"github.com/clearml/clearml-server/internal/application/taskedit"
-	"github.com/clearml/clearml-server/internal/application/tasklifecycle"
-	"github.com/clearml/clearml-server/internal/application/taskread"
 	userapp "github.com/clearml/clearml-server/internal/application/user"
 	"github.com/clearml/clearml-server/internal/config"
 	infraauth "github.com/clearml/clearml-server/internal/infrastructure/auth"
@@ -35,8 +25,6 @@ import (
 	"github.com/clearml/clearml-server/internal/infrastructure/mongo/migration"
 	"github.com/clearml/clearml-server/internal/infrastructure/mongo/prepopulate"
 	tasklifecyclemongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/tasklifecycle"
-	redisqueue "github.com/clearml/clearml-server/internal/infrastructure/redis/queue"
-	workeradapter "github.com/clearml/clearml-server/internal/infrastructure/redis/tasklifecycle"
 	"github.com/clearml/clearml-server/internal/model"
 	"go.uber.org/dig"
 )
@@ -76,14 +64,14 @@ func registrationProviders() []any {
 		newEventRegistration,
 		authapp.NewRegistration,
 		userapp.NewRegistration,
-		taskread.NewRegistration,
+		newTaskReadRegistration,
 		newTaskLifecycleRegistration,
-		taskedit.NewRegistration,
-		queue.NewRegistration,
-		eventmetric.NewRegistration,
+		newTaskEditRegistration,
+		newQueueRegistration,
+		newEventMetricRegistration,
 		newProjectRegistration,
 		newModelRegistration,
-		organization.NewRegistration,
+		newOrganizationRegistration,
 		newReportRegistration,
 		newPlatformRegistration,
 	}
@@ -129,28 +117,6 @@ func newEventAdapter(deps model.Dependencies) *eventadapter.EventService {
 	return eventadapter.NewEventService(nil, nil, scheduler)
 }
 
-func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
-	events := newEventAdapter(deps)
-	var workers tasklifecycle.WorkerService
-	if deps.WorkersRedis != nil {
-		workers = workeradapter.NewWorkerService(deps.WorkersRedis)
-	}
-	var metrics tasklifecycle.QueueMetrics
-	if deps.Mongo != nil && deps.WorkersElastic != nil && deps.Redis != nil {
-		metrics = eventadapter.NewQueueMetrics(
-			deps.Mongo.Database("backend"),
-			deps.WorkersElastic,
-			redisqueue.NewMetricsCache(deps.Redis),
-			deps.Now,
-		)
-	}
-	return tasklifecycle.NewRegistrationWithServices(events, workers, metrics)
-}
-
-func newModelRegistration(deps model.Dependencies) model.Registration {
-	return modelapp.NewRegistrationWithEvents(newEventAdapter(deps))
-}
-
 type projectEventCleaner struct {
 	events *eventadapter.EventService
 }
@@ -177,18 +143,11 @@ func (c projectEventCleaner) CollectURLs(ctx context.Context, company string, id
 	return c.events.CollectURLs(ctx, company, ids)
 }
 
-func newProjectRegistration(deps model.Dependencies) model.Registration {
-	return project.NewRegistrationWithServices(projectEventCleaner{events: newEventAdapter(deps)}, newURLScheduler(deps))
-}
-
-func newReportRegistration(deps model.Dependencies) model.Registration {
-	return report.NewRegistrationWithEvents(report.ServiceEventsProvider{
-		Service: eventmetric.NewServiceFromDependencies(deps),
-	})
-}
-
 func newPlatformRegistration(registry model.Registry) model.Registration {
-	return platformapi.NewRegistrationWithTasks(taskops.New(registry))
+	tasks := taskops.New(registry)
+	return model.Registration{Register: func(reg model.Registry, deps model.Dependencies) error {
+		return registerPlatformAPIs(reg, deps, tasks)
+	}}
 }
 
 func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies, error) {

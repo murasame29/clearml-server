@@ -11,6 +11,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/clearml/clearml-server/internal/model"
 )
 
 const (
@@ -290,28 +292,11 @@ func (p projectionPlan) mongoProjection() bson.M {
 
 // FormatTime renders a timestamp the way the Python API does (ISO 8601 with +00:00).
 func FormatTime(t time.Time) string {
-	t = t.UTC()
-	if t.Nanosecond()/1000 == 0 {
-		return t.Format("2006-01-02T15:04:05") + "+00:00"
-	}
-	return t.Format("2006-01-02T15:04:05.000000") + "+00:00"
+	return model.FormatTime(t)
 }
 
-// Timestamp is a UTC time that marshals like the Python API and prints like str(datetime).
-type Timestamp time.Time
-
-func (t Timestamp) MarshalJSON() ([]byte, error) {
-	return []byte(`"` + FormatTime(time.Time(t)) + `"`), nil
-}
-
-// PyString renders the value the way Python's str(datetime) does.
-func (t Timestamp) PyString() string {
-	u := time.Time(t).UTC()
-	if u.Nanosecond()/1000 == 0 {
-		return u.Format("2006-01-02 15:04:05")
-	}
-	return u.Format("2006-01-02 15:04:05.000000")
-}
+// Timestamp is kept as an alias for compatibility with existing callers.
+type Timestamp = model.Timestamp
 
 // Normalize converts decoded BSON values into JSON friendly values and renames _id to id.
 func Normalize(v any) any {

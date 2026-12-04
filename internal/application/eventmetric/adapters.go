@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"time"
 
-	infraes "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventmetric"
-	elasticsearch "github.com/elastic/go-elasticsearch/v8"
 	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -23,37 +21,11 @@ var (
 	errNoRedis = errors.New("redis client is not configured")
 )
 
-// elasticAdapter converts the infrastructure store to the EventStore interface.
-type elasticAdapter struct{ store *infraes.Store }
-
-func newElasticAdapter(client *elasticsearch.Client) EventStore {
-	return elasticAdapter{store: infraes.NewStore(client)}
-}
-
-func (a elasticAdapter) IndexExists(ctx context.Context, index string) (bool, error) {
-	return a.store.IndexExists(ctx, index)
-}
-
-func (a elasticAdapter) Search(ctx context.Context, index string, body map[string]any, opts SearchOptions) (map[string]any, error) {
-	return a.store.Search(ctx, index, body, infraes.SearchOptions{Scroll: opts.Scroll, IgnoreMissing: opts.IgnoreMissing})
-}
-
-func (a elasticAdapter) Scroll(ctx context.Context, scrollID, keepAlive string) (map[string]any, error) {
-	return a.store.Scroll(ctx, scrollID, keepAlive)
-}
-
-func (a elasticAdapter) ClearScroll(ctx context.Context, scrollID string) error {
-	return a.store.ClearScroll(ctx, scrollID)
-}
-
-func (a elasticAdapter) Count(ctx context.Context, index string, body map[string]any) (int64, error) {
-	return a.store.Count(ctx, index, body)
-}
-
 // mongoEntities reads tasks and models from the backend database.
 type mongoEntities struct{ client *mongo.Client }
 
-func newMongoEntities(client *mongo.Client) EntityRepository { return mongoEntities{client: client} }
+// NewMongoEntities exposes the Mongo-backed entity repository for wiring.
+func NewMongoEntities(client *mongo.Client) EntityRepository { return mongoEntities{client: client} }
 
 func (m mongoEntities) collection(modelEvents bool) (*mongo.Collection, error) {
 	if m.client == nil {
@@ -174,7 +146,8 @@ func (m mongoEntities) MetricUpdateTimes(ctx context.Context, taskIDs []string, 
 // redisStates keeps iterator states in Redis.
 type redisStates struct{ client *redis.Client }
 
-func newRedisStates(client *redis.Client) StateStore { return redisStates{client: client} }
+// NewRedisStates exposes the Redis-backed iterator state store for wiring.
+func NewRedisStates(client *redis.Client) StateStore { return redisStates{client: client} }
 
 func (r redisStates) Get(ctx context.Context, key string) (string, bool, error) {
 	if r.client == nil {

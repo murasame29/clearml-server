@@ -12,25 +12,18 @@ import (
 
 	elasticsearch "github.com/elastic/go-elasticsearch/v8"
 	"github.com/elastic/go-elasticsearch/v8/esapi"
+
+	eventapp "github.com/clearml/clearml-server/internal/application/eventingest"
 )
 
 // IndexAction is a single document written to Elasticsearch.
-type IndexAction struct {
-	Index  string
-	ID     string
-	Source map[string]any
-}
+type IndexAction = eventapp.IndexAction
 
-type Hit struct {
-	ID     string
-	Source map[string]any
-}
+// Hit is one search hit.
+type Hit = eventapp.Hit
 
-type SearchResult struct {
-	Total    int64
-	Hits     []Hit
-	ScrollID string
-}
+// SearchResult is a page of search hits.
+type SearchResult = eventapp.SearchResult
 
 // Store is the Elasticsearch client adapter for event ingest.
 type Store struct {

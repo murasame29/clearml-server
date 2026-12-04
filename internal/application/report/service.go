@@ -9,7 +9,6 @@ import (
 	"time"
 
 	org "github.com/clearml/clearml-server/internal/application/organization"
-	store "github.com/clearml/clearml-server/internal/infrastructure/mongo/organization"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -367,7 +366,7 @@ func (s *Service) Publish(ctx context.Context, repo Repository, req *model.Reque
 	fields := make(map[string]any, len(set))
 	for k, v := range set {
 		if t, ok := v.(time.Time); ok {
-			v = store.Timestamp(t)
+			v = model.Timestamp(t)
 		}
 		fields[k] = v
 	}

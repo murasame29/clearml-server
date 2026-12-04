@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/project/domain"
-	mongoproject "github.com/clearml/clearml-server/internal/infrastructure/mongo/project"
 	"github.com/clearml/clearml-server/internal/model"
 	elasticsearch "github.com/elastic/go-elasticsearch/v8"
 )
@@ -33,17 +32,8 @@ func Register(registry model.Registry, deps model.Dependencies) error {
 
 func register(registry model.Registry, deps model.Dependencies, cleaner domain.ContentCleaner, scheduler domain.URLScheduler) error {
 	var opts []Option
-	var repo domain.Repository
-	if deps.Mongo != nil {
-		repo = mongoproject.New(deps.Mongo, deps.Config.Mongo.BackendURI)
-	}
-	if deps.Redis != nil {
-		opts = append(opts, WithKV(redisKV{client: deps.Redis}))
-	}
 	if cleaner != nil {
 		opts = append(opts, WithCleaner(cleaner))
-	} else if deps.Elastic != nil {
-		opts = append(opts, WithCleaner(elasticCleaner{client: deps.Elastic}))
 	}
 	if scheduler != nil {
 		opts = append(opts, WithURLScheduler(scheduler))
@@ -51,7 +41,7 @@ func register(registry model.Registry, deps model.Dependencies, cleaner domain.C
 	if deps.Now != nil {
 		opts = append(opts, WithClock(deps.Now))
 	}
-	return NewService(repo, opts...).Register(registry)
+	return NewService(nil, opts...).Register(registry)
 }
 
 // Register registers the endpoints of the service.
@@ -94,6 +84,11 @@ func (s *Service) Register(registry model.Registry) error {
 		}
 	}
 	return nil
+}
+
+// NewElasticCleaner exposes the Elasticsearch-backed event cleaner for wiring.
+func NewElasticCleaner(client *elasticsearch.Client) domain.ContentCleaner {
+	return elasticCleaner{client: client}
 }
 
 // elasticCleaner deletes task and model events from the events indices.

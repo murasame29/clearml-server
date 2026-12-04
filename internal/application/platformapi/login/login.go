@@ -13,7 +13,6 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
-	redisstore "github.com/clearml/clearml-server/internal/infrastructure/redis/platformapi"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -29,9 +28,6 @@ type Service struct {
 
 func Register(registry model.Registry, deps model.Dependencies) error {
 	svc := &Service{Settings: settings.Load(deps.Config, nil), Auth: deps.Authenticator, Now: deps.Now}
-	if deps.Redis != nil {
-		svc.Revoker = redisstore.NewTokenRevoker(deps.Redis)
-	}
 	return svc.Register(registry)
 }
 

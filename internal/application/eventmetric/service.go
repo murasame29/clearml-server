@@ -32,16 +32,21 @@ func NewRegistration() model.Registration {
 	return model.Registration{Register: Register}
 }
 
-// NewServiceFromDependencies builds the service from the shared clients.
-func NewServiceFromDependencies(deps model.Dependencies) *Service {
+// NewServiceFromDependencies builds the service from the shared clients. The optional
+// event store is supplied by the infrastructure wiring.
+func NewServiceFromDependencies(deps model.Dependencies, stores ...EventStore) *Service {
 	logger := deps.Logger
 	if logger == nil {
 		logger = slog.Default()
 	}
+	var store EventStore
+	if len(stores) > 0 {
+		store = stores[0]
+	}
 	return NewService(
-		newElasticAdapter(deps.Elastic),
-		newMongoEntities(deps.Mongo),
-		newRedisStates(deps.Redis),
+		store,
+		NewMongoEntities(deps.Mongo),
+		NewRedisStates(deps.Redis),
 		DefaultSettings(),
 		logger,
 	)

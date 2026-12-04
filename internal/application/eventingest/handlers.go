@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 
-	esevents "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventingest"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -27,12 +26,9 @@ func NewRegistrationWithService(svc *Service) model.Registration {
 	}}
 }
 
-// Register registers the events ingest endpoints.
+// Register registers the events ingest endpoints without a store.
 func Register(registry model.Registry, deps model.Dependencies) error {
 	svc := &Service{Now: deps.Now}
-	if deps.Elastic != nil {
-		svc.Store = esevents.NewStore(deps.Elastic)
-	}
 	return registerService(registry, deps, svc)
 }
 

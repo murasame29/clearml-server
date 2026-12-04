@@ -6,14 +6,12 @@ import (
 	"math"
 	"sort"
 	"strings"
-
-	store "github.com/clearml/clearml-server/internal/infrastructure/mongo/modelfamily"
 )
 
 const deletedPrefix = "__DELETED__"
 
 var (
-	errRequired = func(field string) *APIError { return store.ValidationError("field is required!", "field", field) }
+	errRequired = func(field string) *APIError { return ValidationError("field is required!", "field", field) }
 	modelFields = map[string]bool{
 		"id": true, "name": true, "parent": true, "project": true, "created": true, "task": true, "comment": true,
 		"tags": true, "system_tags": true, "uri": true, "framework": true, "design": true, "labels": true, "ready": true,
@@ -52,7 +50,7 @@ func (a *args) str(key string, required bool) string {
 	}
 	s, ok := v.(string)
 	if !ok {
-		a.fail(store.ValidationError("string expected", "field", key))
+		a.fail(ValidationError("string expected", "field", key))
 	}
 	return s
 }
@@ -69,7 +67,7 @@ func (a *args) boolean(key string, def bool) bool {
 	}
 	b, ok := v.(bool)
 	if !ok {
-		a.fail(store.ValidationError("boolean expected", "field", key))
+		a.fail(ValidationError("boolean expected", "field", key))
 	}
 	return b
 }
@@ -82,7 +80,7 @@ func (a *args) integer(key string) *int64 {
 	switch n := v.(type) {
 	case float64:
 		if n != math.Trunc(n) {
-			a.fail(store.ValidationError("integer expected", "field", key))
+			a.fail(ValidationError("integer expected", "field", key))
 			return nil
 		}
 		value := int64(n)
@@ -90,12 +88,12 @@ func (a *args) integer(key string) *int64 {
 	case json.Number:
 		value, err := n.Int64()
 		if err != nil {
-			a.fail(store.ValidationError("integer expected", "field", key))
+			a.fail(ValidationError("integer expected", "field", key))
 			return nil
 		}
 		return &value
 	}
-	a.fail(store.ValidationError("integer expected", "field", key))
+	a.fail(ValidationError("integer expected", "field", key))
 	return nil
 }
 
@@ -109,20 +107,20 @@ func (a *args) strList(key string, required bool, minLen int) []string {
 	}
 	list, ok := v.([]any)
 	if !ok {
-		a.fail(store.ValidationError("list expected", "field", key))
+		a.fail(ValidationError("list expected", "field", key))
 		return nil
 	}
 	out := make([]string, 0, len(list))
 	for _, item := range list {
 		s, ok := item.(string)
 		if !ok {
-			a.fail(store.ValidationError("string items expected", "field", key))
+			a.fail(ValidationError("string items expected", "field", key))
 			return nil
 		}
 		out = append(out, s)
 	}
 	if len(out) < minLen {
-		a.fail(store.ValidationError(fmt.Sprintf("value '%v' length is lower than allowed minimum '%d'.", list, minLen), "field", key))
+		a.fail(ValidationError(fmt.Sprintf("value '%v' length is lower than allowed minimum '%d'.", list, minLen), "field", key))
 	}
 	return out
 }
@@ -134,7 +132,7 @@ func (a *args) dict(key string) map[string]any {
 	}
 	m, ok := v.(map[string]any)
 	if !ok {
-		a.fail(store.ValidationError("dictionary expected", "field", key))
+		a.fail(ValidationError("dictionary expected", "field", key))
 	}
 	return m
 }
@@ -184,7 +182,7 @@ func asStrings(v any) []string {
 func escapeKey(value string) (string, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return "", store.ValidationError("Empty key is not allowed")
+		return "", ValidationError("Empty key is not allowed")
 	}
 	value = strings.ReplaceAll(value, "%", "%%")
 	value = strings.ReplaceAll(value, ".", "%2E")
@@ -232,7 +230,7 @@ func escapeMetadata(fields map[string]any) error {
 func processMetadataPath(path string) (string, error) {
 	parts := strings.Split(path, ".")
 	if len(parts) < 2 || len(parts) > 3 {
-		return "", store.ValidationError("invalid field", "path", path)
+		return "", ValidationError("invalid field", "path", path)
 	}
 	for i, p := range parts {
 		ek, err := escapeKey(unescapeKey(p))
@@ -325,7 +323,7 @@ func (c *call) conformTagFields(doc map[string]any, validate bool) error {
 				}
 			}
 			if len(bad) > 0 {
-				return store.FieldsValueError("unsupported tag prefix", "values", bad)
+				return FieldsValueError("unsupported tag prefix", "values", bad)
 			}
 		}
 	}

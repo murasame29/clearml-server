@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"time"
 
-	store "github.com/clearml/clearml-server/internal/infrastructure/mongo/modelfamily"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -39,7 +38,7 @@ func NewService(s Stores, refs RefChecker, opts Options) *Service {
 		svc.now = time.Now
 	}
 	if svc.newID == nil {
-		svc.newID = store.NewID
+		svc.newID = NewID
 	}
 	return svc
 }
@@ -66,25 +65,18 @@ func Register(registry model.Registry, deps model.Dependencies) error {
 }
 
 func registerWithEvents(registry model.Registry, deps model.Dependencies, events EventCleaner) error {
-	stores := Stores{Events: events}
-	if deps.Mongo != nil {
-		st := store.New(deps.Mongo, deps.Redis)
-		stores.Models, stores.Tasks, stores.Projects, stores.Tags = st, st, st, st
-	}
-	svc := NewService(stores, refChecker(deps), Options{Now: deps.Now})
+	svc := NewService(Stores{Events: events}, nil, Options{Now: deps.Now})
+	return RegisterService(registry, svc)
+}
+
+// RegisterService registers the models.* endpoints of a prebuilt service.
+func RegisterService(registry model.Registry, svc *Service) error {
 	for _, endpoint := range svc.Endpoints() {
 		if err := registry.Register(endpoint); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func refChecker(deps model.Dependencies) RefChecker {
-	if deps.Mongo == nil {
-		return nil
-	}
-	return store.New(deps.Mongo, deps.Redis)
 }
 
 // call carries the parsed request of a single endpoint invocation.
@@ -144,7 +136,7 @@ func (s *Service) wrap(fn handler) model.Handler {
 			return model.Error(http.StatusUnauthorized, 0, "missing identity", nil)
 		}
 		if !s.ready() {
-			return errorResponse(store.InternalError("database is not configured"))
+			return errorResponse(InternalError("database is not configured"))
 		}
 		data := req.Data
 		if data == nil {
@@ -164,7 +156,7 @@ func errorResponse(err error) *model.Response {
 	if errors.As(err, &apiErr) {
 		return model.Error(apiErr.Code, apiErr.Subcode, apiErr.Msg, apiErr.Data)
 	}
-	return errorResponse(store.InternalError("", "err", err.Error()))
+	return errorResponse(InternalError("", "err", err.Error()))
 }
 
 func (c *call) atLeast(major, minor int) bool { return c.version.Compare(v(major, minor)) >= 0 }

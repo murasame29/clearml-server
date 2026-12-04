@@ -62,7 +62,7 @@ func (s *Store) Insert(ctx context.Context, doc Doc) error {
 	return translateMongoErr(err)
 }
 
-func (f UpdateFilter) bson() bson.D {
+func updateFilterBSON(f UpdateFilter) bson.D {
 	filter := bson.D{}
 	if len(f.IDs) > 0 {
 		filter = append(filter, bson.E{Key: "_id", Value: bson.D{{Key: "$in", Value: f.IDs}}})
@@ -76,7 +76,7 @@ func (f UpdateFilter) bson() bson.D {
 	return filter
 }
 
-func (o UpdateOps) bson() bson.D {
+func updateOpsBSON(o UpdateOps) bson.D {
 	update := bson.D{}
 	add := func(op string, m map[string]any) {
 		if len(m) == 0 {
@@ -105,11 +105,11 @@ func (o UpdateOps) bson() bson.D {
 
 // Update applies the operators to all matching models and returns the matched count.
 func (s *Store) Update(ctx context.Context, f UpdateFilter, ops UpdateOps) (int64, error) {
-	update := ops.bson()
+	update := updateOpsBSON(ops)
 	if len(update) == 0 {
 		return 0, nil
 	}
-	res, err := s.coll("model").UpdateMany(ctx, f.bson(), update)
+	res, err := s.coll("model").UpdateMany(ctx, updateFilterBSON(f), update)
 	if err != nil {
 		return 0, translateMongoErr(err)
 	}
@@ -117,7 +117,7 @@ func (s *Store) Update(ctx context.Context, f UpdateFilter, ops UpdateOps) (int6
 }
 
 func (s *Store) FindIDs(ctx context.Context, f UpdateFilter) ([]string, error) {
-	res := s.coll("model").Distinct(ctx, "_id", f.bson())
+	res := s.coll("model").Distinct(ctx, "_id", updateFilterBSON(f))
 	var ids []string
 	if err := res.Decode(&ids); err != nil {
 		return nil, translateMongoErr(err)

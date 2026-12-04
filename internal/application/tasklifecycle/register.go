@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	mongorepo "github.com/clearml/clearml-server/internal/infrastructure/mongo/tasklifecycle"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -38,27 +37,19 @@ func NewRegistration() model.Registration {
 // NewRegistrationWithServices builds the registration with external collaborators.
 func NewRegistrationWithServices(events EventService, workers WorkerService, metrics QueueMetrics) model.Registration {
 	return model.Registration{Register: func(registry model.Registry, deps model.Dependencies) error {
-		d := buildDeps(deps)
-		d.Events = events
-		d.Workers = workers
-		d.Metrics = metrics
-		return NewService(d).register(registry)
+		d := Deps{Config: DefaultConfig(), Clock: deps.Now, Logger: deps.Logger, Events: events, Workers: workers, Metrics: metrics}
+		return RegisterWithDeps(registry, d)
 	}}
 }
 
-// Register registers the endpoints. Repositories are built from deps.Mongo when it is set.
+// Register registers the endpoints without repositories.
 func Register(registry model.Registry, deps model.Dependencies) error {
-	svc := NewService(buildDeps(deps))
-	return svc.register(registry)
+	return RegisterWithDeps(registry, Deps{Config: DefaultConfig(), Clock: deps.Now, Logger: deps.Logger})
 }
 
-func buildDeps(deps model.Dependencies) Deps {
-	d := Deps{Config: DefaultConfig(), Clock: deps.Now, Logger: deps.Logger}
-	if deps.Mongo != nil {
-		repos := mongorepo.NewRepositories(deps.Mongo)
-		d.Tasks, d.Queues, d.Models, d.Projects, d.URLs = repos.Tasks, repos.Queues, repos.Models, repos.Projects, repos.URLs
-	}
-	return d
+// RegisterWithDeps registers the endpoints on top of the given dependencies.
+func RegisterWithDeps(registry model.Registry, d Deps) error {
+	return NewService(d).register(registry)
 }
 
 func (s *Service) register(registry model.Registry) error {

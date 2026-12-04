@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
+
+	app "github.com/clearml/clearml-server/internal/application/modelfamily"
 )
 
 // normalizeIn converts decoded JSON values into BSON-friendly ones (integral floats become int64).
@@ -34,11 +36,7 @@ func normalizeIn(v any) any {
 
 // FormatTime renders a time the way ClearML's JSON encoder renders UTC datetimes.
 func FormatTime(t time.Time) string {
-	t = t.UTC()
-	if t.Nanosecond() == 0 {
-		return t.Format("2006-01-02T15:04:05") + "+00:00"
-	}
-	return t.Format("2006-01-02T15:04:05.000000") + "+00:00"
+	return app.FormatTime(t)
 }
 
 // normalizeOut converts BSON values into JSON-friendly Go values.
@@ -128,4 +126,4 @@ func toBSONValue(v any) any {
 }
 
 // ParseTime parses the datetime formats accepted in request filters and fields.
-func ParseTime(s string) (time.Time, error) { return parseTime(s) }
+func ParseTime(s string) (time.Time, error) { return app.ParseTime(s) }

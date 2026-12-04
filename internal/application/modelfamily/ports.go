@@ -3,18 +3,6 @@ package modelfamily
 import (
 	"context"
 	"time"
-
-	store "github.com/clearml/clearml-server/internal/infrastructure/mongo/modelfamily"
-)
-
-type (
-	Doc             = store.Doc
-	ListParams      = store.ListParams
-	ListResult      = store.ListResult
-	UpdateFilter    = store.UpdateFilter
-	UpdateOps       = store.UpdateOps
-	TaskStatsUpdate = store.TaskStatsUpdate
-	APIError        = store.APIError
 )
 
 // ModelStore is the persistence port for the model collection.

@@ -2,8 +2,6 @@ package report
 
 import (
 	"github.com/clearml/clearml-server/internal/model"
-
-	store "github.com/clearml/clearml-server/internal/infrastructure/mongo/report"
 )
 
 // NewRegistration returns the reports.* registration without an events backend.
@@ -25,9 +23,6 @@ func Register(registry model.Registry, deps model.Dependencies) error {
 
 func register(registry model.Registry, deps model.Dependencies, events EventsProvider) error {
 	s := &Service{Events: events, Now: deps.Now}
-	if deps.Mongo != nil {
-		s.Repo = store.NewRepository(deps.Mongo, deps.Redis, deps.Now)
-	}
 	return RegisterService(registry, s)
 }
 

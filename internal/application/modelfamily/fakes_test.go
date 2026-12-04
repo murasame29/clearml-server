@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	store "github.com/clearml/clearml-server/internal/infrastructure/mongo/modelfamily"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -76,7 +75,7 @@ func cloneDoc(d Doc) Doc {
 func (f *fakeStore) Get(_ context.Context, company, id string, _ []string) (Doc, error) {
 	m, ok := f.models[id]
 	if !ok || m["company"] != company {
-		return nil, store.ErrNotFound
+		return nil, ErrNotFound
 	}
 	return cloneDoc(m), nil
 }
@@ -183,7 +182,7 @@ func (f *fakeStore) Stats(context.Context, string, []string) (map[string]Doc, er
 func (f *fakeStore) GetTaskForWriting(_ context.Context, company, id string, _ []string) (Doc, error) {
 	t, ok := f.tasks[id]
 	if !ok || (t["company"] != company && t["company"] != "") {
-		return nil, store.ErrNotFound
+		return nil, ErrNotFound
 	}
 	return cloneDoc(t), nil
 }
@@ -191,7 +190,7 @@ func (f *fakeStore) GetTaskForWriting(_ context.Context, company, id string, _ [
 func (f *fakeStore) GetTask(_ context.Context, company, id string, _ []string) (Doc, error) {
 	t, ok := f.tasks[id]
 	if !ok || (company != "" && t["company"] != company) {
-		return nil, store.ErrNotFound
+		return nil, ErrNotFound
 	}
 	return cloneDoc(t), nil
 }
@@ -259,7 +258,7 @@ func (f *fakeStore) TouchProjects(_ context.Context, ids []string) error {
 func (f *fakeStore) FindOrCreateProject(_ context.Context, _, company, id, name string) (string, error) {
 	if id != "" {
 		if f.projects[id] != company {
-			return "", store.InvalidProjectID("", "id", id)
+			return "", InvalidProjectID("", "id", id)
 		}
 		return id, nil
 	}

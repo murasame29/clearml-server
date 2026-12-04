@@ -15,8 +15,6 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
-	mongostore "github.com/clearml/clearml-server/internal/infrastructure/mongo/platformapi"
-	redisstore "github.com/clearml/clearml-server/internal/infrastructure/redis/platformapi"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -34,18 +32,6 @@ type Service struct {
 
 func Register(registry model.Registry, deps model.Dependencies) error {
 	svc := &Service{Settings: settings.Load(deps.Config, nil), Logger: deps.Logger, Now: deps.Now}
-	if deps.WorkersRedis != nil {
-		svc.Store = redisstore.NewWorkerStore(deps.WorkersRedis, deps.Now)
-	}
-	if deps.Mongo != nil {
-		backend := deps.Mongo.Database(mongostore.DatabaseName(deps.Config.Mongo.BackendURI, "backend"))
-		authClient := deps.AuthMongo
-		if authClient == nil {
-			authClient = deps.Mongo
-		}
-		auth := authClient.Database(mongostore.DatabaseName(deps.Config.Mongo.AuthURI, "auth"))
-		svc.Dir = mongostore.NewWorkerDirectory(backend, auth)
-	}
 	if deps.WorkersElastic != nil {
 		svc.Stats = elasticstats.New(deps.WorkersElastic, elasticstats.Options{
 			WorkersMinChartIntervalSec: svc.Settings.WorkersMinChartIntervalSec, Now: deps.Now,
@@ -415,7 +401,7 @@ func (s *Service) registerWorker(ctx context.Context, identity *model.Identity, 
 	}
 	now := port.NewTime(s.now())
 	entry := &port.Worker{
-		Key: redisstore.WorkerKey(company, userID, worker), ID: worker, User: user, Company: comp, IP: ip,
+		Key: port.WorkerKey(company, userID, worker), ID: worker, User: user, Company: comp, IP: ip,
 		Queues: nonNil(queues), RegisterTime: now, RegisterTimeout: timeout, LastActivityTime: now,
 		Tags: nonNil(tags), SystemTags: nonNil(systemTags),
 	}
@@ -461,7 +447,7 @@ func (s *Service) unregister(ctx context.Context, req *model.Request) (any, erro
 	if err := s.deps(); err != nil {
 		return nil, err
 	}
-	deleted, err := s.Store.Delete(ctx, redisstore.WorkerKey(identity.CompanyID, identity.UserID, request.Worker))
+	deleted, err := s.Store.Delete(ctx, port.WorkerKey(identity.CompanyID, identity.UserID, request.Worker))
 	if err != nil {
 		return nil, apierr.General(err.Error())
 	}
@@ -473,7 +459,7 @@ func (s *Service) unregister(ctx context.Context, req *model.Request) (any, erro
 
 // worker loads the registered worker, auto-registering it when allowed.
 func (s *Service) worker(ctx context.Context, identity *model.Identity, workerID string) (*port.Worker, error) {
-	key := redisstore.WorkerKey(identity.CompanyID, identity.UserID, workerID)
+	key := port.WorkerKey(identity.CompanyID, identity.UserID, workerID)
 	entry, err := s.Store.Get(ctx, key)
 	if err != nil {
 		s.logger().Error("failed parsing worker entry", "error", err)

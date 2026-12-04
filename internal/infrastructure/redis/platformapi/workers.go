@@ -29,7 +29,7 @@ func NewWorkerStore(client *redis.Client, now func() time.Time) *WorkerStore {
 }
 
 func WorkerKey(company, user, worker string) string {
-	return fmt.Sprintf("worker_%s_%s_%s", company, user, worker)
+	return port.WorkerKey(company, user, worker)
 }
 
 func allWorkersKey(company string) string { return "workers_" + company }

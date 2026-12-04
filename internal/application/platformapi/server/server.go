@@ -13,7 +13,6 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
-	mongostore "github.com/clearml/clearml-server/internal/infrastructure/mongo/platformapi"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -37,15 +36,6 @@ type Service struct {
 
 func Register(registry model.Registry, deps model.Dependencies) error {
 	svc := &Service{Settings: settings.Load(deps.Config, nil), Now: deps.Now, Sampler: NewProcSampler()}
-	if deps.Mongo != nil {
-		backend := deps.Mongo.Database(mongostore.DatabaseName(deps.Config.Mongo.BackendURI, "backend"))
-		authClient := deps.AuthMongo
-		if authClient == nil {
-			authClient = deps.Mongo
-		}
-		auth := authClient.Database(mongostore.DatabaseName(deps.Config.Mongo.AuthURI, "auth"))
-		svc.Repo = mongostore.NewServerRepository(backend, auth)
-	}
 	if deps.WorkersElastic != nil {
 		svc.Agents = elasticstats.New(deps.WorkersElastic, elasticstats.Options{Now: deps.Now}).Agents()
 	}

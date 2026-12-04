@@ -31,7 +31,7 @@ func NewServingStore(client *redis.Client, now func() time.Time, logger *slog.Lo
 }
 
 func ContainerKey(company, containerID string) string {
-	return fmt.Sprintf("serving_container_%s_%s", company, containerID)
+	return port.ContainerKey(company, containerID)
 }
 
 // URLKey returns the endpoint url index key; a missing url is rendered as "None" like the Python server.

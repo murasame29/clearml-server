@@ -2,8 +2,6 @@ package organization
 
 import (
 	"github.com/clearml/clearml-server/internal/model"
-
-	store "github.com/clearml/clearml-server/internal/infrastructure/mongo/organization"
 )
 
 // NewRegistration returns the organization.* registration.
@@ -13,13 +11,7 @@ func NewRegistration() model.Registration {
 
 // Register wires the organization.* endpoints; handlers need a Mongo client at call time.
 func Register(registry model.Registry, deps model.Dependencies) error {
-	var repo Repository
-	var kv KV
-	if deps.Mongo != nil {
-		r := store.NewRepository(deps.Mongo, deps.Redis, deps.Now)
-		repo, kv = r, r
-	}
-	return RegisterService(registry, NewService(repo, kv, DefaultConfig()))
+	return RegisterService(registry, NewService(nil, nil, DefaultConfig()))
 }
 
 func v(minor int) model.Version { return model.Version{Major: 2, Minor: minor} }

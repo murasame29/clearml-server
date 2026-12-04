@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/clearml/clearml-server/internal/application/registry"
-	store "github.com/clearml/clearml-server/internal/infrastructure/mongo/modelfamily"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -416,7 +415,7 @@ func TestSetReadyPropagatesTaskPublishError(t *testing.T) {
 	h := newHarness(t)
 	h.addModel("m1", Doc{"task": "t1"})
 	h.addTask("t1", nil)
-	h.f.publishErr = store.InvalidTaskStatus("Invalid status change")
+	h.f.publishErr = InvalidTaskStatus("Invalid status change")
 	h.fail("models.set_ready", "2.20", map[string]any{"model": "m1"}, 400, 110)
 	if h.f.models["m1"]["ready"] != false {
 		t.Fatal("model must stay unpublished when the task publish fails")
@@ -646,7 +645,7 @@ func TestKeyEscaping(t *testing.T) {
 
 func TestListErrorsAreReturnedAsAPIErrors(t *testing.T) {
 	h := newHarness(t)
-	h.f.listErr = store.FieldsValueError("bad", "field", "x")
+	h.f.listErr = FieldsValueError("bad", "field", "x")
 	resp := h.fail("models.get_all", "2.20", map[string]any{}, 400, 16)
 	if resp.ErrorData["field"] != "x" {
 		t.Fatalf("error data = %v", resp.ErrorData)

@@ -2,12 +2,18 @@ package port
 
 import (
 	"context"
+	"fmt"
 	"time"
 )
 
 type IDName struct {
 	ID   string `json:"id"`
 	Name string `json:"name,omitempty"`
+}
+
+// WorkerKey returns the Redis key of a worker entry.
+func WorkerKey(company, user, worker string) string {
+	return fmt.Sprintf("worker_%s_%s_%s", company, user, worker)
 }
 
 // Worker is the entry stored in Redis (JSON compatible with the Python WorkerEntry).

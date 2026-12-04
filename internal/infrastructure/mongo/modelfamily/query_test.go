@@ -429,14 +429,14 @@ func TestDefaultsAndDocConversion(t *testing.T) {
 func TestUpdateOpsAndFilterBSON(t *testing.T) {
 	company := "c1"
 	f := UpdateFilter{Company: &company, IDs: []string{"a"}, Eq: map[string]any{"company_origin": "c1"}}
-	got := f.bson()
+	got := updateFilterBSON(f)
 	if len(got) != 3 || got[0].Key != "_id" || got[1].Key != "company" || got[2].Key != "company_origin" {
 		t.Fatalf("filter = %v", got)
 	}
-	if len((UpdateFilter{}).bson()) != 0 {
+	if len(updateFilterBSON(UpdateFilter{})) != 0 {
 		t.Fatal("empty filter must match everything")
 	}
-	ops := UpdateOps{Set: map[string]any{"a": float64(1)}, Unset: []string{"b"}, AddToSet: map[string]any{"t": "x"}}.bson()
+	ops := updateOpsBSON(UpdateOps{Set: map[string]any{"a": float64(1)}, Unset: []string{"b"}, AddToSet: map[string]any{"t": "x"}})
 	keys := []string{}
 	for _, e := range ops {
 		keys = append(keys, e.Key)
@@ -444,7 +444,7 @@ func TestUpdateOpsAndFilterBSON(t *testing.T) {
 	if !reflect.DeepEqual(keys, []string{"$set", "$unset", "$addToSet"}) {
 		t.Fatalf("operators = %v", keys)
 	}
-	if len((UpdateOps{}).bson()) != 0 {
+	if len(updateOpsBSON(UpdateOps{})) != 0 {
 		t.Fatal("empty ops must produce no update")
 	}
 }

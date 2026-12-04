@@ -3,14 +3,12 @@ package modelfamily
 import (
 	"errors"
 	"sort"
-
-	store "github.com/clearml/clearml-server/internal/infrastructure/mongo/modelfamily"
 )
 
 func (s *Service) getCompanyModel(c *call, id string, only []string) (Doc, error) {
 	doc, err := s.models.Get(c.ctx, c.company, id, only)
-	if errors.Is(err, store.ErrNotFound) {
-		return nil, store.InvalidModelID("", "company", c.company, "id", id)
+	if errors.Is(err, ErrNotFound) {
+		return nil, InvalidModelID("", "company", c.company, "id", id)
 	}
 	return doc, err
 }
@@ -53,7 +51,7 @@ func (s *Service) getByID(c *call) (any, error) {
 		return nil, err
 	}
 	if len(res.Docs) == 0 {
-		return nil, store.InvalidModelID("no such public or company model", "id", id, "company", c.company)
+		return nil, InvalidModelID("no such public or company model", "id", id, "company", c.company)
 	}
 	c.conformModelData(res.Docs[0])
 	return map[string]any{"model": res.Docs[0]}, nil
@@ -61,7 +59,7 @@ func (s *Service) getByID(c *call) (any, error) {
 
 func (s *Service) getByTaskID(c *call) (any, error) {
 	if c.version.Compare(v(2, 13)) > 0 {
-		return nil, store.NotSupportedMoved("use models.get_by_id/get_all apis")
+		return nil, NotSupportedMoved("use models.get_by_id/get_all apis")
 	}
 	a := &args{d: c.data}
 	taskID := a.str("task", true)
@@ -69,15 +67,15 @@ func (s *Service) getByTaskID(c *call) (any, error) {
 		return nil, a.err
 	}
 	task, err := s.tasks.GetTask(c.ctx, c.company, taskID, []string{"models"})
-	if errors.Is(err, store.ErrNotFound) {
-		return nil, store.InvalidTaskID("", "id", taskID, "company", c.company)
+	if errors.Is(err, ErrNotFound) {
+		return nil, InvalidTaskID("", "id", taskID, "company", c.company)
 	}
 	if err != nil {
 		return nil, err
 	}
 	output := taskModelItems(task, "output")
 	if len(output) == 0 {
-		return nil, store.MissingTaskFields("", "field", "models.output")
+		return nil, MissingTaskFields("", "field", "models.output")
 	}
 	modelID, _ := output[len(output)-1]["model"].(string)
 	res, err := s.models.List(c.ctx, ListParams{Company: c.company, AllowPublic: true, IDs: []string{modelID}, IncludeHidden: true})
@@ -85,7 +83,7 @@ func (s *Service) getByTaskID(c *call) (any, error) {
 		return nil, err
 	}
 	if len(res.Docs) == 0 {
-		return nil, store.InvalidModelID("no such public or company model", "id", modelID, "company", c.company)
+		return nil, InvalidModelID("no such public or company model", "id", modelID, "company", c.company)
 	}
 	c.conformModelData(res.Docs[0])
 	return map[string]any{"model": res.Docs[0]}, nil
@@ -160,7 +158,7 @@ func listResult(key string, res ListResult, docs []map[string]any) map[string]an
 
 func (s *Service) getByIDEx(c *call) (any, error) {
 	if _, ok := c.data["id"]; !ok {
-		return nil, store.MissingRequiredFields("", "missing", []string{"id"})
+		return nil, MissingRequiredFields("", "missing", []string{"id"})
 	}
 	if err := c.conformTagFields(c.data, false); err != nil {
 		return nil, err

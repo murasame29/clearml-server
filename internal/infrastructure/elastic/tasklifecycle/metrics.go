@@ -5,7 +5,7 @@ import (
 	"time"
 
 	queuedb "github.com/clearml/clearml-server/internal/application/queue/domain"
-	"github.com/clearml/clearml-server/internal/application/queue/esmetrics"
+	"github.com/clearml/clearml-server/internal/infrastructure/elastic/queuemetrics"
 	mongoqueue "github.com/clearml/clearml-server/internal/infrastructure/mongo/queue"
 	redisqueue "github.com/clearml/clearml-server/internal/infrastructure/redis/queue"
 	elasticsearch "github.com/elastic/go-elasticsearch/v8"

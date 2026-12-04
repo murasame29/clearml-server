@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
-	mongotaskedit "github.com/clearml/clearml-server/internal/infrastructure/mongo/taskedit"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -41,15 +40,9 @@ func NewRegistrationWithService(svc *Service) model.Registration {
 	}}
 }
 
-// Register registers the endpoints using repositories built from deps.
+// Register registers the endpoints without repositories; callers that have storage wire Service directly.
 func Register(registry model.Registry, deps model.Dependencies) error {
-	repos := mongotaskedit.New(deps.Mongo, deps.Redis, deps.Elastic)
-	svc := &Service{Now: deps.Now}
-	if repos != nil {
-		svc.Tasks, svc.Models, svc.Projects = repos.Tasks, repos.Models, repos.Projects
-		svc.Queues, svc.Tags, svc.Events = repos.Queues, repos.Tags, repos.Events
-	}
-	return RegisterService(registry, svc)
+	return RegisterService(registry, &Service{Now: deps.Now})
 }
 
 type endpointFunc func(s *Service, ctx context.Context, c *call) (any, error)

@@ -10,7 +10,6 @@ import (
 	"sort"
 
 	"github.com/clearml/clearml-server/internal/application/taskread/contract"
-	mongotask "github.com/clearml/clearml-server/internal/infrastructure/mongo/taskread"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -44,13 +43,9 @@ func NewRegistration() model.Registration {
 	return model.Registration{Register: Register}
 }
 
-// Register wires the endpoints to the Mongo/Redis repository built from deps.
+// Register wires the endpoints without a repository; callers that have storage use RegisterWithRepository.
 func Register(registry model.Registry, deps model.Dependencies) error {
-	var repo contract.Repository
-	if deps.Mongo != nil {
-		repo = mongotask.NewRepository(deps.Mongo, deps.Redis, mongotask.Options{})
-	}
-	return RegisterWithRepository(registry, deps, repo)
+	return RegisterWithRepository(registry, deps, nil)
 }
 
 // RegisterWithRepository registers the endpoints on top of the given repository (nil is allowed).

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-	esevents "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventingest"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -62,9 +61,23 @@ type Repository interface {
 }
 
 type (
-	IndexAction  = esevents.IndexAction
-	Hit          = esevents.Hit
-	SearchResult = esevents.SearchResult
+	// IndexAction is a single document written to Elasticsearch.
+	IndexAction struct {
+		Index  string
+		ID     string
+		Source map[string]any
+	}
+	// Hit is one search hit.
+	Hit struct {
+		ID     string
+		Source map[string]any
+	}
+	// SearchResult is a page of search hits.
+	SearchResult struct {
+		Total    int64
+		Hits     []Hit
+		ScrollID string
+	}
 )
 
 // EventStore is the Elasticsearch port.

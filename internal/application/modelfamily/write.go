@@ -7,26 +7,24 @@ import (
 	"math"
 	"strings"
 	"time"
-
-	store "github.com/clearml/clearml-server/internal/infrastructure/mongo/modelfamily"
 )
 
 const outputModelName = "Output Model"
 
 func dataValidationError(field, msg string) *APIError {
-	return store.NewAPIError(400, 800, "data validation error", "", field, msg)
+	return NewAPIError(400, 800, "data validation error", "", field, msg)
 }
 
 func (s *Service) taskWithWriteAccess(c *call, taskID string, only []string) (Doc, error) {
 	task, err := s.tasks.GetTaskForWriting(c.ctx, c.company, taskID, only)
-	if errors.Is(err, store.ErrNotFound) {
-		return nil, store.InvalidTaskID("", "id", taskID, "company", c.company)
+	if errors.Is(err, ErrNotFound) {
+		return nil, InvalidTaskID("", "id", taskID, "company", c.company)
 	}
 	if err != nil {
 		return nil, err
 	}
 	if company, _ := task["company"].(string); company == "" {
-		return nil, store.NoWritePermission(fmt.Sprintf("cannot modify public task(s), ids=(%s,)", taskID))
+		return nil, NoWritePermission(fmt.Sprintf("cannot modify public task(s), ids=(%s,)", taskID))
 	}
 	return task, nil
 }
@@ -85,16 +83,16 @@ func (s *Service) parseModelFields(c *call) (map[string]any, error) {
 				}
 			}
 			if !ok {
-				return nil, store.FieldsValueError("expecting "+f.kind+" id", "id", val, "field", f.name)
+				return nil, FieldsValueError("expecting "+f.kind+" id", "id", val, "field", f.name)
 			}
 		case "list":
 			switch val.(type) {
 			case float64, bool:
-				return nil, store.FieldsValueError("expecting list", "field", f.name)
+				return nil, FieldsValueError("expecting list", "field", f.name)
 			}
 		case "dict":
 			if _, ok := val.(map[string]any); !ok {
-				return nil, store.FieldsValueError("expecting dict", "field", f.name)
+				return nil, FieldsValueError("expecting dict", "field", f.name)
 			}
 		}
 		fields[f.name] = val
@@ -125,7 +123,7 @@ func validateLabels(labels map[string]any) error {
 		}
 	}
 	if len(invalid) > 0 {
-		return store.ValidationError("labels values must be integers", "values", invalid)
+		return ValidationError("labels values must be integers", "values", invalid)
 	}
 	return nil
 }
@@ -147,7 +145,7 @@ func (s *Service) prepareUpdateFields(c *call, fields map[string]any) (map[strin
 	if raw, ok := fields["labels"]; ok {
 		labels, isMap := raw.(map[string]any)
 		if !isMap {
-			return nil, store.ValidationError("labels must be a dictionary")
+			return nil, ValidationError("labels must be a dictionary")
 		}
 		if err := validateLabels(labels); err != nil {
 			return nil, err
@@ -181,7 +179,7 @@ func outputFields(fields map[string]any) map[string]any {
 	out := make(map[string]any, len(fields))
 	for k, val := range fields {
 		if t, ok := val.(time.Time); ok {
-			out[k] = store.FormatTime(t)
+			out[k] = FormatTime(t)
 			continue
 		}
 		out[k] = val
@@ -275,7 +273,7 @@ func (s *Service) safeUpdate(c *call, id string, data map[string]any, now time.T
 			if !isStr {
 				return 0, nil, dataValidationError("created", "cannot parse datetime")
 			}
-			t, err := store.ParseTime(str)
+			t, err := ParseTime(str)
 			if err != nil {
 				return 0, nil, dataValidationError("created", err.Error())
 			}
@@ -357,7 +355,7 @@ func validateMetadataDict(a *args, key string) map[string]any {
 func metadataItem(a *args, item any) map[string]any {
 	m, ok := item.(map[string]any)
 	if !ok {
-		a.fail(store.ValidationError("metadata item must be a dictionary"))
+		a.fail(ValidationError("metadata item must be a dictionary"))
 		return nil
 	}
 	sub := &args{d: m}
@@ -390,14 +388,14 @@ func (s *Service) create(c *call) (any, error) {
 		case string:
 		case float64:
 			if t != math.Trunc(t) {
-				a.fail(store.ValidationError("labels values must be strings or integers", "field", k))
+				a.fail(ValidationError("labels values must be strings or integers", "field", k))
 			}
 		case json.Number:
 			if _, err := t.Int64(); err != nil {
-				a.fail(store.ValidationError("labels values must be strings or integers", "field", k))
+				a.fail(ValidationError("labels values must be strings or integers", "field", k))
 			}
 		default:
-			a.fail(store.ValidationError("labels values must be strings or integers", "field", k))
+			a.fail(ValidationError("labels values must be strings or integers", "field", k))
 		}
 	}
 	if a.err != nil {
@@ -413,7 +411,7 @@ func (s *Service) create(c *call) (any, error) {
 			return nil, err
 		}
 		if len(missing) > 0 {
-			return nil, store.ValidationError("Invalid project ids", "project", project)
+			return nil, ValidationError("Invalid project ids", "project", project)
 		}
 	}
 	if task != "" {
@@ -491,7 +489,7 @@ func validateModelDoc(doc Doc) error {
 
 func (s *Service) updateForTask(c *call) (any, error) {
 	if c.version.Compare(v(2, 13)) > 0 {
-		return nil, store.NotSupportedMoved("use tasks.add_or_update_model")
+		return nil, NotSupportedMoved("use tasks.add_or_update_model")
 	}
 	a := &args{d: c.data}
 	taskID := a.str("task", true)
@@ -502,7 +500,7 @@ func (s *Service) updateForTask(c *call) (any, error) {
 		return nil, a.err
 	}
 	if (uri == "" && override == "") || (uri != "" && override != "") {
-		return nil, store.MissingRequiredFields("exactly one field is required", "fields", []string{"uri", "override_model_id"})
+		return nil, MissingRequiredFields("exactly one field is required", "fields", []string{"uri", "override_model_id"})
 	}
 	task, err := s.taskWithWriteAccess(c, taskID, []string{"models", "execution", "name", "status", "project"})
 	if err != nil {
@@ -510,7 +508,7 @@ func (s *Service) updateForTask(c *call) (any, error) {
 	}
 	status, _ := task["status"].(string)
 	if status != "created" && status != "in_progress" {
-		return nil, store.InvalidTaskStatus("model can only be updated for tasks in the ['created', 'in_progress'] states",
+		return nil, InvalidTaskStatus("model can only be updated for tasks in the ['created', 'in_progress'] states",
 			"id", taskID, "company", c.company)
 	}
 	var modelID string
@@ -599,12 +597,12 @@ func (s *Service) publishModel(c *call, id string, forceTask, publishTask bool) 
 		return 0, nil, err
 	}
 	if asBool(model["ready"]) {
-		return 0, nil, store.ModelIsReady("", "company", c.company, "model", id)
+		return 0, nil, ModelIsReady("", "company", c.company, "model", id)
 	}
 	var published map[string]any
 	if taskID, _ := model["task"].(string); taskID != "" && publishTask {
 		task, err := s.tasks.GetTask(c.ctx, c.company, taskID, []string{"id", "status"})
-		if err != nil && !errors.Is(err, store.ErrNotFound) {
+		if err != nil && !errors.Is(err, ErrNotFound) {
 			return 0, nil, err
 		}
 		if err == nil && task["status"] != "published" {

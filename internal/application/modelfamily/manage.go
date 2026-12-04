@@ -3,8 +3,6 @@ package modelfamily
 import (
 	"errors"
 	"sort"
-
-	store "github.com/clearml/clearml-server/internal/infrastructure/mongo/modelfamily"
 )
 
 // deleteModel ports ModelBLL.delete_model.
@@ -20,7 +18,7 @@ func (s *Service) deleteModel(c *call, id string, force bool) (int64, Doc, error
 	}
 	if len(using) > 0 {
 		if !force {
-			return 0, nil, store.ModelInUse("as execution model, use force=True to delete", "num_tasks", len(using))
+			return 0, nil, ModelInUse("as execution model, use force=True to delete", "num_tasks", len(using))
 		}
 		if err := s.tasks.ReplaceTaskInputModel(c.ctx, using, id, deletedID); err != nil {
 			return 0, nil, err
@@ -28,13 +26,13 @@ func (s *Service) deleteModel(c *call, id string, force bool) (int64, Doc, error
 	}
 	if taskID, _ := model["task"].(string); taskID != "" {
 		task, err := s.tasks.GetTask(c.ctx, "", taskID, []string{"id", "status"})
-		if err != nil && !errors.Is(err, store.ErrNotFound) {
+		if err != nil && !errors.Is(err, ErrNotFound) {
 			return 0, nil, err
 		}
 		if err == nil {
 			if task["status"] == "published" {
 				if !force {
-					return 0, nil, store.ModelCreatingTaskExists("and published, use force=True to delete", "task", taskID)
+					return 0, nil, ModelCreatingTaskExists("and published, use force=True to delete", "task", taskID)
 				}
 				err = s.tasks.MarkTaskOutputModelDeleted(c.ctx, taskID, id, deletedID, c.user)
 			} else {
@@ -221,7 +219,7 @@ func (s *Service) setPublic(c *call, enabled bool) (any, error) {
 				missing[id] = true
 			}
 		}
-		return nil, store.InvalidModelID("", "ids", sortedSet(missing))
+		return nil, InvalidModelID("", "ids", sortedSet(missing))
 	}
 	ops.Set["last_change"] = s.now().UTC()
 	ops.Set["last_changed_by"] = c.user
@@ -241,7 +239,7 @@ func (s *Service) move(c *call) (any, error) {
 		return nil, a.err
 	}
 	if _, has := c.data["project"]; !has && projectName == "" {
-		return nil, store.MissingRequiredFields("project or project_name is required")
+		return nil, MissingRequiredFields("project or project_name is required")
 	}
 	var result any
 	if project != "" || projectName != "" {
@@ -275,7 +273,7 @@ func (s *Service) updateTags(c *call) (any, error) {
 		return nil, a.err
 	}
 	if len(add) == 0 && len(remove) == 0 {
-		return nil, store.ValidationError("Either add tags or remove tags should be provided")
+		return nil, ValidationError("Either add tags or remove tags should be provided")
 	}
 	company := c.company
 	filter := UpdateFilter{Company: &company, IDs: ids}
@@ -322,7 +320,7 @@ func (s *Service) addOrUpdateMetadata(c *call) (any, error) {
 	if _, ok := c.data["metadata"]; !ok {
 		a.fail(errRequired("metadata"))
 	} else if len(raw) == 0 {
-		a.fail(store.ValidationError("value '[]' length is lower than allowed minimum '1'.", "field", "metadata"))
+		a.fail(ValidationError("value '[]' length is lower than allowed minimum '1'.", "field", "metadata"))
 	}
 	items := make([]map[string]any, 0, len(raw))
 	for _, r := range raw {
