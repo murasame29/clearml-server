@@ -122,5 +122,15 @@ type ContentCleaner interface {
 	DeleteEvents(ctx context.Context, company string, ids []string, model bool) error
 }
 
+// URLEventCollector optionally collects external event URLs before deletion.
+type URLEventCollector interface {
+	CollectURLs(ctx context.Context, company string, ids []string) ([]string, error)
+}
+
+// URLScheduler schedules external files for asynchronous deletion.
+type URLScheduler interface {
+	Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) error
+}
+
 // ErrInvalidRegex is returned when a pattern query cannot be compiled by the storage.
 var ErrInvalidRegex = errors.New("invalid regular expression")

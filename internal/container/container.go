@@ -78,7 +78,7 @@ func registrationProviders() []any {
 		taskedit.NewRegistration,
 		queue.NewRegistration,
 		eventmetric.NewRegistration,
-		project.NewRegistration,
+		newProjectRegistration,
 		newModelRegistration,
 		organization.NewRegistration,
 		newReportRegistration,
@@ -101,11 +101,15 @@ func newEventRegistration(deps model.Dependencies) model.Registration {
 	return eventingest.NewRegistrationWithService(newEventService(deps))
 }
 
-func newEventAdapter(deps model.Dependencies) *eventadapter.EventService {
-	var scheduler *tasklifecyclemongo.URLScheduler
-	if deps.Mongo != nil {
-		scheduler = tasklifecyclemongo.NewRepositories(deps.Mongo).URLs
+func newURLScheduler(deps model.Dependencies) *tasklifecyclemongo.URLScheduler {
+	if deps.Mongo == nil {
+		return nil
 	}
+	return tasklifecyclemongo.NewRepositories(deps.Mongo).URLs
+}
+
+func newEventAdapter(deps model.Dependencies) *eventadapter.EventService {
+	scheduler := newURLScheduler(deps)
 	if deps.Elastic != nil {
 		return eventadapter.NewEventService(deps.Elastic, newEventService(deps), scheduler)
 	}
@@ -132,6 +136,22 @@ func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
 
 func newModelRegistration(deps model.Dependencies) model.Registration {
 	return modelapp.NewRegistrationWithEvents(newEventAdapter(deps))
+}
+
+type projectEventCleaner struct {
+	events *eventadapter.EventService
+}
+
+func (c projectEventCleaner) DeleteEvents(ctx context.Context, company string, ids []string, model bool) error {
+	return c.events.DeleteEvents(ctx, company, ids, model, true)
+}
+
+func (c projectEventCleaner) CollectURLs(ctx context.Context, company string, ids []string) ([]string, error) {
+	return c.events.CollectURLs(ctx, company, ids)
+}
+
+func newProjectRegistration(deps model.Dependencies) model.Registration {
+	return project.NewRegistrationWithServices(projectEventCleaner{events: newEventAdapter(deps)}, newURLScheduler(deps))
 }
 
 func newReportRegistration(deps model.Dependencies) model.Registration {

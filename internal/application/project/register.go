@@ -19,8 +19,19 @@ func NewRegistration() model.Registration {
 	return model.Registration{Register: Register}
 }
 
+// NewRegistrationWithServices wires external event cleanup and URL scheduling.
+func NewRegistrationWithServices(cleaner domain.ContentCleaner, scheduler domain.URLScheduler) model.Registration {
+	return model.Registration{Register: func(registry model.Registry, deps model.Dependencies) error {
+		return register(registry, deps, cleaner, scheduler)
+	}}
+}
+
 // Register wires the service to the configured databases and registers the endpoints.
 func Register(registry model.Registry, deps model.Dependencies) error {
+	return register(registry, deps, nil, nil)
+}
+
+func register(registry model.Registry, deps model.Dependencies, cleaner domain.ContentCleaner, scheduler domain.URLScheduler) error {
 	var opts []Option
 	var repo domain.Repository
 	if deps.Mongo != nil {
@@ -29,8 +40,13 @@ func Register(registry model.Registry, deps model.Dependencies) error {
 	if deps.Redis != nil {
 		opts = append(opts, WithKV(redisKV{client: deps.Redis}))
 	}
-	if deps.Elastic != nil {
+	if cleaner != nil {
+		opts = append(opts, WithCleaner(cleaner))
+	} else if deps.Elastic != nil {
 		opts = append(opts, WithCleaner(elasticCleaner{client: deps.Elastic}))
+	}
+	if scheduler != nil {
+		opts = append(opts, WithURLScheduler(scheduler))
 	}
 	if deps.Now != nil {
 		opts = append(opts, WithClock(deps.Now))

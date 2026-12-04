@@ -124,7 +124,7 @@ func (s *Service) deleteProject(ctx context.Context, req *model.Request) (any, e
 	id := r.str("project")
 	force := r.boolean("force", false)
 	deleteContents := r.boolean("delete_contents", false)
-	r.boolean("delete_external_artifacts", true)
+	deleteExternalArtifacts := r.boolean("delete_external_artifacts", true)
 	if r.err != nil {
 		return nil, r.err
 	}
@@ -156,16 +156,29 @@ func (s *Service) deleteProject(ctx context.Context, req *model.Request) (any, e
 			}
 		}
 	} else {
-		deletedModels, modelURLs, err := s.deleteModels(ctx, company, user, all)
+		deletedModels, modelURLs, modelEventURLs, err := s.deleteModels(ctx, company, user, all)
 		if err != nil {
 			return nil, err
 		}
-		deletedTasks, artifactURLs, err := s.deleteTasks(ctx, company, user, all)
+		deletedTasks, artifactURLs, taskEventURLs, err := s.deleteTasks(ctx, company, user, all)
 		if err != nil {
 			return nil, err
+		}
+		eventURLs := uniqueStrings(append(modelEventURLs, taskEventURLs...))
+		if deleteExternalArtifacts && s.scheduler != nil {
+			urls := uniqueStrings(append(append(append([]string{}, modelURLs...), artifactURLs...), eventURLs...))
+			if len(urls) > 0 {
+				if err := s.scheduler.Schedule(ctx, company, user, id, urls, true); err != nil {
+					return nil, err
+				}
+			}
 		}
 		res["deleted_models"], res["deleted_tasks"] = deletedModels, deletedTasks
-		res["urls"] = map[string]any{"model_urls": modelURLs, "artifact_urls": artifactURLs, "event_urls": []string{}}
+		res["urls"] = map[string]any{
+			"model_urls":    modelURLs,
+			"artifact_urls": artifactURLs,
+			"event_urls":    eventURLs,
+		}
 	}
 	affected := append(append([]string(nil), all...), strs(project, "path")...)
 	deleted, err := s.repo.Delete(ctx, domain.KindProject, inCond("id", all))
@@ -227,12 +240,30 @@ func (s *Service) deleteEvents(ctx context.Context, company string, ids []string
 	return s.cleaner.DeleteEvents(ctx, company, ids, isModel)
 }
 
-func (s *Service) deleteModels(ctx context.Context, company, user string, projects []string) (int64, []string, error) {
+func (s *Service) collectEventURLs(ctx context.Context, company string, ids []string, isModel bool) ([]string, error) {
+	if s.cleaner == nil {
+		return nil, errNoCleaner
+	}
+	var urls []string
+	if collector, ok := s.cleaner.(domain.URLEventCollector); ok {
+		collected, err := collector.CollectURLs(ctx, company, ids)
+		if err != nil {
+			return nil, err
+		}
+		urls = collected
+	}
+	if err := s.cleaner.DeleteEvents(ctx, company, ids, isModel); err != nil {
+		return nil, err
+	}
+	return uniqueStrings(urls), nil
+}
+
+func (s *Service) deleteModels(ctx context.Context, company, user string, projects []string) (int64, []string, []string, error) {
 	models, err := s.repo.Find(ctx, domain.KindModel, domain.FindQuery{
 		Cond: inCond("project", projects), Include: []string{"id", "task", "uri"},
 	})
 	if err != nil || len(models) == 0 {
-		return 0, []string{}, err
+		return 0, []string{}, []string{}, err
 	}
 	ids := uniqueStrings(idsOf(models))
 	var taskIDs, urls []string
@@ -248,21 +279,22 @@ func (s *Service) deleteModels(ctx context.Context, company, user string, projec
 		Projects: projects, ModelIDs: ids, TaskIDs: uniqueStrings(taskIDs), User: user, Now: utcMillis(s.now()), Tombstone: deletedModelTombstone,
 	})
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
-	if err := s.deleteEvents(ctx, company, ids, true); err != nil {
-		return 0, nil, err
+	eventURLs, err := s.collectEventURLs(ctx, company, ids, true)
+	if err != nil {
+		return 0, nil, nil, err
 	}
 	n, err := s.repo.Delete(ctx, domain.KindModel, inCond("project", projects))
-	return n, uniqueStrings(urls), err
+	return n, uniqueStrings(urls), eventURLs, err
 }
 
-func (s *Service) deleteTasks(ctx context.Context, company, user string, projects []string) (int64, []string, error) {
+func (s *Service) deleteTasks(ctx context.Context, company, user string, projects []string) (int64, []string, []string, error) {
 	tasks, err := s.repo.Find(ctx, domain.KindTask, domain.FindQuery{
 		Cond: inCond("project", projects), Include: []string{"id", "execution"},
 	})
 	if err != nil || len(tasks) == 0 {
-		return 0, []string{}, err
+		return 0, []string{}, []string{}, err
 	}
 	ids := uniqueStrings(idsOf(tasks))
 	now := utcMillis(s.now())
@@ -270,11 +302,11 @@ func (s *Service) deleteTasks(ctx context.Context, company, user string, project
 	meta := map[string]any{"last_change": now, "last_changed_by": user}
 	if _, err := s.repo.Update(ctx, domain.KindTask, domain.AndOf(inCond("parent", ids), outside),
 		domain.Update{Set: meta, Unset: []string{"parent"}}); err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 	if _, err := s.repo.Update(ctx, domain.KindModel, domain.AndOf(inCond("task", ids), outside),
 		domain.Update{Set: meta, Unset: []string{"task"}}); err != nil {
-		return 0, nil, err
+		return 0, nil, nil, err
 	}
 	var urls []string
 	for _, t := range tasks {
@@ -287,11 +319,12 @@ func (s *Service) deleteTasks(ctx context.Context, company, user string, project
 			}
 		}
 	}
-	if err := s.deleteEvents(ctx, company, ids, false); err != nil {
-		return 0, nil, err
+	eventURLs, err := s.collectEventURLs(ctx, company, ids, false)
+	if err != nil {
+		return 0, nil, nil, err
 	}
 	n, err := s.repo.Delete(ctx, domain.KindTask, inCond("project", projects))
-	return n, uniqueStrings(urls), err
+	return n, uniqueStrings(urls), eventURLs, err
 }
 
 var _ = strings.TrimSpace

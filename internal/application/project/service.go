@@ -16,12 +16,13 @@ const defaultMaxDepth = 10
 
 // Service holds the projects business logic on top of a repository.
 type Service struct {
-	repo     domain.Repository
-	cleaner  domain.ContentCleaner
-	kv       KV
-	nowFn    func() time.Time
-	newID    func() string
-	maxDepth int
+	repo      domain.Repository
+	cleaner   domain.ContentCleaner
+	scheduler domain.URLScheduler
+	kv        KV
+	nowFn     func() time.Time
+	newID     func() string
+	maxDepth  int
 }
 
 // Option customizes a Service.
@@ -38,6 +39,11 @@ func WithKV(kv KV) Option { return func(s *Service) { s.kv = kv } }
 
 // WithCleaner sets the cleaner of event data removed with project contents.
 func WithCleaner(c domain.ContentCleaner) Option { return func(s *Service) { s.cleaner = c } }
+
+// WithURLScheduler sets the scheduler for external artifact deletion.
+func WithURLScheduler(scheduler domain.URLScheduler) Option {
+	return func(s *Service) { s.scheduler = scheduler }
+}
 
 // WithMaxDepth sets the maximum sub project depth.
 func WithMaxDepth(n int) Option { return func(s *Service) { s.maxDepth = n } }
