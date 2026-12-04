@@ -41,7 +41,7 @@ func registerWith(registry model.Registry, svc *Service) error {
 		{Name: "auth.logout", MinVersion: v22, Authorize: true, Handler: h.logout},
 		{Name: "auth.get_token_for_user", MinVersion: v21, Authorize: true, AllowedRoles: systemRoles, Internal: true, Handler: h.getTokenForUser},
 		{Name: "auth.validate_token", MinVersion: v21, Authorize: true, AllowedRoles: systemRoles, Internal: true, Handler: h.validateToken},
-		{Name: "auth.create_user", MinVersion: v21, Authorize: true, AllowedRoles: adminRoles, Internal: true, Handler: h.createUser},
+		{Name: "auth.create_user", MinVersion: v21, Authorize: true, AllowedRoles: systemRoles, Internal: true, Handler: h.createUser},
 		{Name: "auth.create_credentials", MinVersion: v21, Authorize: true, Handler: h.createCredentials},
 		{Name: "auth.create_credentials", MinVersion: v217, Authorize: true, Handler: h.createCredentials},
 		{Name: "auth.get_credentials", MinVersion: v21, Authorize: true, Handler: h.getCredentials},
@@ -243,7 +243,10 @@ func (h *handlers) getCredentials(ctx context.Context, req *model.Request) *mode
 	}
 	creds := make([]map[string]any, 0, len(user.Credentials))
 	for _, c := range user.Credentials {
-		item := map[string]any{"access_key": c.Key, "last_used": timeString(c.LastUsed), "created": timeString(c.Created)}
+		item := map[string]any{"access_key": c.Key}
+		if c.LastUsed != nil {
+			item["last_used"] = timeString(c.LastUsed)
+		}
 		if c.Label != "" {
 			item["label"] = c.Label
 		}

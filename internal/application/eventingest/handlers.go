@@ -120,8 +120,11 @@ func batchItems(req *model.Request) ([]map[string]any, error) {
 	if len(req.BatchedData) > 0 {
 		return req.BatchedData, nil
 	}
-	if len(bytes.TrimSpace(req.RawBody)) > 0 {
-		return ParseJSONLines(req.RawBody)
+	if strings.EqualFold(req.ContentType, "application/json-lines") || req.ContentType == "" {
+		if len(bytes.TrimSpace(req.RawBody)) > 0 {
+			return ParseJSONLines(req.RawBody)
+		}
+		return nil, nil
 	}
 	if len(req.Data) > 0 {
 		return []map[string]any{req.Data}, nil

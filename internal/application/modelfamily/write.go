@@ -1,6 +1,7 @@
 package modelfamily
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -110,8 +111,16 @@ func (s *Service) parseModelFields(c *call) (map[string]any, error) {
 func validateLabels(labels map[string]any) error {
 	var invalid []any
 	for _, val := range labels {
-		f, ok := val.(float64)
-		if !ok || f != math.Trunc(f) {
+		switch n := val.(type) {
+		case float64:
+			if n != math.Trunc(n) {
+				invalid = append(invalid, val)
+			}
+		case json.Number:
+			if _, err := n.Int64(); err != nil {
+				invalid = append(invalid, val)
+			}
+		default:
 			invalid = append(invalid, val)
 		}
 	}
@@ -381,6 +390,10 @@ func (s *Service) create(c *call) (any, error) {
 		case string:
 		case float64:
 			if t != math.Trunc(t) {
+				a.fail(store.ValidationError("labels values must be strings or integers", "field", k))
+			}
+		case json.Number:
+			if _, err := t.Int64(); err != nil {
 				a.fail(store.ValidationError("labels values must be strings or integers", "field", k))
 			}
 		default:
@@ -670,8 +683,12 @@ func runBatch(ids []string, fn func(id string) error) ([]any, error) {
 		if data == nil {
 			data = map[string]any{}
 		}
+		msg := apiErr.Msg
+		if msg != "" {
+			msg = strings.ToUpper(msg[:1]) + msg[1:]
+		}
 		failed = append(failed, map[string]any{"id": id, "error": map[string]any{
-			"codes": []int{apiErr.Code, apiErr.Subcode}, "msg": apiErr.Msg, "data": data}})
+			"codes": []int{apiErr.Code, apiErr.Subcode}, "msg": msg, "data": data}})
 	}
 	return failed, nil
 }

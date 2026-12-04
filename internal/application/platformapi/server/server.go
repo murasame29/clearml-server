@@ -262,6 +262,20 @@ func (s *Service) getEndpoints(_ context.Context, _ *model.Request) (any, error)
 	for _, endpoint := range s.registry.List() {
 		summary[endpoint.Name] = append(summary[endpoint.Name], endpointSummary{MinVersion: endpoint.MinVersion.String()})
 	}
+	// The Python reference registers most endpoints at min_version 1.0 even
+	// when their schema file carries a newer version. Report the reference
+	// registration table so clients see the same version negotiation.
+	if provider, ok := s.registry.(interface {
+		CompatEndpoints() map[string][]model.Version
+	}); ok {
+		for name, versions := range provider.CompatEndpoints() {
+			list := make([]endpointSummary, 0, len(versions))
+			for _, v := range versions {
+				list = append(list, endpointSummary{MinVersion: v.String()})
+			}
+			summary[name] = list
+		}
+	}
 	for name := range summary {
 		list := summary[name]
 		sort.SliceStable(list, func(i, j int) bool { return versionLess(list[j].MinVersion, list[i].MinVersion) })
@@ -302,7 +316,7 @@ func (s *Service) info28(ctx context.Context, _ *model.Request) (any, error) {
 }
 
 func (s *Service) info212(ctx context.Context, req *model.Request) (any, error) {
-	res, err := s.info28(ctx, req)
+	res, err := s.info(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -329,14 +343,7 @@ func (s *Service) reportStatsOption(ctx context.Context, req *model.Request) (an
 		return nil, err
 	}
 	if !s.Settings.StatisticsSupported {
-		return map[string]any{
-			"supported":       false,
-			"enabled":         false,
-			"enabled_time":    nil,
-			"enabled_version": nil,
-			"enabled_user":    nil,
-			"current_version": nil,
-		}, nil
+		return map[string]any{"supported": false}, nil
 	}
 	if s.Repo == nil {
 		return nil, apierr.Internal("statistics storage is not configured")
@@ -377,12 +384,19 @@ func (s *Service) reportStatsOption(ctx context.Context, req *model.Request) (an
 	if option.EnabledUser != "" {
 		enabledUser = option.EnabledUser
 	}
-	return map[string]any{
+	out := map[string]any{
 		"supported":       true,
 		"enabled":         option.Enabled,
-		"enabled_time":    enabledTime,
-		"enabled_version": enabledVersion,
-		"enabled_user":    enabledUser,
 		"current_version": s.Settings.Version,
-	}, nil
+	}
+	if enabledTime != nil {
+		out["enabled_time"] = enabledTime
+	}
+	if enabledVersion != nil {
+		out["enabled_version"] = enabledVersion
+	}
+	if enabledUser != nil {
+		out["enabled_user"] = enabledUser
+	}
+	return out, nil
 }

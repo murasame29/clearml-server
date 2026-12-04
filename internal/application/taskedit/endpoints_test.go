@@ -181,8 +181,11 @@ func TestUpdateBatch(t *testing.T) {
 		t.Fatalf("missing task: %d/%d", resp.Code, resp.Subcode)
 	}
 	req.BatchedData = nil
-	if resp = ep.Handler(context.Background(), req); resp.Code != 400 || resp.Subcode != 17 {
+	if resp = ep.Handler(context.Background(), req); resp.Code != 200 {
 		t.Fatalf("no items: %d/%d", resp.Code, resp.Subcode)
+	}
+	if data, _ := resp.Data.(map[string]any); data["updated"] != 0 {
+		t.Fatalf("no items data: %v", resp.Data)
 	}
 }
 

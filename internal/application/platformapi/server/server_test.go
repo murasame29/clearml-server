@@ -92,7 +92,7 @@ func TestInfoVersions(t *testing.T) {
 	}{
 		{model.Version{Major: 2, Minor: 1}, []string{"version", "build", "commit"}},
 		{model.Version{Major: 2, Minor: 8}, []string{"version", "build", "commit", "uid"}},
-		{model.Version{Major: 2, Minor: 12}, []string{"version", "build", "commit", "uid", "api_version"}},
+		{model.Version{Major: 2, Minor: 12}, []string{"version", "build", "commit", "api_version"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.version.String(), func(t *testing.T) {
@@ -111,8 +111,11 @@ func TestInfoVersions(t *testing.T) {
 		})
 	}
 	data := testutil.Data(t, call(t, reg, "server.info", model.Version{Major: 2, Minor: 12}, nil))
-	if data["uid"] != "uuid-1" || data["api_version"] != "2.12" {
+	if data["api_version"] != "2.12" {
 		t.Fatalf("data %v", data)
+	}
+	if _, ok := data["uid"]; ok {
+		t.Fatalf("2.12 must not include uid: %v", data)
 	}
 }
 

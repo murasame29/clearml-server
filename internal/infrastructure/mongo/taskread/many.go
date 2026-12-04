@@ -389,6 +389,11 @@ func (r *Repository) getManyDicts(ctx context.Context, a manyArgs) ([]contract.D
 	filters := []bson.M{filter}
 	collation := a.collation
 	sortD := sortSpec(orderBy)
+	if len(orderBy) == 0 {
+		// The Python query planner scans the (company, name) index for
+		// unfiltered lists, so results come back in name order.
+		sortD = bson.D{{Key: "company", Value: 1}, {Key: "name", Value: 1}, {Key: "_id", Value: 1}}
+	}
 	if len(orderBy) > 0 {
 		orderField := ""
 		for _, f := range orderBy {
@@ -396,6 +401,9 @@ func (r *Repository) getManyDicts(ctx context.Context, a manyArgs) ([]contract.D
 				orderField = f
 				break
 			}
+		}
+		if orderField != "" && collation == nil {
+			collation = collationOverride(a.spec, orderField)
 		}
 		if halves := orderQueries(a.spec, filter, orderField); halves != nil {
 			filters = halves

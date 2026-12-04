@@ -447,7 +447,7 @@ func (s *Service) projectsWithSelectedChildren(ctx context.Context, company stri
 }
 
 func anyStrings(vals []any) []string {
-	var out []string
+	out := make([]string, 0, len(vals))
 	for _, v := range vals {
 		if s, ok := v.(string); ok && s != "" {
 			out = append(out, s)

@@ -86,6 +86,7 @@ func isModelField(name string) bool {
 func parseJoinProjection(fields []string) (projection, error) {
 	p := projection{refs: map[string][]string{}}
 	if len(fields) == 0 {
+		p.include, p.exclude = splitProjection(nil)
 		return p, nil
 	}
 	doc := map[string]bool{}
@@ -475,6 +476,9 @@ func (s *Store) fetchModels(ctx context.Context, filter bson.D, params map[strin
 		if collation == nil && first != "" {
 			collation = collationFor([]string{first})
 		}
+	} else {
+		// The Python planner scans (company, last_update) for model lists.
+		order = []string{"company", "last_update", "id"}
 	}
 	var raws []bson.M
 	remaining := size

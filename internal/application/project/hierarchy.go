@@ -176,6 +176,9 @@ func (s *Service) subProjects(ctx context.Context, ids []string, searchHidden bo
 		include = []string{"id"}
 	}
 	inc := append(append([]string(nil), include...), "path")
+	if contains(include, "path") {
+		inc = append([]string(nil), include...)
+	}
 	docs, err := s.repo.Find(ctx, domain.KindProject, domain.FindQuery{Cond: domain.AndOf(conds...), Include: inc})
 	if err != nil {
 		return nil, err

@@ -71,6 +71,10 @@ type FindParams struct {
 	NewID       func() string
 	// Projection overrides the request projection when non-nil.
 	Projection []string
+	// DefaultOrder is the index order the Python query planner falls back to
+	// when the request has no order_by. It is applied without the empty/non-empty
+	// split used for explicit ordering.
+	DefaultOrder []string
 }
 
 func toInt(v any) (int, bool) {
@@ -419,7 +423,7 @@ func GetManyWithJoin(ctx context.Context, db *mongo.Database, e Entity, p FindPa
 
 	var state scrollState
 	getter := func() ([]map[string]any, error) {
-		return findMany(ctx, db, e, query, params, plan)
+		return findMany(ctx, db, e, query, params, plan, p.DefaultOrder)
 	}
 	docs, err := withScroll(ctx, p, params, ret, &state, getter)
 	if err != nil {
@@ -500,11 +504,16 @@ func collationFor(e Entity, field string) *options.Collation {
 	return nil
 }
 
-func findMany(ctx context.Context, db *mongo.Database, e Entity, query bson.M, params map[string]any, plan projectionPlan) ([]map[string]any, error) {
+func findMany(ctx context.Context, db *mongo.Database, e Entity, query bson.M, params map[string]any, plan projectionPlan, defaultOrder []string) ([]map[string]any, error) {
 	searchText, _ := params["search_text"].(string)
 	order, err := orderBy(params, searchText != "")
 	if err != nil {
 		return nil, err
+	}
+	defaulted := false
+	if len(order) == 0 && len(defaultOrder) > 0 {
+		order = defaultOrder
+		defaulted = true
 	}
 	start, size, err := validatePaging(params)
 	if err != nil {
@@ -515,7 +524,7 @@ func findMany(ctx context.Context, db *mongo.Database, e Entity, query bson.M, p
 	}
 	queries := []bson.M{query}
 	var coll *options.Collation
-	if len(order) > 0 {
+	if len(order) > 0 && !defaulted {
 		first := ""
 		for _, o := range order {
 			if !strings.HasPrefix(o, "$") {

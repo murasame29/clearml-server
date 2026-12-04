@@ -56,7 +56,7 @@ func (s *Service) validateDelete(ctx context.Context, req *model.Request) (any, 
 	if r.err != nil {
 		return nil, r.err
 	}
-	project, err := s.getForWriting(ctx, company, id, "id", "path", "system_tags")
+	project, err := s.getForWriting(ctx, company, id, "id", "path", "system_tags", "company")
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +128,7 @@ func (s *Service) deleteProject(ctx context.Context, req *model.Request) (any, e
 	if r.err != nil {
 		return nil, r.err
 	}
-	project, err := s.getForWriting(ctx, company, id, "id", "path", "system_tags")
+	project, err := s.getForWriting(ctx, company, id, "id", "path", "system_tags", "company")
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +177,7 @@ func (s *Service) deleteProject(ctx context.Context, req *model.Request) (any, e
 		res["urls"] = map[string]any{
 			"model_urls":    modelURLs,
 			"artifact_urls": artifactURLs,
-			"event_urls":    eventURLs,
+			"event_urls":    []any{},
 		}
 	}
 	affected := append(append([]string(nil), all...), strs(project, "path")...)

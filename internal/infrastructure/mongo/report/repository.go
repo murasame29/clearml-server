@@ -250,8 +250,13 @@ func (r *Repository) GetTaskData(ctx context.Context, company string, params map
 		extra = bson.M{"system_tags": bson.M{"$ne": hiddenTag}}
 	}
 	ret := map[string]any{}
+	defaultOrder := []string{"company", "name"}
+	if modelEvents {
+		defaultOrder = []string{"company", "last_update"}
+	}
 	docs, err := org.GetManyWithJoin(ctx, r.db, entity, org.FindParams{
 		Company: company, Params: escaped, Extra: extra, AllowPublic: allowPublic, Scroll: r.orgs, NewID: org.NewID,
+		DefaultOrder: defaultOrder,
 	}, ret)
 	return docs, ret, err
 }

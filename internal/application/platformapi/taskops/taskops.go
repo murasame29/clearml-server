@@ -3,6 +3,7 @@ package taskops
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 
@@ -21,11 +22,23 @@ func New(registry model.Registry) *Operations {
 }
 
 func (o *Operations) CloneTask(ctx context.Context, companyID, userID, taskID string, hyperparams map[string]any) (port.ClonedTask, error) {
+	identity := &model.Identity{UserID: userID, CompanyID: companyID}
 	data := map[string]any{"task": taskID}
 	if len(hyperparams) > 0 {
-		data["new_task_hyperparams"] = hyperparams
+		merged := map[string]any{}
+		if response, err := o.call(ctx, "tasks.get_by_id", identity, map[string]any{"task": taskID}); err == nil {
+			if task, ok := response["task"].(map[string]any); ok {
+				if existing, ok := task["hyperparams"].(map[string]any); ok {
+					merged = mergeHyperparams(existing, hyperparams)
+				}
+			}
+		}
+		if len(merged) == 0 {
+			merged = hyperparams
+		}
+		data["new_task_hyperparams"] = merged
 	}
-	response, err := o.call(ctx, "tasks.clone", &model.Identity{UserID: userID, CompanyID: companyID}, data)
+	response, err := o.call(ctx, "tasks.clone", identity, data)
 	if err != nil {
 		return port.ClonedTask{}, err
 	}
@@ -53,11 +66,53 @@ func (o *Operations) EnqueueTask(ctx context.Context, companyID string, identity
 	if err != nil {
 		return false, nil, err
 	}
-	queued, _ := response["queued"].(bool)
+	queued := false
+	switch v := response["queued"].(type) {
+	case bool:
+		queued = v
+	case int:
+		queued = v != 0
+	case int64:
+		queued = v != 0
+	case float64:
+		queued = v != 0
+	case json.Number:
+		queued = v.String() != "" && v.String() != "0"
+	}
 	fields, _ := response["fields"].(map[string]any)
-	return queued, fields, nil
+	return queued, map[string]any{"fields": fields}, nil
 }
 
+func mergeHyperparams(existing, overrides map[string]any) map[string]any {
+	out := make(map[string]any, len(existing))
+	for section, raw := range existing {
+		if values, ok := raw.(map[string]any); ok {
+			copied := make(map[string]any, len(values))
+			for key, value := range values {
+				copied[key] = value
+			}
+			out[section] = copied
+			continue
+		}
+		out[section] = raw
+	}
+	for section, raw := range overrides {
+		values, ok := raw.(map[string]any)
+		if !ok {
+			out[section] = raw
+			continue
+		}
+		target, _ := out[section].(map[string]any)
+		if target == nil {
+			target = map[string]any{}
+			out[section] = target
+		}
+		for key, value := range values {
+			target[key] = value
+		}
+	}
+	return out
+}
 func (o *Operations) DeleteTask(ctx context.Context, companyID string, identity *model.Identity, taskID string, opts port.DeleteTaskOptions) (port.DeleteOutcome, error) {
 	response, err := o.call(ctx, "tasks.delete", identity, map[string]any{
 		"task":                   taskID,
@@ -102,6 +157,14 @@ func (o *Operations) call(ctx context.Context, name string, identity *model.Iden
 	if !ok {
 		return nil, apierr.Internal("endpoint is not registered", "endpoint", name)
 	}
+	actual := endpoint.MinVersion
+	if provider, ok := o.registry.(interface {
+		CompatVersion(string, model.Version) (model.Version, bool)
+	}); ok {
+		if v, ok := provider.CompatVersion(name, version); ok {
+			actual = v
+		}
+	}
 	response := endpoint.Handler(ctx, &model.Request{
 		EndpointName:     name,
 		Method:           http.MethodPost,
@@ -109,7 +172,7 @@ func (o *Operations) call(ctx context.Context, name string, identity *model.Iden
 		Data:             data,
 		Identity:         identity,
 		RequestedVersion: version,
-		ActualVersion:    endpoint.MinVersion,
+		ActualVersion:    actual,
 	})
 	if response == nil {
 		return nil, apierr.Internal("empty response", "endpoint", name)

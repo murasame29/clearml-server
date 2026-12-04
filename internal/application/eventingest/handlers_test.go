@@ -49,8 +49,8 @@ func TestRegisterWithNilClients(t *testing.T) {
 	if _, ok := reg.Resolve("events.clear_scroll", model.Version{Major: 2, Minor: 17}); ok {
 		t.Error("clear_scroll must require 2.18")
 	}
-	if _, ok := reg.Resolve("events.get_task_log", model.Version{Major: 1, Minor: 4}); ok {
-		t.Error("get_task_log must require 1.5")
+	if _, ok := reg.Resolve("events.get_task_log", model.Version{Major: 1, Minor: 4}); !ok {
+		t.Error("get_task_log must be available from 1.0 like the Python reference")
 	}
 	// Without repositories handlers fail at call time with an internal error.
 	ep, _ := reg.Resolve("events.add", latest())

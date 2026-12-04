@@ -302,7 +302,7 @@ func TestEndpointRoles(t *testing.T) {
 	for _, ep := range e.reg.List() {
 		roles[ep.Name] = ep.AllowedRoles
 	}
-	if len(roles["auth.create_user"]) != 3 || len(roles["auth.get_token_for_user"]) != 2 || len(roles["auth.login"]) != 0 {
+	if len(roles["auth.create_user"]) != 2 || len(roles["auth.get_token_for_user"]) != 2 || len(roles["auth.login"]) != 0 {
 		t.Fatalf("roles = %+v", roles)
 	}
 	ep, _ := e.reg.Resolve("auth.fixed_users_mode", model.Version{Major: 2, Minor: 1})

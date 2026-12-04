@@ -92,6 +92,7 @@ func queueDict(q *domain.Queue) map[string]any {
 		"tags":        stringsOrEmpty(q.Tags),
 		"system_tags": stringsOrEmpty(q.SystemTags),
 		"entries":     entries,
+		"metadata":    map[string]any{},
 	}
 	if q.DisplayName != "" {
 		doc["display_name"] = q.DisplayName

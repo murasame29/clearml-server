@@ -266,7 +266,7 @@ func (s *Service) setRequirements(ctx context.Context, c *call) (any, error) {
 
 func (s *Service) updateBatch(ctx context.Context, c *call) (any, error) {
 	if len(c.req.BatchedData) == 0 {
-		return nil, domain.BatchContainsNoItems("")
+		return map[string]any{"updated": 0}, nil
 	}
 	var order []string
 	items := map[string]map[string]any{}

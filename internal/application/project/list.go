@@ -154,6 +154,9 @@ func (s *Service) findOrdered(ctx context.Context, cond domain.Cond, o manyOpts)
 	queries := []domain.Cond{cond}
 	if len(order) > 0 {
 		queries = orderQueries(cond, order)
+	} else {
+		// Match the Python query planner's (company, name) index scan.
+		order = []string{"company", "name", "id"}
 	}
 	var out []domain.Doc
 	collect := func(docs []domain.Doc) {

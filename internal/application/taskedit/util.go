@@ -362,7 +362,8 @@ func jsonSafe(v any) any {
 
 // safeSort sorts list items, falling back to string order for mixed types.
 func safeSort(items []any) []any {
-	out := append([]any(nil), items...)
+	out := make([]any, len(items))
+	copy(out, items)
 	allStr := true
 	for _, it := range out {
 		if _, ok := it.(string); !ok {

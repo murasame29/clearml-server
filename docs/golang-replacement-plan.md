@@ -1,6 +1,6 @@
 # ClearML Server Go 置き換え計画
 
-ステータス: 計画段階。実装は未着手。
+ステータス: Go 実装へ移行中。API/データ互換の検証結果は [compat/verification.md](compat/verification.md) を参照。
 
 基準日: 2026-12-04
 

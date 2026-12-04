@@ -122,7 +122,7 @@ func buildFilter(f domain.Filter) (bson.M, error) {
 func buildUpdate(u domain.Update) (bson.D, error) {
 	var out bson.D
 	if len(u.Set) > 0 {
-		out = append(out, bson.E{Key: "$set", Value: u.Set})
+		out = append(out, bson.E{Key: "$set", Value: orderedUpdateSet(u.Set)})
 	}
 	if len(u.Unset) > 0 {
 		unset := bson.M{}

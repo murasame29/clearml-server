@@ -404,12 +404,13 @@ func (s *Service) move(ctx context.Context, c *call) (any, error) {
 			return nil, err
 		}
 	}
-	_, err = s.Tasks.Update(ctx, domain.Filter{IDs: ids, Companies: []string{c.company}}, domain.Update{Set: map[string]any{
-		"project": project, "last_change": s.now(), "last_changed_by": c.user,
-	}})
-	if err != nil {
-		return nil, err
+	var projectValue any
+	if project != "" {
+		projectValue = project
 	}
+	_, err = s.Tasks.Update(ctx, domain.Filter{IDs: ids, Companies: []string{c.company}}, domain.Update{Set: map[string]any{
+		"project": projectValue, "last_change": s.now(), "last_changed_by": c.user,
+	}})
 	projects = uniqueStrings(append(projects, project))
 	if err := s.resetCachedTags(ctx, c.company, projects); err != nil {
 		return nil, err
@@ -417,7 +418,11 @@ func (s *Service) move(ctx context.Context, c *call) (any, error) {
 	if err := s.touchProjects(ctx, projects...); err != nil {
 		return nil, err
 	}
-	return map[string]any{"project_id": project}, nil
+	var projectID any
+	if project != "" {
+		projectID = project
+	}
+	return map[string]any{"project_id": projectID}, nil
 }
 
 func (s *Service) updateTags(ctx context.Context, c *call) (any, error) {

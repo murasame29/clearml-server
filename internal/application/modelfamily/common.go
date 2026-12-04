@@ -1,6 +1,7 @@
 package modelfamily
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"sort"
@@ -78,13 +79,24 @@ func (a *args) integer(key string) *int64 {
 	if !ok || v == nil {
 		return nil
 	}
-	f, ok := v.(float64)
-	if !ok || f != math.Trunc(f) {
-		a.fail(store.ValidationError("integer expected", "field", key))
-		return nil
+	switch n := v.(type) {
+	case float64:
+		if n != math.Trunc(n) {
+			a.fail(store.ValidationError("integer expected", "field", key))
+			return nil
+		}
+		value := int64(n)
+		return &value
+	case json.Number:
+		value, err := n.Int64()
+		if err != nil {
+			a.fail(store.ValidationError("integer expected", "field", key))
+			return nil
+		}
+		return &value
 	}
-	n := int64(f)
-	return &n
+	a.fail(store.ValidationError("integer expected", "field", key))
+	return nil
 }
 
 func (a *args) strList(key string, required bool, minLen int) []string {
@@ -332,7 +344,8 @@ func partitionTags(tags, system []string) ([]string, []string) {
 	}
 	user := map[string]bool{}
 	for _, t := range tags {
-		if systemTagNames[t] {
+		name := strings.TrimPrefix(t, "-")
+		if systemTagNames[t] || systemTagNames[name] {
 			sys[t] = true
 		} else {
 			user[t] = true

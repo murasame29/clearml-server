@@ -56,7 +56,7 @@ func getAllRules(ex bool) []rule {
 		{name: "system_tags", kind: kStringArray},
 		{name: "status", kind: kStringArray, enum: taskStatuses},
 		{name: "only_fields", kind: kStringArray},
-		{name: "parent", kind: kString},
+		{name: "parent", kind: kStringArray},
 		{name: "status_changed", kind: kStringArray, pattern: statusChangedPattern},
 		{name: "search_text", kind: kString},
 		{name: "search_hidden", kind: kBoolean, since: v(2, 14)},
@@ -108,7 +108,7 @@ func numberValue(x any) float64 {
 
 func checkRule(data map[string]any, r rule) error {
 	val, present := data[r.name]
-	if !present {
+	if !present || val == nil {
 		return nil
 	}
 	path := "data." + r.name
@@ -134,15 +134,21 @@ func checkRule(data map[string]any, r rule) error {
 			return bad(path + " must be object")
 		}
 	case kStringArray:
-		items, ok := val.([]any)
-		if !ok {
-			if strs, isStrs := val.([]string); isStrs {
-				for _, s := range strs {
-					items = append(items, s)
-				}
-			} else {
+		var items []any
+		switch t := val.(type) {
+		case []any:
+			items = t
+		case []string:
+			for _, s := range t {
+				items = append(items, s)
+			}
+		case string:
+			if r.name == "order_by" {
 				return bad(path + " must be array")
 			}
+			items = []any{t}
+		default:
+			return bad(path + " must be array")
 		}
 		for i, item := range items {
 			s, isStr := item.(string)

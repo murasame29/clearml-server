@@ -295,7 +295,10 @@ func partitionTaskTags(tags []string) (user, system []string) {
 		}
 		seen[t] = struct{}{}
 		_, isName := taskSystemTagNames[t]
-		if isName || strings.HasPrefix(strings.ToLower(t), "annotat") {
+		if !isName {
+			_, isName = taskSystemTagNames[strings.TrimPrefix(t, "-")]
+		}
+		if isName || strings.HasPrefix(strings.ToLower(strings.TrimPrefix(t, "-")), "annotat") {
 			system = append(system, t)
 		} else {
 			user = append(user, t)

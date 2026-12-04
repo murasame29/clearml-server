@@ -130,7 +130,7 @@ func (r *Repository) FindTasksByID(ctx context.Context, company string, ids []st
 			continue
 		}
 		d := toProperDoc(taskClass, raw)
-		excludeFields(d, taskClass.exclude)
+		excludeFields(d, []string{"company_origin", "enqueue_status"})
 		docs = append(docs, d)
 	}
 	return docs, nil

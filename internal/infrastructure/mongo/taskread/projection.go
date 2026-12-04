@@ -217,6 +217,11 @@ func (h *projectionHelper) project(results []map[string]any, fetch fetchFunc) er
 		skip[ref.field] = struct{}{}
 		proxies := map[string]map[string]any{}
 		factory := func(v any) any {
+			if ref.field == "project" {
+				if s, ok := v.(string); !ok || s == "" {
+					return nil
+				}
+			}
 			s, ok := v.(string)
 			if !ok || s == "" {
 				return referenceProxy(v)
@@ -277,7 +282,14 @@ func (h *projectionHelper) project(results []map[string]any, fetch fetchFunc) er
 				if _, skipped := skip[refField]; skipped {
 					continue
 				}
-				searchParts(res, h.cls.translatePath(refField), referenceProxy)
+				searchParts(res, h.cls.translatePath(refField), func(v any) any {
+					if refField == "project" {
+						if s, ok := v.(string); !ok || s == "" {
+							return nil
+						}
+					}
+					return referenceProxy(v)
+				})
 			}
 		}
 	}

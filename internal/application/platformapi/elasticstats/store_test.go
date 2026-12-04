@@ -97,7 +97,7 @@ func TestMetricKeysNotFound(t *testing.T) {
 	}
 	store, _ = newStore(t, `{"hits":{"total":{"value":0}}}`)
 	_, err = store.Workers().MetricKeys(context.Background(), "c1", nil)
-	if !errors.As(err, &apiErr) || !strings.HasSuffix(apiErr.Msg, "workers None)") {
+	if !errors.As(err, &apiErr) || !strings.HasSuffix(apiErr.Msg, "workers [])") {
 		t.Fatalf("error %v", err)
 	}
 }

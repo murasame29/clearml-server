@@ -1,4 +1,5 @@
 import abc
+import os
 import sys
 from datetime import datetime, timezone
 from functools import partial
@@ -72,7 +73,11 @@ class TestService(TestCase, TestServiceInterface):
         )
 
     def setUp(self, version="999.0"):
-        self._api = APIClient(base_url=f"http://localhost:8008/v{version}")
+        base = os.environ.get("SM_API_URL")
+        if base:
+            self._api = APIClient(base_url=f"{base.rstrip('/')}/v{version}")
+        else:
+            self._api = APIClient(base_url=f"http://localhost:8008/v{version}")
         self._deferred = []
         self._version = parse(version)
         header(self.id())

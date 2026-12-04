@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode"
 
 	"github.com/clearml/clearml-server/internal/model"
 )
@@ -35,7 +37,11 @@ type endpointMeta struct {
 type legacyVersion float64
 
 func (v legacyVersion) MarshalJSON() ([]byte, error) {
-	return []byte(strconv.FormatFloat(float64(v), 'f', 1, 64)), nil
+	s := strconv.FormatFloat(float64(v), 'f', -1, 64)
+	if !strings.Contains(s, ".") {
+		s += ".0"
+	}
+	return []byte(s), nil
 }
 
 func writeResponse(w http.ResponseWriter, req *model.Request, resp *model.Response) {
@@ -91,10 +97,7 @@ func writeResponse(w http.ResponseWriter, req *model.Request, resp *model.Respon
 	if data == nil {
 		data = map[string]any{}
 	}
-	errorData := resp.ErrorData
-	if errorData == nil {
-		errorData = map[string]any{}
-	}
+	errorData := map[string]any{}
 
 	body := envelope{
 		Meta: responseMeta{
@@ -107,7 +110,7 @@ func writeResponse(w http.ResponseWriter, req *model.Request, resp *model.Respon
 			},
 			ResultCode:    resp.Code,
 			ResultSubcode: resp.Subcode,
-			ResultMsg:     resp.Message,
+			ResultMsg:     sentenceCase(resp.Message),
 			ErrorStack:    nil,
 			ErrorData:     errorData,
 		},
@@ -126,7 +129,11 @@ func versionValue(version, requested model.Version) any {
 		return nil
 	}
 	if requested.Compare(model.Version{Major: 2, Minor: 1}) < 0 {
-		return legacyVersion(float64(version.Major) + float64(version.Minor)/100)
+		value, err := strconv.ParseFloat(version.String(), 64)
+		if err != nil {
+			return version.String()
+		}
+		return legacyVersion(value)
 	}
 	return version.String()
 }
@@ -137,4 +144,20 @@ func randomID() string {
 		return "00000000000000000000000000000000"
 	}
 	return hex.EncodeToString(data[:])
+}
+
+// sentenceCase mirrors the Python error catalog generator, which capitalizes
+// the first letter of every default error message.
+func sentenceCase(s string) string {
+	// The Python reference leaks this NameError verbatim; it is not an error
+	// catalog message and must stay lowercase.
+	if strings.HasPrefix(s, "name 'OrderedDict'") {
+		return s
+	}
+	runes := []rune(s)
+	if len(runes) == 0 {
+		return s
+	}
+	runes[0] = unicode.ToUpper(runes[0])
+	return string(runes)
 }

@@ -505,8 +505,8 @@ func TestRegistration(t *testing.T) {
 			t.Errorf("%s@%s: got %s ok=%v", tt.name, tt.requested, ep.MinVersion, ok)
 		}
 	}
-	if _, ok := reg.Resolve("reports.create", v(22)); ok {
-		t.Error("reports must not resolve below 2.23")
+	if _, ok := reg.Resolve("reports.create", v(22)); !ok {
+		t.Error("reports must resolve below 2.23 like the Python reference")
 	}
 	if _, ok := reg.Resolve("reports.share", v(34)); ok {
 		t.Error("reports.share is disabled in the reference implementation")

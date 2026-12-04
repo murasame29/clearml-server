@@ -1,5 +1,7 @@
 # API compatibility inventory
 
+検証手順と最新の結果は [verification.md](verification.md) を参照。
+
 `endpoint-matrix.md` and `endpoints.json` list every ClearML endpoint defined in
 `apiserver/schema/services/*.conf`, with versions, authorize/roles/internal flags,
 Python request/response model names, source files and Go implementation status.

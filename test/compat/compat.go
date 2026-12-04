@@ -25,8 +25,17 @@ type Case struct {
 	Cookies map[string]string
 	Body    any    // JSON-encoded when RawBody is empty
 	RawBody string // sent verbatim when set
+	// NoAuth sends the request without the session token.
+	NoAuth bool
 	// IgnorePaths lists dotted JSON paths excluded from comparison ("meta.trx").
 	IgnorePaths []string
+	// UnorderedPaths lists array paths compared as multisets. Use for fields
+	// the Python server builds from a set, whose order depends on its hash seed.
+	UnorderedPaths []string
+	// Capture maps variable names to dotted JSON paths stored per target from
+	// this response, e.g. {"task_id": "data.id"}. Later cases reference them as
+	// {{task_id}}; each target substitutes its own captured value.
+	Capture map[string]string
 	// After runs sequentially once this case was sent, to check side effects.
 	After []Case
 	// CompareHeaders lists response headers compared in addition to Content-Type.
@@ -63,6 +72,8 @@ func (m Mismatch) String() string {
 type Runner struct {
 	Ref, Cand Target
 	Client    *http.Client
+	tokens    map[string]string
+	vars      map[string]map[string]string
 }
 
 // NewRunner builds a Runner with a client that does not follow redirects.
@@ -70,7 +81,45 @@ func NewRunner(ref, cand Target) *Runner {
 	return &Runner{Ref: ref, Cand: cand, Client: &http.Client{
 		Timeout:       30 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}, tokens: map[string]string{}, vars: map[string]map[string]string{
+		ref.Name: {}, cand.Name: {},
 	}}
+}
+
+// Credentials are ClearML API key/secret used to open a session per target.
+type Credentials struct {
+	AccessKey string
+	SecretKey string
+}
+
+// Login opens a session on both targets and stores each target's token.
+func (r *Runner) Login(ctx context.Context, creds Credentials) error {
+	for _, t := range []Target{r.Ref, r.Cand} {
+		c := Case{Name: "auth.login", Method: http.MethodPost, Path: "/auth.login", Body: map[string]any{}, NoAuth: true}
+		req, err := r.newRequest(ctx, t, c)
+		if err != nil {
+			return err
+		}
+		req.SetBasicAuth(creds.AccessKey, creds.SecretKey)
+		resp, err := r.do(req)
+		if err != nil {
+			return fmt.Errorf("%s login: %w", t.Name, err)
+		}
+		token, ok := LookupPath(resp.Body, "data.token")
+		if !ok {
+			return fmt.Errorf("%s login: no token in response: %s", t.Name, describe(resp.Body))
+		}
+		r.tokens[t.Name] = fmt.Sprint(token)
+	}
+	return nil
+}
+
+// SetVar sets a substitution variable for one target.
+func (r *Runner) SetVar(target, name, value string) {
+	if r.vars[target] == nil {
+		r.vars[target] = map[string]string{}
+	}
+	r.vars[target][name] = value
 }
 
 // Run executes the case and its After steps and returns all mismatches.
@@ -81,34 +130,74 @@ func (r *Runner) Run(ctx context.Context, c Case) ([]Mismatch, error) {
 		if err != nil {
 			return out, fmt.Errorf("reference %s: %w", step.Name, err)
 		}
+		if immature(a) {
+			time.Sleep(1100 * time.Millisecond)
+			a, err = r.Do(ctx, r.Ref, step)
+			if err != nil {
+				return out, fmt.Errorf("reference %s: %w", step.Name, err)
+			}
+		}
 		b, err := r.Do(ctx, r.Cand, step)
 		if err != nil {
 			return out, fmt.Errorf("candidate %s: %w", step.Name, err)
 		}
+		if immature(b) {
+			time.Sleep(1100 * time.Millisecond)
+			b, err = r.Do(ctx, r.Cand, step)
+			if err != nil {
+				return out, fmt.Errorf("candidate %s: %w", step.Name, err)
+			}
+		}
 		out = append(out, Compare(step, a, b)...)
+		if err := r.capture(r.Ref, step, a); err != nil {
+			return out, err
+		}
+		if err := r.capture(r.Cand, step, b); err != nil {
+			return out, err
+		}
 	}
 	return out, nil
 }
 
+func (r *Runner) capture(t Target, c Case, resp *Response) error {
+	for name, path := range c.Capture {
+		v, ok := LookupPath(resp.Body, path)
+		if !ok {
+			return fmt.Errorf("%s %s: capture %s: path %q missing in %s", t.Name, c.Name, name, path, describe(resp.Body))
+		}
+		r.SetVar(t.Name, name, fmt.Sprint(v))
+	}
+	return nil
+}
+
 // Do sends the case to one target.
 func (r *Runner) Do(ctx context.Context, t Target, c Case) (*Response, error) {
+	req, err := r.newRequest(ctx, t, c)
+	if err != nil {
+		return nil, err
+	}
+	return r.do(req)
+}
+
+func (r *Runner) newRequest(ctx context.Context, t Target, c Case) (*http.Request, error) {
+	subst := func(s string) string { return substitute(s, r.vars[t.Name]) }
 	var body io.Reader
 	switch {
 	case c.RawBody != "":
-		body = strings.NewReader(c.RawBody)
+		body = strings.NewReader(subst(c.RawBody))
 	case c.Body != nil:
 		b, err := json.Marshal(c.Body)
 		if err != nil {
 			return nil, err
 		}
-		body = bytes.NewReader(b)
+		body = bytes.NewReader([]byte(subst(string(b))))
 	}
 	method := c.Method
 	if method == "" {
 		method = http.MethodPost
 	}
 	// Path is appended verbatim so malformed paths reach the servers unchanged.
-	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(t.BaseURL, "/")+c.Path, body)
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(t.BaseURL, "/")+subst(c.Path), body)
 	if err != nil {
 		return nil, err
 	}
@@ -116,11 +205,26 @@ func (r *Runner) Do(ctx context.Context, t Target, c Case) (*Response, error) {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	for k, v := range c.Headers {
-		req.Header.Set(k, v)
+		req.Header.Set(k, subst(v))
+	}
+	if req.Header.Get("X-Forwarded-For") == "" {
+		// Both servers would otherwise observe different docker bridge IPs.
+		req.Header.Set("X-Forwarded-For", "127.0.0.1")
+	}
+	if !c.NoAuth {
+		if _, explicit := req.Header["Authorization"]; !explicit {
+			if token := r.tokens[t.Name]; token != "" {
+				req.Header.Set("Authorization", "Bearer "+token)
+			}
+		}
 	}
 	for k, v := range c.Cookies {
-		req.AddCookie(&http.Cookie{Name: k, Value: v})
+		req.AddCookie(&http.Cookie{Name: k, Value: subst(v)})
 	}
+	return req, nil
+}
+
+func (r *Runner) do(req *http.Request) (*Response, error) {
 	resp, err := r.Client.Do(req)
 	if err != nil {
 		return nil, err
@@ -131,6 +235,65 @@ func (r *Runner) Do(ctx context.Context, t Target, c Case) (*Response, error) {
 		return nil, err
 	}
 	return &Response{Status: resp.StatusCode, Headers: resp.Header, Raw: raw, Body: ParseBody(raw)}, nil
+}
+
+var reVar = regexp.MustCompile(`\{\{([A-Za-z0-9_]+)\}\}`)
+
+func substitute(s string, vars map[string]string) string {
+	return reVar.ReplaceAllStringFunc(s, func(m string) string {
+		name := reVar.FindStringSubmatch(m)[1]
+		if v, ok := vars[name]; ok {
+			return v
+		}
+		return m
+	})
+}
+
+// LookupPath resolves a dotted path ("data.id", "data.items[0].name").
+func LookupPath(v any, path string) (any, bool) {
+	cur := v
+	for _, part := range strings.Split(path, ".") {
+		name := part
+		var indexes []int
+		for {
+			i := strings.Index(name, "[")
+			if i < 0 {
+				break
+			}
+			j := strings.Index(name[i:], "]")
+			if j < 0 {
+				return nil, false
+			}
+			var idx int
+			if _, err := fmt.Sscanf(name[i+1:i+j], "%d", &idx); err != nil {
+				return nil, false
+			}
+			indexes = append(indexes, idx)
+			name = name[:i] + name[i+j+1:]
+		}
+		if name != "" {
+			m, ok := cur.(map[string]any)
+			if !ok {
+				return nil, false
+			}
+			cur, ok = m[name]
+			if !ok {
+				return nil, false
+			}
+		}
+		for _, idx := range indexes {
+			arr, ok := cur.([]any)
+			if !ok || idx >= len(arr) {
+				return nil, false
+			}
+			cur = arr[idx]
+		}
+	}
+	return cur, true
+}
+
+func immature(resp *Response) bool {
+	return resp != nil && resp.Status == http.StatusUnauthorized && strings.Contains(string(resp.Raw), "not yet valid (iat)")
 }
 
 // ParseBody decodes a JSON document, falling back to JSON lines, then text.
@@ -162,12 +325,14 @@ func ParseBody(raw []byte) any {
 }
 
 var (
-	reUUID   = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-	reHex32  = regexp.MustCompile(`^[0-9a-f]{32}$`)
-	reTime   = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$`)
-	reJWT    = regexp.MustCompile(`^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$`)
-	tokenKey = regexp.MustCompile(`(?i)(token|secret|cookie|authorization)`)
-	timeKey  = regexp.MustCompile(`(?i)(^|_)(time|timestamp|created|last_update|last_change|last_login|last_iteration|started|completed|first_seen|last_seen)(_|$)`)
+	reUUID     = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+	reHex32    = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	reUUIDAny  = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
+	reHex32Any = regexp.MustCompile(`[0-9a-f]{32}`)
+	reTime     = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$`)
+	reJWT      = regexp.MustCompile(`^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$`)
+	tokenKey   = regexp.MustCompile(`(?i)(token|secret|cookie|authorization)`)
+	timeKey    = regexp.MustCompile(`(?i)(^|_)(time|timestamp|created|last_update|last_change|last_login|last_iteration|started|completed|first_seen|last_seen)(_|$)`)
 )
 
 // Normalize replaces non-deterministic values with stable placeholders.
@@ -198,6 +363,8 @@ func normalize(key string, v any) any {
 		case reJWT.MatchString(x) && len(x) > 40:
 			return "<TOKEN>"
 		}
+		x = reUUIDAny.ReplaceAllString(x, "<ID>")
+		x = reHex32Any.ReplaceAllString(x, "<ID>")
 		return x
 	case float64:
 		// Epoch seconds/milliseconds under time-like keys.
@@ -225,7 +392,11 @@ func Compare(c Case, ref, cand *Response) []Mismatch {
 	for _, p := range c.IgnorePaths {
 		ignore[p] = true
 	}
-	diff("body", Normalize(ref.Body), Normalize(cand.Body), ignore, add)
+	unordered := map[string]bool{}
+	for _, p := range c.UnorderedPaths {
+		unordered[p] = true
+	}
+	diff("body", Normalize(ref.Body), Normalize(cand.Body), ignore, unordered, add)
 	return out
 }
 
@@ -236,8 +407,13 @@ func normalizeHeader(name, v string) string {
 	return v
 }
 
-func diff(path string, a, b any, ignore map[string]bool, add func(path, a, b string)) {
-	if ignore[strings.TrimPrefix(path, "body.")] {
+func diff(path string, a, b any, ignore, unordered map[string]bool, add func(path, a, b string)) {
+	trimmed := strings.TrimPrefix(path, "body.")
+	if ignore[trimmed] {
+		return
+	}
+	if unordered[trimmed] {
+		compareUnordered(path, a, b, add)
 		return
 	}
 	switch x := a.(type) {
@@ -272,7 +448,7 @@ func diff(path string, a, b any, ignore map[string]bool, add func(path, a, b str
 			case !bok:
 				add(p, describe(av), "<missing>")
 			default:
-				diff(p, av, bv, ignore, add)
+				diff(p, av, bv, ignore, unordered, add)
 			}
 		}
 	case []any:
@@ -285,7 +461,7 @@ func diff(path string, a, b any, ignore map[string]bool, add func(path, a, b str
 			add(path+".length", fmt.Sprint(len(x)), fmt.Sprint(len(y)))
 		}
 		for i := 0; i < len(x) && i < len(y); i++ {
-			diff(fmt.Sprintf("%s[%d]", path, i), x[i], y[i], ignore, add)
+			diff(fmt.Sprintf("%s[%d]", path, i), x[i], y[i], ignore, unordered, add)
 		}
 	default:
 		if describe(a) != describe(b) {
@@ -322,4 +498,34 @@ func Report(ms []Mismatch) string {
 func ValidBaseURL(s string) bool {
 	u, err := url.Parse(s)
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
+func compareUnordered(path string, a, b any, add func(path, a, b string)) {
+	as, aok := a.([]any)
+	bs, bok := b.([]any)
+	if !aok || !bok {
+		if describe(a) != describe(b) {
+			add(path, describe(a), describe(b))
+		}
+		return
+	}
+	left := make([]string, len(as))
+	right := make([]string, len(bs))
+	for i := range as {
+		left[i] = describe(as[i])
+	}
+	for i := range bs {
+		right[i] = describe(bs[i])
+	}
+	sort.Strings(left)
+	sort.Strings(right)
+	if len(left) != len(right) {
+		add(path+".length", fmt.Sprint(len(left)), fmt.Sprint(len(right)))
+	}
+	for i := 0; i < len(left) && i < len(right); i++ {
+		if left[i] != right[i] {
+			add(path, strings.Join(left, "|"), strings.Join(right, "|"))
+			return
+		}
+	}
 }

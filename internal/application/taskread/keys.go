@@ -175,9 +175,25 @@ func escapeExecutionParameters(data map[string]any) (map[string]any, error) {
 		if err != nil {
 			return nil, err
 		}
+		for i, p := range escaped {
+			escaped[i] = orderValuePath(p)
+		}
 		out["order_by"] = toAnyList(escaped)
 	}
 	return out, nil
+}
+
+// orderValuePath sorts hyperparams by their value field, matching the
+// parameter document layout used by the Python server.
+func orderValuePath(path string) string {
+	prefix := ""
+	if strings.HasPrefix(path, "-") {
+		prefix, path = "-", path[1:]
+	}
+	if strings.HasPrefix(path, "hyperparams.") && len(strings.Split(path, ".")) == 3 {
+		path += ".value"
+	}
+	return prefix + path
 }
 
 func toAnyList(in []string) []any {

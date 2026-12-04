@@ -18,7 +18,7 @@ func (r *tasks) Find(ctx context.Context, f domain.Filter) ([]domain.Doc, error)
 }
 
 func (r *tasks) Insert(ctx context.Context, doc domain.Doc) error {
-	_, err := r.coll.InsertOne(ctx, doc)
+	_, err := r.coll.InsertOne(ctx, orderedTaskDoc(doc))
 	return err
 }
 
@@ -41,7 +41,7 @@ func (r *tasks) BulkSet(ctx context.Context, ops []domain.SetOp) (int64, error) 
 	for _, op := range ops {
 		models = append(models, mongo.NewUpdateOneModel().
 			SetFilter(bson.M{"_id": op.ID, "company": op.Company}).
-			SetUpdate(bson.M{"$set": op.Set}))
+			SetUpdate(bson.M{"$set": orderedUpdateSet(op.Set)}))
 	}
 	if len(models) == 0 {
 		return 0, nil

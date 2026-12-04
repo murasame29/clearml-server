@@ -279,7 +279,7 @@ func TestGetAllExBuildsListRequest(t *testing.T) {
 	if _, ok := req.Params["only_fields"]; ok {
 		t.Errorf("only_fields must be replaced by projection")
 	}
-	if !reflect.DeepEqual(req.Params["order_by"], []any{"-hyperparams.Args.lr"}) {
+	if !reflect.DeepEqual(req.Params["order_by"], []any{"-hyperparams.Args.lr.value"}) {
 		t.Errorf("order_by: %v", req.Params["order_by"])
 	}
 	data := resp.Data.(map[string]any)
@@ -340,7 +340,7 @@ func TestListValidation(t *testing.T) {
 		{"bad page_size", "tasks.get_all", "2.1", map[string]any{"page_size": 0.0}, "validation error (data.page_size must be bigger than or equal to 1)"},
 		{"fractional page", "tasks.get_all", "2.1", map[string]any{"page": 1.5}, "validation error (data.page must be integer)"},
 		{"bad status", "tasks.get_all", "2.1", map[string]any{"status": []any{"nope"}}, "validation error (data.status[0] must be one of ['created', 'queued', 'in_progress', 'stopped', 'publishing', 'published', 'closed', 'failed', 'completed', 'unknown'])"},
-		{"id not array", "tasks.get_all_ex", "2.1", map[string]any{"id": "x"}, "validation error (data.id must be array)"},
+		{"order_by not array", "tasks.get_all_ex", "2.1", map[string]any{"order_by": "name"}, "validation error (data.order_by must be array)"},
 		{"scroll size too small", "tasks.get_all", "2.15", map[string]any{"size": 0.0}, "validation error (data.size must be bigger than or equal to 1)"},
 		{"allow_public not bool", "tasks.get_all_ex", "2.27", map[string]any{"allow_public": "yes"}, "validation error (data.allow_public must be boolean)"},
 		{"missing id", "tasks.get_by_id_ex", "2.27", map[string]any{}, "missing required fields: missing=(id)"},
@@ -388,8 +388,8 @@ func TestGetTypes(t *testing.T) {
 	if !reflect.DeepEqual(repo.typesArgs, []string{"p1", "p2"}) {
 		t.Errorf("projects: %v", repo.typesArgs)
 	}
-	if resp := call(t, reg, "tasks.get_types", "2.8", map[string]any{"projects": "p"}); resp.Code != 400 {
-		t.Errorf("projects must be an array: %+v", resp)
+	if resp := call(t, reg, "tasks.get_types", "2.8", map[string]any{"projects": "p"}); resp.Code != 200 {
+		t.Errorf("scalar projects must be accepted: %+v", resp)
 	}
 }
 
@@ -444,7 +444,7 @@ func TestGetHyperParamsValidation(t *testing.T) {
 		msg  string
 	}{
 		{"missing", map[string]any{}, "validation error (data must contain ['tasks'] properties)"},
-		{"not array", map[string]any{"tasks": "t"}, "validation error (data.tasks must be array)"},
+		{"not array", map[string]any{"tasks": "t"}, "validation error (value '[]' length is lower than allowed minimum '1'.)"},
 		{"empty", map[string]any{"tasks": []any{}}, "validation error (value '[]' length is lower than allowed minimum '1'.)"},
 		{"unknown task", map[string]any{"tasks": []any{"zz"}}, "invalid task id: ids=(zz)"},
 	}

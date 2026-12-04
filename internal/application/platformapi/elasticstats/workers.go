@@ -37,7 +37,7 @@ func (s WorkerStats) MetricKeys(ctx context.Context, companyID string, workerIDs
 		return nil, err
 	}
 	if numberOr(get(res, "hits", "total", "value"), 0) == 0 {
-		ids := "None"
+		ids := "[]"
 		if len(workerIDs) > 0 {
 			ids = "['" + strings.Join(workerIDs, "', '") + "']"
 		}

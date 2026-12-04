@@ -301,7 +301,7 @@ func (r *Repository) DatasetRuntimeByProject(ctx context.Context, match map[stri
 	}
 	out := map[string]domain.DatasetRuntime{}
 	for _, row := range rows {
-		rt, _ := row["runtime"].(bson.M)
+		rt, _ := normalize(row["runtime"]).(map[string]any)
 		out[idString(row["_id"])] = domain.DatasetRuntime{FileCount: num(rt["ds_file_count"]), TotalSize: num(rt["ds_total_size"])}
 	}
 	return out, nil
@@ -381,10 +381,10 @@ func (r *Repository) HyperparamKeys(ctx context.Context, scope domain.Scope, ski
 		return 0, nil, err
 	}
 	var pairs []domain.KeyPair
-	if results, ok := rows[0]["results"].(bson.A); ok {
+	if results, ok := normalize(rows[0]["results"]).([]any); ok {
 		for _, item := range results {
-			m, _ := item.(bson.M)
-			id, _ := m["_id"].(bson.M)
+			m, _ := item.(map[string]any)
+			id, _ := m["id"].(map[string]any)
 			pairs = append(pairs, domain.KeyPair{Section: idString(id["section"]), Name: idString(id["name"])})
 		}
 	}
@@ -406,10 +406,10 @@ func (r *Repository) ModelMetadataKeys(ctx context.Context, scope domain.Scope, 
 		return 0, nil, err
 	}
 	var keys []string
-	if results, ok := rows[0]["results"].(bson.A); ok {
+	if results, ok := normalize(rows[0]["results"]).([]any); ok {
 		for _, item := range results {
-			m, _ := item.(bson.M)
-			keys = append(keys, idString(m["_id"]))
+			m, _ := item.(map[string]any)
+			keys = append(keys, idString(m["id"]))
 		}
 	}
 	return num(rows[0]["total"]), keys, nil

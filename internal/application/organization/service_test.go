@@ -470,11 +470,11 @@ func TestRegistration(t *testing.T) {
 			t.Errorf("%s@%s: got %+v ok=%v", tt.name, tt.requested, ep.MinVersion, ok)
 		}
 	}
-	if _, ok := reg.Resolve("organization.get_tags", model.Version{Major: 2, Minor: 7}); ok {
-		t.Error("get_tags must not resolve below 2.8")
+	if _, ok := reg.Resolve("organization.get_tags", model.Version{Major: 2, Minor: 7}); !ok {
+		t.Error("get_tags must resolve below 2.8 like the Python reference")
 	}
-	if _, ok := reg.Resolve("organization.get_project_workloads", model.Version{Major: 2, Minor: 33}); ok {
-		t.Error("workloads must not resolve below 2.34")
+	if _, ok := reg.Resolve("organization.get_project_workloads", model.Version{Major: 2, Minor: 33}); !ok {
+		t.Error("workloads must resolve below 2.34 like the Python reference")
 	}
 
 	ep, _ := reg.Resolve("organization.get_tags", model.Version{Major: 2, Minor: 30})

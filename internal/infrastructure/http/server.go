@@ -8,11 +8,13 @@ import (
 	"io"
 	"log/slog"
 	"mime"
+	"net"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/clearml/clearml-server/internal/apicompat"
 	"github.com/clearml/clearml-server/internal/model"
 	"github.com/clearml/clearml-server/pkg/middleware"
 )
@@ -24,6 +26,8 @@ type Server struct {
 	deps       model.Dependencies
 	maxVersion model.Version
 	logger     *slog.Logger
+	mux        http.Handler
+	api        http.Handler
 	handler    http.Handler
 }
 
@@ -54,6 +58,14 @@ func NewServer(registry model.Registry, deps model.Dependencies) (*Server, error
 	})
 	mux.HandleFunc("/", server.handleAPI)
 
+	server.mux = mux
+	server.api = middleware.Chain(
+		http.HandlerFunc(server.handleAPI),
+		middleware.Recovery(logger),
+		middleware.RequestID(),
+		middleware.Logging(logger),
+		server.cors,
+	)
 	server.handler = middleware.Chain(
 		mux,
 		middleware.Recovery(logger),
@@ -65,6 +77,10 @@ func NewServer(registry model.Registry, deps model.Dependencies) (*Server, error
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.Contains(r.URL.Path, "//") || strings.Contains(r.URL.Path, "/../") || strings.HasSuffix(r.URL.Path, "/..") {
+		s.api.ServeHTTP(w, r)
+		return
+	}
 	s.handler.ServeHTTP(w, r)
 }
 
@@ -117,17 +133,34 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.ActualVersion = endpoint.MinVersion
+	if provider, ok := s.registry.(interface {
+		CompatVersion(string, model.Version) (model.Version, bool)
+	}); ok {
+		if actual, ok := provider.CompatVersion(name, requested); ok {
+			req.ActualVersion = actual
+		}
+	}
 
 	if resp := s.authenticate(r, endpoint, req); resp != nil {
 		writeResponse(w, req, resp)
 		return
 	}
 	if len(endpoint.AllowedRoles) > 0 && req.Identity != nil && !roleAllowed(req.Identity.Role, endpoint.AllowedRoles) {
-		writeResponse(w, req, model.Error(http.StatusForbidden, 0, "role is not allowed", nil))
+		msg := fmt.Sprintf(
+			"Forbidden (not allowed for role): role=%s, allowed=(%s)",
+			req.Identity.Role,
+			strings.Join(endpoint.AllowedRoles, ", "),
+		)
+		writeResponse(w, req, model.Error(http.StatusForbidden, 20, msg, nil))
 		return
 	}
 	if err := s.readRequestData(r, req); err != nil {
 		writeResponse(w, req, model.Error(http.StatusBadRequest, 0, err.Error(), nil))
+		return
+	}
+
+	if resp := apicompat.ValidateRequest(name, req.ActualVersion, req.Data); resp != nil {
+		writeResponse(w, req, resp)
 		return
 	}
 
@@ -138,7 +171,7 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 func (s *Server) parseEndpointPath(path string) (model.Version, string, error) {
 	trimmed := strings.Trim(path, "/")
 	if trimmed == "" {
-		return model.Version{}, "", fmt.Errorf("invalid request path %s", path)
+		return model.Version{}, "", fmt.Errorf("Invalid request path %s", path)
 	}
 	parts := strings.Split(trimmed, "/")
 	version := s.maxVersion
@@ -147,20 +180,20 @@ func (s *Server) parseEndpointPath(path string) (model.Version, string, error) {
 	case 1:
 		name = parts[0]
 	case 2:
-		if !strings.HasPrefix(parts[0], "v") {
-			return model.Version{}, "", fmt.Errorf("invalid request path %s", path)
+		if !strings.HasPrefix(parts[0], "v") || !strings.Contains(parts[0], ".") {
+			return model.Version{}, "", fmt.Errorf("Invalid request path %s", path)
 		}
 		parsed, err := model.ParseVersion(parts[0])
 		if err != nil {
-			return model.Version{}, "", fmt.Errorf("invalid request path version: %w", err)
+			return model.Version{}, "", fmt.Errorf("Invalid request path %s", path)
 		}
 		version = parsed
 		name = parts[1]
 	default:
-		return model.Version{}, "", fmt.Errorf("invalid request path %s", path)
+		return model.Version{}, "", fmt.Errorf("Invalid request path %s", path)
 	}
 	if !endpointNamePattern.MatchString(name) {
-		return model.Version{}, "", fmt.Errorf("invalid request path %s", path)
+		return model.Version{}, "", fmt.Errorf("Invalid request path %s", path)
 	}
 	return version, name, nil
 }
@@ -173,7 +206,15 @@ func (s *Server) authenticate(r *http.Request, endpoint model.Endpoint, req *mod
 		return model.Error(http.StatusUnauthorized, 0, "authentication is not configured", nil)
 	}
 	cookie, _ := r.Cookie(s.deps.Config.APIServer.SessionCookieName)
-	identity, err := s.deps.Authenticator.Authenticate(r.Context(), r.Header, cookie)
+	headers := r.Header.Clone()
+	if headers.Get("X-Forwarded-For") == "" && headers.Get("X-Real-IP") == "" && r.RemoteAddr != "" {
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			host = r.RemoteAddr
+		}
+		headers.Set("X-Real-IP", host)
+	}
+	identity, err := s.deps.Authenticator.Authenticate(r.Context(), headers, cookie)
 	if err != nil {
 		var coded interface {
 			APICode() (int, int, string, map[string]any)
@@ -236,7 +277,7 @@ func (s *Server) readRequestData(r *http.Request, req *model.Request) error {
 			decoder := json.NewDecoder(bytes.NewReader(body))
 			decoder.UseNumber()
 			if err := decoder.Decode(&data); err != nil {
-				return fmt.Errorf("invalid JSON body: %w", err)
+				return fmt.Errorf("The browser (or proxy) sent a request that this server could not understand.")
 			}
 			if data == nil {
 				data = make(map[string]any)
