@@ -75,7 +75,7 @@ func registrationProviders() []any {
 		queue.NewRegistration,
 		eventmetric.NewRegistration,
 		project.NewRegistration,
-		modelapp.NewRegistration,
+		newModelRegistration,
 		organization.NewRegistration,
 		report.NewRegistration,
 	}
@@ -96,17 +96,19 @@ func newEventRegistration(deps model.Dependencies) model.Registration {
 	return eventingest.NewRegistrationWithService(newEventService(deps))
 }
 
-func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
+func newEventAdapter(deps model.Dependencies) *eventadapter.EventService {
 	var scheduler *tasklifecyclemongo.URLScheduler
 	if deps.Mongo != nil {
 		scheduler = tasklifecyclemongo.NewRepositories(deps.Mongo).URLs
 	}
-	var events *eventadapter.EventService
 	if deps.Elastic != nil {
-		events = eventadapter.NewEventService(deps.Elastic, newEventService(deps), scheduler)
-	} else {
-		events = eventadapter.NewEventService(nil, nil, scheduler)
+		return eventadapter.NewEventService(deps.Elastic, newEventService(deps), scheduler)
 	}
+	return eventadapter.NewEventService(nil, nil, scheduler)
+}
+
+func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
+	events := newEventAdapter(deps)
 	var workers tasklifecycle.WorkerService
 	if deps.WorkersRedis != nil {
 		workers = workeradapter.NewWorkerService(deps.WorkersRedis)
@@ -121,6 +123,10 @@ func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
 		)
 	}
 	return tasklifecycle.NewRegistrationWithServices(events, workers, metrics)
+}
+
+func newModelRegistration(deps model.Dependencies) model.Registration {
+	return modelapp.NewRegistrationWithEvents(newEventAdapter(deps))
 }
 
 func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies, error) {

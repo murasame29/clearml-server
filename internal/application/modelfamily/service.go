@@ -53,21 +53,38 @@ func NewRegistration() model.Registration {
 	return model.Registration{Register: Register}
 }
 
+// NewRegistrationWithEvents returns the registration with an external event cleaner.
+func NewRegistrationWithEvents(events EventCleaner) model.Registration {
+	return model.Registration{Register: func(registry model.Registry, deps model.Dependencies) error {
+		return registerWithEvents(registry, deps, events)
+	}}
+}
+
 // Register registers the models.* endpoints. Handlers fail at call time when no database is configured.
 func Register(registry model.Registry, deps model.Dependencies) error {
-	var svc *Service
+	return registerWithEvents(registry, deps, nil)
+}
+
+func registerWithEvents(registry model.Registry, deps model.Dependencies, events EventCleaner) error {
+	stores := Stores{Events: events}
 	if deps.Mongo != nil {
 		st := store.New(deps.Mongo, deps.Redis)
-		svc = NewService(Stores{Models: st, Tasks: st, Projects: st, Tags: st}, st, Options{Now: deps.Now})
-	} else {
-		svc = NewService(Stores{}, nil, Options{Now: deps.Now})
+		stores.Models, stores.Tasks, stores.Projects, stores.Tags = st, st, st, st
 	}
+	svc := NewService(stores, refChecker(deps), Options{Now: deps.Now})
 	for _, endpoint := range svc.Endpoints() {
 		if err := registry.Register(endpoint); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func refChecker(deps model.Dependencies) RefChecker {
+	if deps.Mongo == nil {
+		return nil
+	}
+	return store.New(deps.Mongo, deps.Redis)
 }
 
 // call carries the parsed request of a single endpoint invocation.
