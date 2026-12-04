@@ -237,8 +237,8 @@
       ],
       "authorize": true,
       "go_sources": [
-        "internal/application/auth/register.go",
-        "internal/infrastructure/auth/settings.go"
+        "internal/application/auth/contract/settings.go",
+        "internal/application/auth/register.go"
       ],
       "go_status": "implemented",
       "internal": false,

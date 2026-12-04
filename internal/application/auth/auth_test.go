@@ -89,9 +89,6 @@ func TestRegisterWithNilClients(t *testing.T) {
 	if NewRegistration().Register == nil {
 		t.Fatal("registration has no Register func")
 	}
-	if _, err := NewAuthenticator(model.Dependencies{}); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func TestLoginSetsCookie(t *testing.T) {

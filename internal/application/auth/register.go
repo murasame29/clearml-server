@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	infra "github.com/clearml/clearml-server/internal/infrastructure/auth"
+	infra "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -27,11 +27,7 @@ var (
 
 // Register adds all auth.* endpoints. Database clients are only needed when handlers run.
 func Register(registry model.Registry, deps model.Dependencies) error {
-	svc, err := newService(deps)
-	if err != nil {
-		return err
-	}
-	return registerWith(registry, svc)
+	return registerWith(registry, &Service{Now: deps.Now})
 }
 
 func registerWith(registry model.Registry, svc *Service) error {

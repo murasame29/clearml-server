@@ -87,6 +87,20 @@ Go 実装は `apiserver.pre_populate` に対応した。空の MongoDB に対し
   全エンドポイント sweep 564/564 で差分がないことを確認した。
 - Go スタックを再起動し、pre-populate が再実行されないことを確認した。
 
+## 依存方向リファクタリング
+
+`internal/application` から `internal/infrastructure` への import をなくした。
+実装の生成は `internal/container` に集約し、依存方向を
+`infrastructure → application → model` に統一した。
+
+リファクタリング後も次を確認した。
+
+- `go test ./...`、`go vet ./...`、`go build ./cmd/...`
+- HTTP 差分検証: seed 18/18、シナリオ 11/11、全エンドポイント sweep 564/564 で差分なし
+- Python 公式 API テスト: failure 0、環境依存エラー 5 件、skip 2 件
+
+詳細は [architecture/dependency-direction.md](../architecture/dependency-direction.md) を参照。
+
 ## 結論
 
 API のルーティング、バージョン解決、認証、リクエスト検証、空ボディ応答、

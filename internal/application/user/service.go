@@ -11,8 +11,7 @@ import (
 	"strings"
 	"time"
 
-	infra "github.com/clearml/clearml-server/internal/infrastructure/auth"
-	authmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/auth"
+	infra "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -356,17 +355,7 @@ func (s *Service) ActiveUsers(ctx context.Context, company string, projects, use
 	return s.Backend.ActiveUserIDs(ctx, company, projects, userIDs)
 }
 
-func newService(deps model.Dependencies) (*Service, error) {
-	settings, err := infra.LoadSettings()
-	if err != nil {
-		return nil, err
-	}
-	return &Service{
-		Backend:         authmongo.NewBackendUsers(deps.Mongo),
-		Auth:            authmongo.NewUsers(deps.AuthMongo),
-		Companies:       authmongo.NewCompanies(deps.Mongo),
-		ServerVersion:   settings.ServerVersion,
-		MaxDownloadRows: settings.MaxDownloadItems,
-		Now:             deps.Now,
-	}, nil
+// RegisterWithService registers the users endpoints on a prebuilt service.
+func RegisterWithService(registry model.Registry, svc *Service) error {
+	return registerWith(registry, svc)
 }

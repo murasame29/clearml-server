@@ -3,7 +3,7 @@ package user
 import (
 	"context"
 
-	infra "github.com/clearml/clearml-server/internal/infrastructure/auth"
+	infra "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -17,11 +17,7 @@ var systemRoles = []string{infra.RoleSystem, infra.RoleRoot}
 
 // Register adds all users.* endpoints. Database clients are only needed when handlers run.
 func Register(registry model.Registry, deps model.Dependencies) error {
-	svc, err := newService(deps)
-	if err != nil {
-		return err
-	}
-	return registerWith(registry, svc)
+	return registerWith(registry, &Service{Now: deps.Now})
 }
 
 func registerWith(registry model.Registry, svc *Service) error {

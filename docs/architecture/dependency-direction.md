@@ -25,6 +25,7 @@ workload-knocker の `internal/workload/model` がインターフェースを定
 - `taskread`、`taskedit`、`tasklifecycle`
 - `project`、`organization`、`report`、`queue`
 - `eventingest`、`eventmetric`、`modelfamily`
+- `auth`、`user`
 
 これらの `Register` は application から infrastructure を生成しなくなった。
 実装の生成は `internal/container` の `platformapi_registration.go` と
@@ -35,33 +36,23 @@ workload-knocker の `internal/workload/model` がインターフェースを定
 - `queue/esmetrics` を `internal/infrastructure/elastic/queuemetrics` へ移動
 - イベントの `IndexAction` / `Hit` / `SearchResult` を application 側へ移動
 - `modelfamily` の型とエラーを application 側へ移動し、infrastructure は alias で参照
+- `auth` の型・エラー・トークン・設定を `internal/application/auth/contract` へ移動
 - `Timestamp` を `internal/model` へ移動
 
 ## 残り
 
-`auth` と `user` は、認証ストアの型・エラー・ヘルパーが
-`internal/infrastructure/auth` に残っているため、application から infrastructure を参照している。
-
-対象ファイル:
-
-- `internal/application/auth/register.go`
-- `internal/application/auth/service.go`
-- `internal/application/user/register.go`
-- `internal/application/user/service.go`
-
-次段階では、これらの型・エラー・リクエストヘルパーを application 側の contract へ移し、
-`auth` / `user` のサービス生成も `internal/container` へ移す。
+application から infrastructure への参照はなくなった。
+`auth` / `user` も認証ストアの型・エラー・リクエストヘルパーを
+`internal/application/auth/contract` へ移し、サービス生成を `internal/container` へ移した。
 
 ## 確認方法
 
-次を実行し、許可した auth / user 以外に出力がないことを確認する。
+次を実行し、出力が空であることを確認する。
 
 ```bash
 grep -rn 'github.com/clearml/clearml-server/internal/infrastructure' \
   internal/application --include='*.go' | grep -v '_test.go'
 ```
-
-期待する出力は上記の auth / user 4 ファイルのみ。
 
 ## 検証
 

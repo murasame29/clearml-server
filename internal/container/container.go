@@ -8,12 +8,10 @@ import (
 	"strings"
 	"time"
 
-	authapp "github.com/clearml/clearml-server/internal/application/auth"
 	"github.com/clearml/clearml-server/internal/application/debug"
 	"github.com/clearml/clearml-server/internal/application/eventingest"
 	"github.com/clearml/clearml-server/internal/application/platformapi/taskops"
 	"github.com/clearml/clearml-server/internal/application/registry"
-	userapp "github.com/clearml/clearml-server/internal/application/user"
 	"github.com/clearml/clearml-server/internal/config"
 	infraauth "github.com/clearml/clearml-server/internal/infrastructure/auth"
 	"github.com/clearml/clearml-server/internal/infrastructure/database"
@@ -62,8 +60,8 @@ func registrationProviders() []any {
 	return []any{
 		func() model.Registration { return debug.NewRegistration() },
 		newEventRegistration,
-		authapp.NewRegistration,
-		userapp.NewRegistration,
+		newAuthRegistration,
+		newUserRegistration,
 		newTaskReadRegistration,
 		newTaskLifecycleRegistration,
 		newTaskEditRegistration,
@@ -190,7 +188,7 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies
 	if err := bootstrapDatabase(deps, logger); err != nil {
 		return model.Dependencies{}, err
 	}
-	if deps.Authenticator, err = authapp.NewAuthenticator(deps); err != nil {
+	if deps.Authenticator, err = newAuthenticator(deps); err != nil {
 		return model.Dependencies{}, fmt.Errorf("create authenticator: %w", err)
 	}
 	return deps, nil

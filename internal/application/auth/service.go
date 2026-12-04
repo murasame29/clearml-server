@@ -8,8 +8,7 @@ import (
 	"strings"
 	"time"
 
-	infra "github.com/clearml/clearml-server/internal/infrastructure/auth"
-	authmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/auth"
+	infra "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -18,7 +17,7 @@ type Service struct {
 	Users      infra.UserStore
 	Companies  infra.CompanyStore
 	Backend    infra.BackendUserStore
-	Tokens     *infra.Tokens
+	Tokens     infra.TokenService
 	Settings   infra.Settings
 	CookieName string
 	Now        func() time.Time
@@ -144,36 +143,7 @@ func (s *Service) RevokeToken(ctx context.Context, headers http.Header) error {
 	return s.Tokens.Revoke(ctx, tok)
 }
 
-// NewAuthenticator builds the request authenticator from the shared dependencies.
-func NewAuthenticator(deps model.Dependencies) (model.Authenticator, error) {
-	svc, err := newService(deps)
-	if err != nil {
-		return nil, err
-	}
-	return &infra.Authenticator{
-		Users: svc.Users, Companies: svc.Companies, Tokens: svc.Tokens, Settings: svc.Settings, Now: deps.Now,
-	}, nil
-}
-
-func newService(deps model.Dependencies) (*Service, error) {
-	settings, err := infra.LoadSettings()
-	if err != nil {
-		return nil, err
-	}
-	cookie := deps.Config.APIServer.SessionCookieName
-	if cookie == "" {
-		cookie = "clearml_token_basic"
-	}
-	return &Service{
-		Users:     authmongo.NewUsers(deps.AuthMongo),
-		Companies: authmongo.NewCompanies(deps.Mongo),
-		Backend:   authmongo.NewBackendUsers(deps.Mongo),
-		Tokens: &infra.Tokens{
-			Settings: settings, Revocations: infra.RedisRevocations{Client: deps.Redis},
-			APIVersion: deps.Config.APIServer.MaxVersion, Now: deps.Now,
-		},
-		Settings:   settings,
-		CookieName: cookie,
-		Now:        deps.Now,
-	}, nil
+// RegisterWithService registers the auth endpoints on a prebuilt service.
+func RegisterWithService(registry model.Registry, svc *Service) error {
+	return registerWith(registry, svc)
 }

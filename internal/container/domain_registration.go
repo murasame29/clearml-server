@@ -1,6 +1,9 @@
 package container
 
 import (
+	"fmt"
+
+	"github.com/clearml/clearml-server/internal/application/auth"
 	"github.com/clearml/clearml-server/internal/application/eventmetric"
 	"github.com/clearml/clearml-server/internal/application/modelfamily"
 	"github.com/clearml/clearml-server/internal/application/organization"
@@ -12,9 +15,12 @@ import (
 	"github.com/clearml/clearml-server/internal/application/tasklifecycle"
 	"github.com/clearml/clearml-server/internal/application/taskread"
 	"github.com/clearml/clearml-server/internal/application/taskread/contract"
+	userapp "github.com/clearml/clearml-server/internal/application/user"
+	infraauth "github.com/clearml/clearml-server/internal/infrastructure/auth"
 	eventmetricinfra "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventmetric"
 	queuemetrics "github.com/clearml/clearml-server/internal/infrastructure/elastic/queuemetrics"
 	eventadapter "github.com/clearml/clearml-server/internal/infrastructure/elastic/tasklifecycle"
+	authmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/auth"
 	modelfamilystore "github.com/clearml/clearml-server/internal/infrastructure/mongo/modelfamily"
 	mongoorg "github.com/clearml/clearml-server/internal/infrastructure/mongo/organization"
 	mongoproject "github.com/clearml/clearml-server/internal/infrastructure/mongo/project"
@@ -39,6 +45,71 @@ func newModelRegistration(deps model.Dependencies) model.Registration {
 		}
 		svc := modelfamily.NewService(stores, refs, modelfamily.Options{Now: deps.Now})
 		return modelfamily.RegisterService(registry, svc)
+	}}
+}
+
+func newAuthRegistration(deps model.Dependencies) model.Registration {
+	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
+		svc, err := newAuthService(deps)
+		if err != nil {
+			return err
+		}
+		return auth.RegisterWithService(registry, svc)
+	}}
+}
+
+func newAuthService(deps model.Dependencies) (*auth.Service, error) {
+	settings, err := infraauth.LoadSettings()
+	if err != nil {
+		return nil, err
+	}
+	cookie := deps.Config.APIServer.SessionCookieName
+	if cookie == "" {
+		cookie = "clearml_token_basic"
+	}
+	return &auth.Service{
+		Users:     authmongo.NewUsers(deps.AuthMongo),
+		Companies: authmongo.NewCompanies(deps.Mongo),
+		Backend:   authmongo.NewBackendUsers(deps.Mongo),
+		Tokens: &infraauth.Tokens{
+			Settings: settings, Revocations: infraauth.RedisRevocations{Client: deps.Redis},
+			APIVersion: deps.Config.APIServer.MaxVersion, Now: deps.Now,
+		},
+		Settings:   settings,
+		CookieName: cookie,
+		Now:        deps.Now,
+	}, nil
+}
+
+func newAuthenticator(deps model.Dependencies) (model.Authenticator, error) {
+	svc, err := newAuthService(deps)
+	if err != nil {
+		return nil, err
+	}
+	tokens, ok := svc.Tokens.(*infraauth.Tokens)
+	if !ok {
+		return nil, fmt.Errorf("unexpected token service %T", svc.Tokens)
+	}
+	return &infraauth.Authenticator{
+		Users: svc.Users, Companies: svc.Companies, Tokens: tokens, Settings: svc.Settings, Now: deps.Now,
+	}, nil
+}
+
+func newUserRegistration(deps model.Dependencies) model.Registration {
+	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
+		settings, err := infraauth.LoadSettings()
+		if err != nil {
+			return err
+		}
+		svc := &userapp.Service{
+			Backend:         authmongo.NewBackendUsers(deps.Mongo),
+			Auth:            authmongo.NewUsers(deps.AuthMongo),
+			Companies:       authmongo.NewCompanies(deps.Mongo),
+			ServerVersion:   settings.ServerVersion,
+			MaxDownloadRows: settings.MaxDownloadItems,
+			Now:             deps.Now,
+		}
+		return userapp.RegisterWithService(registry, svc)
 	}}
 }
 
