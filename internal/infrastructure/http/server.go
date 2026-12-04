@@ -1,0 +1,286 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/pkg/middleware"
+)
+
+var endpointNamePattern = regexp.MustCompile(`^[a-zA-Z_]\w*\.[a-zA-Z_]\w*$`)
+
+type Server struct {
+	registry   model.Registry
+	deps       model.Dependencies
+	maxVersion model.Version
+	logger     *slog.Logger
+	handler    http.Handler
+}
+
+func NewServer(registry model.Registry, deps model.Dependencies) (*Server, error) {
+	maxVersion, err := model.ParseVersion(deps.Config.APIServer.MaxVersion)
+	if err != nil {
+		return nil, fmt.Errorf("parse maximum API version: %w", err)
+	}
+	logger := deps.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	server := &Server{
+		registry:   registry,
+		deps:       deps,
+		maxVersion: maxVersion,
+		logger:     logger,
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+	mux.HandleFunc("/", server.handleAPI)
+
+	server.handler = middleware.Chain(
+		mux,
+		middleware.Recovery(logger),
+		middleware.RequestID(),
+		middleware.Logging(logger),
+		server.cors,
+	)
+	return server, nil
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.handler.ServeHTTP(w, r)
+}
+
+func (s *Server) cors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", s.deps.Config.APIServer.CORSOrigins)
+		w.Header().Set("Access-Control-Allow-Credentials", "true")
+		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Clearml-Trx, X-Clearml-Client, X-Clearml-Worker, X-Trains-Trx, X-Trains-Client, X-Trains-Worker")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
+	path := r.URL.Path
+	if prefix := s.deps.Config.APIServer.StripPrefix; prefix != "" && strings.HasPrefix(path, prefix) {
+		path = strings.TrimPrefix(path, prefix)
+	}
+
+	requested, name, err := s.parseEndpointPath(path)
+	if err != nil {
+		req := &model.Request{EndpointName: "", RequestedVersion: model.Version{Major: 1}, Headers: r.Header}
+		writeResponse(w, req, model.Error(http.StatusBadRequest, 0, err.Error(), nil))
+		return
+	}
+
+	endpoint, found := s.registry.Resolve(name, requested)
+	req := &model.Request{
+		EndpointName:     name,
+		Method:           r.Method,
+		Host:             r.Host,
+		RemoteAddr:       r.RemoteAddr,
+		Headers:          r.Header,
+		RequestedVersion: requested,
+		ActualVersion:    requested,
+		ContentType:      r.Header.Get("Content-Type"),
+	}
+	if !found {
+		req.ActualVersion = model.Version{}
+		writeResponse(w, req, model.Error(
+			http.StatusNotFound,
+			0,
+			fmt.Sprintf("Unable to find endpoint for name %s and version %s", name, requested),
+			nil,
+		))
+		return
+	}
+	req.ActualVersion = endpoint.MinVersion
+
+	if err := s.authenticate(r, endpoint, req); err != nil {
+		writeResponse(w, req, model.Error(http.StatusUnauthorized, 0, err.Error(), nil))
+		return
+	}
+	if len(endpoint.AllowedRoles) > 0 && req.Identity != nil && !roleAllowed(req.Identity.Role, endpoint.AllowedRoles) {
+		writeResponse(w, req, model.Error(http.StatusForbidden, 0, "role is not allowed", nil))
+		return
+	}
+	if err := s.readRequestData(r, req); err != nil {
+		writeResponse(w, req, model.Error(http.StatusBadRequest, 0, err.Error(), nil))
+		return
+	}
+
+	resp := endpoint.Handler(r.Context(), req)
+	writeResponse(w, req, resp)
+}
+
+func (s *Server) parseEndpointPath(path string) (model.Version, string, error) {
+	trimmed := strings.Trim(path, "/")
+	if trimmed == "" {
+		return model.Version{}, "", fmt.Errorf("invalid request path %s", path)
+	}
+	parts := strings.Split(trimmed, "/")
+	version := s.maxVersion
+	name := ""
+	switch len(parts) {
+	case 1:
+		name = parts[0]
+	case 2:
+		if !strings.HasPrefix(parts[0], "v") {
+			return model.Version{}, "", fmt.Errorf("invalid request path %s", path)
+		}
+		parsed, err := model.ParseVersion(parts[0])
+		if err != nil {
+			return model.Version{}, "", fmt.Errorf("invalid request path version: %w", err)
+		}
+		version = parsed
+		name = parts[1]
+	default:
+		return model.Version{}, "", fmt.Errorf("invalid request path %s", path)
+	}
+	if !endpointNamePattern.MatchString(name) {
+		return model.Version{}, "", fmt.Errorf("invalid request path %s", path)
+	}
+	return version, name, nil
+}
+
+func (s *Server) authenticate(r *http.Request, endpoint model.Endpoint, req *model.Request) error {
+	if !endpoint.Authorize {
+		return nil
+	}
+	if s.deps.Authenticator == nil {
+		return fmt.Errorf("authentication is not configured")
+	}
+	cookie, _ := r.Cookie(s.deps.Config.APIServer.SessionCookieName)
+	identity, err := s.deps.Authenticator.Authenticate(r.Context(), r.Header, cookie)
+	if err != nil {
+		return err
+	}
+	req.Identity = identity
+	return nil
+}
+
+func (s *Server) readRequestData(r *http.Request, req *model.Request) error {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return fmt.Errorf("read request body: %w", err)
+	}
+	req.RawBody = body
+	data := make(map[string]any)
+
+	if len(body) > 0 {
+		if strings.EqualFold(req.ContentType, "application/json-lines") {
+			items, err := parseJSONLines(body)
+			if err != nil {
+				return err
+			}
+			req.BatchedData = items
+		} else {
+			decoder := json.NewDecoder(strings.NewReader(string(body)))
+			decoder.UseNumber()
+			if err := decoder.Decode(&data); err != nil {
+				return fmt.Errorf("invalid JSON body: %w", err)
+			}
+		}
+	}
+
+	if err := r.ParseForm(); err != nil {
+		return fmt.Errorf("parse form: %w", err)
+	}
+	applyValues(data, r.Form)
+	req.Data = data
+	if len(req.BatchedData) == 0 && len(data) > 0 {
+		req.BatchedData = []map[string]any{data}
+	}
+	return nil
+}
+
+func parseJSONLines(body []byte) ([]map[string]any, error) {
+	var result []map[string]any
+	for index, line := range strings.Split(string(body), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		decoder := json.NewDecoder(strings.NewReader(line))
+		decoder.UseNumber()
+		var item map[string]any
+		if err := decoder.Decode(&item); err != nil {
+			return nil, fmt.Errorf("invalid JSON line %d: %w", index, err)
+		}
+		result = append(result, item)
+	}
+	return result, nil
+}
+
+func applyValues(target map[string]any, values map[string][]string) {
+	for key, rawValues := range values {
+		path := strings.Split(strings.TrimSuffix(key, "[]"), ".")
+		var value any
+		if len(rawValues) > 1 || strings.HasSuffix(key, "[]") {
+			items := make([]any, 0, len(rawValues))
+			for _, raw := range rawValues {
+				items = append(items, convertValue(raw))
+			}
+			value = items
+		} else {
+			value = convertValue(rawValues[0])
+		}
+		setNested(target, path, value)
+	}
+}
+
+func convertValue(value string) any {
+	if number, err := strconv.ParseInt(value, 10, 64); err == nil {
+		return number
+	}
+	if number, err := strconv.ParseFloat(value, 64); err == nil {
+		return number
+	}
+	switch strings.ToLower(value) {
+	case "true":
+		return true
+	case "false":
+		return false
+	}
+	return value
+}
+
+func setNested(target map[string]any, path []string, value any) {
+	current := target
+	for _, part := range path[:len(path)-1] {
+		next, ok := current[part].(map[string]any)
+		if !ok {
+			next = make(map[string]any)
+			current[part] = next
+		}
+		current = next
+	}
+	current[path[len(path)-1]] = value
+}
+
+func roleAllowed(role string, allowed []string) bool {
+	for _, candidate := range allowed {
+		if role == candidate {
+			return true
+		}
+	}
+	return false
+}

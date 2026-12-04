@@ -1,0 +1,101 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+
+	"github.com/caarlos0/env/v11"
+	"github.com/joho/godotenv"
+)
+
+type Config struct {
+	APIServer  APIServer
+	Fileserver Fileserver
+	Webserver  Webserver
+	Mongo      Mongo
+	Redis      Redis
+	Elastic    Elastic
+}
+
+type APIServer struct {
+	ListenIP          string `env:"CLEARML_API_LISTEN_IP" envDefault:"0.0.0.0"`
+	ListenPort        int    `env:"CLEARML_API_LISTEN_PORT" envDefault:"8008"`
+	MaxVersion        string `env:"CLEARML_API_MAX_VERSION" envDefault:"2.35"`
+	StripPrefix       string `env:"CLEARML_API_STRIP_PREFIX"`
+	DefaultCompany    string `env:"CLEARML_API_DEFAULT_COMPANY" envDefault:"d1bd92a3b039400cbafc60a7a5b1e52b"`
+	SessionCookieName string `env:"CLEARML_API_SESSION_COOKIE_NAME" envDefault:"clearml_token_basic"`
+	CORSOrigins       string `env:"CLEARML_API_CORS_ORIGINS" envDefault:"*"`
+	ReturnStack       bool   `env:"CLEARML_API_RETURN_STACK" envDefault:"false"`
+}
+
+type Fileserver struct {
+	ListenIP      string `env:"CLEARML_FILESERVER_LISTEN_IP" envDefault:"0.0.0.0"`
+	ListenPort    int    `env:"CLEARML_FILESERVER_LISTEN_PORT" envDefault:"8081"`
+	Root          string `env:"CLEARML_UPLOAD_FOLDER" envDefault:"/mnt/fileserver"`
+	MaxUploadMB   int    `env:"CLEARML_FILESERVER_MAX_UPLOAD_MB" envDefault:"0"`
+	CacheTimeout  int    `env:"CLEARML_FILESERVER_CACHE_TIMEOUT" envDefault:"300"`
+	AllowBatchDel bool   `env:"CLEARML__fileserver__delete__allow_batch" envDefault:"false"`
+}
+
+type Webserver struct {
+	ListenAddress string `env:"CLEARML_WEB_LISTEN_ADDRESS" envDefault:"0.0.0.0:80"`
+	StaticRoot    string `env:"CLEARML_WEB_STATIC_ROOT" envDefault:"/usr/share/clearml/web"`
+}
+
+type Mongo struct {
+	Host       string `env:"CLEARML_MONGODB_SERVICE_HOST" envDefault:"127.0.0.1"`
+	Port       int    `env:"CLEARML_MONGODB_SERVICE_PORT" envDefault:"27017"`
+	BackendURI string `env:"CLEARML_MONGODB_BACKEND_URI"`
+	AuthURI    string `env:"CLEARML_MONGODB_AUTH_URI"`
+}
+
+type Redis struct {
+	Host        string `env:"CLEARML_REDIS_SERVICE_HOST" envDefault:"127.0.0.1"`
+	Port        int    `env:"CLEARML_REDIS_SERVICE_PORT" envDefault:"6379"`
+	APIServerDB int    `env:"CLEARML_REDIS_APISERVER_DB" envDefault:"0"`
+	WorkersDB   int    `env:"CLEARML_REDIS_WORKERS_DB" envDefault:"4"`
+}
+
+type Elastic struct {
+	Host       string `env:"CLEARML_ELASTIC_SERVICE_HOST" envDefault:"127.0.0.1"`
+	Port       int    `env:"CLEARML_ELASTIC_SERVICE_PORT" envDefault:"9200"`
+	EventsURL  string `env:"CLEARML_ELASTIC_EVENTS_URL"`
+	WorkersURL string `env:"CLEARML_ELASTIC_WORKERS_URL"`
+}
+
+func Load() (Config, error) {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return Config{}, fmt.Errorf("load .env: %w", err)
+	}
+
+	var cfg Config
+	if err := env.Parse(&cfg); err != nil {
+		return Config{}, fmt.Errorf("parse environment: %w", err)
+	}
+	cfg.applyDefaults()
+	return cfg, nil
+}
+
+func (c *Config) applyDefaults() {
+	if c.Mongo.BackendURI == "" {
+		c.Mongo.BackendURI = fmt.Sprintf("mongodb://%s:%d/backend", c.Mongo.Host, c.Mongo.Port)
+	}
+	if c.Mongo.AuthURI == "" {
+		c.Mongo.AuthURI = fmt.Sprintf("mongodb://%s:%d/auth", c.Mongo.Host, c.Mongo.Port)
+	}
+	if c.Elastic.EventsURL == "" {
+		c.Elastic.EventsURL = fmt.Sprintf("http://%s:%d", c.Elastic.Host, c.Elastic.Port)
+	}
+	if c.Elastic.WorkersURL == "" {
+		c.Elastic.WorkersURL = fmt.Sprintf("http://%s:%d", c.Elastic.Host, c.Elastic.Port)
+	}
+}
+
+func (c Config) APIListenAddress() string {
+	return fmt.Sprintf("%s:%d", c.APIServer.ListenIP, c.APIServer.ListenPort)
+}
+
+func (c Config) FileserverListenAddress() string {
+	return fmt.Sprintf("%s:%d", c.Fileserver.ListenIP, c.Fileserver.ListenPort)
+}
