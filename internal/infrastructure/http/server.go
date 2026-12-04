@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -179,12 +181,31 @@ func (s *Server) authenticate(r *http.Request, endpoint model.Endpoint, req *mod
 }
 
 func (s *Server) readRequestData(r *http.Request, req *model.Request) error {
+	data := make(map[string]any)
+	mediaType, _, _ := mime.ParseMediaType(req.ContentType)
+	if mediaType == "application/x-www-form-urlencoded" || mediaType == "multipart/form-data" {
+		var err error
+		if mediaType == "multipart/form-data" {
+			err = r.ParseMultipartForm(32 << 20)
+		} else {
+			err = r.ParseForm()
+		}
+		if err != nil {
+			return fmt.Errorf("parse form: %w", err)
+		}
+		applyValues(data, r.Form)
+		req.Data = data
+		if len(data) > 0 {
+			req.BatchedData = []map[string]any{data}
+		}
+		return nil
+	}
+
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		return fmt.Errorf("read request body: %w", err)
 	}
 	req.RawBody = body
-	data := make(map[string]any)
 
 	if len(body) > 0 {
 		if strings.EqualFold(req.ContentType, "application/json-lines") {
@@ -194,10 +215,13 @@ func (s *Server) readRequestData(r *http.Request, req *model.Request) error {
 			}
 			req.BatchedData = items
 		} else {
-			decoder := json.NewDecoder(strings.NewReader(string(body)))
+			decoder := json.NewDecoder(bytes.NewReader(body))
 			decoder.UseNumber()
 			if err := decoder.Decode(&data); err != nil {
 				return fmt.Errorf("invalid JSON body: %w", err)
+			}
+			if data == nil {
+				data = make(map[string]any)
 			}
 		}
 	}
@@ -232,6 +256,9 @@ func parseJSONLines(body []byte) ([]map[string]any, error) {
 
 func applyValues(target map[string]any, values map[string][]string) {
 	for key, rawValues := range values {
+		if len(rawValues) == 0 {
+			continue
+		}
 		path := strings.Split(strings.TrimSuffix(key, "[]"), ".")
 		var value any
 		if len(rawValues) > 1 || strings.HasSuffix(key, "[]") {
@@ -248,22 +275,47 @@ func applyValues(target map[string]any, values map[string][]string) {
 }
 
 func convertValue(value string) any {
-	if number, err := strconv.ParseInt(value, 10, 64); err == nil {
+	if isDecimalNumber(value) {
+		if strings.Contains(value, ".") {
+			number, _ := strconv.ParseFloat(value, 64)
+			return number
+		}
+		number, _ := strconv.ParseInt(value, 10, 64)
 		return number
 	}
-	if number, err := strconv.ParseFloat(value, 64); err == nil {
-		return number
-	}
-	switch strings.ToLower(value) {
-	case "true":
+	switch value {
+	case "true", "True", "TRUE":
 		return true
-	case "false":
+	case "false", "False", "FALSE":
 		return false
 	}
 	return value
 }
 
+func isDecimalNumber(value string) bool {
+	if value == "" {
+		return false
+	}
+	dots := 0
+	for _, char := range value {
+		if char == '.' {
+			dots++
+			if dots > 1 {
+				return false
+			}
+			continue
+		}
+		if char < '0' || char > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func setNested(target map[string]any, path []string, value any) {
+	if len(path) == 0 {
+		return
+	}
 	current := target
 	for _, part := range path[:len(path)-1] {
 		next, ok := current[part].(map[string]any)

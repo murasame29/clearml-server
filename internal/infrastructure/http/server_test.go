@@ -92,3 +92,49 @@ func newTestServer(t *testing.T) *Server {
 	}
 	return server
 }
+func TestServer_FormValuesAndQuery(t *testing.T) {
+	t.Parallel()
+
+	server := newTestServer(t)
+	req := httptest.NewRequest(
+		http.MethodPost,
+		"/debug.ping?flag=true&ratio=1.5&negative=-1",
+		strings.NewReader("name=form&count=2"),
+	)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	recorder := httptest.NewRecorder()
+
+	server.ServeHTTP(recorder, req)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	var response map[string]any
+	if err := json.NewDecoder(recorder.Body).Decode(&response); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	data := response["data"].(map[string]any)
+	if data["name"] != "form" || data["count"] != float64(2) {
+		t.Errorf("form values = %#v", data)
+	}
+	if data["flag"] != true || data["ratio"] != 1.5 {
+		t.Errorf("query values = %#v", data)
+	}
+	if data["negative"] != "-1" {
+		t.Errorf("negative = %#v, want string for Python compatibility", data["negative"])
+	}
+}
+
+func TestServer_NullJSONBody(t *testing.T) {
+	t.Parallel()
+
+	server := newTestServer(t)
+	req := httptest.NewRequest(http.MethodPost, "/debug.ping", strings.NewReader("null"))
+	recorder := httptest.NewRecorder()
+
+	server.ServeHTTP(recorder, req)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+}
