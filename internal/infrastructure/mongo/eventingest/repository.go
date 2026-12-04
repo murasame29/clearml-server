@@ -144,7 +144,7 @@ func (r *Repository) updateTaskStatistics(ctx context.Context, companyID, userID
 		set = append(set, bson.E{Key: "last_iteration", Value: maxExpr("$last_iteration", *update.IterMax)})
 	}
 	if len(update.LastEvents) > 0 {
-		set = append(set, bson.E{Key: "metric_stats", Value: metricStats(update.LastEvents)})
+		set = append(set, bson.E{Key: "metric_stats", Value: bson.D{{Key: "$literal", Value: metricStats(update.LastEvents)}}})
 	}
 	set = append(set, metricSet(update.LastScalarEvents)...)
 	if metrics := uniqueMetrics(update.LastScalarEvents); len(metrics) > 0 {

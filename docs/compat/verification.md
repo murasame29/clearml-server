@@ -73,23 +73,28 @@ python3 hack/api_inventory.py --check
 どちらも Python 参照実装でも再現する。Go 実装の不具合ではないため、
 Go 側の時刻処理を Python と変えてまで合わせることはしない。
 
-## 既知の未実装
+## pre-populate 検証
 
-### pre-populate
+Go 実装は `apiserver.pre_populate` に対応した。空の MongoDB に対して Go スタックを起動し、
+`examples-1.9.1.zip`、`nvidia.zip`、`services.zip` を投入できることを確認した。
 
-Go 実装は `apiserver.pre_populate` による examples / services / nvidia データの投入を実装していない。
-`docker/compose.go.yaml` は Python 版と同じ環境変数を渡しているが、Go イメージには
-`/opt/clearml/db-pre-populate` がなく、Go 側の import 処理もない。
+検証方法:
 
-そのため、新規 Go インストールでは Python 版と異なり、初期 examples が空になる。
-既存 Python 環境の MongoDB データを引き継ぐ場合は、この差分は発生しない。
-
-pre-populate の Go 化は `docs/golang-replacement-plan.md` の残作業として扱う。
+- Python 参照実装と Go 実装を、それぞれ空の MongoDB / Elasticsearch / Redis で起動した。
+- 両者で pre-populate を実行し、`tasks.get_all`、`models.get_all`、`projects.get_all`、`queues.get_all` の内容を比較した。
+  ランダムな queue ID を除き、構造と値は一致した。
+- この新規構築済みスタック同士で HTTP 差分検証を実行し、seed 18/18、認証付きシナリオ 11/11、
+  全エンドポイント sweep 564/564 で差分がないことを確認した。
+- Go スタックを再起動し、pre-populate が再実行されないことを確認した。
 
 ## 結論
 
 API のルーティング、バージョン解決、認証、リクエスト検証、空ボディ応答、
-認証付きの主要シナリオ、および Python 公式 API テストの大部分は Go 実装で互換であることを確認した。
+認証付きの主要シナリオ、pre-populate による初期データ投入、および Python 公式 API テストの大部分は
+Go 実装で互換であることを確認した。
 
-ただし、pre-populate が未実装のため、新規インストール時の初期データまで含めた
-「完全互換」はまだ主張しない。既存データの引き継ぎを前提とした API/データ互換が現時点の検証範囲である。
+Python 公式 API テストは、最良の実行で 150 件中 failure 0、環境依存エラー 5 件、skip 2 件だった。
+環境依存エラーは `test_project_aggregations` と `test_users` 4 件で、Python 参照実装でも同じ結果になる。
+
+Go の実行経路から Python 実装と Python ランタイムは外れている。
+Web UI のソース置き換えは別作業として扱う。

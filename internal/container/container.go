@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	authapp "github.com/clearml/clearml-server/internal/application/auth"
@@ -32,6 +33,7 @@ import (
 	httpapi "github.com/clearml/clearml-server/internal/infrastructure/http"
 	eventmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/eventingest"
 	"github.com/clearml/clearml-server/internal/infrastructure/mongo/migration"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/prepopulate"
 	tasklifecyclemongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/tasklifecycle"
 	redisqueue "github.com/clearml/clearml-server/internal/infrastructure/redis/queue"
 	workeradapter "github.com/clearml/clearml-server/internal/infrastructure/redis/tasklifecycle"
@@ -88,7 +90,7 @@ func registrationProviders() []any {
 }
 
 func newEventService(deps model.Dependencies) *eventingest.Service {
-	service := &eventingest.Service{Now: deps.Now}
+	service := &eventingest.Service{Now: deps.Now, SkipIterationMetrics: metricSet(deps.Config.EventsIgnoreIterationMetrics)}
 	if deps.Elastic != nil {
 		service.Store = esevent.NewStore(deps.Elastic)
 	}
@@ -96,6 +98,16 @@ func newEventService(deps model.Dependencies) *eventingest.Service {
 		service.Repo = eventmongo.NewRepository(deps.Mongo.Database("backend"))
 	}
 	return service
+}
+
+func metricSet(csv string) map[string]struct{} {
+	set := map[string]struct{}{}
+	for _, item := range strings.Split(csv, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			set[item] = struct{}{}
+		}
+	}
+	return set
 }
 
 func newEventRegistration(deps model.Dependencies) model.Registration {
@@ -141,6 +153,20 @@ func newModelRegistration(deps model.Dependencies) model.Registration {
 
 type projectEventCleaner struct {
 	events *eventadapter.EventService
+}
+
+type prePopulateEvents struct {
+	service *eventingest.Service
+}
+
+func (p prePopulateEvents) AddEvents(ctx context.Context, companyID string, identity *model.Identity, events []map[string]any, worker string) error {
+	_, err := p.service.AddEvents(ctx, companyID, identity, events, worker)
+	return err
+}
+
+func (p prePopulateEvents) DeleteTaskEvents(ctx context.Context, companyID string, ids []string) error {
+	_, err := p.service.DeleteTaskEvents(ctx, companyID, ids)
+	return err
 }
 
 func (c projectEventCleaner) DeleteEvents(ctx context.Context, company string, ids []string, model bool) error {
@@ -254,8 +280,29 @@ func bootstrapDatabase(deps model.Dependencies, logger *slog.Logger) error {
 		DeleteMissingAutocreatedUsers: true,
 		Now:                           now,
 	}
-	if err := migration.Apply(ctx, deps.Mongo.Database("backend"), deps.AuthMongo.Database("auth"), steps, init); err != nil {
+	backend := deps.Mongo.Database("backend")
+	auth := deps.AuthMongo.Database("auth")
+	state := &migration.MongoState{Auth: auth, Backend: backend}
+	empty, err := state.IsEmpty(ctx)
+	if err != nil {
+		return fmt.Errorf("check database state: %w", err)
+	}
+	if err := migration.Apply(ctx, backend, auth, steps, init); err != nil {
 		return fmt.Errorf("initialize database: %w", err)
+	}
+	prePopulate := deps.Config.APIServer.PrePopulate
+	if empty && prePopulate.Enabled {
+		opts := prepopulate.Options{
+			ZipFiles:       strings.Split(prePopulate.ZipFiles, ","),
+			ArtifactsPath:  prePopulate.ArtifactsPath,
+			DefaultCompany: deps.Config.APIServer.DefaultCompany,
+			FailOnError:    prePopulate.FailOnError,
+			Logger:         logger,
+			Now:            now,
+		}
+		if err := prepopulate.Run(ctx, backend, auth, prePopulateEvents{service: newEventService(deps)}, opts); err != nil {
+			return fmt.Errorf("pre-populate database: %w", err)
+		}
 	}
 	return nil
 }

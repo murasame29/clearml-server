@@ -16,17 +16,29 @@ type Config struct {
 	Mongo      Mongo
 	Redis      Redis
 	Elastic    Elastic
+
+	// EventsIgnoreIterationMetrics lists metrics that must not advance task last_iteration.
+	EventsIgnoreIterationMetrics string `env:"CLEARML__services__events__ignore_iteration__metrics"`
 }
 
 type APIServer struct {
-	ListenIP          string `env:"CLEARML_API_LISTEN_IP" envDefault:"0.0.0.0"`
-	ListenPort        int    `env:"CLEARML_API_LISTEN_PORT" envDefault:"8008"`
-	MaxVersion        string `env:"CLEARML_API_MAX_VERSION" envDefault:"2.35"`
-	StripPrefix       string `env:"CLEARML_API_STRIP_PREFIX"`
-	DefaultCompany    string `env:"CLEARML_API_DEFAULT_COMPANY" envDefault:"d1bd92a3b039400cbafc60a7a5b1e52b"`
-	SessionCookieName string `env:"CLEARML_API_SESSION_COOKIE_NAME" envDefault:"clearml_token_basic"`
-	CORSOrigins       string `env:"CLEARML_API_CORS_ORIGINS" envDefault:"*"`
-	ReturnStack       bool   `env:"CLEARML_API_RETURN_STACK" envDefault:"false"`
+	ListenIP          string      `env:"CLEARML_API_LISTEN_IP" envDefault:"0.0.0.0"`
+	ListenPort        int         `env:"CLEARML_API_LISTEN_PORT" envDefault:"8008"`
+	MaxVersion        string      `env:"CLEARML_API_MAX_VERSION" envDefault:"2.35"`
+	StripPrefix       string      `env:"CLEARML_API_STRIP_PREFIX"`
+	DefaultCompany    string      `env:"CLEARML_API_DEFAULT_COMPANY" envDefault:"d1bd92a3b039400cbafc60a7a5b1e52b"`
+	SessionCookieName string      `env:"CLEARML_API_SESSION_COOKIE_NAME" envDefault:"clearml_token_basic"`
+	CORSOrigins       string      `env:"CLEARML_API_CORS_ORIGINS" envDefault:"*"`
+	ReturnStack       bool        `env:"CLEARML_API_RETURN_STACK" envDefault:"false"`
+	PrePopulate       PrePopulate `envPrefix:"CLEARML__apiserver__pre_populate__"`
+}
+
+// PrePopulate configures the initial data import that runs once on an empty database.
+type PrePopulate struct {
+	Enabled       bool   `env:"enabled" envDefault:"false"`
+	ZipFiles      string `env:"zip_files"`
+	ArtifactsPath string `env:"artifacts_path"`
+	FailOnError   bool   `env:"fail_on_error" envDefault:"false"`
 }
 
 type Fileserver struct {
@@ -93,6 +105,9 @@ func (c *Config) applyDefaults() {
 	}
 	if !envIsSet("CLEARML_ELASTIC_WORKERS_URL") {
 		c.Elastic.WorkersURL = fmt.Sprintf("http://%s:%d", c.Elastic.Host, c.Elastic.Port)
+	}
+	if c.EventsIgnoreIterationMetrics == "" {
+		c.EventsIgnoreIterationMetrics = ":monitor:machine,:monitor:gpu"
 	}
 }
 

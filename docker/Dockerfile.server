@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 ARG GO_VERSION=1.27
 ARG WEB_IMAGE=clearml/server:latest
+ARG PRE_POPULATE_IMAGE=clearml/server:latest
 
 FROM golang:${GO_VERSION}-alpine AS build
 WORKDIR /src
@@ -16,6 +17,10 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 # Web assets come from the existing Python-stack image.
 FROM ${WEB_IMAGE} AS web_assets
 
+# Initial data sets are data files, not Python code. They are copied so the
+# runtime image stays free of the Python implementation.
+FROM ${PRE_POPULATE_IMAGE} AS prepopulate_data
+
 FROM alpine:3.22 AS base
 RUN apk add --no-cache ca-certificates tzdata \
     && addgroup -g 10001 -S clearml && adduser -u 10001 -S -G clearml clearml \
@@ -29,6 +34,7 @@ USER 10001:10001
 
 FROM base AS apiserver
 COPY --from=build /out/apiserver /usr/local/bin/apiserver
+COPY --from=prepopulate_data --chown=10001:10001 /opt/clearml/db-pre-populate /opt/clearml/db-pre-populate
 EXPOSE 8008
 ENTRYPOINT ["/usr/local/bin/apiserver"]
 

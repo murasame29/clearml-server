@@ -199,7 +199,7 @@ func ensureDefaultQueue(ctx context.Context, backend Database, company string, n
 	}
 	_, err = c.InsertOne(ctx, bson.M{
 		"_id": newID(), "company": company, "created": now, "name": "default", "tags": bson.A{},
-		"system_tags": bson.A{"default"}, "entries": bson.A{}, "last_update": now,
+		"system_tags": bson.A{"default"}, "entries": bson.A{}, "last_update": now, "metadata": bson.M{},
 	})
 	if err != nil {
 		return fmt.Errorf("create default queue: %w", err)
