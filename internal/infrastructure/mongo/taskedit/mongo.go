@@ -1,0 +1,210 @@
+// Package taskedit implements the task editing storage ports on MongoDB, Redis and Elasticsearch.
+package taskedit
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
+	elasticsearch "github.com/elastic/go-elasticsearch/v8"
+	"github.com/redis/go-redis/v9"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+)
+
+const databaseName = "backend"
+
+// Repositories groups the adapters used by the task editing service.
+type Repositories struct {
+	Tasks    domain.TaskRepository
+	Models   domain.ModelRepository
+	Projects domain.ProjectRepository
+	Queues   domain.QueueRepository
+	Tags     domain.TagsCache
+	Events   domain.EventStore
+}
+
+// New builds the adapters; it returns nil when no MongoDB client is available.
+func New(client *mongo.Client, rds *redis.Client, es *elasticsearch.Client) *Repositories {
+	if client == nil {
+		return nil
+	}
+	db := client.Database(databaseName)
+	repos := &Repositories{
+		Tasks:    &tasks{coll: db.Collection("task"), trash: "task__trash"},
+		Models:   &models{coll: db.Collection("model")},
+		Projects: &projects{coll: db.Collection("project")},
+		Queues:   &queues{coll: db.Collection("queue")},
+		Tags:     noopTags{},
+	}
+	if rds != nil {
+		repos.Tags = &tagsCache{redis: rds}
+	}
+	if es != nil {
+		repos.Events = &events{es: es, urls: db.Collection("url_to_delete")}
+	}
+	return repos
+}
+
+func normalizeBSON(v any) any {
+	switch t := v.(type) {
+	case bson.D:
+		out := make(map[string]any, len(t))
+		for _, e := range t {
+			out[e.Key] = normalizeBSON(e.Value)
+		}
+		return out
+	case bson.M:
+		out := make(map[string]any, len(t))
+		for k, val := range t {
+			out[k] = normalizeBSON(val)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		for k, val := range t {
+			out[k] = normalizeBSON(val)
+		}
+		return out
+	case bson.A:
+		out := make([]any, len(t))
+		for i, val := range t {
+			out[i] = normalizeBSON(val)
+		}
+		return out
+	case []any:
+		out := make([]any, len(t))
+		for i, val := range t {
+			out[i] = normalizeBSON(val)
+		}
+		return out
+	case bson.DateTime:
+		return t.Time().UTC()
+	case time.Time:
+		return t.UTC()
+	case int32:
+		return int64(t)
+	}
+	return v
+}
+
+func decodeDocs(ctx context.Context, cur *mongo.Cursor) ([]domain.Doc, error) {
+	defer cur.Close(ctx)
+	var raw []bson.M
+	if err := cur.All(ctx, &raw); err != nil {
+		return nil, err
+	}
+	docs := make([]domain.Doc, len(raw))
+	for i, r := range raw {
+		docs[i], _ = normalizeBSON(r).(map[string]any)
+	}
+	return docs, nil
+}
+
+func buildFilter(f domain.Filter) (bson.M, error) {
+	m := bson.M{}
+	if f.IDs != nil {
+		m["_id"] = bson.M{"$in": f.IDs}
+	}
+	if f.Companies != nil {
+		m["company"] = bson.M{"$in": f.Companies}
+	}
+	for k, v := range f.Equals {
+		m[k] = v
+	}
+	for k, v := range f.In {
+		m[k] = bson.M{"$in": v}
+	}
+	return m, nil
+}
+
+func buildUpdate(u domain.Update) (bson.D, error) {
+	var out bson.D
+	if len(u.Set) > 0 {
+		out = append(out, bson.E{Key: "$set", Value: u.Set})
+	}
+	if len(u.Unset) > 0 {
+		unset := bson.M{}
+		for _, path := range u.Unset {
+			unset[path] = ""
+		}
+		out = append(out, bson.E{Key: "$unset", Value: unset})
+	}
+	if len(u.AddToSet) > 0 {
+		add := bson.M{}
+		for path, vals := range u.AddToSet {
+			add[path] = bson.M{"$each": vals}
+		}
+		out = append(out, bson.E{Key: "$addToSet", Value: add})
+	}
+	if len(u.PullAll) > 0 {
+		out = append(out, bson.E{Key: "$pullAll", Value: u.PullAll})
+	}
+	if len(u.PullIn) > 0 || len(u.PullWhere) > 0 {
+		pull := bson.M{}
+		for path, vals := range u.PullIn {
+			pull[path] = bson.M{"$in": vals}
+		}
+		for path, cond := range u.PullWhere {
+			match := bson.M{}
+			for field, vals := range cond {
+				match[field] = bson.M{"$in": vals}
+			}
+			pull[path] = match
+		}
+		out = append(out, bson.E{Key: "$pull", Value: pull})
+	}
+	if len(u.Push) > 0 {
+		out = append(out, bson.E{Key: "$push", Value: u.Push})
+	}
+	if len(u.Max) > 0 {
+		out = append(out, bson.E{Key: "$max", Value: u.Max})
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("empty update")
+	}
+	return out, nil
+}
+
+func updateMany(ctx context.Context, coll *mongo.Collection, f domain.Filter, u domain.Update) (int64, error) {
+	filter, err := buildFilter(f)
+	if err != nil {
+		return 0, err
+	}
+	if len(filter) == 0 {
+		return 0, fmt.Errorf("refusing to update without a filter")
+	}
+	update, err := buildUpdate(u)
+	if err != nil {
+		return 0, err
+	}
+	res, err := coll.UpdateMany(ctx, filter, update)
+	if err != nil {
+		return 0, err
+	}
+	return res.MatchedCount, nil
+}
+
+func findDocs(ctx context.Context, coll *mongo.Collection, f domain.Filter) ([]domain.Doc, error) {
+	filter, err := buildFilter(f)
+	if err != nil {
+		return nil, err
+	}
+	cur, err := coll.Find(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	return decodeDocs(ctx, cur)
+}
+
+func deleteByIDs(ctx context.Context, coll *mongo.Collection, ids []string) (int64, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	res, err := coll.DeleteMany(ctx, bson.M{"_id": bson.M{"$in": ids}})
+	if err != nil {
+		return 0, err
+	}
+	return res.DeletedCount, nil
+}
