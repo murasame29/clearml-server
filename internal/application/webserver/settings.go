@@ -7,8 +7,13 @@ import "github.com/clearml/clearml-server/internal/config"
 type Settings struct {
 	ListenAddress string
 	StaticRoot    string
+	WidgetsRoot   string
 }
 
 func LoadSettings(cfg config.Config) Settings {
-	return Settings{ListenAddress: cfg.Webserver.ListenAddress, StaticRoot: cfg.Webserver.StaticRoot}
+	return Settings{
+		ListenAddress: cfg.Webserver.ListenAddress,
+		StaticRoot:    cfg.Webserver.StaticRoot,
+		WidgetsRoot:   cfg.Webserver.WidgetsRoot,
+	}
 }

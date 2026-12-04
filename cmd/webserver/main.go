@@ -27,7 +27,7 @@ func run() error {
 	}
 	logger := slog.Default()
 	s := appweb.LoadSettings(cfg)
-	handler, err := infraweb.NewHandler(s.StaticRoot, logger)
+	handler, err := infraweb.NewHandlerWithWidgets(s.StaticRoot, s.WidgetsRoot, logger)
 	if err != nil {
 		return fmt.Errorf("open static root: %w", err)
 	}

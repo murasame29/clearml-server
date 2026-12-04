@@ -41,6 +41,7 @@ type Fileserver struct {
 type Webserver struct {
 	ListenAddress string `env:"CLEARML_WEB_LISTEN_ADDRESS" envDefault:"0.0.0.0:80"`
 	StaticRoot    string `env:"CLEARML_WEB_STATIC_ROOT" envDefault:"/usr/share/clearml/web"`
+	WidgetsRoot   string `env:"CLEARML_WEB_WIDGETS_ROOT" envDefault:"/usr/share/clearml/widgets"`
 }
 
 type Mongo struct {
@@ -67,6 +68,9 @@ type Elastic struct {
 func Load() (Config, error) {
 	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return Config{}, fmt.Errorf("load .env: %w", err)
+	}
+	if err := loadHOCONEnvironment(); err != nil {
+		return Config{}, err
 	}
 
 	var cfg Config

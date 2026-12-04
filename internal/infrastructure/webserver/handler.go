@@ -22,12 +22,18 @@ const (
 
 // Handler serves files from a static root; unknown extension-less paths fall back to index.html.
 type Handler struct {
-	root   *os.Root
-	logger *slog.Logger
+	root    *os.Root
+	widgets *os.Root
+	logger  *slog.Logger
 }
 
 // NewHandler opens the static root. The caller must Close the handler.
 func NewHandler(staticRoot string, logger *slog.Logger) (*Handler, error) {
+	return NewHandlerWithWidgets(staticRoot, "", logger)
+}
+
+// NewHandlerWithWidgets also serves /widgets/ from widgetsRoot when it exists.
+func NewHandlerWithWidgets(staticRoot, widgetsRoot string, logger *slog.Logger) (*Handler, error) {
 	root, err := os.OpenRoot(staticRoot)
 	if err != nil {
 		return nil, err
@@ -35,16 +41,39 @@ func NewHandler(staticRoot string, logger *slog.Logger) (*Handler, error) {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Handler{root: root, logger: logger}, nil
+	handler := &Handler{root: root, logger: logger}
+	if widgetsRoot != "" {
+		widgets, err := os.OpenRoot(widgetsRoot)
+		if err == nil {
+			handler.widgets = widgets
+		} else if !os.IsNotExist(err) {
+			_ = root.Close()
+			return nil, err
+		}
+	}
+	return handler, nil
 }
 
-func (h *Handler) Close() error { return h.root.Close() }
+func (h *Handler) Close() error {
+	if h.widgets != nil {
+		_ = h.widgets.Close()
+	}
+	return h.root.Close()
+}
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	setSecurityHeaders(w)
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	if h.widgets != nil && strings.HasPrefix(r.URL.Path, "/widgets/") {
+		name, ok := cleanName(strings.TrimPrefix(r.URL.Path, "/widgets/"))
+		if !ok || name == "" || !h.serveFileFrom(h.widgets, w, r, name) {
+			http.NotFound(w, r)
+		}
 		return
 	}
 
@@ -81,7 +110,11 @@ func cleanName(p string) (string, bool) {
 }
 
 func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request, name string) bool {
-	f, err := h.root.Open(filepath.FromSlash(name))
+	return h.serveFileFrom(h.root, w, r, name)
+}
+
+func (h *Handler) serveFileFrom(root *os.Root, w http.ResponseWriter, r *http.Request, name string) bool {
+	f, err := root.Open(filepath.FromSlash(name))
 	if err != nil {
 		return false
 	}
