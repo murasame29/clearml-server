@@ -35,6 +35,17 @@ func NewRegistration() model.Registration {
 	return model.Registration{Register: Register}
 }
 
+// NewRegistrationWithServices builds the registration with external collaborators.
+func NewRegistrationWithServices(events EventService, workers WorkerService, metrics QueueMetrics) model.Registration {
+	return model.Registration{Register: func(registry model.Registry, deps model.Dependencies) error {
+		d := buildDeps(deps)
+		d.Events = events
+		d.Workers = workers
+		d.Metrics = metrics
+		return NewService(d).register(registry)
+	}}
+}
+
 // Register registers the endpoints. Repositories are built from deps.Mongo when it is set.
 func Register(registry model.Registry, deps model.Dependencies) error {
 	svc := NewService(buildDeps(deps))

@@ -24,8 +24,12 @@ import (
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/infrastructure/database"
 	esevent "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventingest"
+	eventadapter "github.com/clearml/clearml-server/internal/infrastructure/elastic/tasklifecycle"
 	httpapi "github.com/clearml/clearml-server/internal/infrastructure/http"
 	eventmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/eventingest"
+	tasklifecyclemongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/tasklifecycle"
+	redisqueue "github.com/clearml/clearml-server/internal/infrastructure/redis/queue"
+	workeradapter "github.com/clearml/clearml-server/internal/infrastructure/redis/tasklifecycle"
 	"github.com/clearml/clearml-server/internal/model"
 	"go.uber.org/dig"
 )
@@ -66,7 +70,7 @@ func registrationProviders() []any {
 		authapp.NewRegistration,
 		userapp.NewRegistration,
 		taskread.NewRegistration,
-		tasklifecycle.NewRegistration,
+		newTaskLifecycleRegistration,
 		taskedit.NewRegistration,
 		queue.NewRegistration,
 		eventmetric.NewRegistration,
@@ -77,7 +81,7 @@ func registrationProviders() []any {
 	}
 }
 
-func newEventRegistration(deps model.Dependencies) model.Registration {
+func newEventService(deps model.Dependencies) *eventingest.Service {
 	service := &eventingest.Service{Now: deps.Now}
 	if deps.Elastic != nil {
 		service.Store = esevent.NewStore(deps.Elastic)
@@ -85,7 +89,38 @@ func newEventRegistration(deps model.Dependencies) model.Registration {
 	if deps.Mongo != nil {
 		service.Repo = eventmongo.NewRepository(deps.Mongo.Database("backend"))
 	}
-	return eventingest.NewRegistrationWithService(service)
+	return service
+}
+
+func newEventRegistration(deps model.Dependencies) model.Registration {
+	return eventingest.NewRegistrationWithService(newEventService(deps))
+}
+
+func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
+	var scheduler *tasklifecyclemongo.URLScheduler
+	if deps.Mongo != nil {
+		scheduler = tasklifecyclemongo.NewRepositories(deps.Mongo).URLs
+	}
+	var events *eventadapter.EventService
+	if deps.Elastic != nil {
+		events = eventadapter.NewEventService(deps.Elastic, newEventService(deps), scheduler)
+	} else {
+		events = eventadapter.NewEventService(nil, nil, scheduler)
+	}
+	var workers tasklifecycle.WorkerService
+	if deps.WorkersRedis != nil {
+		workers = workeradapter.NewWorkerService(deps.WorkersRedis)
+	}
+	var metrics tasklifecycle.QueueMetrics
+	if deps.Mongo != nil && deps.WorkersElastic != nil && deps.Redis != nil {
+		metrics = eventadapter.NewQueueMetrics(
+			deps.Mongo.Database("backend"),
+			deps.WorkersElastic,
+			redisqueue.NewMetricsCache(deps.Redis),
+			deps.Now,
+		)
+	}
+	return tasklifecycle.NewRegistrationWithServices(events, workers, metrics)
 }
 
 func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies, error) {
