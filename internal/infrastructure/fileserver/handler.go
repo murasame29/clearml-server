@@ -1,0 +1,416 @@
+// Package fileserver serves the ClearML fileserver HTTP API.
+package fileserver
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"hash/adler32"
+	"io"
+	"log/slog"
+	"mime"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	app "github.com/clearml/clearml-server/internal/application/fileserver"
+)
+
+const corsMethods = "GET, HEAD, POST, OPTIONS, PUT, PATCH, DELETE"
+
+// Handler implements the fileserver routes.
+type Handler struct {
+	Settings app.Settings
+	Storage  app.Storage
+	Auth     *app.Authenticator
+	Logger   *slog.Logger
+}
+
+// NewHandler wraps h with the response header, CORS and optional compression layers.
+func NewHandler(h *Handler) http.Handler {
+	if h.Logger == nil {
+		h.Logger = slog.Default()
+	}
+	h.Storage = app.Storage{Root: h.Settings.Root}
+	var next http.Handler = http.HandlerFunc(h.route)
+	if h.Settings.Compress {
+		next = compress(next)
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Server", h.Settings.ServerHeader)
+		if h.applyCORS(w, r) {
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// applyCORS sets CORS headers and answers preflight requests; it reports whether the request is done.
+func (h *Handler) applyCORS(w http.ResponseWriter, r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return false
+	}
+	allowed := ""
+	for _, o := range h.Settings.CORSOrigins {
+		if o == "*" {
+			allowed = "*"
+			break
+		}
+		if o == origin {
+			allowed = origin
+		}
+	}
+	if allowed == "" {
+		return false
+	}
+	hd := w.Header()
+	hd.Set("Access-Control-Allow-Origin", allowed)
+	if allowed != "*" {
+		hd.Add("Vary", "Origin")
+	}
+	if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
+		hd.Set("Access-Control-Allow-Methods", corsMethods)
+		if reqHeaders := r.Header.Get("Access-Control-Request-Headers"); reqHeaders != "" {
+			hd.Set("Access-Control-Allow-Headers", reqHeaders)
+		}
+		w.WriteHeader(http.StatusOK)
+		return true
+	}
+	return false
+}
+
+func (h *Handler) route(w http.ResponseWriter, r *http.Request) {
+	if enc := r.Header.Get("Content-Encoding"); enc != "" {
+		writeText(w, http.StatusUnsupportedMediaType, fmt.Sprintf("Content encoding is not supported (%s)", enc))
+		return
+	}
+	p := r.URL.Path
+	switch {
+	case p == "/" || p == "":
+		switch r.Method {
+		case http.MethodGet, http.MethodHead:
+			h.ping(w, r)
+		case http.MethodPost:
+			h.upload(w, r)
+		case http.MethodOptions:
+			w.Header().Set("Allow", "GET, HEAD, OPTIONS, POST")
+			w.WriteHeader(http.StatusOK)
+		default:
+			methodNotAllowed(w, "GET, HEAD, OPTIONS, POST")
+		}
+	case p == "/delete_many" && h.Settings.AllowBatchDelete && r.Method == http.MethodPost:
+		h.batchDelete(w, r)
+	default:
+		rel := strings.TrimPrefix(p, "/")
+		switch r.Method {
+		case http.MethodGet, http.MethodHead:
+			h.download(w, r, rel)
+		case http.MethodDelete:
+			h.delete(w, r, rel)
+		case http.MethodOptions:
+			w.Header().Set("Allow", "DELETE, GET, HEAD, OPTIONS")
+			w.WriteHeader(http.StatusOK)
+		default:
+			methodNotAllowed(w, "DELETE, GET, HEAD, OPTIONS")
+		}
+	}
+}
+
+func (h *Handler) authEnabled() bool { return h.Settings.Auth.Enabled && h.Auth != nil }
+
+func (h *Handler) authorize(w http.ResponseWriter, r *http.Request) bool {
+	if !h.authEnabled() {
+		return true
+	}
+	if aerr := h.Auth.Validate(r); aerr != nil {
+		writeAuthError(w, aerr)
+		return false
+	}
+	return true
+}
+
+func (h *Handler) ping(w http.ResponseWriter, r *http.Request) {
+	if h.authEnabled() {
+		token, aerr := h.Auth.Token(r)
+		if aerr == nil && token != "" {
+			aerr = h.Auth.Validate(r)
+		}
+		if aerr != nil {
+			writeAuthError(w, aerr)
+			return
+		}
+	}
+	writeText(w, http.StatusOK, "OK")
+}
+
+func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
+	if !h.authorize(w, r) {
+		return
+	}
+	if max := h.Settings.MaxUploadBytes; max > 0 {
+		if r.ContentLength > max {
+			writeError(w, http.StatusRequestEntityTooLarge)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, max)
+	}
+
+	results := []string{}
+	mt, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err == nil && strings.HasPrefix(mt, "multipart/") {
+		if params["boundary"] == "" {
+			writeError(w, http.StatusBadRequest)
+			return
+		}
+		status := h.saveParts(r, &results)
+		if status != 0 {
+			writeError(w, status)
+			return
+		}
+	}
+	h.Logger.Info("uploaded files", slog.Int("count", len(results)))
+	writeText(w, http.StatusOK, pyStringList(results))
+}
+
+// saveParts stores every file part (first one per field name); it returns a non-zero status on failure.
+func (h *Handler) saveParts(r *http.Request, results *[]string) int {
+	mr, err := r.MultipartReader()
+	if err != nil {
+		return http.StatusBadRequest
+	}
+	seen := map[string]bool{}
+	for {
+		part, err := mr.NextPart()
+		if errors.Is(err, io.EOF) {
+			return 0
+		}
+		if err != nil {
+			return readStatus(err)
+		}
+		name := part.FormName()
+		_, disp, derr := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
+		_, hasFile := disp["filename"]
+		if derr != nil || !hasFile || name == "" || seen[name] {
+			_, _ = io.Copy(io.Discard, part)
+			continue
+		}
+		seen[name] = true
+		filePath := strings.TrimLeft(name, "/")
+		full, ok := h.Storage.SafeJoin(filePath)
+		if !ok {
+			return http.StatusNotFound
+		}
+		if status := h.saveFile(full, part); status != 0 {
+			return status
+		}
+		*results = append(*results, filePath)
+	}
+}
+
+func (h *Handler) saveFile(full string, src io.Reader) int {
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		h.Logger.Error("create upload folder", slog.Any("error", err))
+		return http.StatusInternalServerError
+	}
+	f, err := os.Create(full)
+	if err != nil {
+		h.Logger.Error("create upload file", slog.Any("error", err))
+		return http.StatusInternalServerError
+	}
+	_, err = io.Copy(f, src)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		if status := readStatus(err); status != http.StatusBadRequest {
+			return status
+		}
+		h.Logger.Error("write upload file", slog.Any("error", err))
+		return http.StatusInternalServerError
+	}
+	return 0
+}
+
+func readStatus(err error) int {
+	var mbe *http.MaxBytesError
+	if errors.As(err, &mbe) {
+		return http.StatusRequestEntityTooLarge
+	}
+	return http.StatusBadRequest
+}
+
+func (h *Handler) download(w http.ResponseWriter, r *http.Request, rel string) {
+	if !h.authorize(w, r) {
+		return
+	}
+	full, ok := h.Storage.SafeJoin(rel)
+	if !ok || !app.IsFile(full) {
+		writeError(w, http.StatusNotFound)
+		return
+	}
+	f, err := os.Open(full)
+	if err != nil {
+		writeError(w, http.StatusNotFound)
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError)
+		return
+	}
+
+	hd := w.Header()
+	hd.Set("Content-Type", contentType(path.Base(rel)))
+	if _, ok := r.URL.Query()["download"]; ok {
+		hd.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(rel)}))
+	}
+	etag := fmt.Sprintf(`"%d-%d-%d"`, st.ModTime().Unix(), st.Size(), adler32.Checksum([]byte(full)))
+	hd.Set("ETag", etag)
+	if age := h.Settings.CacheTimeoutSec; age > 0 {
+		hd.Set("Cache-Control", "public, max-age="+strconv.Itoa(age))
+		hd.Set("Expires", time.Now().UTC().Add(time.Duration(age)*time.Second).Format(http.TimeFormat))
+	} else {
+		hd.Set("Cache-Control", "no-cache")
+	}
+	if h.Settings.DisableBrowserCaching {
+		hd.Set("Pragma-Directive", "no-cache")
+		hd.Set("Cache-Directive", "no-cache")
+		hd.Set("Cache-Control", "no-cache")
+		hd.Set("Pragma", "no-cache")
+		hd.Set("Expires", "0")
+	}
+	http.ServeContent(w, r, "", st.ModTime(), f)
+	h.Logger.Info("downloaded file", slog.String("path", rel))
+}
+
+// contentType mirrors the Python lookup: gzip-encoded files are served as octet-stream.
+func contentType(name string) string {
+	lower := strings.ToLower(name)
+	if strings.HasSuffix(lower, ".gz") || strings.HasSuffix(lower, ".tgz") {
+		return "application/octet-stream"
+	}
+	if ct := mime.TypeByExtension(filepath.Ext(name)); ct != "" {
+		return ct
+	}
+	return "application/octet-stream"
+}
+
+func (h *Handler) delete(w http.ResponseWriter, r *http.Request, rel string) {
+	if !h.authorize(w, r) {
+		return
+	}
+	full, ok := h.Storage.SafeJoin(rel)
+	if !ok || !app.IsFile(full) {
+		h.Logger.Error("error deleting file: not found or not a file", slog.String("path", rel))
+		writeText(w, http.StatusNotFound, fmt.Sprintf("File %s not found", rel))
+		return
+	}
+	if err := os.Remove(full); err != nil {
+		h.Logger.Error("error deleting file", slog.Any("error", err))
+		writeError(w, http.StatusInternalServerError)
+		return
+	}
+	h.Logger.Info("deleted file", slog.String("path", rel))
+	writeText(w, http.StatusOK, pyString(rel))
+}
+
+func (h *Handler) batchDelete(w http.ResponseWriter, r *http.Request) {
+	if !h.authorize(w, r) {
+		return
+	}
+	var body any
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest)
+		return
+	}
+	if isFalsy(body) {
+		writeText(w, http.StatusBadRequest, "Json payload is missing")
+		return
+	}
+	obj, ok := body.(map[string]any)
+	if !ok {
+		writeError(w, http.StatusInternalServerError)
+		return
+	}
+	rawFiles, _ := obj["files"].([]any)
+	if _, present := obj["files"]; !present || isFalsy(obj["files"]) {
+		writeText(w, http.StatusBadRequest, "files are missing")
+		return
+	}
+	files := make([]string, 0, len(rawFiles))
+	for _, f := range rawFiles {
+		s, ok := f.(string)
+		if !ok {
+			writeError(w, http.StatusInternalServerError)
+			return
+		}
+		files = append(files, s)
+	}
+	res := h.Storage.DeleteMany(files)
+	for _, g := range res.Errors {
+		h.Logger.Error("files/folders cannot be deleted", slog.Int("count", len(g.Files)), slog.String("reason", g.Message))
+	}
+	h.Logger.Info("deleted files/folders", slog.Int("count", len(res.Deleted)))
+	writeText(w, http.StatusOK, pyBatchResult(res))
+}
+
+// isFalsy follows Python truthiness for decoded JSON values.
+func isFalsy(v any) bool {
+	switch t := v.(type) {
+	case nil:
+		return true
+	case bool:
+		return !t
+	case float64:
+		return t == 0
+	case string:
+		return t == ""
+	case []any:
+		return len(t) == 0
+	case map[string]any:
+		return len(t) == 0
+	}
+	return false
+}
+
+func writeText(w http.ResponseWriter, status int, body string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = io.WriteString(w, body)
+}
+
+func methodNotAllowed(w http.ResponseWriter, allow string) {
+	w.Header().Set("Allow", allow)
+	writeError(w, http.StatusMethodNotAllowed)
+}
+
+func writeAuthError(w http.ResponseWriter, e *app.AuthError) {
+	if e.Message != "" {
+		writeText(w, e.Status, e.Message)
+		return
+	}
+	writeError(w, e.Status)
+}
+
+var errorDescriptions = map[int]string{
+	http.StatusBadRequest:            "The browser (or proxy) sent a request that this server could not understand.",
+	http.StatusUnauthorized:          "The server could not verify that you are authorized to access the URL requested. You either supplied the wrong credentials (e.g. a bad password), or your browser doesn't understand how to supply the credentials required.",
+	http.StatusNotFound:              "The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.",
+	http.StatusMethodNotAllowed:      "The method is not allowed for the requested URL.",
+	http.StatusRequestEntityTooLarge: "The data value transmitted exceeds the capacity limit.",
+	http.StatusInternalServerError:   "The server encountered an internal error and was unable to complete your request. Either the server is overloaded or there is an error in the application.",
+}
+
+// writeError renders a werkzeug-style HTML error page.
+func writeError(w http.ResponseWriter, status int) {
+	name := http.StatusText(status)
+	body := fmt.Sprintf("<!doctype html>\n<html lang=en>\n<title>%d %s</title>\n<h1>%s</h1>\n<p>%s</p>\n",
+		status, name, name, errorDescriptions[status])
+	writeText(w, status, body)
+}
