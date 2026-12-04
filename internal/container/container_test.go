@@ -32,6 +32,8 @@ func TestRegistrations_DoNotConflict(t *testing.T) {
 			registration = p()
 		case func(model.Dependencies) model.Registration:
 			registration = p(deps)
+		case func(model.Registry) model.Registration:
+			registration = p(reg)
 		default:
 			t.Fatalf("unsupported registration provider %T", provider)
 		}

@@ -13,6 +13,8 @@ import (
 	"github.com/clearml/clearml-server/internal/application/eventmetric"
 	modelapp "github.com/clearml/clearml-server/internal/application/modelfamily"
 	"github.com/clearml/clearml-server/internal/application/organization"
+	"github.com/clearml/clearml-server/internal/application/platformapi"
+	"github.com/clearml/clearml-server/internal/application/platformapi/taskops"
 	"github.com/clearml/clearml-server/internal/application/project"
 	"github.com/clearml/clearml-server/internal/application/queue"
 	"github.com/clearml/clearml-server/internal/application/registry"
@@ -78,6 +80,7 @@ func registrationProviders() []any {
 		newModelRegistration,
 		organization.NewRegistration,
 		newReportRegistration,
+		newPlatformRegistration,
 	}
 }
 
@@ -133,6 +136,10 @@ func newReportRegistration(deps model.Dependencies) model.Registration {
 	return report.NewRegistrationWithEvents(report.ServiceEventsProvider{
 		Service: eventmetric.NewServiceFromDependencies(deps),
 	})
+}
+
+func newPlatformRegistration(registry model.Registry) model.Registration {
+	return platformapi.NewRegistrationWithTasks(taskops.New(registry))
 }
 
 func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies, error) {
