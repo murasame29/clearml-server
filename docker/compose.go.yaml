@@ -5,7 +5,7 @@ name: clearml-go
 
 x-go-build: &go-build
   context: ..
-  dockerfile: docker/Dockerfile.go
+  dockerfile: docker/Dockerfile.server
   args:
     WEB_IMAGE: ${CLEARML_WEB_IMAGE:-clearml/server:latest}
 
