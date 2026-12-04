@@ -21,6 +21,14 @@ type Authenticator struct {
 
 var _ model.Authenticator = (*Authenticator)(nil)
 
+// AllowEndpoint applies the fixed-user guest endpoint allowlist.
+func (a *Authenticator) AllowEndpoint(identity *model.Identity, endpoint string) bool {
+	if identity == nil || identity.Role != RoleGuest {
+		return true
+	}
+	return a.Settings.IsGuestEndpoint(endpoint)
+}
+
 func (a *Authenticator) now() time.Time {
 	if a.Now != nil {
 		return a.Now().UTC()

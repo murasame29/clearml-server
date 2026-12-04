@@ -24,11 +24,13 @@ import (
 	"github.com/clearml/clearml-server/internal/application/taskread"
 	userapp "github.com/clearml/clearml-server/internal/application/user"
 	"github.com/clearml/clearml-server/internal/config"
+	infraauth "github.com/clearml/clearml-server/internal/infrastructure/auth"
 	"github.com/clearml/clearml-server/internal/infrastructure/database"
 	esevent "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventingest"
 	eventadapter "github.com/clearml/clearml-server/internal/infrastructure/elastic/tasklifecycle"
 	httpapi "github.com/clearml/clearml-server/internal/infrastructure/http"
 	eventmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/eventingest"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/migration"
 	tasklifecyclemongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/tasklifecycle"
 	redisqueue "github.com/clearml/clearml-server/internal/infrastructure/redis/queue"
 	workeradapter "github.com/clearml/clearml-server/internal/infrastructure/redis/tasklifecycle"
@@ -176,10 +178,62 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies
 	if deps.WorkersElastic, err = database.NewElastic(cfg.Elastic.WorkersURL); err != nil {
 		return model.Dependencies{}, fmt.Errorf("create workers elasticsearch client: %w", err)
 	}
+	if err := bootstrapDatabase(deps, logger); err != nil {
+		return model.Dependencies{}, err
+	}
 	if deps.Authenticator, err = authapp.NewAuthenticator(deps); err != nil {
 		return model.Dependencies{}, fmt.Errorf("create authenticator: %w", err)
 	}
 	return deps, nil
+}
+
+func bootstrapDatabase(deps model.Dependencies, logger *slog.Logger) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+
+	settings, err := infraauth.LoadSettings()
+	if err != nil {
+		return fmt.Errorf("load auth settings: %w", err)
+	}
+	fixedUsers, err := settings.FixedUsers()
+	if err != nil {
+		return fmt.Errorf("load fixed users: %w", err)
+	}
+	accounts := make([]migration.FixedAccount, 0, len(fixedUsers))
+	stepUsers := make([]migration.FixedUser, 0, len(fixedUsers))
+	for _, user := range fixedUsers {
+		accounts = append(accounts, migration.FixedAccount{
+			Username: user.Username,
+			Name:     user.Name,
+			Company:  user.Company,
+			IsGuest:  user.IsGuest,
+		})
+		stepUsers = append(stepUsers, migration.FixedUser{
+			Username: user.Username,
+			Password: user.Password,
+			ID:       user.ID,
+		})
+	}
+	now := deps.Now
+	if now == nil {
+		now = time.Now
+	}
+	steps := migration.StepOptions{Logger: logger, FixedUsers: stepUsers, Now: now}
+	init := migration.InitOptions{
+		Logger:                        logger,
+		DefaultCompany:                deps.Config.APIServer.DefaultCompany,
+		ServerVersion:                 settings.ServerVersion,
+		Credentials:                   migration.DefaultCredentials(),
+		FixedMode:                     settings.FixedUsersEnabled,
+		FixedUsers:                    accounts,
+		GuestCompany:                  settings.GuestCompany,
+		DeleteMissingAutocreatedUsers: true,
+		Now:                           now,
+	}
+	if err := migration.Apply(ctx, deps.Mongo.Database("backend"), deps.AuthMongo.Database("auth"), steps, init); err != nil {
+		return fmt.Errorf("initialize database: %w", err)
+	}
+	return nil
 }
 
 func newLogger() *slog.Logger {

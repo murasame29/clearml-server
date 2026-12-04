@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -117,8 +118,8 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	req.ActualVersion = endpoint.MinVersion
 
-	if err := s.authenticate(r, endpoint, req); err != nil {
-		writeResponse(w, req, model.Error(http.StatusUnauthorized, 0, err.Error(), nil))
+	if resp := s.authenticate(r, endpoint, req); resp != nil {
+		writeResponse(w, req, resp)
 		return
 	}
 	if len(endpoint.AllowedRoles) > 0 && req.Identity != nil && !roleAllowed(req.Identity.Role, endpoint.AllowedRoles) {
@@ -164,19 +165,36 @@ func (s *Server) parseEndpointPath(path string) (model.Version, string, error) {
 	return version, name, nil
 }
 
-func (s *Server) authenticate(r *http.Request, endpoint model.Endpoint, req *model.Request) error {
+func (s *Server) authenticate(r *http.Request, endpoint model.Endpoint, req *model.Request) *model.Response {
 	if !endpoint.Authorize {
 		return nil
 	}
 	if s.deps.Authenticator == nil {
-		return fmt.Errorf("authentication is not configured")
+		return model.Error(http.StatusUnauthorized, 0, "authentication is not configured", nil)
 	}
 	cookie, _ := r.Cookie(s.deps.Config.APIServer.SessionCookieName)
 	identity, err := s.deps.Authenticator.Authenticate(r.Context(), r.Header, cookie)
 	if err != nil {
-		return err
+		var coded interface {
+			APICode() (int, int, string, map[string]any)
+		}
+		if errors.As(err, &coded) {
+			code, subcode, message, data := coded.APICode()
+			return model.Error(code, subcode, message, data)
+		}
+		return model.Error(http.StatusUnauthorized, 0, err.Error(), nil)
 	}
 	req.Identity = identity
+	if authorizer, ok := s.deps.Authenticator.(interface {
+		AllowEndpoint(*model.Identity, string) bool
+	}); ok && !authorizer.AllowEndpoint(identity, endpoint.Name) {
+		return model.Error(
+			http.StatusUnauthorized,
+			22,
+			"unauthorized (invalid credentials): endpoint not allowed for guest",
+			map[string]any{},
+		)
+	}
 	return nil
 }
 

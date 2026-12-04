@@ -15,6 +15,11 @@ type APIError struct {
 
 func (e *APIError) Error() string { return e.Msg }
 
+// APICode exposes the ClearML error tuple to the HTTP layer.
+func (e *APIError) APICode() (int, int, string, map[string]any) {
+	return e.Code, e.Subcode, e.Msg, e.Data
+}
+
 func newError(code, subcode int, defaultMsg, extra string, kv []any) *APIError {
 	msg := defaultMsg
 	if extra != "" {
