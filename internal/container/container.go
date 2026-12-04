@@ -7,9 +7,15 @@ import (
 	"os"
 	"time"
 
+	authapp "github.com/clearml/clearml-server/internal/application/auth"
 	"github.com/clearml/clearml-server/internal/application/debug"
 	"github.com/clearml/clearml-server/internal/application/eventingest"
+	"github.com/clearml/clearml-server/internal/application/eventmetric"
+	"github.com/clearml/clearml-server/internal/application/queue"
 	"github.com/clearml/clearml-server/internal/application/registry"
+	"github.com/clearml/clearml-server/internal/application/tasklifecycle"
+	"github.com/clearml/clearml-server/internal/application/taskread"
+	userapp "github.com/clearml/clearml-server/internal/application/user"
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/infrastructure/database"
 	esevent "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventingest"
@@ -39,16 +45,26 @@ func BuildAPI() (*dig.Container, error) {
 			return nil, err
 		}
 	}
-	registrations := []any{
-		func() model.Registration { return debug.NewRegistration() },
-		newEventRegistration,
-	}
+	registrations := registrationProviders()
 	for _, registration := range registrations {
 		if err := container.Provide(registration, dig.Group("registrations")); err != nil {
 			return nil, err
 		}
 	}
 	return container, nil
+}
+
+func registrationProviders() []any {
+	return []any{
+		func() model.Registration { return debug.NewRegistration() },
+		newEventRegistration,
+		authapp.NewRegistration,
+		userapp.NewRegistration,
+		taskread.NewRegistration,
+		tasklifecycle.NewRegistration,
+		queue.NewRegistration,
+		eventmetric.NewRegistration,
+	}
 }
 
 func newEventRegistration(deps model.Dependencies) model.Registration {
@@ -95,6 +111,9 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies
 	}
 	if deps.WorkersElastic, err = database.NewElastic(cfg.Elastic.WorkersURL); err != nil {
 		return model.Dependencies{}, fmt.Errorf("create workers elasticsearch client: %w", err)
+	}
+	if deps.Authenticator, err = authapp.NewAuthenticator(deps); err != nil {
+		return model.Dependencies{}, fmt.Errorf("create authenticator: %w", err)
 	}
 	return deps, nil
 }
