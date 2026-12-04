@@ -11,8 +11,13 @@ import (
 	"github.com/clearml/clearml-server/internal/application/debug"
 	"github.com/clearml/clearml-server/internal/application/eventingest"
 	"github.com/clearml/clearml-server/internal/application/eventmetric"
+	modelapp "github.com/clearml/clearml-server/internal/application/modelfamily"
+	"github.com/clearml/clearml-server/internal/application/organization"
+	"github.com/clearml/clearml-server/internal/application/project"
 	"github.com/clearml/clearml-server/internal/application/queue"
 	"github.com/clearml/clearml-server/internal/application/registry"
+	"github.com/clearml/clearml-server/internal/application/report"
+	"github.com/clearml/clearml-server/internal/application/taskedit"
 	"github.com/clearml/clearml-server/internal/application/tasklifecycle"
 	"github.com/clearml/clearml-server/internal/application/taskread"
 	userapp "github.com/clearml/clearml-server/internal/application/user"
@@ -62,8 +67,13 @@ func registrationProviders() []any {
 		userapp.NewRegistration,
 		taskread.NewRegistration,
 		tasklifecycle.NewRegistration,
+		taskedit.NewRegistration,
 		queue.NewRegistration,
 		eventmetric.NewRegistration,
+		project.NewRegistration,
+		modelapp.NewRegistration,
+		organization.NewRegistration,
+		report.NewRegistration,
 	}
 }
 
