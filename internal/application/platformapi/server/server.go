@@ -72,7 +72,11 @@ func (s *Service) Register(registry model.Registry) error {
 	info28.MinVersion = model.Version{Major: 2, Minor: 8}
 	info212 := internal("server.info", s.info212, nil)
 	info212.MinVersion = model.Version{Major: 2, Minor: 12}
-	endpoints = append(endpoints, info28, info212)
+	statsOption := model.Endpoint{
+		Name: "server.report_stats_option", MinVersion: model.Version{Major: 2, Minor: 4},
+		Authorize: true, Handler: httpx.Handle(s.reportStatsOption),
+	}
+	endpoints = append(endpoints, info28, info212, statsOption)
 	for _, endpoint := range endpoints {
 		if err := registry.Register(endpoint); err != nil {
 			return err
@@ -315,4 +319,67 @@ func (s *Service) maxEndpointVersion() model.Version {
 		}
 	}
 	return highest
+}
+func (s *Service) reportStatsOption(ctx context.Context, req *model.Request) (any, error) {
+	identity, err := httpx.RequireIdentity(req)
+	if err != nil {
+		return nil, err
+	}
+	if !s.Settings.StatisticsSupported {
+		return map[string]any{
+			"supported":       false,
+			"enabled":         false,
+			"enabled_time":    nil,
+			"enabled_version": nil,
+			"enabled_user":    nil,
+			"current_version": nil,
+		}, nil
+	}
+	if s.Repo == nil {
+		return nil, apierr.Internal("statistics storage is not configured")
+	}
+	var request struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if err := httpx.Decode(req, &request); err != nil {
+		return nil, err
+	}
+	option := port.StatsOption{}
+	if request.Enabled == nil {
+		option, err = s.Repo.StatsOption(ctx, identity.CompanyID)
+		if err != nil {
+			return nil, apierr.DataError(err.Error())
+		}
+	} else {
+		now := s.now()
+		option = port.StatsOption{
+			Enabled:        *request.Enabled,
+			EnabledTime:    &now,
+			EnabledVersion: s.Settings.Version,
+			EnabledUser:    identity.UserID,
+		}
+		if err := s.Repo.SetStatsOption(ctx, identity.CompanyID, option); err != nil {
+			return nil, apierr.Internal(fmt.Sprintf("Failed setting report_stats to %v", *request.Enabled))
+		}
+	}
+	var enabledTime any
+	if option.EnabledTime != nil {
+		enabledTime = port.NewTime(*option.EnabledTime)
+	}
+	var enabledVersion any
+	if option.EnabledVersion != "" {
+		enabledVersion = option.EnabledVersion
+	}
+	var enabledUser any
+	if option.EnabledUser != "" {
+		enabledUser = option.EnabledUser
+	}
+	return map[string]any{
+		"supported":       true,
+		"enabled":         option.Enabled,
+		"enabled_time":    enabledTime,
+		"enabled_version": enabledVersion,
+		"enabled_user":    enabledUser,
+		"current_version": s.Settings.Version,
+	}, nil
 }

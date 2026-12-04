@@ -1,6 +1,17 @@
 package port
 
-import "context"
+import (
+	"context"
+	"time"
+)
+
+// StatsOption is the per-company statistics reporting choice.
+type StatsOption struct {
+	Enabled        bool
+	EnabledTime    *time.Time
+	EnabledVersion string
+	EnabledUser    string
+}
 
 // ExperimentStats is the aggregate of started experiments (group key "" means all workers).
 type ExperimentStats struct {
@@ -16,6 +27,8 @@ type ServerRepository interface {
 	UserCount(ctx context.Context, companyID string) (int64, error)
 	// ExperimentStats groups by last worker when workers is non-empty, otherwise returns a single "" group.
 	ExperimentStats(ctx context.Context, companyID string, workers []string) (map[string]ExperimentStats, []string, error)
+	StatsOption(ctx context.Context, companyID string) (StatsOption, error)
+	SetStatsOption(ctx context.Context, companyID string, option StatsOption) error
 }
 
 // AgentStats is the per-agent statistics block (ordered as returned by the store).

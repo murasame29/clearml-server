@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -107,4 +108,48 @@ func (r *ServerRepository) ExperimentStats(ctx context.Context, companyID string
 		order = append(order, key)
 	}
 	return stats, order, nil
+}
+func (r *ServerRepository) StatsOption(ctx context.Context, companyID string) (port.StatsOption, error) {
+	var doc struct {
+		Defaults struct {
+			StatsOption struct {
+				Enabled        bool       `bson:"enabled"`
+				EnabledTime    *time.Time `bson:"enabled_time"`
+				EnabledVersion string     `bson:"enabled_version"`
+				EnabledUser    string     `bson:"enabled_user"`
+			} `bson:"stats_option"`
+		} `bson:"defaults"`
+	}
+	err := r.backend.Collection("company").FindOne(ctx, bson.M{"_id": companyID}).Decode(&doc)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return port.StatsOption{}, nil
+	}
+	if err != nil {
+		return port.StatsOption{}, fmt.Errorf("find company stats option: %w", err)
+	}
+	return port.StatsOption{
+		Enabled:        doc.Defaults.StatsOption.Enabled,
+		EnabledTime:    doc.Defaults.StatsOption.EnabledTime,
+		EnabledVersion: doc.Defaults.StatsOption.EnabledVersion,
+		EnabledUser:    doc.Defaults.StatsOption.EnabledUser,
+	}, nil
+}
+
+func (r *ServerRepository) SetStatsOption(ctx context.Context, companyID string, option port.StatsOption) error {
+	values := bson.M{
+		"defaults.stats_option.enabled":         option.Enabled,
+		"defaults.stats_option.enabled_version": option.EnabledVersion,
+		"defaults.stats_option.enabled_user":    option.EnabledUser,
+	}
+	if option.EnabledTime != nil {
+		values["defaults.stats_option.enabled_time"] = *option.EnabledTime
+	}
+	result, err := r.backend.Collection("company").UpdateOne(ctx, bson.M{"_id": companyID}, bson.M{"$set": values})
+	if err != nil {
+		return fmt.Errorf("set company stats option: %w", err)
+	}
+	if result.MatchedCount == 0 {
+		return fmt.Errorf("company %s not found", companyID)
+	}
+	return nil
 }

@@ -41,6 +41,14 @@ func (f *fakeRepo) ExperimentStats(_ context.Context, _ string, workers []string
 	return out, order, nil
 }
 
+func (f *fakeRepo) StatsOption(context.Context, string) (port.StatsOption, error) {
+	return port.StatsOption{}, nil
+}
+
+func (f *fakeRepo) SetStatsOption(context.Context, string, port.StatsOption) error {
+	return nil
+}
+
 type fakeAgents struct {
 	resources []port.AgentStats
 	active    []port.AgentStats
