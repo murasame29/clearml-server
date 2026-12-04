@@ -160,8 +160,10 @@ func applyDirectHOCONAliases(values map[string]any) {
 	setDirect("CLEARML_API_SESSION_COOKIE_NAME", "apiserver", "auth", "session_auth_cookie_name")
 	setDirect("CLEARML_API_CORS_ORIGINS", "apiserver", "cors", "origins")
 	setDirect("CLEARML_API_RETURN_STACK", "apiserver", "return_stack")
-	setDirect("CLEARML_MONGODB_BACKEND_URI", "hosts", "mongo", "backend", "host")
-	setDirect("CLEARML_MONGODB_AUTH_URI", "hosts", "mongo", "auth", "host")
+	if !envIsSet("CLEARML_MONGODB_SERVICE_HOST") {
+		setDirect("CLEARML_MONGODB_BACKEND_URI", "hosts", "mongo", "backend", "host")
+		setDirect("CLEARML_MONGODB_AUTH_URI", "hosts", "mongo", "auth", "host")
+	}
 	setDirect("CLEARML_REDIS_SERVICE_HOST", "hosts", "redis", "apiserver", "host")
 	setDirect("CLEARML_REDIS_SERVICE_PORT", "hosts", "redis", "apiserver", "port")
 	setDirect("CLEARML_REDIS_APISERVER_DB", "hosts", "redis", "apiserver", "db")
@@ -171,17 +173,18 @@ func applyDirectHOCONAliases(values map[string]any) {
 	setDirect("CLEARML_UPLOAD_FOLDER", "fileserver", "upload", "folder")
 	setDirect("CLEARML_FILESERVER_MAX_UPLOAD_MB", "fileserver", "upload", "max_upload_size_mb")
 	setDirect("CLEARML_FILESERVER_CACHE_TIMEOUT", "fileserver", "download", "cache_timeout_sec")
-	setDirect("CLEARML_ELASTIC_EVENTS_URL", "hosts", "elastic", "events", "url")
-	setDirect("CLEARML_ELASTIC_WORKERS_URL", "hosts", "elastic", "workers", "url")
-
-	if hosts, ok := lookupHOCON(values, "hosts", "elastic", "events", "hosts"); ok {
-		if url := elasticURL(hosts); url != "" {
-			setEnvDefault("CLEARML_ELASTIC_EVENTS_URL", url)
+	if !envIsSet("CLEARML_ELASTIC_SERVICE_HOST") {
+		setDirect("CLEARML_ELASTIC_EVENTS_URL", "hosts", "elastic", "events", "url")
+		setDirect("CLEARML_ELASTIC_WORKERS_URL", "hosts", "elastic", "workers", "url")
+		if hosts, ok := lookupHOCON(values, "hosts", "elastic", "events", "hosts"); ok {
+			if url := elasticURL(hosts); url != "" {
+				setEnvDefault("CLEARML_ELASTIC_EVENTS_URL", url)
+			}
 		}
-	}
-	if hosts, ok := lookupHOCON(values, "hosts", "elastic", "workers", "hosts"); ok {
-		if url := elasticURL(hosts); url != "" {
-			setEnvDefault("CLEARML_ELASTIC_WORKERS_URL", url)
+		if hosts, ok := lookupHOCON(values, "hosts", "elastic", "workers", "hosts"); ok {
+			if url := elasticURL(hosts); url != "" {
+				setEnvDefault("CLEARML_ELASTIC_WORKERS_URL", url)
+			}
 		}
 	}
 }

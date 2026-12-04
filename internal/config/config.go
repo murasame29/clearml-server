@@ -82,16 +82,16 @@ func Load() (Config, error) {
 }
 
 func (c *Config) applyDefaults() {
-	if c.Mongo.BackendURI == "" {
+	if !envIsSet("CLEARML_MONGODB_BACKEND_URI") {
 		c.Mongo.BackendURI = fmt.Sprintf("mongodb://%s:%d/backend", c.Mongo.Host, c.Mongo.Port)
 	}
-	if c.Mongo.AuthURI == "" {
+	if !envIsSet("CLEARML_MONGODB_AUTH_URI") {
 		c.Mongo.AuthURI = fmt.Sprintf("mongodb://%s:%d/auth", c.Mongo.Host, c.Mongo.Port)
 	}
-	if c.Elastic.EventsURL == "" {
+	if !envIsSet("CLEARML_ELASTIC_EVENTS_URL") {
 		c.Elastic.EventsURL = fmt.Sprintf("http://%s:%d", c.Elastic.Host, c.Elastic.Port)
 	}
-	if c.Elastic.WorkersURL == "" {
+	if !envIsSet("CLEARML_ELASTIC_WORKERS_URL") {
 		c.Elastic.WorkersURL = fmt.Sprintf("http://%s:%d", c.Elastic.Host, c.Elastic.Port)
 	}
 }
@@ -102,4 +102,9 @@ func (c Config) APIListenAddress() string {
 
 func (c Config) FileserverListenAddress() string {
 	return fmt.Sprintf("%s:%d", c.Fileserver.ListenIP, c.Fileserver.ListenPort)
+}
+
+func envIsSet(key string) bool {
+	value, ok := os.LookupEnv(key)
+	return ok && value != ""
 }
