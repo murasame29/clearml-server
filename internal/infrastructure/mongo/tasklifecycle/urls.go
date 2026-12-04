@@ -1,0 +1,115 @@
+package tasklifecycle
+
+import (
+	"context"
+	"net/url"
+	"sort"
+	"strings"
+	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+)
+
+var defaultFileserverPrefixes = []string{"https://", "http://"}
+
+type storageRule struct {
+	prefix  string
+	storage string
+}
+
+// URLScheduler stores file URLs in url_to_delete for the async deletion job.
+type URLScheduler struct {
+	coll  *mongo.Collection
+	rules []storageRule
+}
+
+// NewURLScheduler creates a scheduler; nil fileserverPrefixes selects the defaults.
+func NewURLScheduler(coll *mongo.Collection, fileserverPrefixes []string) *URLScheduler {
+	if fileserverPrefixes == nil {
+		fileserverPrefixes = defaultFileserverPrefixes
+	}
+	rules := []storageRule{{"s3://", "s3"}, {"azure://", "azure"}, {"gs://", "gs"}}
+	for _, p := range fileserverPrefixes {
+		rules = append(rules, storageRule{p, "fileserver"})
+	}
+	return &URLScheduler{coll: coll, rules: rules}
+}
+
+func (s *URLScheduler) storageType(u string) string {
+	for _, r := range s.rules {
+		if strings.HasPrefix(u, r.prefix) {
+			return r.storage
+		}
+	}
+	return ""
+}
+
+// folderOf returns the URL without its last path segment, query and fragment.
+func folderOf(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	segments := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+	if len(segments) <= 1 {
+		return ""
+	}
+	parsed.Path = "/" + strings.Join(segments[:len(segments)-1], "/")
+	parsed.RawPath = ""
+	parsed.RawQuery = ""
+	parsed.Fragment = ""
+	return strings.TrimRight(parsed.String(), "/")
+}
+
+// Schedule mirrors task_cleanup.schedule_for_delete.
+func (s *URLScheduler) Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) error {
+	sorted := append([]string(nil), urls...)
+	sort.Strings(sorted)
+	scheduled := map[string]map[string]bool{}
+	for _, u := range sorted {
+		storage := s.storageType(u)
+		if storage == "" {
+			continue
+		}
+		if scheduled[storage] == nil {
+			scheduled[storage] = map[string]bool{}
+		}
+		target, fileType := u, "file"
+		if storage == "fileserver" && canDeleteFolders {
+			if folder := folderOf(u); folder != "" {
+				target, fileType = folder, "folder"
+			}
+		}
+		if scheduled[storage][target] {
+			continue
+		}
+		if err := s.store(ctx, company, user, taskID, target, storage, fileType); err != nil {
+			return err
+		}
+		scheduled[storage][target] = true
+	}
+	return nil
+}
+
+func (s *URLScheduler) store(ctx context.Context, company, user, taskID, target, storage, fileType string) error {
+	id, err := NewID()
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	_, err = s.coll.InsertOne(ctx, bson.M{
+		"_id": id, "company": company, "user": user, "url": target, "task": taskID,
+		"created": now, "storage_type": storage, "type": fileType, "retry_count": 0, "status": "created",
+	})
+	if !mongo.IsDuplicateKeyError(err) {
+		return err
+	}
+	_, err = s.coll.UpdateOne(ctx, bson.M{"company": company, "url": target}, bson.M{
+		"$set": bson.M{
+			"user": user, "task": taskID, "created": now, "retry_count": 0, "status": "created",
+		},
+		"$unset": bson.M{"last_failure_time": 1, "last_failure_reason": 1},
+	})
+	return err
+}
