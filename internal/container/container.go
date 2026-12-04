@@ -8,10 +8,13 @@ import (
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/debug"
+	"github.com/clearml/clearml-server/internal/application/eventingest"
 	"github.com/clearml/clearml-server/internal/application/registry"
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/infrastructure/database"
+	esevent "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventingest"
 	httpapi "github.com/clearml/clearml-server/internal/infrastructure/http"
+	eventmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/eventingest"
 	"github.com/clearml/clearml-server/internal/model"
 	"go.uber.org/dig"
 )
@@ -28,20 +31,35 @@ func BuildAPI() (*dig.Container, error) {
 		config.Load,
 		newLogger,
 		func() model.Registry { return registry.New() },
-		func() model.Registration { return debug.NewRegistration() },
 		newDependencies,
 		httpapi.NewServer,
 	}
 	for _, provider := range providers {
-		options := []dig.ProvideOption{}
-		if _, ok := provider.(func() model.Registration); ok {
-			options = append(options, dig.Group("registrations"))
+		if err := container.Provide(provider); err != nil {
+			return nil, err
 		}
-		if err := container.Provide(provider, options...); err != nil {
+	}
+	registrations := []any{
+		func() model.Registration { return debug.NewRegistration() },
+		newEventRegistration,
+	}
+	for _, registration := range registrations {
+		if err := container.Provide(registration, dig.Group("registrations")); err != nil {
 			return nil, err
 		}
 	}
 	return container, nil
+}
+
+func newEventRegistration(deps model.Dependencies) model.Registration {
+	service := &eventingest.Service{Now: deps.Now}
+	if deps.Elastic != nil {
+		service.Store = esevent.NewStore(deps.Elastic)
+	}
+	if deps.Mongo != nil {
+		service.Repo = eventmongo.NewRepository(deps.Mongo.Database("backend"))
+	}
+	return eventingest.NewRegistrationWithService(service)
 }
 
 func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies, error) {
