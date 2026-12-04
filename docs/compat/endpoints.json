@@ -6,8 +6,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "auth.create_credentials",
       "python_implemented": true,
@@ -42,8 +44,10 @@
         "root"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "auth.create_user",
       "python_implemented": true,
@@ -73,8 +77,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "auth.edit_credentials",
       "python_implemented": true,
@@ -102,8 +108,10 @@
         "admin"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "auth.edit_user",
       "python_implemented": true,
@@ -134,8 +142,10 @@
         "root"
       ],
       "authorize": false,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "auth.fixed_users_mode",
       "python_implemented": true,
@@ -161,8 +171,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "auth.get_credentials",
       "python_implemented": true,
@@ -191,8 +203,10 @@
         "root"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "auth.get_token_for_user",
       "python_implemented": true,
@@ -222,8 +236,11 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/auth/register.go",
+        "internal/infrastructure/auth/settings.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "auth.login",
       "python_implemented": true,
@@ -253,8 +270,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "auth.logout",
       "python_implemented": true,
@@ -280,8 +299,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "auth.revoke_credentials",
       "python_implemented": true,
@@ -312,8 +333,10 @@
         "root"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "auth.validate_token",
       "python_implemented": true,
@@ -372,8 +395,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.add",
       "python_implemented": true,
@@ -405,8 +430,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.add_batch",
       "python_implemented": true,
@@ -438,8 +465,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.clear_scroll",
       "python_implemented": true,
@@ -465,8 +494,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.clear_task_log",
       "python_implemented": true,
@@ -498,8 +529,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.debug_images",
       "python_implemented": true,
@@ -547,8 +580,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.delete_for_model",
       "python_implemented": true,
@@ -574,8 +609,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.delete_for_task",
       "python_implemented": true,
@@ -601,8 +638,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.download_task_log",
       "python_implemented": true,
@@ -628,8 +667,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.get_debug_image_sample",
       "python_implemented": true,
@@ -669,8 +710,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.get_multi_task_metrics",
       "python_implemented": true,
@@ -696,8 +739,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.get_multi_task_plots",
       "python_implemented": true,
@@ -747,8 +792,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.get_plot_sample",
       "python_implemented": true,
@@ -782,8 +829,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.get_scalar_metric_data",
       "python_implemented": true,
@@ -821,8 +870,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.get_scalar_metrics_and_variants",
       "python_implemented": true,
@@ -854,8 +905,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.get_task_events",
       "python_implemented": true,
@@ -889,8 +942,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.get_task_latest_scalar_values",
       "python_implemented": true,
@@ -916,8 +971,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.get_task_log",
       "python_implemented": true,
@@ -963,8 +1020,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.get_task_metrics",
       "python_implemented": true,
@@ -998,8 +1057,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.get_task_plots",
       "python_implemented": true,
@@ -1045,8 +1106,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.get_task_single_value_metrics",
       "python_implemented": true,
@@ -1084,8 +1147,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.get_vector_metrics_and_variants",
       "python_implemented": true,
@@ -1117,8 +1182,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.multi_task_scalar_metrics_iter_histogram",
       "python_implemented": true,
@@ -1158,8 +1225,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.next_debug_image_sample",
       "python_implemented": true,
@@ -1193,8 +1262,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.next_plot_sample",
       "python_implemented": true,
@@ -1228,8 +1299,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.plots",
       "python_implemented": true,
@@ -1265,8 +1338,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.scalar_metrics_iter_histogram",
       "python_implemented": true,
@@ -1306,8 +1381,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.scalar_metrics_iter_raw",
       "python_implemented": true,
@@ -1339,8 +1416,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "events.vector_metrics_iter_histogram",
       "python_implemented": true,
@@ -1372,8 +1451,10 @@
         "*"
       ],
       "authorize": false,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/login/login.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "login.logout",
       "python_implemented": true,
@@ -1401,8 +1482,10 @@
         "admin"
       ],
       "authorize": false,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/login/login.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "login.supported_modes",
       "python_implemented": true,
@@ -1430,8 +1513,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.add_or_update_metadata",
       "python_implemented": true,
@@ -1457,8 +1542,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.archive_many",
       "python_implemented": true,
@@ -1488,8 +1575,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.create",
       "python_implemented": true,
@@ -1525,8 +1614,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.delete",
       "python_implemented": true,
@@ -1560,8 +1651,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.delete_many",
       "python_implemented": true,
@@ -1591,8 +1684,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.delete_metadata",
       "python_implemented": true,
@@ -1618,8 +1713,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.edit",
       "python_implemented": true,
@@ -1653,8 +1750,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.get_all",
       "python_implemented": true,
@@ -1692,8 +1791,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "models.get_all_ex",
       "python_implemented": true,
@@ -1751,8 +1852,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.get_by_id",
       "python_implemented": true,
@@ -1778,8 +1881,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "models.get_by_id_ex",
       "python_implemented": true,
@@ -1805,8 +1910,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.get_by_task_id",
       "python_implemented": true,
@@ -1832,8 +1939,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.get_frameworks",
       "python_implemented": true,
@@ -1861,8 +1970,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.make_private",
       "python_implemented": true,
@@ -1890,8 +2001,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.make_public",
       "python_implemented": true,
@@ -1919,8 +2032,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.move",
       "python_implemented": true,
@@ -1948,8 +2063,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.publish_many",
       "python_implemented": true,
@@ -1979,8 +2096,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.set_ready",
       "python_implemented": true,
@@ -2010,8 +2129,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.unarchive_many",
       "python_implemented": true,
@@ -2041,8 +2162,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.update",
       "python_implemented": true,
@@ -2076,8 +2199,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.update_for_task",
       "python_implemented": true,
@@ -2103,8 +2228,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "models.update_tags",
       "python_implemented": true,
@@ -2130,8 +2257,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/organization/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "organization.download_for_get_all",
       "python_implemented": true,
@@ -2157,8 +2286,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/organization/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "organization.get_entities_count",
       "python_implemented": true,
@@ -2208,8 +2339,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/organization/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "organization.get_project_workloads",
       "python_implemented": true,
@@ -2235,8 +2368,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/organization/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "organization.get_tags",
       "python_implemented": true,
@@ -2264,8 +2399,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/organization/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "organization.get_user_companies",
       "python_implemented": true,
@@ -2291,8 +2428,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/organization/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "organization.prepare_download_for_get_all",
       "python_implemented": true,
@@ -2318,8 +2457,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/pipelines/pipelines.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "pipelines.delete_runs",
       "python_implemented": true,
@@ -2345,8 +2486,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/pipelines/pipelines.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "pipelines.start_pipeline",
       "python_implemented": true,
@@ -2378,8 +2521,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.create",
       "python_implemented": true,
@@ -2407,8 +2552,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.delete",
       "python_implemented": true,
@@ -2448,8 +2595,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.get_all",
       "python_implemented": true,
@@ -2493,8 +2642,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "projects.get_all_ex",
       "python_implemented": true,
@@ -2580,8 +2731,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.get_by_id",
       "python_implemented": true,
@@ -2607,8 +2760,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.get_hyper_parameters",
       "python_implemented": true,
@@ -2642,8 +2797,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.get_hyperparam_values",
       "python_implemented": true,
@@ -2683,8 +2840,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.get_model_metadata_keys",
       "python_implemented": true,
@@ -2710,8 +2869,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.get_model_metadata_values",
       "python_implemented": true,
@@ -2743,8 +2904,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.get_model_tags",
       "python_implemented": true,
@@ -2772,8 +2935,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.get_project_tags",
       "python_implemented": true,
@@ -2799,8 +2964,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.get_task_parents",
       "python_implemented": true,
@@ -2840,8 +3007,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.get_task_tags",
       "python_implemented": true,
@@ -2869,8 +3038,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.get_unique_metric_variants",
       "python_implemented": true,
@@ -2916,8 +3087,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.get_user_names",
       "python_implemented": true,
@@ -2943,8 +3116,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.make_private",
       "python_implemented": true,
@@ -2972,8 +3147,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.make_public",
       "python_implemented": true,
@@ -3001,8 +3178,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.merge",
       "python_implemented": true,
@@ -3030,8 +3209,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.move",
       "python_implemented": true,
@@ -3059,8 +3240,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.update",
       "python_implemented": true,
@@ -3088,8 +3271,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "projects.validate_delete",
       "python_implemented": true,
@@ -3121,8 +3306,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.add_or_update_metadata",
       "python_implemented": true,
@@ -3148,8 +3335,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.add_task",
       "python_implemented": true,
@@ -3181,8 +3370,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.clear_queue",
       "python_implemented": true,
@@ -3208,8 +3399,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.create",
       "python_implemented": true,
@@ -3247,8 +3440,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.delete",
       "python_implemented": true,
@@ -3274,8 +3469,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.delete_metadata",
       "python_implemented": true,
@@ -3301,8 +3498,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.get_all",
       "python_implemented": true,
@@ -3346,8 +3545,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "queues.get_all_ex",
       "python_implemented": true,
@@ -3403,8 +3604,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.get_by_id",
       "python_implemented": true,
@@ -3436,8 +3639,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.get_default",
       "python_implemented": true,
@@ -3465,8 +3670,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.get_next_task",
       "python_implemented": true,
@@ -3504,8 +3711,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.get_num_entries",
       "python_implemented": true,
@@ -3531,8 +3740,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.get_queue_metrics",
       "python_implemented": true,
@@ -3566,8 +3777,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.move_task_backward",
       "python_implemented": true,
@@ -3595,8 +3808,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.move_task_forward",
       "python_implemented": true,
@@ -3624,8 +3839,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.move_task_to_back",
       "python_implemented": true,
@@ -3653,8 +3870,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.move_task_to_front",
       "python_implemented": true,
@@ -3682,8 +3901,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.move_task_to_queue",
       "python_implemented": true,
@@ -3709,8 +3930,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.peek_task",
       "python_implemented": true,
@@ -3736,8 +3959,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.remove_task",
       "python_implemented": true,
@@ -3769,8 +3994,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "queues.update",
       "python_implemented": true,
@@ -3810,8 +4037,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "reports.archive",
       "python_implemented": true,
@@ -3837,8 +4066,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "reports.create",
       "python_implemented": true,
@@ -3870,8 +4101,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "reports.delete",
       "python_implemented": true,
@@ -3897,8 +4130,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "reports.get_all_ex",
       "python_implemented": true,
@@ -3936,8 +4171,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "reports.get_tags",
       "python_implemented": true,
@@ -3963,8 +4200,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "reports.get_task_data",
       "python_implemented": true,
@@ -4002,8 +4241,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "reports.move",
       "python_implemented": true,
@@ -4029,8 +4270,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "reports.publish",
       "python_implemented": true,
@@ -4058,8 +4301,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "reports.unarchive",
       "python_implemented": true,
@@ -4085,8 +4330,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "reports.update",
       "python_implemented": true,
@@ -4121,8 +4368,10 @@
         "system"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/server/server.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "server.config",
       "python_implemented": true,
@@ -4149,8 +4398,10 @@
         "system"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/server/server.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "server.endpoints",
       "python_implemented": true,
@@ -4177,8 +4428,10 @@
         "system"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/server/server.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "server.get_stats",
       "python_implemented": true,
@@ -4204,8 +4457,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/server/server.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "server.info",
       "python_implemented": true,
@@ -4243,8 +4498,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/server/server.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "server.report_stats_option",
       "python_implemented": true,
@@ -4274,8 +4531,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "serving.container_status_report",
       "python_implemented": true,
@@ -4301,8 +4560,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "serving.get_endpoint_details",
       "python_implemented": true,
@@ -4328,8 +4589,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "serving.get_endpoint_metrics_history",
       "python_implemented": true,
@@ -4355,8 +4618,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "serving.get_endpoints",
       "python_implemented": true,
@@ -4382,8 +4647,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "serving.get_loading_instances",
       "python_implemented": true,
@@ -4409,8 +4676,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "serving.register_container",
       "python_implemented": true,
@@ -4436,8 +4705,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "serving.unregister_container",
       "python_implemented": true,
@@ -4463,8 +4734,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/storage/storage.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "storage.get_settings",
       "python_implemented": true,
@@ -4490,8 +4763,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/storage/storage.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "storage.reset_settings",
       "python_implemented": true,
@@ -4517,8 +4792,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/storage/storage.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "storage.set_settings",
       "python_implemented": true,
@@ -4544,8 +4821,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.add_or_update_artifacts",
       "python_implemented": true,
@@ -4573,8 +4852,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.add_or_update_model",
       "python_implemented": true,
@@ -4600,8 +4881,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.archive",
       "python_implemented": true,
@@ -4637,8 +4920,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.archive_many",
       "python_implemented": true,
@@ -4672,8 +4957,11 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/taskops/taskops.go",
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.clone",
       "python_implemented": true,
@@ -4719,8 +5007,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.close",
       "python_implemented": true,
@@ -4750,8 +5040,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.completed",
       "python_implemented": true,
@@ -4787,8 +5079,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.create",
       "python_implemented": true,
@@ -4824,8 +5118,11 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/taskops/taskops.go",
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.delete",
       "python_implemented": true,
@@ -4871,8 +5168,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.delete_artifacts",
       "python_implemented": true,
@@ -4900,8 +5199,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.delete_configuration",
       "python_implemented": true,
@@ -4929,8 +5230,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.delete_hyper_params",
       "python_implemented": true,
@@ -4958,8 +5261,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.delete_many",
       "python_implemented": true,
@@ -4999,8 +5304,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.delete_models",
       "python_implemented": true,
@@ -5026,8 +5333,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.dequeue",
       "python_implemented": true,
@@ -5067,8 +5376,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.dequeue_many",
       "python_implemented": true,
@@ -5108,8 +5419,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.edit",
       "python_implemented": true,
@@ -5145,8 +5458,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.edit_configuration",
       "python_implemented": true,
@@ -5174,8 +5489,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.edit_hyper_params",
       "python_implemented": true,
@@ -5203,8 +5520,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.edit_runtime",
       "python_implemented": true,
@@ -5232,8 +5551,11 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/taskops/taskops.go",
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.enqueue",
       "python_implemented": true,
@@ -5281,8 +5603,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.enqueue_many",
       "python_implemented": true,
@@ -5324,8 +5648,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.failed",
       "python_implemented": true,
@@ -5355,8 +5681,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.get_all",
       "python_implemented": true,
@@ -5400,8 +5728,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "tasks.get_all_ex",
       "python_implemented": true,
@@ -5457,8 +5787,11 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/taskops/taskops.go",
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.get_by_id",
       "python_implemented": true,
@@ -5486,8 +5819,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "tasks.get_by_id_ex",
       "python_implemented": true,
@@ -5513,8 +5848,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.get_configuration_names",
       "python_implemented": true,
@@ -5542,8 +5879,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.get_configurations",
       "python_implemented": true,
@@ -5571,8 +5910,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.get_hyper_params",
       "python_implemented": true,
@@ -5600,8 +5941,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.get_types",
       "python_implemented": true,
@@ -5629,8 +5972,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.make_private",
       "python_implemented": true,
@@ -5658,8 +6003,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.make_public",
       "python_implemented": true,
@@ -5687,8 +6034,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.move",
       "python_implemented": true,
@@ -5716,8 +6065,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.ping",
       "python_implemented": true,
@@ -5745,8 +6096,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.publish",
       "python_implemented": true,
@@ -5776,8 +6129,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.publish_many",
       "python_implemented": true,
@@ -5807,8 +6162,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.reset",
       "python_implemented": true,
@@ -5850,8 +6207,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.reset_many",
       "python_implemented": true,
@@ -5887,8 +6246,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.set_requirements",
       "python_implemented": true,
@@ -5918,8 +6279,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.started",
       "python_implemented": true,
@@ -5949,8 +6312,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.stop",
       "python_implemented": true,
@@ -5984,8 +6349,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.stop_many",
       "python_implemented": true,
@@ -6021,8 +6388,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.stopped",
       "python_implemented": true,
@@ -6052,8 +6421,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.unarchive_many",
       "python_implemented": true,
@@ -6087,8 +6458,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.update",
       "python_implemented": true,
@@ -6118,8 +6491,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.update_batch",
       "python_implemented": true,
@@ -6145,8 +6520,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.update_tags",
       "python_implemented": true,
@@ -6172,8 +6549,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "tasks.validate",
       "python_implemented": true,
@@ -6208,8 +6587,10 @@
         "root"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "users.create",
       "python_implemented": true,
@@ -6238,8 +6619,10 @@
         "root"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "users.delete",
       "python_implemented": true,
@@ -6265,8 +6648,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "users.get_all",
       "python_implemented": true,
@@ -6292,8 +6677,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
       "internal": true,
       "name": "users.get_all_ex",
       "python_implemented": true,
@@ -6325,8 +6712,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "users.get_by_id",
       "python_implemented": true,
@@ -6352,8 +6741,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "users.get_current_user",
       "python_implemented": true,
@@ -6397,8 +6788,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "users.get_preferences",
       "python_implemented": true,
@@ -6424,8 +6817,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "users.set_preferences",
       "python_implemented": true,
@@ -6459,8 +6854,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "users.update",
       "python_implemented": true,
@@ -6488,8 +6885,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "workers.get_activity_report",
       "python_implemented": true,
@@ -6519,8 +6918,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "workers.get_all",
       "python_implemented": true,
@@ -6568,8 +6969,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "workers.get_count",
       "python_implemented": true,
@@ -6603,8 +7006,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "workers.get_metric_keys",
       "python_implemented": true,
@@ -6634,8 +7039,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "workers.get_stats",
       "python_implemented": true,
@@ -6669,8 +7076,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "workers.register",
       "python_implemented": true,
@@ -6710,8 +7119,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "workers.status_report",
       "python_implemented": true,
@@ -6745,8 +7156,10 @@
         "*"
       ],
       "authorize": true,
-      "go_sources": [],
-      "go_status": "missing",
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
       "internal": false,
       "name": "workers.unregister",
       "python_implemented": true,
@@ -6771,8 +7184,8 @@
   ],
   "summary": {
     "endpoints": 205,
-    "go_implemented": 1,
-    "go_missing": 204,
+    "go_implemented": 205,
+    "go_missing": 0,
     "python_decorated_without_schema": [],
     "versions": 359
   }
