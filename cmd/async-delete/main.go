@@ -18,6 +18,8 @@ import (
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/infrastructure/database"
 	mongoasync "github.com/clearml/clearml-server/internal/infrastructure/mongo/asyncjob"
+	platformmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/platformapi"
+	cloudstorage "github.com/clearml/clearml-server/internal/infrastructure/storage/asyncjob"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
@@ -77,6 +79,7 @@ func run(args []string) error {
 	}
 
 	repo := mongoasync.NewRepository(backend)
+	settingsRepo := platformmongo.NewStorageRepository(backend, time.Now)
 	runner := &asyncjob.Runner{
 		Repo:         repo,
 		Logger:       logger,
@@ -95,9 +98,20 @@ func run(args []string) error {
 				}
 				return asyncjob.NewFileserverStorage(fsConfig, tokens)
 			},
+			asyncjob.StorageS3: func(company string) asyncjob.Storage {
+				settings := cloudstorage.LoadCompanySettings(ctx, settingsRepo, company)
+				return cloudstorage.NewS3Storage(settings.AWS)
+			},
+			asyncjob.StorageAzure: func(company string) asyncjob.Storage {
+				settings := cloudstorage.LoadCompanySettings(ctx, settingsRepo, company)
+				return cloudstorage.NewAzureStorage(settings.Azure)
+			},
+			asyncjob.StorageGS: func(company string) asyncjob.Storage {
+				settings := cloudstorage.LoadCompanySettings(ctx, settingsRepo, company)
+				return cloudstorage.NewGoogleStorage(settings.Google)
+			},
 		},
 	}
-	logger.Warn("only fileserver urls are processed; s3, azure and gs urls are left untouched")
 	logger.Info("async delete started", "fileserver", fileserverHost)
 	err = runner.Run(ctx)
 	logger.Info("async delete stopped")
