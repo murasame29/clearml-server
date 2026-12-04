@@ -26,6 +26,7 @@ import (
 	"github.com/clearml/clearml-server/internal/config"
 	infraauth "github.com/clearml/clearml-server/internal/infrastructure/auth"
 	"github.com/clearml/clearml-server/internal/infrastructure/database"
+	esbootstrap "github.com/clearml/clearml-server/internal/infrastructure/elastic/bootstrap"
 	esevent "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventingest"
 	eventadapter "github.com/clearml/clearml-server/internal/infrastructure/elastic/tasklifecycle"
 	httpapi "github.com/clearml/clearml-server/internal/infrastructure/http"
@@ -197,6 +198,9 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies
 	}
 	if deps.WorkersElastic, err = database.NewElastic(cfg.Elastic.WorkersURL); err != nil {
 		return model.Dependencies{}, fmt.Errorf("create workers elasticsearch client: %w", err)
+	}
+	if err := esbootstrap.Apply(ctx, cfg.Elastic.EventsURL, cfg.Elastic.WorkersURL); err != nil {
+		return model.Dependencies{}, fmt.Errorf("initialize elasticsearch: %w", err)
 	}
 	if err := bootstrapDatabase(deps, logger); err != nil {
 		return model.Dependencies{}, err
