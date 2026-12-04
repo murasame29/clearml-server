@@ -55,7 +55,7 @@ func (s *Store) UpdateTaskStats(ctx context.Context, u TaskStatsUpdate) error {
 	if task["status"] == "in_progress" {
 		if started, ok := task["started"].(string); ok {
 			if t, perr := parseTime(started); perr == nil {
-				set = append(set, bson.E{Key: "active_duration", Value: s.now().UTC().Sub(t).Seconds()})
+				set = append(set, bson.E{Key: "active_duration", Value: int64(s.now().UTC().Sub(t).Seconds())})
 			}
 		}
 	}

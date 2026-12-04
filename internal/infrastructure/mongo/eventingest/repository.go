@@ -214,7 +214,8 @@ func activeDurationExpr(now time.Time) bson.D {
 		bson.D{{Key: "$subtract", Value: bson.A{now, "$started"}}},
 		1000,
 	}}}
-	return bson.D{{Key: "$cond", Value: bson.A{running, seconds, "$active_duration"}}}
+	active := bson.D{{Key: "$trunc", Value: bson.A{seconds, 0}}}
+	return bson.D{{Key: "$cond", Value: bson.A{running, active, "$active_duration"}}}
 }
 
 func maxExpr(field string, value int64) bson.D {

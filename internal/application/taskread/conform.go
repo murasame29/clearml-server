@@ -258,6 +258,9 @@ func conformTaskData(version model.Version, docs []doc) {
 			copyToLegacy(d)
 		}
 		unprepareArtifacts(d)
+		if value, ok := d["active_duration"].(float64); ok {
+			d["active_duration"] = int64(value)
+		}
 	}
 }
 

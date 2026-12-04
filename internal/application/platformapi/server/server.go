@@ -312,6 +312,9 @@ func (s *Service) info212(ctx context.Context, req *model.Request) (any, error) 
 }
 
 func (s *Service) maxEndpointVersion() model.Version {
+	if configured, err := model.ParseVersion(s.Settings.Config.APIServer.MaxVersion); err == nil {
+		return configured
+	}
 	var highest model.Version
 	for _, endpoint := range s.registry.List() {
 		if endpoint.MinVersion.Compare(highest) > 0 {
