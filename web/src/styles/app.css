@@ -3390,3 +3390,19 @@ a.report-card:hover {
   opacity: 0.6;
   cursor: default;
 }
+
+/* Project breadcrumbs and navbar tabs (official sm-breadcrumbs / sm-header-navbar-tabs) */
+.sm-header .breadcrumbs .crumb--root { color: var(--color-on-primary-container); font-size: 15px; text-decoration: none; }
+.sm-header .breadcrumbs .crumb--root:hover { text-decoration: underline; }
+.sm-header .breadcrumbs .crumb-slash { width: 20px; height: 20px; color: var(--color-primary); font-size: 20px; }
+.sm-header .breadcrumbs .crumb.last { min-width: 0; color: var(--color-crumb-last); font-weight: 500; }
+.crumb-ancestors { position: relative; display: inline-flex; }
+.crumb-ancestors__trigger { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0; color: var(--color-primary); background: transparent; border: 0; cursor: pointer; }
+.crumb-ancestors__dots { font-size: 9px; letter-spacing: 1px; }
+.crumb-ancestors__arrow { width: 13px; height: 13px; font-size: 13px; }
+.crumb-ancestors__menu { top: 28px; right: auto; left: 0; }
+.sm-header .project-tabs { gap: 0; }
+.sm-header .project-tabs .header-tab { padding: 0 24px; color: var(--color-outline); font-size: 12.25px; font-weight: 500; letter-spacing: 0.084px; }
+.sm-header .project-tabs .header-tab:hover { color: var(--color-primary); }
+.sm-header .project-tabs .header-tab.active { color: var(--color-primary); border-bottom-color: var(--color-primary); }
+.crumb-ancestors__icon { width: 34px; height: 13px; font-size: 13px; color: var(--color-primary); }

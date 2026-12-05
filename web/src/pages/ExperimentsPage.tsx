@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { routes } from '../lib/routes';
 import { fetchTasks } from '../features/tasks/api';
@@ -288,7 +288,14 @@ export function ExperimentsPage() {
   const toggleHidden = (id: string) => setCols((current) => current.map((col) => (col.id === id ? { ...col, hidden: !col.hidden } : col)));
   const first = rows[0];
   const compareIds = checked.length > 0 ? checked : first ? [first.id] : [];
-  const exampleProject = false;
+  // Official isExample(): projects without a company are read-only examples.
+  const projectInfo = useQuery({
+    queryKey: ['project-company', projectId],
+    enabled: Boolean(projectId) && projectId !== '*',
+    queryFn: async () => (await api<{ project: { company?: { id?: string } | string } }>('projects.get_by_id', { project: projectId })).project,
+  });
+  const company = projectInfo.data?.company;
+  const exampleProject = Boolean(projectInfo.data) && (typeof company === 'object' ? !company?.id : !company);
   const footerVisible = (checked.length > 1 || showAllSelected) && rows.length >= 0;
   const menuTasks = menu ? (checked.length > 1 && checked.includes(menu.task.id) ? checkedTasks : [menu.task]) : undefined;
 

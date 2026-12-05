@@ -13,6 +13,8 @@ import { TaskDetailContext } from './context';
 import { isEditable, isExample, tasksEdit, useTaskFull, useTaskMutation } from './api';
 import type { TaskFull } from './api';
 import { IconButton, IdBadge, Icon } from './widgets';
+import { TaskMenu } from '../tasks/TaskMenu';
+import type { TaskRow } from '../tasks/model';
 import './task-detail.css';
 
 export const TASK_TABS = [
@@ -235,7 +237,17 @@ export function TaskDetailPanel({ taskId, projectId = '*', minimized = true, men
               ) : (
                 <IconButton icon="info-min" title="View in tasks table" onClick={onToggleMaximize ?? (() => navigate(`/projects/${scope}/tasks/${taskId}/${known?.path ?? 'execution'}`))} dataId="tasksDetailsView" />
               )}
-              <span className="td-menu-slot" data-id="taskMenuSlot">{menuSlot ?? <IconButton icon="bars-menu" title="Menu" disabled />}</span>
+              <span className="td-menu-slot" data-id="taskMenuSlot">{menuSlot ?? (task ? (
+                <TaskMenu
+                  task={task as unknown as TaskRow}
+                  projectId={projectId === '*' ? null : projectId}
+                  tableMode={false}
+                  onDone={(info) => {
+                    if (info.type === 'delete') navigate(`/projects/${scope}/tasks`);
+                    else void query.refetch();
+                  }}
+                />
+              ) : <IconButton icon="bars-menu" title="Menu" disabled />)}</span>
               {minimized ? <IconButton icon="dialog-x" title="Close" onClick={onClose ?? (() => navigate(`/projects/${scope}/tasks`))} dataId="Cross Button" /> : null}
             </div>
           </div>

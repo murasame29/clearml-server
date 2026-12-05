@@ -6,6 +6,7 @@ import { setShowOnlyUserWork, useShowOnlyUserWork } from '../lib/workScope';
 import { Modal } from './ui';
 import { GettingStartedDialog, ProTipsDialog } from './HelpDialogs';
 import { GlobalSearchDialog } from './GlobalSearchDialog';
+import { hasProjectTabs, parseScope, ProjectBreadcrumbs, ProjectTabs } from './ProjectHeader';
 
 const SLACK_LINK = 'https://joinslack.clear.ml';
 const ENTERPRISE_LINK = 'https://clear.ml/pricing';
@@ -18,11 +19,6 @@ const sideItems = [
   { to: '/pipelines', label: 'Pipelines', iconClass: 'al-ico-pipelines', matches: ['/pipelines'] },
 ];
 
-const headerTabs = [
-  { to: '/projects/*/tasks', label: 'TASKS', matches: ['/projects/*/tasks'] },
-  { to: '/projects/*/models', label: 'MODELS', matches: ['/projects/*/models'] },
-  { to: '/reports', label: 'REPORTS', matches: ['/reports'] },
-];
 
 const settingsNames: Record<string, string> = {
   profile: 'Profile',
@@ -162,7 +158,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, []);
 
   const crumbs = breadcrumbs(location.pathname);
-  const showTabs = /^\/projects\/[^/]+\/(tasks|models)/.test(location.pathname);
+  const scope = parseScope(location.pathname);
 
   return (
     <div className="root-container">
@@ -190,23 +186,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <header className="sm-header">
           <div className="header-container">
             <div className="left-menu">
-              <nav className="breadcrumbs" aria-label="Breadcrumb">
+              {scope ? <ProjectBreadcrumbs scope={scope} /> : <nav className="breadcrumbs" aria-label="Breadcrumb">
                 {crumbs.map((crumb, index) => (
                   <span key={crumb.name} className={`crumb${crumb.last ? ' last' : ''}`}>
                     {index > 0 ? <span className="crumb-separator">/</span> : null}
                     <span className="crumb-name">{crumb.name}</span>
                   </span>
                 ))}
-              </nav>
+              </nav>}
               {pathMatches(location.pathname, ['/dashboard']) ? <UserWorkMenu /> : null}
             </div>
-            {showTabs ? (
-              <nav className="header-tabs" aria-label="Section navigation">
-                {headerTabs.map((tab) => (
-                  <NavLink key={tab.to} to={tab.to} className={`header-tab${pathMatches(location.pathname, tab.matches) ? ' active' : ''}`}>{tab.label}</NavLink>
-                ))}
-              </nav>
-            ) : <div />}
+            {hasProjectTabs(scope) ? <ProjectTabs scope={scope} /> : <div />}
             <div className="right-buttons">
               <button className="menu-trigger" aria-label="Search all" title="Search all [ctrl + k]" onClick={() => setSearchOpen(true)}>
                 <span className="al-ico-search menu-icon" />

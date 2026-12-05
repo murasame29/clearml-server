@@ -1,0 +1,15 @@
+.wl-page { height: 100%; overflow: hidden; }
+.wl-header { display: flex; align-items: center; justify-content: flex-end; gap: 12px; height: 48px; padding: 0 24px; margin-top: 6px; }
+.wl-divider { width: 1px; height: 36px; background: var(--color-outline-variant); }
+.wl-period { width: 280px; min-height: 36px; height: 36px; padding: 0 12px; border-color: var(--color-outline); }
+.wl-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: calc(100% - 54px); gap: 8px; text-align: center; }
+.wl-empty .xxl { color: var(--color-outline); margin-bottom: 16px; }
+.wl-empty__title { color: var(--color-outline); font-size: 16px; font-weight: 500; }
+.wl-empty__sub { color: var(--color-on-surface); font-size: 14px; }
+.wl-graphs { display: flex; flex-direction: column; gap: 24px; height: calc(100% - 54px); padding: 0 24px 24px; overflow: auto; }
+.wl-graph { flex: 0 0 auto; background: var(--color-surface-container-lowest); border: 1px solid var(--color-outline-variant); border-radius: 4px; }
+.wl-graph__header { display: flex; align-items: center; height: 48px; padding: 0 24px; color: var(--color-on-surface); font-size: 14px; font-weight: 600; }
+.wl-graph__body { display: grid; grid-template-columns: 3fr 1fr; gap: 12px; height: 300px; }
+.wl-graph__line, .wl-graph__donut { height: 300px; min-width: 0; }
+.wl-header .switch { white-space: nowrap; }
+.wl-header .select.wl-period { flex: 0 0 280px; width: 280px; }
