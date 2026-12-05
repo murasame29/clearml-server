@@ -131,8 +131,7 @@ func (s *Service) handler(def endpointDef) model.Handler {
 }
 
 func errorResponse(err error) *model.Response {
-	var apiErr *domain.Error
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*domain.Error](err); ok {
 		data := apiErr.Data
 		if data == nil {
 			data = map[string]any{}

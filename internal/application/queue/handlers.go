@@ -2,6 +2,7 @@ package queue
 
 import (
 	"context"
+	"maps"
 
 	"github.com/clearml/clearml-server/internal/application/queue/domain"
 	"github.com/clearml/clearml-server/internal/model"
@@ -96,9 +97,7 @@ func (s *Service) listHandler(extended bool) handlerFunc {
 			queues = append(queues, jsonValue(doc))
 		}
 		out := map[string]any{"queues": queues}
-		for k, v := range res.Extra {
-			out[k] = v
-		}
+		maps.Copy(out, res.Extra)
 		return out, nil
 	}
 }
@@ -204,9 +203,7 @@ func (s *Service) update(ctx context.Context, req *model.Request, company string
 		return nil, err
 	}
 	out := make(map[string]any, len(applied))
-	for k, v := range applied {
-		out[k] = v
-	}
+	maps.Copy(out, applied)
 	conformQueueDoc(req, out)
 	return map[string]any{"updated": updated, "fields": out}, nil
 }

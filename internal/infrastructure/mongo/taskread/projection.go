@@ -1,6 +1,7 @@
 package taskread
 
 import (
+	"maps"
 	"sort"
 	"strings"
 
@@ -267,9 +268,7 @@ func (h *projectionHelper) project(results []map[string]any, fetch fetchFunc) er
 			for _, f := range fetched {
 				if id, ok := f["id"].(string); ok {
 					if p, found := proxies[id]; found {
-						for k, v := range f {
-							p[k] = v
-						}
+						maps.Copy(p, f)
 					}
 				}
 			}

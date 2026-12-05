@@ -152,8 +152,7 @@ func (s *Service) wrap(fn handler) model.Handler {
 }
 
 func errorResponse(err error) *model.Response {
-	var apiErr *APIError
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*APIError](err); ok {
 		return model.Error(apiErr.Code, apiErr.Subcode, apiErr.Msg, apiErr.Data)
 	}
 	return errorResponse(InternalError("", "err", err.Error()))

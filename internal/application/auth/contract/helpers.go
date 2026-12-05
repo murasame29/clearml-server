@@ -11,8 +11,7 @@ import (
 
 // ErrorResponse converts any error into an API error response.
 func ErrorResponse(err error) *model.Response {
-	var apiErr *APIError
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*APIError](err); ok {
 		return model.Error(apiErr.Code, apiErr.Subcode, apiErr.Msg, apiErr.Data)
 	}
 	g := GeneralError("", "ex", err.Error())

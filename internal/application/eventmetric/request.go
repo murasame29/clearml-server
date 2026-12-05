@@ -195,7 +195,7 @@ func (r *reader) metricVariants(name string) MetricVariants {
 func (r *reader) tasks(name string, minItems, maxItems int) []string {
 	var out []string
 	if s, ok := r.data[name].(string); ok {
-		for _, part := range strings.Split(s, ",") {
+		for part := range strings.SplitSeq(s, ",") {
 			out = append(out, strings.TrimSpace(part))
 		}
 	} else {

@@ -2,6 +2,8 @@ package queue
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -97,10 +99,8 @@ func (f *fakeQueues) ListByIDs(_ context.Context, company string, ids []string) 
 
 func hasAny(tags, wanted []string) bool {
 	for _, t := range tags {
-		for _, w := range wanted {
-			if t == w {
-				return true
-			}
+		if slices.Contains(wanted, t) {
+			return true
 		}
 	}
 	return false
@@ -298,9 +298,7 @@ func (f *fakeQueues) SetMetadata(_ context.Context, id string, items map[string]
 	if replace || q.Metadata == nil {
 		q.Metadata = map[string]domain.MetadataItem{}
 	}
-	for k, v := range items {
-		q.Metadata[k] = v
-	}
+	maps.Copy(q.Metadata, items)
 	return 1, nil
 }
 

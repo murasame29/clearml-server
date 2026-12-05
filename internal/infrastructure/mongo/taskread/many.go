@@ -252,7 +252,7 @@ func lookupError(field string) error {
 
 func validateProjectionFields(spec *classSpec, fields []string) error {
 	for _, f := range fields {
-		top := strings.SplitN(strings.TrimSuffix(f, ".*"), ".", 2)[0]
+		top, _, _ := strings.Cut(strings.TrimSuffix(f, ".*"), ".")
 		if !spec.hasField(top) {
 			return lookupError(top)
 		}

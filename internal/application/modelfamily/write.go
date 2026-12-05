@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"strings"
 	"time"
@@ -438,9 +439,7 @@ func (s *Service) create(c *call) (any, error) {
 	}
 	now := s.now().UTC()
 	doc := Doc{"id": s.newID(), "user": c.user, "company": company, "created": now, "last_update": now, "last_change": now, "last_changed_by": c.user}
-	for k, val := range fields {
-		doc[k] = val
-	}
+	maps.Copy(doc, fields)
 	if err := validateModelDoc(doc); err != nil {
 		return nil, err
 	}
@@ -571,9 +570,7 @@ func (s *Service) createModelForTask(c *call, task Doc) (string, error) {
 	}
 	set("design", execution["model_desc"])
 	set("labels", execution["model_labels"])
-	for k, val := range fields {
-		doc[k] = val
-	}
+	maps.Copy(doc, fields)
 	if err := validateModelDoc(doc); err != nil {
 		return "", err
 	}

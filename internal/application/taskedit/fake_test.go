@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"sync"
@@ -485,9 +486,7 @@ func (e *env) addTask(id string, fields map[string]any) domain.Doc {
 		"_id": id, "company": testCompany, "user": "user1", "name": "task " + id, "type": "training",
 		"status": "created", "created": e.now, "tags": []any{}, "system_tags": []any{},
 	}
-	for k, v := range fields {
-		doc[k] = v
-	}
+	maps.Copy(doc, fields)
 	e.tasks.put(doc)
 	return doc
 }

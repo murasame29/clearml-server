@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -239,12 +240,7 @@ func uniqueStrings(items []string) []string {
 }
 
 func containsString(items []string, s string) bool {
-	for _, item := range items {
-		if item == s {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(items, s)
 }
 
 // pyStr mimics Python str() for decoded JSON values.

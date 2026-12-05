@@ -259,7 +259,7 @@ func upgradeTask(doc bson.M, now time.Time) error {
 		target         string
 		defaultSection *string
 	}{
-		{[]string{"execution", "parameters"}, "hyperparams", stringPtr("Args")},
+		{[]string{"execution", "parameters"}, "hyperparams", new("Args")},
 		{[]string{"execution", "model_desc"}, "configuration", nil},
 	} {
 		values, ok := asMap(nestedValue(doc, legacy.path...))
@@ -414,8 +414,9 @@ func nestedValue(doc map[string]any, path ...string) any {
 	return value
 }
 
+//go:fix inline
 func stringPtr(value string) *string {
-	return &value
+	return new(value)
 }
 
 func importEntity(

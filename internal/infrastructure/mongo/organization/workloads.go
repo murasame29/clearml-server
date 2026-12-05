@@ -3,6 +3,7 @@ package organization
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -574,10 +575,8 @@ func containsAny(list any, s string) bool {
 			}
 		}
 	case []string:
-		for _, x := range t {
-			if x == s {
-				return true
-			}
+		if slices.Contains(t, s) {
+			return true
 		}
 	}
 	return false

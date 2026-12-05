@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -388,10 +389,5 @@ func setNested(target map[string]any, path []string, value any) {
 }
 
 func roleAllowed(role string, allowed []string) bool {
-	for _, candidate := range allowed {
-		if role == candidate {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(allowed, role)
 }

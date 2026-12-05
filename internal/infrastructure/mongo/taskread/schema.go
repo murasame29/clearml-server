@@ -1,6 +1,7 @@
 package taskread
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -25,21 +26,11 @@ type classSpec struct {
 type collationPrefix struct{ prefix string }
 
 func (c *classSpec) hasField(name string) bool {
-	for _, f := range c.fields {
-		if f == name {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(c.fields, name)
 }
 
 func (c *classSpec) excludedByDefault(name string) bool {
-	for _, f := range c.exclude {
-		if f == name {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(c.exclude, name)
 }
 
 // sortedRefs returns the reference field paths in the order of get_reference_fields().

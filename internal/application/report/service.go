@@ -4,6 +4,7 @@ package report
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -525,9 +526,7 @@ func (s *Service) GetAllEx(ctx context.Context, repo Repository, req *model.Requ
 		return nil, err
 	}
 	out := map[string]any{"tasks": nonNilDocs(docs)}
-	for k, v := range ret {
-		out[k] = v
-	}
+	maps.Copy(out, ret)
 	return out, nil
 }
 
@@ -607,9 +606,7 @@ func (s *Service) GetTaskData(ctx context.Context, repo Repository, req *model.R
 		return nil, err
 	}
 	res := map[string]any{"tasks": nonNilDocs(docs)}
-	for k, v := range ret {
-		res[k] = v
-	}
+	maps.Copy(res, ret)
 	if !needEvents {
 		return res, nil
 	}
@@ -626,8 +623,6 @@ func (s *Service) GetTaskData(ctx context.Context, repo Repository, req *model.R
 	if err != nil {
 		return nil, err
 	}
-	for k, v := range events {
-		res[k] = v
-	}
+	maps.Copy(res, events)
 	return res, nil
 }

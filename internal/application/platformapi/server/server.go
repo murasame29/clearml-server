@@ -4,6 +4,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -185,12 +186,8 @@ func (s *Service) agents(ctx context.Context, company string) ([]map[string]any,
 				continue
 			}
 			experiments := map[string]any{}
-			for key, value := range worker.Data {
-				experiments[key] = value
-			}
-			for key, value := range experimentsDict(stat) {
-				experiments[key] = value
-			}
+			maps.Copy(experiments, worker.Data)
+			maps.Copy(experiments, experimentsDict(stat))
 			if _, exists := byAgent[worker.ID]; !exists {
 				byAgent[worker.ID] = map[string]any{}
 				order = append(order, worker.ID)
@@ -202,9 +199,7 @@ func (s *Service) agents(ctx context.Context, company string) ([]map[string]any,
 	result := make([]map[string]any, 0, len(order))
 	for _, id := range order {
 		entry := map[string]any{"uuid": id}
-		for key, value := range byAgent[id] {
-			entry[key] = value
-		}
+		maps.Copy(entry, byAgent[id])
 		result = append(result, entry)
 	}
 	return result, nil
@@ -223,7 +218,7 @@ func (s *Service) getConfig(_ context.Context, req *model.Request) (any, error) 
 		return tree, nil
 	}
 	var current any = tree
-	for _, part := range strings.Split(request.Path, ".") {
+	for part := range strings.SplitSeq(request.Path, ".") {
 		m, ok := current.(map[string]any)
 		if !ok {
 			return nil, apierr.General(fmt.Sprintf("Unable to find value for key '%s'", request.Path))

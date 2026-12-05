@@ -538,7 +538,7 @@ func TestDistinctValuesAreCached(t *testing.T) {
 	e.repo.lastUpdate = time.Now()
 	e.repo.values, e.repo.valuesTotal = []any{"1", "2"}, 2
 	req := map[string]any{"section": "Args", "name": "lr"}
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		out := e.ok("projects.get_hyperparam_values", req)
 		if out["total"] != int64(2) || len(out["values"].([]any)) != 2 {
 			t.Fatalf("values %v", out)

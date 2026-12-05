@@ -2,6 +2,7 @@ package eventingest
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"sort"
 	"strings"
@@ -46,9 +47,7 @@ func (e *apiError) message() string {
 
 func (e *apiError) response() *model.Response {
 	data := map[string]any{}
-	for k, v := range e.kwargs {
-		data[k] = v
-	}
+	maps.Copy(data, e.kwargs)
 	return model.Error(e.code, e.subcode, e.message(), data)
 }
 

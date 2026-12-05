@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -64,9 +65,9 @@ func (f *fakeMongo) last(t *testing.T, name string) bson.M {
 	t.Helper()
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for i := len(f.commands) - 1; i >= 0; i-- {
-		if _, ok := f.commands[i][name]; ok {
-			return f.commands[i]
+	for _, v := range slices.Backward(f.commands) {
+		if _, ok := v[name]; ok {
+			return v
 		}
 	}
 	t.Fatalf("command %q was not sent", name)

@@ -193,7 +193,7 @@ func TestProjectWithoutExpansion(t *testing.T) {
 func TestProjectFetchesInChunks(t *testing.T) {
 	h, _ := newProjectionHelper(taskClass, []string{"project.name"}, true)
 	var results []map[string]any
-	for i := 0; i < maxItemsPerFetch+1; i++ {
+	for i := range maxItemsPerFetch + 1 {
 		results = append(results, map[string]any{"id": "t", "project": "p" + strconv.Itoa(i)})
 	}
 	var sizes []int

@@ -97,10 +97,7 @@ type elasticCleaner struct{ client *elasticsearch.Client }
 func (c elasticCleaner) DeleteEvents(ctx context.Context, company string, ids []string, _ bool) error {
 	index := "events-*-" + strings.ToLower(company)
 	for start := 0; start < len(ids); start += 100 {
-		end := start + 100
-		if end > len(ids) {
-			end = len(ids)
-		}
+		end := min(start+100, len(ids))
 		body, _ := json.Marshal(map[string]any{"query": map[string]any{"terms": map[string]any{"task": ids[start:end]}}})
 		res, err := c.client.DeleteByQuery([]string{index}, bytes.NewReader(body),
 			c.client.DeleteByQuery.WithContext(ctx),

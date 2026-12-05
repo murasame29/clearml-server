@@ -2,6 +2,7 @@ package queue
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"reflect"
 	"testing"
@@ -350,9 +351,7 @@ func TestMoveTaskInQueue(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			e := newEnv([]domain.Queue{baseQueue("q1", "a", "b", "c", "d")})
 			data := map[string]any{"queue": "q1", "task": tt.task}
-			for k, v := range tt.data {
-				data[k] = v
-			}
+			maps.Copy(data, tt.data)
 			out := e.ok(t, tt.endpoint, data)
 			if out["position"] != tt.wantPos {
 				t.Errorf("position = %v, want %d", out["position"], tt.wantPos)

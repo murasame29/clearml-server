@@ -89,7 +89,7 @@ func applyTemplates(ctx context.Context, baseURL, endpoint, dir string) error {
 func putTemplate(ctx context.Context, baseURL, endpoint, name string, body []byte) error {
 	url := strings.TrimRight(baseURL, "/") + "/" + endpoint + "/" + name
 	var lastErr error
-	for attempt := 0; attempt < 5; attempt++ {
+	for attempt := range 5 {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPut, url, bytes.NewReader(body))
 		if err != nil {
 			return err

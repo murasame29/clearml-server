@@ -2,6 +2,7 @@ package taskedit
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
@@ -108,14 +109,14 @@ func (c *tagsCache) deleteKeys(ctx context.Context, company string, projects []s
 }
 
 func joinKey(parts []string) string {
-	out := ""
+	var out strings.Builder
 	for i, p := range parts {
 		if i > 0 {
-			out += "_"
+			out.WriteString("_")
 		}
-		out += p
+		out.WriteString(p)
 	}
-	return out
+	return out.String()
 }
 
 // escapeGlob keeps the trailing wildcard and escapes glob characters in the key part.

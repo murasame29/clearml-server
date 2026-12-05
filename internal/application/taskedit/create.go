@@ -3,6 +3,7 @@ package taskedit
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
@@ -26,9 +27,7 @@ func (s *Service) buildTask(c *call, fields map[string]any) (domain.Doc, error) 
 		"_id": s.newID(), "user": c.user, "company": c.company, "created": now,
 		"last_update": now, "last_change": now, "last_changed_by": c.user,
 	}
-	for k, val := range fields {
-		doc[k] = val
-	}
+	maps.Copy(doc, fields)
 	if err := checkStrict(doc); err != nil {
 		return nil, err
 	}
@@ -373,9 +372,7 @@ func (s *Service) edit(ctx context.Context, c *call) (any, error) {
 		}
 		if existing, ok := defaults[key].(map[string]any); ok {
 			merged := copyMap(existing)
-			for k, val := range value {
-				merged[k] = val
-			}
+			maps.Copy(merged, value)
 			fields[key] = merged
 		}
 	}

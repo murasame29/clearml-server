@@ -2,6 +2,7 @@ package mongoqueue
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 
@@ -28,8 +29,8 @@ func mongoField(field string) string {
 }
 
 func matchesPattern(pattern, field string) bool {
-	if strings.HasSuffix(pattern, "*") {
-		return strings.HasPrefix(field, strings.TrimSuffix(pattern, "*"))
+	if before, ok := strings.CutSuffix(pattern, "*"); ok {
+		return strings.HasPrefix(field, before)
 	}
 	return pattern == field
 }
@@ -349,9 +350,7 @@ func parseMultiField(key string, raw any) (*multiField, error) {
 // buildFilter builds the mongo filter for a get_all request.
 func buildFilter(company string, params map[string]any, hiddenTags []string) (bson.D, error) {
 	p := make(map[string]any, len(params))
-	for k, v := range params {
-		p[k] = v
-	}
+	maps.Copy(p, params)
 	var clauses []bson.D
 	clauses = append(clauses, bson.D{{Key: "company", Value: company}})
 

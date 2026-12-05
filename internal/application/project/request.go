@@ -3,7 +3,9 @@ package project
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 )
 
 // reader extracts typed request fields and reports the first schema violation.
@@ -42,14 +44,14 @@ func (r *reader) require(fields ...string) {
 }
 
 func join(items []string) string {
-	out := ""
+	var out strings.Builder
 	for i, s := range items {
 		if i > 0 {
-			out += ", "
+			out.WriteString(", ")
 		}
-		out += s
+		out.WriteString(s)
 	}
-	return out
+	return out.String()
 }
 
 func (r *reader) str(field string) string {
@@ -193,10 +195,8 @@ func (r *reader) enum(field string, allowed []string, def string) string {
 	}
 	s, ok := v.(string)
 	if ok {
-		for _, a := range allowed {
-			if a == s {
-				return s
-			}
+		if slices.Contains(allowed, s) {
+			return s
 		}
 	}
 	if r.err == nil {

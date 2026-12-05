@@ -1,6 +1,7 @@
 package project
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -40,12 +41,7 @@ func toAny(items []string) []any {
 }
 
 func contains(items []string, v string) bool {
-	for _, i := range items {
-		if i == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(items, v)
 }
 
 func sortedUnique(items []string) []string {
@@ -84,7 +80,7 @@ func ninCond(field string, vals ...string) domain.Cond {
 // projectDepth counts non-empty name segments.
 func projectDepth(name string) int {
 	n := 0
-	for _, p := range strings.Split(name, nameSeparator) {
+	for p := range strings.SplitSeq(name, nameSeparator) {
 		if p != "" {
 			n++
 		}
@@ -95,7 +91,7 @@ func projectDepth(name string) int {
 // validateProjectName removes redundant separators and returns the cleaned name and its location.
 func validateProjectName(name string, raiseIfEmpty bool) (string, string, *apiError) {
 	var parts []string
-	for _, p := range strings.Split(name, nameSeparator) {
+	for p := range strings.SplitSeq(name, nameSeparator) {
 		if p != "" {
 			parts = append(parts, strings.TrimSpace(p))
 		}

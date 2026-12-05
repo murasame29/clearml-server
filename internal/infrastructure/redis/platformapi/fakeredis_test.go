@@ -70,7 +70,7 @@ func readCommand(r *bufio.Reader) ([]string, error) {
 	}
 	count, _ := strconv.Atoi(strings.TrimSpace(line[1:]))
 	args := make([]string, 0, count)
-	for i := 0; i < count; i++ {
+	for range count {
 		header, err := r.ReadString('\n')
 		if err != nil {
 			return nil, err

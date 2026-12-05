@@ -2,6 +2,7 @@ package taskedit
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -55,13 +56,7 @@ func checkEmbedded(document string, v any) (map[string]any, error) {
 	}
 	var unknown []string
 	for k := range m {
-		found := false
-		for _, f := range embeddedFields[document] {
-			if f == k {
-				found = true
-				break
-			}
-		}
+		found := slices.Contains(embeddedFields[document], k)
 		if !found {
 			unknown = append(unknown, k)
 		}

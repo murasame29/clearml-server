@@ -3,9 +3,9 @@ BINS := apiserver fileserver webserver async-delete healthprobe
 BIN_DIR ?= bin
 COMPOSE := docker compose -f docker/compose.go.yaml
 
-.PHONY: all build test lint vet fmt fmt-check docker-build up down $(BINS)
+.PHONY: all build test lint vet fmt fmt-check fix fix-check docker-build up down $(BINS)
 
-all: fmt-check vet test build
+all: fix-check fmt-check vet test build
 
 build: $(BINS)
 
@@ -18,7 +18,7 @@ test:
 vet:
 	$(GO) vet ./...
 
-lint: fmt-check vet
+lint: fmt-check vet fix-check
 
 fmt:
 	gofmt -w cmd internal pkg
@@ -26,6 +26,12 @@ fmt:
 fmt-check:
 	@out=$$(gofmt -l cmd internal pkg); \
 	if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+
+fix:
+	$(GO) fix ./...
+
+fix-check:
+	$(GO) fix -diff ./...
 
 docker-build:
 	$(COMPOSE) build

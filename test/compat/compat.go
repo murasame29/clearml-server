@@ -252,7 +252,7 @@ func substitute(s string, vars map[string]string) string {
 // LookupPath resolves a dotted path ("data.id", "data.items[0].name").
 func LookupPath(v any, path string) (any, bool) {
 	cur := v
-	for _, part := range strings.Split(path, ".") {
+	for part := range strings.SplitSeq(path, ".") {
 		name := part
 		var indexes []int
 		for {
@@ -307,7 +307,7 @@ func ParseBody(raw []byte) any {
 		return v
 	}
 	var lines []any
-	for _, ln := range bytes.Split(trimmed, []byte("\n")) {
+	for ln := range bytes.SplitSeq(trimmed, []byte("\n")) {
 		ln = bytes.TrimSpace(ln)
 		if len(ln) == 0 {
 			continue

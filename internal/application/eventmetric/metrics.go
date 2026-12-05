@@ -2,6 +2,7 @@ package eventmetric
 
 import (
 	"context"
+	"maps"
 	"math"
 	"sort"
 )
@@ -292,9 +293,7 @@ func (s *Service) scalarAverage(ctx context.Context, group intervalGroup, task, 
 	aggregation := key.aggregation(group.Interval)
 	for name, agg := range aggregation {
 		withAvg := obj{}
-		for k, v := range asMap(agg) {
-			withAvg[k] = v
-		}
+		maps.Copy(withAvg, asMap(agg))
 		withAvg["aggs"] = obj{"avg_val": obj{"avg": obj{"field": "value"}}}
 		aggregation[name] = withAvg
 	}

@@ -18,6 +18,8 @@ jobs:
           go-version-file: go.mod
       - name: gofmt
         run: make fmt-check
+      - name: go fix
+        run: make fix-check
       - name: go vet
         run: make vet
       - name: go test

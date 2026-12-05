@@ -2,6 +2,7 @@ package taskedit
 
 import (
 	"context"
+	"maps"
 	"strings"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
@@ -128,9 +129,7 @@ func (s *Service) cloneTask(ctx context.Context, c *call) (any, error) {
 	}
 	if len(req.scriptOverrides) > 0 {
 		stripScriptFields(req.scriptOverrides)
-		for k, val := range req.scriptOverrides {
-			script[k] = val
-		}
+		maps.Copy(script, req.scriptOverrides)
 	}
 
 	execution, _ := src["execution"].(map[string]any)
@@ -166,9 +165,7 @@ func (s *Service) cloneTask(ctx context.Context, c *call) (any, error) {
 		if err := escapeDictField(overrides, "model_labels"); err != nil {
 			return nil, err
 		}
-		for k, val := range overrides {
-			execution[k] = val
-		}
+		maps.Copy(execution, overrides)
 	}
 
 	if err := paramsPrepareForSave(params, src); err != nil {

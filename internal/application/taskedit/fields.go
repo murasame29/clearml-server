@@ -3,6 +3,7 @@ package taskedit
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -378,9 +379,7 @@ func paramsPrepareForSave(fields map[string]any, previous map[string]any) error 
 			}
 			update := map[string]any{spec.newField: previousData}
 			paramsUnprepareFromSaved(update, false)
-			for k, v := range update {
-				fields[k] = v
-			}
+			maps.Copy(fields, update)
 		}
 		for _, fullName := range sortedKeys(legacy) {
 			section, hasSection, name, err := splitParamName(fullName, spec.section, spec.hasSection)

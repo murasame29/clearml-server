@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -233,14 +234,8 @@ func (b memBackend) List(_ context.Context, q ListQuery) ([]map[string]any, erro
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
 	if q.Page != nil && q.PageSize != nil {
-		start := *q.Page * *q.PageSize
-		if start > len(items) {
-			start = len(items)
-		}
-		end := start + *q.PageSize
-		if end > len(items) {
-			end = len(items)
-		}
+		start := min(*q.Page**q.PageSize, len(items))
+		end := min(start+*q.PageSize, len(items))
 		items = items[start:end]
 	}
 	out := make([]map[string]any, 0, len(items))
@@ -295,12 +290,7 @@ func (b memBackend) ActiveUserIDs(_ context.Context, _ string, _, userIDs []stri
 }
 
 func contains(list []string, v string) bool {
-	for _, x := range list {
-		if x == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(list, v)
 }
 
 type memRevocations struct{ m *Memory }

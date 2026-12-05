@@ -40,7 +40,8 @@ func (r sampleResult) toMap() obj {
 	return obj{"scroll_id": r.ScrollID, "event": r.Event, "min_iteration": r.MinIteration, "max_iteration": r.MaxIteration}
 }
 
-func strPtr(s string) *string { return &s }
+//go:fix inline
+func strPtr(s string) *string { return new(s) }
 
 // debugImageNextSample is HistoryDebugImageIterator.get_next_sample.
 func (s *Service) debugImageNextSample(ctx context.Context, company, task, stateID string, navigateEarlier, nextIteration bool) (sampleResult, error) {
@@ -227,7 +228,7 @@ func (s *Service) debugImageSampleForVariant(ctx context.Context, company, task,
 		}
 		for i := range state.VariantStates {
 			if state.VariantStates[i].Metric == nil {
-				state.VariantStates[i].Metric = strPtr(metric)
+				state.VariantStates[i].Metric = new(metric)
 			}
 		}
 		if refresh {
@@ -327,7 +328,7 @@ func (s *Service) resetDebugVariantStates(ctx context.Context, company string, s
 			}
 			states = append(states, debugVariantState{
 				Name:         asString(vb["key"]),
-				Metric:       strPtr(metricName),
+				Metric:       new(metricName),
 				MinIteration: intOr(nget(urls[0], "max_iter", "value"), 0),
 				MaxIteration: intOr(nget(vb, "last_iter", "value"), 0),
 			})

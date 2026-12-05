@@ -1,6 +1,7 @@
 package taskedit
 
 import (
+	"maps"
 	"sort"
 	"strings"
 
@@ -17,18 +18,14 @@ func orderedTaskDoc(doc domain.Doc) domain.Doc {
 		return doc
 	}
 	out := make(domain.Doc, len(doc))
-	for k, v := range doc {
-		out[k] = v
-	}
+	maps.Copy(out, doc)
 	out["hyperparams"] = orderedParams(hp)
 	return out
 }
 
 func orderedUpdateSet(set map[string]any) map[string]any {
 	out := make(map[string]any, len(set))
-	for k, v := range set {
-		out[k] = v
-	}
+	maps.Copy(out, set)
 	for key, value := range set {
 		if key == "hyperparams" {
 			if m, ok := value.(map[string]any); ok {

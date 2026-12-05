@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -247,9 +248,7 @@ func (r *Repository) Count(ctx context.Context, entity, company string, data map
 		return 0, ValidationError("unsupported entity", "entity", entity)
 	}
 	params := make(map[string]any, len(data))
-	for k, v := range data {
-		params[k] = v
-	}
+	maps.Copy(params, data)
 	q, err := BuildQuery(company, params, opts, allowPublic)
 	if err != nil {
 		return 0, err

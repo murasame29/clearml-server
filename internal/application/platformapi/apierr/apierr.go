@@ -81,12 +81,10 @@ type Coded interface {
 
 // As extracts an API error from err, converting Coded errors of other packages.
 func As(err error) (*Error, bool) {
-	var apiErr *Error
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*Error](err); ok {
 		return apiErr, true
 	}
-	var coded Coded
-	if errors.As(err, &coded) {
+	if coded, ok := errors.AsType[Coded](err); ok {
 		code, subcode, msg, data := coded.APICode()
 		return &Error{Code: code, Subcode: subcode, Msg: msg, Data: data}, true
 	}

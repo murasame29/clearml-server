@@ -301,7 +301,7 @@ type projectDoc struct {
 
 func validateProjectName(name string, raiseIfEmpty bool) (full, location string, err error) {
 	var parts []string
-	for _, p := range strings.Split(name, "/") {
+	for p := range strings.SplitSeq(name, "/") {
 		if p != "" {
 			parts = append(parts, strings.TrimSpace(p))
 		}
@@ -317,7 +317,7 @@ func validateProjectName(name string, raiseIfEmpty bool) (full, location string,
 
 func projectDepth(name string) int {
 	n := 0
-	for _, p := range strings.Split(name, "/") {
+	for p := range strings.SplitSeq(name, "/") {
 		if p != "" {
 			n++
 		}

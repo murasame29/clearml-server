@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/clearml/clearml-server/internal/application/taskread/contract"
@@ -33,7 +34,8 @@ type rule struct {
 	since   model.Version
 }
 
-func minOf(v float64) *float64 { return &v }
+//go:fix inline
+func minOf(v float64) *float64 { return new(v) }
 
 var taskStatuses = []string{"created", "queued", "in_progress", "stopped", "publishing", "published", "closed", "failed", "completed", "unknown"}
 
@@ -48,8 +50,8 @@ func getAllRules(ex bool) []rule {
 		{name: "name", kind: kString},
 		{name: "user", kind: kStringArray},
 		{name: "project", kind: kStringArray},
-		{name: "page", kind: kInteger, min: minOf(0)},
-		{name: "page_size", kind: kInteger, min: minOf(1)},
+		{name: "page", kind: kInteger, min: new(float64(0))},
+		{name: "page_size", kind: kInteger, min: new(float64(1))},
 		{name: "order_by", kind: kStringArray},
 		{name: "type", kind: kStringArray},
 		{name: "tags", kind: kStringArray},
@@ -62,7 +64,7 @@ func getAllRules(ex bool) []rule {
 		{name: "search_hidden", kind: kBoolean, since: v(2, 14)},
 		{name: "scroll_id", kind: kString, since: v(2, 15)},
 		{name: "refresh_scroll", kind: kBoolean, since: v(2, 15)},
-		{name: "size", kind: kInteger, min: minOf(1), since: v(2, 15)},
+		{name: "size", kind: kInteger, min: new(float64(1)), since: v(2, 15)},
 	}
 	if ex {
 		rules = append(rules,
@@ -171,12 +173,7 @@ func checkRule(data map[string]any, r rule) error {
 }
 
 func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(list, s)
 }
 
 func validateRules(data map[string]any, rules []rule, version model.Version) error {

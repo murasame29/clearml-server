@@ -237,8 +237,7 @@ func (h *Handler) saveFile(full string, src io.Reader) int {
 }
 
 func readStatus(err error) int {
-	var mbe *http.MaxBytesError
-	if errors.As(err, &mbe) {
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 		return http.StatusRequestEntityTooLarge
 	}
 	return http.StatusBadRequest

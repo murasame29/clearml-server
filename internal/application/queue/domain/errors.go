@@ -125,8 +125,7 @@ func ErrUnauthorized() *APIError {
 
 // AsAPIError returns the APIError in the chain, or wraps err as an internal error.
 func AsAPIError(err error) *APIError {
-	var apiErr *APIError
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*APIError](err); ok {
 		return apiErr
 	}
 	return ErrInternal(err)

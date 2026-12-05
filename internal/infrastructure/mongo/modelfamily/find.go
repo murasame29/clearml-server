@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -74,12 +76,7 @@ func requestedProjection(params map[string]any) ([]string, error) {
 }
 
 func isModelField(name string) bool {
-	for _, f := range modelFields {
-		if f == name {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(modelFields, name)
 }
 
 // parseJoinProjection ports ProjectionHelper._parse_projection for the Model class.
@@ -527,12 +524,7 @@ func (s *Store) fetchModels(ctx context.Context, filter bson.D, params map[strin
 }
 
 func contains(list []string, v string) bool {
-	for _, x := range list {
-		if x == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(list, v)
 }
 
 // applyDefaults fills the mongoengine field defaults missing from a fully loaded document.
@@ -557,9 +549,7 @@ func applyDefaults(doc Doc) {
 // List ports Model.get_many and Model.get_many_with_join including scroll support.
 func (s *Store) List(ctx context.Context, p ListParams) (ListResult, error) {
 	params := map[string]any{}
-	for k, v := range p.Params {
-		params[k] = v
-	}
+	maps.Copy(params, p.Params)
 	var result ListResult
 	var state *scrollState
 	if scrollID, ok := params["scroll_id"]; ok {
@@ -721,9 +711,7 @@ func (s *Store) joinReferences(ctx context.Context, p ListParams, docs []Doc, pr
 			if value != "" {
 				proxy["id"] = value
 				if found, ok := joined[ref][value]; ok {
-					for k, v := range found {
-						proxy[k] = v
-					}
+					maps.Copy(proxy, found)
 				}
 			}
 			d[ref] = proxy

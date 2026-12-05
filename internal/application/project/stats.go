@@ -3,6 +3,8 @@ package project
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -78,12 +80,10 @@ func matchConditions(company string, projectIDs []string, filter map[string]any,
 			for _, action := range sortedKeys(db[op]) {
 				var value any = db[op][action]
 				parts := strings.Split(action, "__")
-				for i := len(parts) - 1; i >= 0; i-- {
-					value = map[string]any{"$" + parts[i]: value}
+				for _, part := range slices.Backward(parts) {
+					value = map[string]any{"$" + part: value}
 				}
-				for k, v := range value.(map[string]any) {
-					fc[k] = v
-				}
+				maps.Copy(fc, value.(map[string]any))
 			}
 			if op == opOr && len(fc) > 1 {
 				var ors []any
@@ -97,9 +97,7 @@ func matchConditions(company string, projectIDs []string, filter map[string]any,
 		}
 	}
 	if len(orConds) == 1 {
-		for k, v := range orConds[0].(map[string]any) {
-			conds[k] = v
-		}
+		maps.Copy(conds, orConds[0].(map[string]any))
 	} else if len(orConds) > 1 {
 		conds["$and"] = orConds
 	}

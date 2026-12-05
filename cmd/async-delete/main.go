@@ -152,7 +152,7 @@ func envList(key string) []string {
 	raw := strings.TrimSpace(os.Getenv(key))
 	raw = strings.TrimSuffix(strings.TrimPrefix(raw, "["), "]")
 	var res []string
-	for _, p := range strings.Split(raw, ",") {
+	for p := range strings.SplitSeq(raw, ",") {
 		if p = strings.Trim(strings.TrimSpace(p), `"'`); p != "" {
 			res = append(res, p)
 		}

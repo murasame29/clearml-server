@@ -3,6 +3,8 @@ package queue
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/clearml/clearml-server/internal/application/queue/domain"
@@ -97,9 +99,7 @@ func escapePaths(paths []string) ([]string, error) {
 // prepareListParams conforms legacy tags and escapes metadata paths in a get_all request.
 func prepareListParams(req *model.Request) (map[string]any, error) {
 	data := make(map[string]any, len(req.Data))
-	for k, v := range req.Data {
-		data[k] = v
-	}
+	maps.Copy(data, req.Data)
 	if rawTags, ok := data["tags"]; ok {
 		tags := toStringSlice(rawTags)
 		system := toStringSlice(data["system_tags"])
@@ -200,9 +200,7 @@ func validateScrollSize(params map[string]any) (int, error) {
 // List implements get_all and get_all_ex including scroll handling.
 func (s *Service) List(ctx context.Context, company string, in ListInput) (*ListResult, error) {
 	params := make(map[string]any, len(in.Params))
-	for k, v := range in.Params {
-		params[k] = v
-	}
+	maps.Copy(params, in.Params)
 	query := domain.ListQuery{
 		Company:        company,
 		Params:         params,
@@ -300,12 +298,7 @@ func (s *Service) List(ctx context.Context, company string, in ListInput) (*List
 }
 
 func containsString(list []string, v string) bool {
-	for _, i := range list {
-		if i == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(list, v)
 }
 
 func (s *Service) attachWorkers(ctx context.Context, company string, docs []map[string]any) error {

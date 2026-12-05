@@ -3,6 +3,7 @@ package taskedit
 import (
 	"context"
 	"errors"
+	"maps"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
 )
@@ -19,8 +20,7 @@ func runBatch(ids []string, fn func(id string) (any, error)) ([]batchResult, []a
 	for _, id := range ids {
 		value, err := fn(id)
 		if err != nil {
-			var apiErr *domain.Error
-			if errors.As(err, &apiErr) {
+			if apiErr, ok := errors.AsType[*domain.Error](err); ok {
 				data := apiErr.Data
 				if data == nil {
 					data = map[string]any{}
@@ -315,9 +315,7 @@ func (s *Service) publishMany(ctx context.Context, c *call) (any, error) {
 	succeeded := []any{}
 	for _, r := range results {
 		item := map[string]any{"id": r.id}
-		for k, val := range r.value.(map[string]any) {
-			item[k] = val
-		}
+		maps.Copy(item, r.value.(map[string]any))
 		succeeded = append(succeeded, item)
 	}
 	return map[string]any{"succeeded": succeeded, "failed": failures}, nil

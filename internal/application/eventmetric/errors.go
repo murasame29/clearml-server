@@ -76,8 +76,7 @@ func invalidScrollIDError(extra, scrollID string) *apiError {
 }
 
 func toResponse(err error) *model.Response {
-	var apiErr *apiError
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*apiError](err); ok {
 		return model.Error(apiErr.code, apiErr.subcode, apiErr.message, apiErr.data)
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {

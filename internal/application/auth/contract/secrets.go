@@ -29,7 +29,7 @@ func NewClientID() (string, error) {
 // NewSecretKey returns a random URL-safe secret that starts with an alphanumeric character.
 func NewSecretKey() (string, error) {
 	var token string
-	for i := 0; i < 11; i++ {
+	for range 11 {
 		buf := make([]byte, 50)
 		if _, err := rand.Read(buf); err != nil {
 			return "", err

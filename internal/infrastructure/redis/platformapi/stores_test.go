@@ -235,18 +235,19 @@ func TestServingStoreForURLCleansMissingAndExpired(t *testing.T) {
 	if _, ok := fake.zsets[urlKey]["serving_container_c1_expired"]; ok {
 		t.Fatal("expired index entries must be removed")
 	}
-	if none, err := store.ForURL(ctx, "c1", ptr("http://unknown")); err != nil || len(none) != 0 {
+	if none, err := store.ForURL(ctx, "c1", new("http://unknown")); err != nil || len(none) != 0 {
 		t.Fatalf("unknown url: %v, %v", none, err)
 	}
 }
 
-func ptr(s string) *string { return &s }
+//go:fix inline
+func ptr(s string) *string { return new(s) }
 
 func TestServingStoreSkipsMalformedEntries(t *testing.T) {
 	fake, client := newFakeRedis(t)
 	store := NewServingStore(client, func() time.Time { return now }, nil)
 	fake.strings[ContainerKey("c1", "bad")] = `{"container_id": 7}`
-	if err := store.Save(context.Background(), servingEntry("c1", "ok", ptr("u"))); err != nil {
+	if err := store.Save(context.Background(), servingEntry("c1", "ok", new("u"))); err != nil {
 		t.Fatal(err)
 	}
 	all, err := store.All(context.Background(), "c1")
@@ -259,7 +260,7 @@ func TestURLKeyRendersMissingURLAsNone(t *testing.T) {
 	if got := URLKey("c", nil); got != "serving_url_c_None" {
 		t.Fatalf("got %q", got)
 	}
-	if got := URLKey("c", ptr("")); got != "serving_url_c_" {
+	if got := URLKey("c", new("")); got != "serving_url_c_" {
 		t.Fatalf("got %q", got)
 	}
 }

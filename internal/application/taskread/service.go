@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"sort"
 
@@ -92,8 +93,7 @@ func (s *service) dispatch(ctx context.Context, req *model.Request, h handlerFun
 }
 
 func toResponse(err error) *model.Response {
-	var apiErr *contract.Error
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*contract.Error](err); ok {
 		return model.Error(apiErr.Code, apiErr.Subcode, apiErr.Msg, apiErr.Data)
 	}
 	e := contract.InternalError("", contract.KV{Key: "err", Value: err.Error()})
@@ -160,9 +160,7 @@ func (s *service) list(ctx context.Context, req *model.Request, schema model.Ver
 	}
 
 	data := make(map[string]any, len(req.Data))
-	for k, val := range req.Data {
-		data[k] = val
-	}
+	maps.Copy(data, req.Data)
 	conformTagFields(req.RequestedVersion, data)
 	data, err := escapeExecutionParameters(data)
 	if err != nil {

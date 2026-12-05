@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 
 	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
@@ -88,9 +89,7 @@ func mergeHyperparams(existing, overrides map[string]any) map[string]any {
 	for section, raw := range existing {
 		if values, ok := raw.(map[string]any); ok {
 			copied := make(map[string]any, len(values))
-			for key, value := range values {
-				copied[key] = value
-			}
+			maps.Copy(copied, values)
 			out[section] = copied
 			continue
 		}
@@ -107,9 +106,7 @@ func mergeHyperparams(existing, overrides map[string]any) map[string]any {
 			target = map[string]any{}
 			out[section] = target
 		}
-		for key, value := range values {
-			target[key] = value
-		}
+		maps.Copy(target, values)
 	}
 	return out
 }

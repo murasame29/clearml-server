@@ -49,7 +49,7 @@ func TestGroupMetricIntervals(t *testing.T) {
 	})
 	t.Run("element limit splits groups", func(t *testing.T) {
 		var items []metricInterval
-		for i := 0; i < maxAggsElementsCount+1; i++ {
+		for i := range maxAggsElementsCount + 1 {
 			items = append(items, mk(fmt.Sprint("m", i), 1, 1))
 		}
 		groups := groupMetricIntervals(items)

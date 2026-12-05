@@ -89,8 +89,7 @@ func (t *Tokens) Revoke(ctx context.Context, tok *Token) error {
 func (t *Tokens) Authorize(ctx context.Context, encoded string) (*Token, error) {
 	tok, err := t.Decode(encoded)
 	if err != nil {
-		var apiErr *APIError
-		if errors.As(err, &apiErr) {
+		if _, ok := errors.AsType[*APIError](err); ok {
 			return nil, err
 		}
 		return nil, InvalidToken("invalid jwt token", "reason", err.Error())

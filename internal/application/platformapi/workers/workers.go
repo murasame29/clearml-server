@@ -517,8 +517,7 @@ func (s *Service) statusReport(ctx context.Context, req *model.Request) (any, er
 	defer s.save(ctx, entry, identity.CompanyID)
 
 	if err := s.applyReport(ctx, identity, entry, httpx.RealIP(req), request.Tags, request.SystemTags, request.Task, request.Queue, request.Queues, *request.Timestamp, request.MachineStats); err != nil {
-		var apiErr *apierr.Error
-		if errors.As(err, &apiErr) {
+		if _, ok := errors.AsType[*apierr.Error](err); ok {
 			return nil, err
 		}
 		s.logger().Error("failed processing worker status report", "error", err)
@@ -602,8 +601,7 @@ func (s *Service) getMetricKeys(ctx context.Context, req *model.Request) (any, e
 
 // wrapStats keeps API errors and reports other statistics failures as general server errors.
 func wrapStats(err error) error {
-	var apiErr *apierr.Error
-	if errors.As(err, &apiErr) {
+	if _, ok := errors.AsType[*apierr.Error](err); ok {
 		return err
 	}
 	return apierr.General(err.Error())

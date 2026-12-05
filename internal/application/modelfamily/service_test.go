@@ -2,6 +2,7 @@ package modelfamily
 
 import (
 	"context"
+	"maps"
 	"reflect"
 	"strings"
 	"testing"
@@ -217,9 +218,7 @@ func TestCreateErrors(t *testing.T) {
 	h.f.tasks["pub"] = Doc{"id": "pub", "company": ""}
 	base := func(extra map[string]any) map[string]any {
 		m := map[string]any{"name": "valid", "uri": "s3://x"}
-		for k, v := range extra {
-			m[k] = v
-		}
+		maps.Copy(m, extra)
 		return m
 	}
 	h.fail("models.create", "2.20", map[string]any{"uri": "s3://x"}, 400, 12)

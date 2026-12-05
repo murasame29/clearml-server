@@ -110,8 +110,8 @@ func validateLineFormat(tpl string) (placeholders []string, errMsg string) {
 		if _, ok := validLogFields[first]; !ok {
 			invalid[first] = struct{}{}
 		}
-		if strings.HasPrefix(rest, ".") {
-			attr := strings.TrimPrefix(rest, ".")
+		if after, ok := strings.CutPrefix(rest, "."); ok {
+			attr := after
 			if i := strings.IndexAny(attr, ".["); i >= 0 {
 				attr = attr[:i]
 			}

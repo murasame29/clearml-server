@@ -2,6 +2,7 @@ package debug
 
 import (
 	"context"
+	"maps"
 
 	"github.com/clearml/clearml-server/internal/model"
 )
@@ -17,9 +18,7 @@ func Register(registry model.Registry, _ model.Dependencies) error {
 		Authorize:  false,
 		Handler: func(_ context.Context, req *model.Request) *model.Response {
 			data := map[string]any{"msg": "ClearML server"}
-			for key, value := range req.Data {
-				data[key] = value
-			}
+			maps.Copy(data, req.Data)
 			return model.OK(data)
 		},
 	})

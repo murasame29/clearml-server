@@ -2,6 +2,8 @@ package mongoqueue
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/clearml/clearml-server/internal/application/queue/domain"
@@ -162,12 +164,7 @@ func parseProjection(fields []string, join bool) (*projection, error) {
 }
 
 func contains(list []string, v string) bool {
-	for _, i := range list {
-		if i == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(list, v)
 }
 
 func containsPrefix(list []string, v string) bool {
@@ -416,8 +413,6 @@ func (r *QueueRepository) join(ctx context.Context, docs []map[string]any, proj 
 
 func copyMap(m map[string]any) map[string]any {
 	out := make(map[string]any, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
+	maps.Copy(out, m)
 	return out
 }

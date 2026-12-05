@@ -247,26 +247,27 @@ func (s *Service) setSettings(ctx context.Context, req *model.Request) (any, err
 
 func applyAWSDefaults(aws *port.AWSSettings) {
 	if aws.UseCredentialsChain == nil {
-		aws.UseCredentialsChain = ptr(false)
+		aws.UseCredentialsChain = new(false)
 	}
 	for i := range aws.Buckets {
 		b := &aws.Buckets[i]
 		if b.Multipart == nil {
-			b.Multipart = ptr(true)
+			b.Multipart = new(true)
 		}
 		if b.Secure == nil {
-			b.Secure = ptr(true)
+			b.Secure = new(true)
 		}
 		if b.Verify == nil {
-			b.Verify = ptr(true)
+			b.Verify = new(true)
 		}
 		if b.UseCredentialsChain == nil {
-			b.UseCredentialsChain = ptr(false)
+			b.UseCredentialsChain = new(false)
 		}
 	}
 }
 
-func ptr[T any](v T) *T { return &v }
+//go:fix inline
+func ptr[T any](v T) *T { return new(v) }
 
 func (s *Service) resetSettings(ctx context.Context, req *model.Request) (any, error) {
 	identity, err := httpx.RequireIdentity(req)

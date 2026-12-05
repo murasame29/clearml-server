@@ -119,12 +119,10 @@ func (s Storage) DeleteMany(files []string) BatchResult {
 }
 
 func errorMessage(err error, full string) string {
-	var errno syscall.Errno
-	if errors.As(err, &errno) {
+	if errno, ok := errors.AsType[syscall.Errno](err); ok {
 		return capitalize(errno.Error())
 	}
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
+	if pe, ok := errors.AsType[*fs.PathError](err); ok {
 		err = pe.Err
 	}
 	return strings.ReplaceAll(err.Error(), full, "")

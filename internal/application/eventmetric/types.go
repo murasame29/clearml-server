@@ -122,9 +122,6 @@ func DefaultSettings() Settings {
 }
 
 func (s Settings) maxESBuckets() int {
-	pct := s.DynamicCountPercent
-	if pct > 100 {
-		pct = 100
-	}
+	pct := min(s.DynamicCountPercent, 100)
 	return int(float64(maxESAggBuckets) * float64(pct) / 100)
 }

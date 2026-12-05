@@ -88,7 +88,7 @@ func newEventService(deps model.Dependencies) *eventingest.Service {
 
 func metricSet(csv string) map[string]struct{} {
 	set := map[string]struct{}{}
-	for _, item := range strings.Split(csv, ",") {
+	for item := range strings.SplitSeq(csv, ",") {
 		if item = strings.TrimSpace(item); item != "" {
 			set[item] = struct{}{}
 		}

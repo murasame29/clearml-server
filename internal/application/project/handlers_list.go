@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"maps"
 
 	"github.com/clearml/clearml-server/internal/application/project/domain"
 	"github.com/clearml/clearml-server/internal/model"
@@ -73,9 +74,7 @@ func (s *Service) getAll(ctx context.Context, req *model.Request) (any, error) {
 		conformOutputTags(req, d)
 	}
 	out := map[string]any{"projects": emptyIfNil(docs)}
-	for k, v := range ret {
-		out[k] = v
-	}
+	maps.Copy(out, ret)
 	return jsonSafe(out), nil
 }
 
@@ -170,9 +169,7 @@ func (s *Service) getAllEx(ctx context.Context, req *model.Request) (any, error)
 		return nil, err
 	}
 	out := map[string]any{"projects": emptyIfNil(projects)}
-	for k, v := range ret {
-		out[k] = v
-	}
+	maps.Copy(out, ret)
 	if len(projects) == 0 {
 		return jsonSafe(out), nil
 	}
@@ -204,9 +201,7 @@ func (s *Service) getAllEx(ctx context.Context, req *model.Request) (any, error)
 			return nil, err
 		}
 		for _, p := range projects {
-			for k, v := range contents[str(p, "id")] {
-				p[k] = v
-			}
+			maps.Copy(p, contents[str(p, "id")])
 		}
 	}
 	if q.includeStats {

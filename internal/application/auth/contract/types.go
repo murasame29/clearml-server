@@ -3,6 +3,7 @@ package contract
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -23,12 +24,7 @@ func AllRoles() []string {
 func IsSystemRole(role string) bool { return role == RoleSystem || role == RoleRoot }
 
 func IsValidRole(role string) bool {
-	for _, r := range AllRoles() {
-		if r == role {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(AllRoles(), role)
 }
 
 // IsCompanyRole reports whether role is a non-system role.

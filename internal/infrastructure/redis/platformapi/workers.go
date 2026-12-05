@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -191,10 +192,8 @@ func (s *WorkerStore) QueueHasWorkers(ctx context.Context, companyID, queueID st
 		return false, err
 	}
 	for _, worker := range workers {
-		for _, queue := range worker.Queues {
-			if queue == queueID {
-				return true, nil
-			}
+		if slices.Contains(worker.Queues, queueID) {
+			return true, nil
 		}
 	}
 	return false, nil

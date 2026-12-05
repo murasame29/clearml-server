@@ -2,6 +2,8 @@ package tasklifecycle
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"time"
 )
 
@@ -25,10 +27,8 @@ func validateStatusChange(current, next string) error {
 	if !ok {
 		return errInternal("Current status " + current + " not supported by state machine")
 	}
-	for _, s := range allowed {
-		if s == next {
-			return nil
-		}
+	if slices.Contains(allowed, next) {
+		return nil
 	}
 	return errInvalidTaskStatus("Invalid status change", "current_status", current, "new_status", next)
 }
@@ -80,9 +80,7 @@ func (s *Service) changeStatus(ctx context.Context, c statusChange, ex extras) (
 		"last_change":     now,
 		"last_changed_by": c.userID,
 	}
-	for k, v := range ex.Fields {
-		fields[k] = v
-	}
+	maps.Copy(fields, ex.Fields)
 
 	update := Update{
 		Set:   map[string]any{},
@@ -90,18 +88,10 @@ func (s *Service) changeStatus(ctx context.Context, c statusChange, ex extras) (
 		Pull:  map[string]any{},
 		Min:   map[string]any{},
 	}
-	for k, v := range fields {
-		update.Set[k] = v
-	}
-	for k, v := range ex.Raw.Set {
-		update.Set[k] = v
-	}
-	for k, v := range ex.Raw.Pull {
-		update.Pull[k] = v
-	}
-	for k, v := range ex.Raw.Min {
-		update.Min[k] = v
-	}
+	maps.Copy(update.Set, fields)
+	maps.Copy(update.Set, ex.Raw.Set)
+	maps.Copy(update.Pull, ex.Raw.Pull)
+	maps.Copy(update.Min, ex.Raw.Min)
 	if c.newStatus == StatusQueued {
 		update.Pull["system_tags"] = systemTagDevelopment
 	}

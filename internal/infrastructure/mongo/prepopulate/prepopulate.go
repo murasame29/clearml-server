@@ -261,7 +261,7 @@ func findEventsFile(files []*zip.File, taskID string) *zip.File {
 
 func jsonLines(raw []byte) []string {
 	var lines []string
-	for _, line := range strings.Split(string(raw), "\n") {
+	for line := range strings.SplitSeq(string(raw), "\n") {
 		line = strings.TrimSpace(line)
 		line = strings.TrimSpace(strings.TrimLeft(line, "["))
 		line = strings.TrimSpace(strings.TrimRight(line, ",]"))

@@ -41,7 +41,7 @@ func newID() string {
 
 func projectDepth(name string) int {
 	n := 0
-	for _, p := range strings.Split(name, nameSeparator) {
+	for p := range strings.SplitSeq(name, nameSeparator) {
 		if p != "" {
 			n++
 		}
@@ -52,7 +52,7 @@ func projectDepth(name string) int {
 // validateProjectName removes redundant separators and returns the name with its location.
 func validateProjectName(name string, raiseIfEmpty bool) (string, string, error) {
 	var parts []string
-	for _, p := range strings.Split(name, nameSeparator) {
+	for p := range strings.SplitSeq(name, nameSeparator) {
 		if p != "" {
 			parts = append(parts, strings.TrimSpace(p))
 		}

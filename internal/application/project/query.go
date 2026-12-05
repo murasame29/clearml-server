@@ -2,6 +2,7 @@ package project
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 
@@ -399,8 +400,8 @@ func rangeCond(field string, data any) (domain.Cond, *apiError) {
 func popMatching(patterns []string, params map[string]any) map[string]any {
 	out := map[string]any{}
 	for _, pattern := range patterns {
-		if strings.HasSuffix(pattern, "*") {
-			prefix := strings.TrimSuffix(pattern, "*")
+		if before, ok := strings.CutSuffix(pattern, "*"); ok {
+			prefix := before
 			for k := range params {
 				if strings.HasPrefix(k, prefix) {
 					out[k] = params[k]
@@ -423,9 +424,7 @@ func popMatching(patterns []string, params map[string]any) map[string]any {
 
 func copyMap(m map[string]any) map[string]any {
 	out := make(map[string]any, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
+	maps.Copy(out, m)
 	return out
 }
 

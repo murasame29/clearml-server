@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 	"time"
 
@@ -74,9 +75,7 @@ func (s *Service) ensureProject(ctx context.Context, company, user, name string,
 	if creation == nil {
 		doc["description"] = ""
 	} else {
-		for k, v := range creation {
-			doc[k] = v
-		}
+		maps.Copy(doc, creation)
 	}
 	parent, err := s.ensureProject(ctx, company, user, location, creation)
 	if err != nil {

@@ -101,7 +101,7 @@ func cleanName(p string) (string, bool) {
 		return "", false
 	}
 	name := strings.Trim(path.Clean("/"+p), "/")
-	for _, seg := range strings.Split(name, "/") {
+	for seg := range strings.SplitSeq(name, "/") {
 		if strings.HasPrefix(seg, ".") && seg != "" {
 			return "", false
 		}

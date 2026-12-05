@@ -749,8 +749,7 @@ func (s *Service) ClearTaskLog(ctx context.Context, companyID, taskID string, p 
 
 // asAPIError converts repository and store errors to API errors.
 func asAPIError(err error) *apiError {
-	var ae *apiError
-	if errors.As(err, &ae) {
+	if ae, ok := errors.AsType[*apiError](err); ok {
 		return ae
 	}
 	return errInternal(err.Error())

@@ -3,6 +3,7 @@ package organization
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"sort"
 	"strings"
@@ -390,9 +391,7 @@ func GetManyWithJoin(ctx context.Context, db *mongo.Database, e Entity, p FindPa
 		params = map[string]any{}
 	}
 	filterParams := make(map[string]any, len(params))
-	for k, v := range params {
-		filterParams[k] = v
-	}
+	maps.Copy(filterParams, params)
 	query, err := BuildQuery(p.Company, filterParams, e.Options, p.AllowPublic)
 	if err != nil {
 		return nil, err

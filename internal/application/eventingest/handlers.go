@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 
@@ -101,9 +102,7 @@ func (h *handlers) add(ctx context.Context, req *model.Request) *model.Response 
 		return r
 	}
 	data := make(map[string]any, len(req.Data))
-	for k, v := range req.Data {
-		data[k] = v
-	}
+	maps.Copy(data, req.Data)
 	res, err := h.svc.AddEvents(ctx, companyOf(req), req.Identity, []map[string]any{data}, workerOf(req))
 	if err != nil {
 		return fail(err)

@@ -2,6 +2,7 @@ package tasklifecycle
 
 import (
 	"context"
+	"slices"
 
 	redisqueue "github.com/clearml/clearml-server/internal/infrastructure/redis/queue"
 	"github.com/redis/go-redis/v9"
@@ -28,10 +29,8 @@ func (s *WorkerService) QueueHasWorkers(ctx context.Context, company, queueID st
 		return false, err
 	}
 	for _, worker := range workers {
-		for _, id := range worker.Queues {
-			if id == queueID {
-				return true, nil
-			}
+		if slices.Contains(worker.Queues, queueID) {
+			return true, nil
 		}
 	}
 	return false, nil

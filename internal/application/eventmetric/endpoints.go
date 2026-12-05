@@ -2,6 +2,7 @@ package eventmetric
 
 import (
 	"context"
+	"maps"
 	"math"
 	"sort"
 )
@@ -46,9 +47,7 @@ func (s *Service) vectorMetricsIterHistogram(ctx context.Context, company string
 
 func makeResponse(total any, returned int, scrollID any, extra obj) obj {
 	out := obj{"returned": returned, "total": total, "scroll_id": scrollID}
-	for k, v := range extra {
-		out[k] = v
-	}
+	maps.Copy(out, extra)
 	return out
 }
 
@@ -753,10 +752,7 @@ func (s *Service) scalarMetricsIterRaw(ctx context.Context, company string, r *r
 		}
 		total = &count
 	}
-	batch := req.BatchSize
-	if batch > int64(s.settings.MaxRawScalarsSize) {
-		batch = int64(s.settings.MaxRawScalarsSize)
-	}
+	batch := min(req.BatchSize, int64(s.settings.MaxRawScalarsSize))
 	events := []obj{}
 	for i := int64(0); i < (batch+9999)/10000; i++ {
 		page, _, err := s.getIterEvents(ctx, EventTypeScalar, index, req.Task, int(minInt64(batch, 10000)), false, fromKey, metrics, key)

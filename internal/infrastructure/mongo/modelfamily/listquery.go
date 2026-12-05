@@ -49,8 +49,8 @@ func dbField(name string) string {
 }
 
 func matchesPattern(pattern, field string) bool {
-	if strings.HasSuffix(pattern, "*") {
-		return strings.HasPrefix(field, strings.TrimSuffix(pattern, "*"))
+	if before, ok := strings.CutSuffix(pattern, "*"); ok {
+		return strings.HasPrefix(field, before)
 	}
 	return pattern == field
 }

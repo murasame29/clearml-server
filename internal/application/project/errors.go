@@ -3,6 +3,7 @@ package project
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"sort"
 	"strings"
@@ -50,9 +51,7 @@ func (e *apiError) message() string {
 
 func (e *apiError) response() *model.Response {
 	data := make(map[string]any, len(e.kwargs))
-	for k, v := range e.kwargs {
-		data[k] = v
-	}
+	maps.Copy(data, e.kwargs)
 	return model.Error(e.code, e.subcode, e.message(), data)
 }
 
@@ -154,8 +153,7 @@ func errInternal(err error) *apiError {
 
 // toResponse converts any error returned by a handler to an API response.
 func toResponse(err error) *model.Response {
-	var api *apiError
-	if errors.As(err, &api) {
+	if api, ok := errors.AsType[*apiError](err); ok {
 		return api.response()
 	}
 	return errInternal(err).response()

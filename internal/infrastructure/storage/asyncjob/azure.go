@@ -86,7 +86,7 @@ func (s *AzureStorage) resolve(raw string) (azureResolved, bool) {
 	}
 	blob := strings.Join(segments[1:], "/")
 	host := parsed.Host
-	account := strings.Split(host, ".")[0]
+	account, _, _ := strings.Cut(host, ".")
 	key := ""
 	for _, candidate := range s.settings.Containers {
 		if candidate.AccountName != "" && candidate.AccountName != account {

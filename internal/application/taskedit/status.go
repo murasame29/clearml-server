@@ -2,6 +2,7 @@ package taskedit
 
 import (
 	"context"
+	"maps"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
 )
@@ -82,9 +83,7 @@ func (s *Service) changeStatus(ctx context.Context, sc statusChange, extraSet ma
 		"last_change":     now,
 		"last_changed_by": sc.user,
 	}
-	for k, val := range extraSet {
-		fields[k] = val
-	}
+	maps.Copy(fields, extraSet)
 	update := domain.Update{Set: copyFields(fields), Unset: extraUnset}
 	if sc.newStatus == statusQueued {
 		update.PullIn = map[string][]any{"system_tags": {systemTagDevelopment}}
@@ -106,9 +105,7 @@ func (s *Service) changeStatus(ctx context.Context, sc statusChange, extraSet ma
 
 func copyFields(m map[string]any) map[string]any {
 	out := make(map[string]any, len(m))
-	for k, val := range m {
-		out[k] = val
-	}
+	maps.Copy(out, m)
 	return out
 }
 

@@ -3,6 +3,7 @@ package modelfamily
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"testing"
@@ -66,9 +67,7 @@ func (f *fakeStore) List(_ context.Context, p ListParams) (ListResult, error) {
 
 func cloneDoc(d Doc) Doc {
 	out := Doc{}
-	for k, v := range d {
-		out[k] = v
-	}
+	maps.Copy(out, d)
 	return out
 }
 
@@ -110,9 +109,7 @@ func (f *fakeStore) Update(_ context.Context, flt UpdateFilter, ops UpdateOps) (
 	ids := f.matching(flt)
 	for _, id := range ids {
 		m := f.models[id]
-		for k, v := range ops.Set {
-			m[k] = v
-		}
+		maps.Copy(m, ops.Set)
 		for _, k := range ops.Unset {
 			delete(m, k)
 		}
@@ -358,18 +355,14 @@ func (h *harness) fail(name, version string, data map[string]any, code, subcode 
 
 func (h *harness) addModel(id string, extra Doc) Doc {
 	doc := Doc{"id": id, "company": "c1", "name": "model " + id, "ready": false, "uri": "s3://bucket/" + id}
-	for k, v := range extra {
-		doc[k] = v
-	}
+	maps.Copy(doc, extra)
 	h.f.models[id] = doc
 	return doc
 }
 
 func (h *harness) addTask(id string, extra Doc) Doc {
 	doc := Doc{"id": id, "company": "c1", "name": "task " + id, "status": "created"}
-	for k, v := range extra {
-		doc[k] = v
-	}
+	maps.Copy(doc, extra)
 	h.f.tasks[id] = doc
 	return doc
 }

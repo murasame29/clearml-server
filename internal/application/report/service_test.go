@@ -3,6 +3,7 @@ package report
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"reflect"
 	"strings"
 	"testing"
@@ -47,9 +48,7 @@ func (f *fakeRepo) GetTask(_ context.Context, _, id string, only []string) (map[
 		return nil, nil
 	}
 	out := map[string]any{}
-	for k, v := range t {
-		out[k] = v
-	}
+	maps.Copy(out, t)
 	if len(only) > 0 {
 		keep := map[string]bool{"type": true}
 		for _, o := range only {

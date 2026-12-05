@@ -170,8 +170,7 @@ func errNotConfigured(what string) *APIError {
 
 // toResponse converts a service error into an API error response.
 func toResponse(err error) *model.Response {
-	var apiErr *APIError
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*APIError](err); ok {
 		data := apiErr.Data
 		if data == nil {
 			data = map[string]any{}

@@ -3,6 +3,7 @@ package tasklifecycle
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"time"
 )
 
@@ -61,12 +62,7 @@ type Actor struct {
 }
 
 func contains(list []string, v string) bool {
-	for _, s := range list {
-		if s == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(list, v)
 }
 
 // setStatusFromCall mirrors services.tasks.set_task_status_from_call.

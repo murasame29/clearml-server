@@ -4,6 +4,8 @@ package taskread
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -59,8 +61,7 @@ func toAPIError(err error) error {
 	if err == nil {
 		return nil
 	}
-	var apiErr *contract.Error
-	if errors.As(err, &apiErr) {
+	if _, ok := errors.AsType[*contract.Error](err); ok {
 		return err
 	}
 	var cmdErr mongo.CommandError
@@ -160,12 +161,7 @@ func (r *Repository) TaskTypes(ctx context.Context, company string, projects []s
 }
 
 func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(list, s)
 }
 
 func (r *Repository) ProjectsWithChildren(ctx context.Context, ids []string) ([]string, error) {
@@ -229,9 +225,7 @@ func (r *Repository) ConfigurationNames(ctx context.Context, company string, ids
 // ListTasks ports Task.get_many / Task.get_many_with_join.
 func (r *Repository) ListTasks(ctx context.Context, req contract.ListRequest) (contract.ListResult, error) {
 	params := make(map[string]any, len(req.Params))
-	for k, v := range req.Params {
-		params[k] = v
-	}
+	maps.Copy(params, req.Params)
 	filter, err := buildTaskFilter(params)
 	if err != nil {
 		return contract.ListResult{}, err

@@ -2,6 +2,7 @@ package organization
 
 import (
 	"fmt"
+	"maps"
 	"math"
 )
 
@@ -101,8 +102,6 @@ func OptMap(data map[string]any, key string) (val map[string]any, present bool, 
 // CopyMap returns a shallow copy of m.
 func CopyMap(m map[string]any) map[string]any {
 	out := make(map[string]any, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
+	maps.Copy(out, m)
 	return out
 }

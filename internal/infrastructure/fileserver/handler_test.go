@@ -267,7 +267,7 @@ func TestAuth(t *testing.T) {
 		t.Errorf("basic = %d %q", rec.Code, rec.Body.String())
 	}
 
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		req = httptest.NewRequest(http.MethodGet, "/f", nil)
 		req.AddCookie(&http.Cookie{Name: "clearml_token_basic", Value: "tok"})
 		if rec := do(h, req); rec.Code != 200 {

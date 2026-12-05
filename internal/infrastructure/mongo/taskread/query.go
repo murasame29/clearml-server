@@ -1,7 +1,9 @@
 package taskread
 
 import (
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -230,12 +232,7 @@ func parseMultiField(value any) (multiFieldParams, bool) {
 }
 
 func isDatetimeField(f string) bool {
-	for _, d := range taskDatetimeFields {
-		if d == f {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(taskDatetimeFields, f)
 }
 
 // buildTaskFilter ports GetMixin._prepare_query_no_company for the Task query options.
@@ -301,9 +298,7 @@ func buildTaskFilter(rawParams map[string]any) (bson.M, error) {
 		add(q)
 	}
 
-	for field, data := range popMatching(taskPlainFields, params) {
-		plain[field] = data
-	}
+	maps.Copy(plain, popMatching(taskPlainFields, params))
 
 	for _, field := range taskDatetimeFields {
 		data, ok := params[field]

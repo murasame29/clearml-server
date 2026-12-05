@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"maps"
 	"sort"
 	"strings"
 
@@ -232,19 +233,14 @@ func (s *Service) join(ctx context.Context, company string, allowPublic bool, c 
 			}
 		}
 		for start := 0; start < len(ids); start += joinChunk {
-			end := start + joinChunk
-			if end > len(ids) {
-				end = len(ids)
-			}
+			end := min(start+joinChunk, len(ids))
 			docs, err := s.findRefDocs(ctx, company, allowPublic, rc, ids[start:end], include)
 			if err != nil {
 				return err
 			}
 			for _, d := range docs {
 				if px, ok := byID[str(d, "id")]; ok {
-					for k, v := range d {
-						px[k] = v
-					}
+					maps.Copy(px, d)
 				}
 			}
 		}

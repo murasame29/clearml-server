@@ -23,7 +23,6 @@ type memRepo struct {
 func newMemRepo(urls ...URL) *memRepo {
 	r := &memRepo{urls: map[string]*URL{}, reasons: map[string]string{}}
 	for _, u := range urls {
-		u := u
 		r.urls[u.ID] = &u
 	}
 	return r

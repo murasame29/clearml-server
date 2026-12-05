@@ -360,7 +360,7 @@ func TestDownloadEmptyResultAndErrors(t *testing.T) {
 
 func TestDownloadPagesAndLimits(t *testing.T) {
 	var page0, page1 []map[string]any
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		page0 = append(page0, map[string]any{"name": "a"})
 	}
 	page1 = append(page1, map[string]any{"name": "b"})

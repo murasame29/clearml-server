@@ -131,7 +131,7 @@ func parallelMap[T any](workers, count int, fn func(i int) (T, error)) ([]T, err
 	}
 	sem := make(chan struct{}, workers)
 	var wg sync.WaitGroup
-	for i := 0; i < count; i++ {
+	for i := range count {
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(i int) {

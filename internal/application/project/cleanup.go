@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 
 	"github.com/clearml/clearml-server/internal/application/project/domain"
@@ -111,9 +112,7 @@ func (s *Service) validateDelete(ctx context.Context, req *model.Request) (any, 
 			return nil, e
 		}
 	}
-	for k, v := range counts {
-		ret[k] = v
-	}
+	maps.Copy(ret, counts)
 	return ret, nil
 }
 

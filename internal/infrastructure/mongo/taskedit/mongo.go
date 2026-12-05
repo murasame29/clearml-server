@@ -4,6 +4,7 @@ package taskedit
 import (
 	"context"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
@@ -110,9 +111,7 @@ func buildFilter(f domain.Filter) (bson.M, error) {
 	if f.Companies != nil {
 		m["company"] = bson.M{"$in": f.Companies}
 	}
-	for k, v := range f.Equals {
-		m[k] = v
-	}
+	maps.Copy(m, f.Equals)
 	for k, v := range f.In {
 		m[k] = bson.M{"$in": v}
 	}

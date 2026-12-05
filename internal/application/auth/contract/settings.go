@@ -108,7 +108,7 @@ func (s Settings) GuestUser() *FixedUser {
 
 // IsGuestEndpoint reports whether guest credentials may call service.action.
 func (s Settings) IsGuestEndpoint(name string) bool {
-	for _, ep := range strings.Split(s.GuestAllowEndpoints, ",") {
+	for ep := range strings.SplitSeq(s.GuestAllowEndpoints, ",") {
 		if strings.TrimSpace(ep) == name {
 			return true
 		}
@@ -119,7 +119,7 @@ func (s Settings) IsGuestEndpoint(name string) bool {
 // IsProtectedUser reports whether credentials of the user must not be managed through the API.
 func (s Settings) IsProtectedUser(userID string) bool {
 	id := strings.Trim(userID, "_")
-	for _, name := range strings.Split(s.ProtectedCredentials, ",") {
+	for name := range strings.SplitSeq(s.ProtectedCredentials, ",") {
 		if strings.TrimSpace(name) == id {
 			return true
 		}
