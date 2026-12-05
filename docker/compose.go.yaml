@@ -35,6 +35,8 @@ services:
       CLEARML__services__async_urls_delete__fileserver__url_prefixes: "[${CLEARML_FILES_HOST:-}]"
       CLEARML__secure__credentials__services_agent__user_key: ${CLEARML_AGENT_ACCESS_KEY:-}
       CLEARML__secure__credentials__services_agent__user_secret: ${CLEARML_AGENT_SECRET_KEY:-}
+      CLEARML__secure__credentials__webserver__user_key: ${CLEARML_WEB_USER_KEY:-EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP}
+      CLEARML__secure__credentials__webserver__user_secret: ${CLEARML_WEB_USER_SECRET:-XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes}
     volumes:
       - /opt/clearml/logs:/var/log/clearml
       - /opt/clearml/config:/opt/clearml/config
@@ -87,6 +89,10 @@ services:
     image: clearml-go/web:dev
     container_name: clearml-webserver
     restart: unless-stopped
+    environment:
+      USER_KEY: ${CLEARML_WEB_USER_KEY:-EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP}
+      USER_SECRET: ${CLEARML_WEB_USER_SECRET:-XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes}
+      COMPANY_ID: ${CLEARML_API_DEFAULT_COMPANY:-d1bd92a3b039400cbafc60a7a5b1e52b}
     depends_on:
       apiserver:
         condition: service_healthy

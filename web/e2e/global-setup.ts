@@ -4,8 +4,12 @@ import path from 'node:path';
 const API_URL = process.env.E2E_API_URL ?? 'http://127.0.0.1:28008';
 const ACCESS_KEY = process.env.E2E_ACCESS_KEY ?? 'EGRTCO8JMSIGI6S39GTP43NFWXDQOW';
 const SECRET_KEY = process.env.E2E_SECRET_KEY ?? 'LPEJbGJ6bK4tujQcmrD3i1dbMBDdwUwelVa-LG0K0FFmY9bzH_H0Sw';
+const FIXED_USERNAME = process.env.E2E_USERNAME ?? 'demo';
+const FIXED_PASSWORD = process.env.E2E_PASSWORD ?? 'demo1234';
+let basicAuth = `Basic ${Buffer.from(`${ACCESS_KEY}:${SECRET_KEY}`).toString('base64')}`;
 
 export type Seed = {
+  loginMode: 'simple' | 'password';
   projectId: string;
   projectName: string;
   taskId: string;
@@ -22,9 +26,7 @@ export type Seed = {
 };
 
 async function call<T>(endpoint: string, body: Record<string, unknown>, token?: string): Promise<T> {
-  const auth = token
-    ? `Bearer ${token}`
-    : `Basic ${Buffer.from(`${ACCESS_KEY}:${SECRET_KEY}`).toString('base64')}`;
+  const auth = token ? `Bearer ${token}` : basicAuth;
   const response = await fetch(`${API_URL}/${endpoint}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: auth },
@@ -38,6 +40,19 @@ async function call<T>(endpoint: string, body: Record<string, unknown>, token?: 
 }
 
 export default async function globalSetup(): Promise<void> {
+  const modeResponse = await fetch(`${API_URL}/login.supported_modes`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  const modePayload = await modeResponse.json();
+  if (!modeResponse.ok || modePayload.meta?.result_code >= 400) {
+    throw new Error(`login.supported_modes: ${modePayload.meta?.result_msg ?? modeResponse.statusText}`);
+  }
+  const loginMode: Seed['loginMode'] = modePayload.data.basic.enabled ? 'password' : 'simple';
+  if (loginMode === 'password') {
+    basicAuth = `Basic ${Buffer.from(`${FIXED_USERNAME}:${FIXED_PASSWORD}`).toString('base64')}`;
+  }
   const login = await call<{ token: string }>('auth.login', {});
   const token = login.token;
   const suffix = `${Date.now()}`;
@@ -159,6 +174,7 @@ export default async function globalSetup(): Promise<void> {
   }, token);
 
   const seed: Seed = {
+    loginMode,
     projectId: project.id,
     projectName,
     taskId: task.id,

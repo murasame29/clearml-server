@@ -27,6 +27,21 @@ nginx が 8080 で配信する。Go サーバーイメージには Web UI の静
 `apiserver:8008` と `fileserver:8081` へプロキシする。API のベース URL を変える場合は
 `VITE_API_URL` をビルド時に指定する。
 
+既定の simple ログイン（パスワードなし）を使う場合は、Web コンテナが
+`USER_KEY` / `USER_SECRET` / `COMPANY_ID` から `credentials.json` を生成する。
+API 側は同じ値の `webserver` 資格情報を `CLEARML__secure__credentials__webserver__user_key` /
+`CLEARML__secure__credentials__webserver__user_secret` で受け取る。
+Compose では `CLEARML_WEB_USER_KEY` / `CLEARML_WEB_USER_SECRET` を設定すると両方に反映される。
+
+固定ユーザー認証を有効にする場合は、API に次を設定する。
+
+```bash
+CLEARML__apiserver__auth__fixed_users__enabled=true
+CLEARML__apiserver__auth__fixed_users__users='[{"username":"demo","password":"demo1234","name":"Demo User"}]'
+```
+
+simple モードは認証を要求しないため、信頼できるネットワークでのみ使用する。
+
 ローカルビルドは `make build`（`bin/` に出力）、Go 検証は `make all`。
 フロントエンドの検証は次のとおり。
 

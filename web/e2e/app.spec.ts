@@ -3,15 +3,26 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { Seed } from './global-setup';
 
+const USERNAME = process.env.E2E_USERNAME ?? 'demo';
+const PASSWORD = process.env.E2E_PASSWORD ?? 'demo1234';
+const SIMPLE_USER = process.env.E2E_SIMPLE_USER ?? 'Default User';
 const ACCESS_KEY = process.env.E2E_ACCESS_KEY ?? 'EGRTCO8JMSIGI6S39GTP43NFWXDQOW';
-const SECRET_KEY = process.env.E2E_SECRET_KEY ?? 'LPEJbGJ6bK4tujQcmrD3i1dbMBDdwUwelVa-LG0K0FFmY9bzH_H0Sw';
 let seed: Seed;
+
+function currentUserName(): string {
+  return seed.loginMode === 'simple' ? SIMPLE_USER : 'Demo User';
+}
 
 async function signIn(page: Page): Promise<void> {
   await page.goto('/login');
-  await page.getByLabel('Access Key').fill(ACCESS_KEY);
-  await page.getByLabel('Secret Key').fill(SECRET_KEY);
-  await page.getByRole('button', { name: 'START' }).click();
+  if (seed.loginMode === 'simple') {
+    await page.getByLabel('Full Name').fill(SIMPLE_USER);
+    await page.getByRole('button', { name: 'START' }).click();
+  } else {
+    await page.getByLabel('Username').fill(USERNAME);
+    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'LOGIN' }).click();
+  }
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByText('RECENT PROJECTS')).toBeVisible();
 }
@@ -27,14 +38,20 @@ test.beforeAll(async () => {
 test('login and logout', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByAltText('ClearML')).toBeVisible();
-  await page.getByLabel('Access Key').fill(ACCESS_KEY);
-  await page.getByLabel('Secret Key').fill('invalid-secret');
-  await page.getByRole('button', { name: 'START' }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
-  await page.getByLabel('Secret Key').fill(SECRET_KEY);
-  await page.getByRole('button', { name: 'START' }).click();
+  if (seed.loginMode === 'simple') {
+    await page.getByLabel('Full Name').fill(SIMPLE_USER);
+    await page.getByRole('button', { name: 'START' }).click();
+  } else {
+    await page.getByLabel('Username').fill(USERNAME);
+    await page.getByLabel('Password').fill('invalid-password');
+    await page.getByRole('button', { name: 'LOGIN' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'LOGIN' }).click();
+  }
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.getByRole('button', { name: /Default User/ }).click();
+  const userName = seed.loginMode === 'simple' ? SIMPLE_USER : 'Demo User';
+  await page.getByRole('button', { name: userName }).click();
   await page.getByRole('menuitem', { name: 'Logout' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
@@ -171,12 +188,16 @@ test('pipelines and serving pages render', async ({ page }) => {
 
 test('settings profile, credentials, and server tabs render', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('button', { name: /Default User/ }).click();
+  await page.getByRole('button', { name: currentUserName() }).click();
   await page.getByRole('menuitem', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole('heading', { name: 'User profile' })).toBeVisible();
   await page.getByRole('tab', { name: 'API Credentials' }).click();
-  await expect(page.getByText(ACCESS_KEY)).toBeVisible();
+  if (seed.loginMode === 'simple') {
+    await expect(page.getByText(ACCESS_KEY)).toBeVisible();
+  } else {
+    await expect(page.getByText('Use an access key and its secret to sign in to the API and SDK.')).toBeVisible();
+  }
   await page.getByRole('tab', { name: 'Server' }).click();
   await expect(page.getByText('React 19 · Vite 8 · TypeScript 7')).toBeVisible();
 });

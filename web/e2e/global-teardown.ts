@@ -5,6 +5,13 @@ import type { Seed } from './global-setup';
 const API_URL = process.env.E2E_API_URL ?? 'http://127.0.0.1:28008';
 const ACCESS_KEY = process.env.E2E_ACCESS_KEY ?? 'EGRTCO8JMSIGI6S39GTP43NFWXDQOW';
 const SECRET_KEY = process.env.E2E_SECRET_KEY ?? 'LPEJbGJ6bK4tujQcmrD3i1dbMBDdwUwelVa-LG0K0FFmY9bzH_H0Sw';
+const USERNAME = process.env.E2E_USERNAME ?? 'demo';
+const PASSWORD = process.env.E2E_PASSWORD ?? 'demo1234';
+
+function basicFor(seed: Seed): string {
+  const [key, secret] = seed.loginMode === 'password' ? [USERNAME, PASSWORD] : [ACCESS_KEY, SECRET_KEY];
+  return `Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`;
+}
 
 async function call(endpoint: string, body: Record<string, unknown>, token?: string): Promise<void> {
   const auth = token
@@ -29,7 +36,7 @@ export default async function globalTeardown(): Promise<void> {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Basic ${Buffer.from(`${ACCESS_KEY}:${SECRET_KEY}`).toString('base64')}`,
+      Authorization: basicFor(seed),
     },
     body: '{}',
   }).then((response) => response.json());

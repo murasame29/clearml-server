@@ -145,6 +145,7 @@ export function TextField({
   placeholder,
   required,
   autoFocus,
+  listId,
 }: {
   label: string;
   value: string;
@@ -153,6 +154,7 @@ export function TextField({
   placeholder?: string;
   required?: boolean;
   autoFocus?: boolean;
+  listId?: string;
 }) {
   return (
     <label className="field">
@@ -165,6 +167,7 @@ export function TextField({
         placeholder={placeholder}
         required={required}
         autoFocus={autoFocus}
+        list={listId}
       />
     </label>
   );

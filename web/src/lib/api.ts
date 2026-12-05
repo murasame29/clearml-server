@@ -42,11 +42,19 @@ export function apiUrl(endpoint: string): string {
 export async function api<T>(
   endpoint: string,
   body: Record<string, unknown> = {},
-  options: { token?: string | null; signal?: AbortSignal } = {},
+  options: {
+    token?: string | null;
+    signal?: AbortSignal;
+    basic?: { key: string; secret: string };
+  } = {},
 ): Promise<T> {
   const token = options.token === undefined ? getToken() : options.token;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  if (options.basic) {
+    headers.Authorization = `Basic ${btoa(`${options.basic.key}:${options.basic.secret}`)}`;
+  } else if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   const response = await fetch(apiUrl(endpoint), {
     method: 'POST',
     headers,
@@ -74,14 +82,101 @@ export async function api<T>(
   return payload.data;
 }
 
-export async function login(accessKey: string, secretKey: string): Promise<string> {
+export type LoginMode = {
+  mode: 'simple' | 'password';
+  fixedUsers: boolean;
+  authenticated: boolean;
+  guest: {
+    enabled: boolean;
+    username?: string;
+    password?: string;
+    name?: string;
+  };
+};
+
+export type WebCredentials = {
+  userKey: string;
+  userSecret: string;
+  companyID: string;
+};
+
+export type LoginUser = {
+  id: string;
+  name: string;
+};
+
+const DEFAULT_WEB_CREDENTIALS: WebCredentials = {
+  userKey: 'EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP',
+  userSecret: 'XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes',
+  companyID: 'd1bd92a3b039400cbafc60a7a5b1e52b',
+};
+
+export async function getLoginMode(): Promise<LoginMode> {
+  const data = await api<{
+    basic: { enabled: boolean; guest?: LoginMode['guest'] };
+    authenticated: boolean;
+  }>('login.supported_modes', {}, { token: null });
+  return {
+    mode: data.basic.enabled ? 'password' : 'simple',
+    fixedUsers: Boolean(data.basic.enabled),
+    authenticated: Boolean(data.authenticated),
+    guest: data.basic.guest ?? { enabled: false },
+  };
+}
+
+export async function getWebCredentials(): Promise<WebCredentials> {
+  try {
+    const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+    const response = await fetch(`${base}credentials.json`, { cache: 'no-store' });
+    if (!response.ok) throw new Error('credentials.json unavailable');
+    const data = (await response.json()) as Partial<WebCredentials>;
+    if (data.userKey && data.userSecret && data.companyID) {
+      return { userKey: data.userKey, userSecret: data.userSecret, companyID: data.companyID };
+    }
+  } catch {
+    // The official web server also falls back to its built-in web credentials.
+  }
+  return DEFAULT_WEB_CREDENTIALS;
+}
+
+export async function getLoginUsers(credentials: WebCredentials): Promise<LoginUser[]> {
+  const data = await api<{ users: Array<{ id: string; name: string }> }>(
+    'users.get_all',
+    {},
+    { basic: { key: credentials.userKey, secret: credentials.userSecret } },
+  );
+  return data.users.map((user) => ({ id: user.id, name: user.name }));
+}
+
+export async function createLoginUser(credentials: WebCredentials, name: string): Promise<string> {
+  const [givenName, ...familyParts] = name.split(/\s+/);
+  const id = typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const data = await api<{ id: string }>(
+    'auth.create_user',
+    {
+      email: `user-${id}@test.ai`,
+      name,
+      company: credentials.companyID,
+      given_name: givenName,
+      family_name: familyParts.join(' ') || givenName,
+    },
+    { basic: { key: credentials.userKey, secret: credentials.userSecret } },
+  );
+  return data.id;
+}
+
+export async function login(accessKey: string, secretKey: string, impersonateUser?: string): Promise<string> {
   const credentials = btoa(`${accessKey}:${secretKey}`);
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Authorization: `Basic ${credentials}`,
+  };
+  if (impersonateUser) headers['X-Clearml-Impersonate-As'] = impersonateUser;
   const response = await fetch(apiUrl('auth.login'), {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Basic ${credentials}`,
-    },
+    headers,
     body: '{}',
   });
   const payload = (await response.json()) as ApiEnvelope<{ token: string }>;
