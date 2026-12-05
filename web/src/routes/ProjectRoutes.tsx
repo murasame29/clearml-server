@@ -6,6 +6,7 @@ import { ModelDetailPage } from '../pages/ModelDetailPage';
 import { ModelsPage } from '../pages/ModelsPage';
 import { ProjectDetailPage } from '../pages/ProjectDetailPage';
 import { ProjectsPage } from '../pages/ProjectsPage';
+import { ComparePage } from '../features/compare/ComparePage';
 
 // Official: /projects/:projectId/{overview,projects,tasks,models,compare-tasks,compare-models}.
 function ProjectIndex() {
@@ -25,7 +26,7 @@ export function ProjectRoutes() {
       <Route path=":projectId/tasks/:id/*" element={<ExperimentDetailPage />} />
       <Route path=":projectId/models" element={<ModelsPage />} />
       <Route path=":projectId/models/:id/*" element={<ModelDetailPage />} />
-      <Route path=":projectId/compare-tasks/*" element={<div className="empty-state"><h3>Compare tasks</h3></div>} />
+      <Route path=":projectId/compare-tasks/*" element={<ComparePage />} />
       <Route path=":projectId/compare-models/*" element={<div className="empty-state"><h3>Compare models</h3></div>} />
     </Routes>
   );
