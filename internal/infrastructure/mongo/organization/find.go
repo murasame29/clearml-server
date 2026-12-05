@@ -2,6 +2,7 @@ package organization
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"math"
@@ -91,6 +92,11 @@ func toInt(v any) (int, bool) {
 	case float64:
 		if t == math.Trunc(t) {
 			return int(t), true
+		}
+	case json.Number:
+		// Request bodies are decoded with UseNumber.
+		if i, err := t.Int64(); err == nil {
+			return int(i), true
 		}
 	}
 	return 0, false

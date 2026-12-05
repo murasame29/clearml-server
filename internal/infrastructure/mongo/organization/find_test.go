@@ -46,6 +46,8 @@ func TestValidatePaging(t *testing.T) {
 	}{
 		{"defaults", map[string]any{}, 0, 500, false},
 		{"page and size", map[string]any{"page": 2.0, "page_size": 10.0}, 20, 10, false},
+		{"json number paging", map[string]any{"page": json.Number("1"), "page_size": json.Number("3")}, 3, 3, false},
+		{"fractional json number", map[string]any{"page": json.Number("1.5")}, 0, 0, true},
 		{"size capped", map[string]any{"page_size": 5000.0}, 0, 500, false},
 		{"scroll", map[string]any{"start": 30.0, "size": 5.0}, 30, 5, false},
 		{"scroll without size", map[string]any{"start": 0.0}, 0, 0, true},
