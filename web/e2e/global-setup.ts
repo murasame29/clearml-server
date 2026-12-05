@@ -155,10 +155,22 @@ export default async function globalSetup(): Promise<void> {
     task: report.id,
     report: '# E2E Report\n\nThis report is rendered from **Markdown**.\n\n| Metric | Value |\n| --- | ---: |\n| accuracy | 0.91 |\n',
   }, token);
+  // Same layout the SDK PipelineController creates: a hidden "<project>/.pipelines/<name>" project.
+  await call('projects.create', {
+    name: `${projectName}/.pipelines`,
+    system_tags: ['hidden'],
+    description: '',
+  }, token);
+  const pipelineProject = await call<{ id: string }>('projects.create', {
+    name: `${projectName}/.pipelines/${pipelineName}`,
+    system_tags: ['hidden', 'pipeline'],
+    description: 'E2E pipeline project',
+  }, token);
   const pipeline = await call<{ id: string }>('tasks.create', {
     name: pipelineName,
     type: 'controller',
-    project: project.id,
+    project: pipelineProject.id,
+    system_tags: ['pipeline'],
     comment: 'E2E pipeline controller',
     configuration: {
       Pipeline: { name: 'Pipeline', type: 'dictionary', value: 'stage_train {\n  base_task_id = "' + task.id + '"\n}' },

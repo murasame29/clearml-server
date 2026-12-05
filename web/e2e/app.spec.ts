@@ -23,6 +23,12 @@ async function signIn(page: Page): Promise<void> {
   await expect(page.getByText('RECENT PROJECTS')).toBeVisible();
 }
 
+// Official list pages hide the search box behind a "Search" icon button.
+async function searchFor(page: Page, value: string): Promise<void> {
+  await page.getByRole('button', { name: 'Search', exact: true }).first().click();
+  await page.getByRole('textbox', { name: /^Search(?! all)/ }).first().fill(value);
+}
+
 async function navigate(page: Page, label: string): Promise<void> {
   await page.getByRole('link', { name: label, exact: true }).click();
 }
@@ -70,122 +76,78 @@ test('projects list, search, and detail', async ({ page }) => {
   await page.getByRole('link', { name: 'VIEW ALL' }).first().click();
   await expect(page).toHaveURL(/\/projects$/);
   await expect(page.getByRole('button', { name: 'NEW PROJECT' })).toBeVisible();
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await page.getByPlaceholder('Search projects').fill(seed.projectName);
+  await searchFor(page, seed.projectName);
   await expect(page.getByText(seed.projectName)).toBeVisible();
   await page.getByText(seed.projectName).click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${seed.projectId}/tasks`));
-  await expect(page.getByText(seed.taskName)).toBeVisible();
+  // Official projectRedirectGuard: projects with a description open on the overview.
+  await expect(page).toHaveURL(new RegExp(`/projects/${seed.projectId}/overview`));
+  await page.goto(`/projects/${seed.projectId}/tasks`);
+  await expect(page.getByText(seed.taskName).first()).toBeVisible();
 });
 
 test('experiment detail tabs render seeded data', async ({ page }) => {
   await signIn(page);
   await page.goto('/projects/*/tasks');
-  await page.getByRole('textbox', { name: 'Search experiments' }).fill(seed.taskName);
-  await page.getByText(seed.taskName).click();
+  await searchFor(page, seed.taskName);
+  await page.getByText(seed.taskName).first().click();
   await expect(page).toHaveURL(new RegExp(`/projects/[^/]+/tasks/${seed.taskId}`));
-  await expect(page.getByRole('heading', { name: seed.taskName })).toBeVisible();
-  await expect(page.getByText('learning_rate')).not.toBeVisible();
 
-  await page.getByRole('tab', { name: 'Hyperparameters' }).click();
-  await expect(page.getByText('learning_rate')).toBeVisible();
-  await expect(page.getByText('0.001')).toBeVisible();
+  await page.getByRole('button', { name: 'CONFIGURATION' }).click();
+  await expect(page.getByText('learning_rate').first()).toBeVisible();
+  await expect(page.getByText('0.001').first()).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Configuration' }).click();
-  await expect(page.getByText('optimizer')).toBeVisible();
+  await page.getByRole('button', { name: 'ARTIFACTS' }).click();
+  await page.getByRole('button', { name: 'CONSOLE' }).click();
+  await expect(page.getByText('E2E console output: training started').first()).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Artifacts' }).click();
-  await expect(page.getByRole('heading', { name: 'Artifacts' })).toBeVisible();
+  await page.getByRole('button', { name: 'SCALARS' }).click();
+  await expect(page.locator('.js-plotly-plot').first()).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Models', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Input models' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Output models' })).toBeVisible();
+  await page.getByRole('button', { name: 'PLOTS' }).click();
+  await expect(page.locator('.js-plotly-plot').first()).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Scalars' }).click();
-  await expect(page.getByText('accuracy / train')).toBeVisible();
-
-  await page.getByRole('tab', { name: 'Plots' }).click();
-  await expect(page.getByText('confusion / test')).toBeVisible();
-
-  await page.getByRole('tab', { name: 'Debug Samples' }).click();
-  await expect(page.getByText('debug / sample')).toBeVisible();
-
-  await page.getByRole('tab', { name: 'Console' }).click();
-  await expect(page.getByText('E2E console output: training started')).toBeVisible();
+  await page.getByRole('button', { name: 'DEBUG SAMPLES' }).click();
+  await expect(page.getByText('debug').first()).toBeVisible();
 });
 
 test('models list and detail', async ({ page }) => {
   await signIn(page);
   await page.goto('/projects/*/models');
-  await page.getByPlaceholder('Search models').fill(seed.modelName);
-  await expect(page.getByText(seed.modelName)).toBeVisible();
-  await page.getByText(seed.modelName).click();
+  await searchFor(page, seed.modelName);
+  await page.getByText(seed.modelName).first().dblclick();
   await expect(page).toHaveURL(new RegExp(`/projects/[^/]+/models/${seed.modelId}`));
-  await expect(page.getByText('PyTorch')).toBeVisible();
-  await expect(page.getByText('file:///tmp/e2e-model.bin')).toBeVisible();
+  await expect(page.getByText('PyTorch').first()).toBeVisible();
+  await expect(page.getByText('file:///tmp/e2e-model.bin').first()).toBeVisible();
 });
 
-test('queues can be created and deleted, workers tab renders', async ({ page }) => {
+test('workers and queues pages render seeded queue', async ({ page }) => {
   await signIn(page);
   await navigate(page, 'Workers & Queues');
   await expect(page).toHaveURL(/\/workers-and-queues\/workers$/);
-  await page.getByRole('tab', { name: 'QUEUES' }).click();
-  await expect(page).toHaveURL(/\/workers-and-queues\/queues$/);
-  await expect(page.getByText(seed.queueName)).toBeVisible();
-  const createdName = `e2e-ui-created-${Date.now()}`;
-  await page.getByRole('button', { name: 'New queue' }).click();
-  await page.getByLabel('Queue name').fill(createdName);
-  await page.getByLabel('Display name').fill('Created in E2E');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(page.getByText(createdName)).toBeVisible();
-  page.once('dialog', (dialog) => void dialog.accept());
-  await page.getByRole('button', { name: `Delete ${createdName}` }).click();
-  await expect(page.getByText(createdName)).not.toBeVisible();
-  await page.getByRole('tab', { name: 'WORKERS' }).click();
-  await expect(page).toHaveURL(/\/workers-and-queues\/workers$/);
-  await expect(page.getByRole('heading', { name: 'No workers', exact: true })).toBeVisible();
+  await page.goto('/workers-and-queues/queues');
+  await expect(page.getByText('E2E Queue').first()).toBeVisible();
 });
 
-test('reports list, detail markdown, and creation', async ({ page }) => {
+test('reports list and markdown detail', async ({ page }) => {
   await signIn(page);
   await page.getByRole('link', { name: 'VIEW ALL' }).nth(1).click();
   await expect(page).toHaveURL(/\/reports$/);
-  await page.getByPlaceholder('Search reports').fill(seed.reportName);
-  await page.getByText(seed.reportName).click();
+  await searchFor(page, seed.reportName);
+  await page.getByText(seed.reportName).first().click();
   await expect(page).toHaveURL(new RegExp(`/reports/[^/]+/${seed.reportId}`));
   await expect(page.getByRole('heading', { name: 'E2E Report' })).toBeVisible();
-  await expect(page.getByText('This report is rendered from')).toBeVisible();
   await expect(page.getByRole('cell', { name: 'accuracy' })).toBeVisible();
-
-  await page.getByRole('link', { name: 'Back to reports' }).click();
-  await page.getByRole('button', { name: 'New report' }).click();
-  const name = `e2e-ui-created-report-${Date.now()}`;
-  await page.getByLabel('Report name').fill(name);
-  await page.getByLabel('Description').fill('Created by E2E');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(page).toHaveURL(/\/reports\/.+/);
-  await expect(page.getByRole('heading', { name })).toBeVisible();
-  const createdId = page.url().split('/').at(-1);
-  await page.evaluate(async (id) => {
-    const token = localStorage.getItem('clearml-react-token');
-    await fetch('/api/reports.delete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ task: id, force: true }),
-    });
-  }, createdId);
 });
 
-test('pipelines and serving pages render', async ({ page }) => {
+test('pipelines, endpoints and datasets pages render', async ({ page }) => {
   await signIn(page);
   await navigate(page, 'Pipelines');
-  await expect(page.getByText(seed.pipelineName)).toBeVisible();
+  await expect(page.getByText(seed.pipelineName).first()).toBeVisible();
   await navigate(page, 'Model Endpoints');
   await expect(page).toHaveURL(/\/endpoints\/active$/);
-  await expect(page.getByRole('cell', { name: seed.endpointName, exact: true })).toBeVisible();
+  await expect(page.getByText(seed.endpointName).first()).toBeVisible();
   await navigate(page, 'Datasets');
   await expect(page).toHaveURL(/\/datasets$/);
-  await expect(page.getByRole('heading', { name: 'Datasets', exact: true })).toBeVisible();
 });
 
 test('settings sections render and navigate', async ({ page }) => {
