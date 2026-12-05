@@ -114,7 +114,7 @@ export default function ScalarValues({ mode, registerExport }: { mode: 'values' 
                   </button>
                   <div className="cmp-outline-field">
                     <input name="filter" value={filterText} onChange={(event) => setFilterText(event.target.value)} placeholder="Search metric" autoComplete="off" />
-                    {filterText ? <IconButton icon="dialog-x" onClick={() => setFilterText('')} /> : <Icon name="search" />}
+                    {filterText ? <IconButton icon="dialog-x" onClick={() => setFilterText('')} /> : null}
                   </div>
                 </div>
               </th>

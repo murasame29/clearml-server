@@ -3,7 +3,7 @@ import { api } from '../../lib/api';
 import { GeneralData } from './CardList';
 import { useCompare } from './context';
 import { LIMITED_VIEW_LIMIT, useMetricTasks, type DebugSample, type MetricTask } from './data';
-import { Icon, IconButton } from './parts';
+import { Dropdown, Icon, IconButton } from './parts';
 
 const ALL_IMAGES = '-- All --';
 
@@ -159,10 +159,13 @@ function TaskColumn({ taskId, task, first, last, bound, onToggleBound, tick, reg
         {hasMetrics ? (
           <div className="metric-bar">
             <label>Metric:</label>
-            <select className="cmp-native-select" value={state.metric} onChange={(event) => { setState((prev) => ({ ...prev, metric: event.target.value })); void go('refresh', event.target.value); }}>
-              <option value={ALL_IMAGES}>{ALL_IMAGES}</option>
-              {state.metrics.map((metric) => <option key={metric} value={metric}>{metric}</option>)}
-            </select>
+            <Dropdown
+              className="metric-select"
+              value={state.metric ?? ALL_IMAGES}
+              options={[ALL_IMAGES, ...state.metrics].map((metric) => ({ value: metric, label: metric }))}
+              trigger={<span className="ellipsis">{state.metric ?? ALL_IMAGES}</span>}
+              onChange={(metric) => { setState((prev) => ({ ...prev, metric })); void go('refresh', metric); }}
+            />
             <label>Iterations:</label>
             <div className={`al-icon al-ico-next-batch${state.beginning ? ' disabled' : ''}`} title="Older images" onClick={() => void go('older')} data-id="OlderImages" />
             <b className="text-right">{iterLabels[0]}</b>
