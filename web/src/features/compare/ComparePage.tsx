@@ -2,7 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { routes } from '../../lib/routes';
-import { useProject } from '../../hooks';
 import { AddTasksDialog } from './AddTasksDialog';
 import { CompareContext, compareUrl, parseCompareUrl, type CompareCtx } from './context';
 import { useLegendTasks, type LegendTask } from './data';
@@ -55,8 +54,7 @@ function useHeaderNode(selector: string): HTMLElement | null {
   return node;
 }
 
-function HeaderPortals({ projectId, ids, view, projectName }: { projectId: string; ids: string[]; view: string; projectName?: string }) {
-  const crumbs = useHeaderNode('.sm-header .breadcrumbs');
+function HeaderPortals({ projectId, ids, view }: { projectId: string; ids: string[]; view: string }) {
   const tabs = useHeaderNode('.sm-header .header-container > :nth-child(2)');
   useEffect(() => {
     document.documentElement.classList.add('compare-active');
@@ -65,15 +63,6 @@ function HeaderPortals({ projectId, ids, view, projectName }: { projectId: strin
   const page = pageOf(view);
   return (
     <>
-      {crumbs ? createPortal(
-        <>
-          <span className="cmp-crumb"><span className="crumb-separator">/</span>
-            <Link to={routes.tasks(projectId)} className="cmp-crumb-link">{projectId === '*' ? 'All Tasks' : (projectName ?? 'Tasks')}</Link>
-          </span>
-          <span className="cmp-crumb last"><span className="crumb-separator">/</span><span className="cmp-crumb-name">Compare Tasks</span></span>
-        </>,
-        crumbs,
-      ) : null}
       {tabs ? createPortal(
         <nav className="cmp-header-tabs" aria-label="Compare sections">
           {TABS.map((tab) => (
@@ -245,7 +234,6 @@ export function ComparePage() {
   const projectId = parsed?.projectId ?? '*';
   const ids = useMemo(() => parsed?.ids ?? [], [parsed?.ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   const view = normalizeView(parsed?.view ?? '');
-  const { data: project } = useProject(projectId !== '*' ? projectId : undefined);
   const legendQuery = useLegendTasks(ids, tick);
   const legend = useMemo(() => legendQuery.data ?? [], [legendQuery.data]);
 
@@ -288,7 +276,7 @@ export function ComparePage() {
   return (
     <CompareContext.Provider value={ctx}>
       <div className="experiment-compare-container light-theme">
-        <HeaderPortals projectId={projectId} ids={ids} view={view} projectName={project?.name?.split('/').pop()} />
+        <HeaderPortals projectId={projectId} ids={ids} view={view} />
         <Toolbar
           ctx={ctx}
           onAdd={() => setAdding(true)}
