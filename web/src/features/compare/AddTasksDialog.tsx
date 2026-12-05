@@ -52,7 +52,7 @@ function FilterMenu({ title, options, value, onChange, searchable }: { title: st
   );
 }
 
-export function AddTasksDialog({ projectId, selected, onClose, onApply }: { projectId: string; selected: string[]; onClose: () => void; onApply: (ids: string[]) => void }) {
+export function AddTasksDialog({ selected, onClose, onApply }: { projectId?: string; selected: string[]; onClose: () => void; onApply: (ids: string[]) => void }) {
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
   const [archived, setArchived] = useState(false);
@@ -73,8 +73,7 @@ export function AddTasksDialog({ projectId, selected, onClose, onApply }: { proj
 
   const request = useMemo(() => ({
     order_by: [order],
-    ...(debounced ? { search_text: debounced } : {}),
-    ...(projectId !== '*' ? { project: [projectId] } : {}),
+    ...(debounced ? { _any_: { pattern: debounced.replace(/[.+?^*${}()|[\]\\]/g, '\\$&'), fields: ['id', 'name', 'comment', 'system_tags', 'models.output.model', 'models.input.model'] } } : {}),
     ...(filters.project.length ? { project: filters.project } : {}),
     ...(filters.type.length ? { type: filters.type } : {}),
     ...(filters.status.length ? { status: filters.status } : {}),
@@ -82,7 +81,7 @@ export function AddTasksDialog({ projectId, selected, onClose, onApply }: { proj
     ...(filters.tags.length ? { tags: filters.tags } : {}),
     ...(archived ? {} : { system_tags: ['-archived'] }),
     only_fields: FIELDS,
-  }), [order, debounced, projectId, filters, archived]);
+  }), [order, debounced, filters, archived]);
 
   const tasks = useInfiniteQuery({
     queryKey: ['compare', 'add-dialog', request],

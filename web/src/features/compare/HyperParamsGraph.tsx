@@ -47,6 +47,12 @@ function Popover({ trigger, children, className = '' }: { trigger: (toggle: () =
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const ref = useClickOutside<HTMLDivElement>(open, close);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, close]);
   return (
     <div className={`cmp-popover ${className}`} ref={ref}>
       {trigger(() => setOpen((state) => !state))}
