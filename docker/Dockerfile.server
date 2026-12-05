@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 ARG GO_VERSION=1.27
-ARG WEB_IMAGE=clearml/server:latest
-ARG PRE_POPULATE_IMAGE=clearml/server:latest
+ARG WEB_IMAGE=clearml/server:2.4.0
+ARG PRE_POPULATE_IMAGE=clearml/server:2.4.0
 
 FROM golang:${GO_VERSION}-alpine AS build
 WORKDIR /src
@@ -22,7 +22,8 @@ FROM ${WEB_IMAGE} AS web_assets
 FROM ${PRE_POPULATE_IMAGE} AS prepopulate_data
 
 FROM alpine:3.22 AS base
-RUN apk add --no-cache ca-certificates tzdata \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates tzdata \
     && addgroup -g 10001 -S clearml && adduser -u 10001 -S -G clearml clearml \
     && mkdir -p /mnt/fileserver /var/log/clearml /opt/clearml/config \
     && chown -R clearml:clearml /mnt/fileserver /var/log/clearml /opt/clearml

@@ -7,7 +7,7 @@ x-go-build: &go-build
   context: ..
   dockerfile: docker/Dockerfile.server
   args:
-    WEB_IMAGE: ${CLEARML_WEB_IMAGE:-clearml/server:latest}
+    WEB_IMAGE: ${CLEARML_WEB_IMAGE:-clearml/server:2.4.0}
 
 x-backend-env: &backend-env
   CLEARML_ELASTIC_SERVICE_HOST: elasticsearch
