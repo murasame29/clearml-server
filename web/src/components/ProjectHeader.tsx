@@ -76,16 +76,20 @@ export function ProjectBreadcrumbs({ scope }: { scope: Scope }) {
   const all = scope.projectId === '*';
   // Hidden SDK containers (".pipelines", ".datasets") are not shown in the official trail.
   const ancestors = (trail.data?.ancestors ?? []).filter((item) => !(item.basename ?? item.name.split('/').at(-1) ?? '').startsWith('.'));
-  const lastName = all
-    ? (scope.page === 'models' ? 'All Models' : 'All Tasks')
-    : trail.data?.project.basename || trail.data?.project.name.split('/').at(-1) || '';
+  const comparing = scope.page === 'compare-tasks';
+  const lastName = comparing
+    ? 'Compare Tasks'
+    : all
+      ? (scope.page === 'models' ? 'All Models' : 'All Tasks')
+      : trail.data?.project.basename || trail.data?.project.name.split('/').at(-1) || '';
+  const menuItems = comparing && trail.data ? [...ancestors, trail.data.project] : ancestors;
   return (
     <nav className="breadcrumbs" aria-label="Breadcrumb">
       <Link className="crumb crumb--root" to={root.to}>{root.label}</Link>
-      {ancestors.length ? (
+      {menuItems.length ? (
         <>
           <span className="al-icon al-ico-slash crumb-slash" />
-          <AncestorsMenu ancestors={ancestors} section={scope.section} />
+          <AncestorsMenu ancestors={menuItems} section={scope.section} />
         </>
       ) : null}
       {lastName ? (
