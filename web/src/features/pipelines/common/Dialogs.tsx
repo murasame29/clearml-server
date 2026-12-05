@@ -117,7 +117,7 @@ export function NewEntityDialog({ kind, onClose }: { kind: Kind; onClose: () => 
       title={kind === 'datasets' ? 'CREATE NEW DATASET' : 'CREATE NEW PIPELINE'}
       iconClass={KINDS[kind].icon}
       onClose={onClose}
-      width={1248}
+      width={1246}
     >
       <EmptyStateContent kind={kind} />
     </Modal>
