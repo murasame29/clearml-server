@@ -1,22 +1,17 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Loading } from './components/ui';
 import { useAuth } from './lib/auth';
+import { routes } from './lib/routes';
 import { DashboardPage } from './pages/DashboardPage';
-import { DatasetsPage } from './pages/DatasetsPage';
-import { ExperimentDetailPage } from './pages/ExperimentDetailPage';
-import { ExperimentsPage } from './pages/ExperimentsPage';
 import { LoginPage } from './pages/LoginPage';
-import { ModelDetailPage } from './pages/ModelDetailPage';
-import { ModelsPage } from './pages/ModelsPage';
-import { PipelinesPage } from './pages/PipelinesPage';
-import { ProjectDetailPage } from './pages/ProjectDetailPage';
-import { ProjectsPage } from './pages/ProjectsPage';
-import { ReportDetailPage } from './pages/ReportDetailPage';
-import { ReportsPage } from './pages/ReportsPage';
-import { ServingPage } from './pages/ServingPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { WorkersQueuesPage } from './pages/WorkersQueuesPage';
+import { DatasetsRoutes } from './routes/DatasetsRoutes';
+import { EndpointsRoutes } from './routes/EndpointsRoutes';
+import { ProjectRoutes } from './routes/ProjectRoutes';
+import { PipelinesRoutes } from './routes/PipelinesRoutes';
+import { ReportsRoutes } from './routes/ReportsRoutes';
+import { WorkersQueuesRoutes } from './routes/WorkersQueuesRoutes';
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -26,31 +21,35 @@ function Protected({ children }: { children: React.ReactNode }) {
   return <Layout>{children}</Layout>;
 }
 
+function LegacyRedirect({ to }: { to: (id: string) => string }) {
+  const { id } = useParams<{ id: string }>();
+  const { search } = useLocation();
+  return <Navigate to={`${to(id ?? '')}${search}`} replace />;
+}
+
 export function App() {
+  const { search } = useLocation();
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/dashboard" element={<Protected><DashboardPage /></Protected>} />
-      <Route path="/projects" element={<Protected><ProjectsPage /></Protected>} />
-      <Route path="/projects/:id" element={<Protected><ProjectDetailPage /></Protected>} />
-      <Route path="/datasets" element={<Protected><DatasetsPage /></Protected>} />
-      <Route path="/experiments" element={<Protected><ExperimentsPage /></Protected>} />
-      <Route path="/experiments/:id" element={<Protected><ExperimentDetailPage /></Protected>} />
-      <Route path="/models" element={<Protected><ModelsPage /></Protected>} />
-      <Route path="/models/:id" element={<Protected><ModelDetailPage /></Protected>} />
-      <Route path="/queues" element={<Navigate to="/workers-and-queues/queues" replace />} />
-      <Route path="/workers" element={<Navigate to="/workers-and-queues/workers" replace />} />
-      <Route path="/workers-and-queues" element={<Navigate to="/workers-and-queues/workers" replace />} />
-      <Route path="/workers-and-queues/:tab" element={<Protected><WorkersQueuesPage /></Protected>} />
-      <Route path="/reports" element={<Protected><ReportsPage /></Protected>} />
-      <Route path="/reports/:id" element={<Protected><ReportDetailPage /></Protected>} />
-      <Route path="/pipelines" element={<Protected><PipelinesPage /></Protected>} />
-      <Route path="/endpoints" element={<Navigate to="/endpoints/active" replace />} />
-      <Route path="/endpoints/:tab" element={<Protected><ServingPage /></Protected>} />
-      <Route path="/serving" element={<Protected><ServingPage /></Protected>} />
+      <Route path="/projects/*" element={<Protected><ProjectRoutes /></Protected>} />
+      <Route path="/reports/*" element={<Protected><ReportsRoutes /></Protected>} />
+      <Route path="/datasets/*" element={<Protected><DatasetsRoutes /></Protected>} />
+      <Route path="/pipelines/*" element={<Protected><PipelinesRoutes /></Protected>} />
+      <Route path="/workers-and-queues/*" element={<Protected><WorkersQueuesRoutes /></Protected>} />
+      <Route path="/endpoints/*" element={<Protected><EndpointsRoutes /></Protected>} />
       <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
       <Route path="/settings/:section" element={<Protected><SettingsPage /></Protected>} />
+      {/* Pre-official React URLs kept as redirects. */}
+      <Route path="/experiments" element={<Navigate to={`${routes.tasks()}${search}`} replace />} />
+      <Route path="/experiments/:id" element={<LegacyRedirect to={(id) => routes.task(id)} />} />
+      <Route path="/models" element={<Navigate to={`${routes.models()}${search}`} replace />} />
+      <Route path="/models/:id" element={<LegacyRedirect to={(id) => routes.model(id)} />} />
+      <Route path="/queues" element={<Navigate to={routes.queues()} replace />} />
+      <Route path="/workers" element={<Navigate to={routes.workers()} replace />} />
+      <Route path="/serving" element={<Navigate to={routes.endpoints()} replace />} />
       <Route path="*" element={<Protected><div className="empty-state"><h3>Page not found</h3><p>The requested ClearML page does not exist.</p></div></Protected>} />
     </Routes>
   );

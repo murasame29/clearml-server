@@ -4,6 +4,7 @@ import { Database } from 'lucide-react';
 import { useTasks } from '../hooks';
 import { EmptyState, PageHeader, QueryBoundary, SearchInput, StatusBadge, useDebouncedValue } from '../components/ui';
 import { formatDate, projectName } from '../lib/format';
+import { routes } from '../lib/routes';
 
 export function DatasetsPage() {
   const [search, setSearch] = useState('');
@@ -23,7 +24,7 @@ export function DatasetsPage() {
               <thead><tr><th>Name</th><th>Project</th><th>Status</th><th>Last iteration</th><th>Last update</th></tr></thead>
               <tbody>
                 {items.map((dataset) => (
-                  <tr key={dataset.id} data-row-link="true" onClick={() => navigate(`/experiments/${dataset.id}`)}>
+                  <tr key={dataset.id} data-row-link="true" onClick={() => navigate(routes.task(dataset.id))}>
                     <td className="cell-primary">{dataset.name}</td>
                     <td>{projectName(dataset.project)}</td>
                     <td><StatusBadge status={dataset.status} /></td>

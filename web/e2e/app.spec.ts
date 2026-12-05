@@ -60,7 +60,7 @@ test('dashboard shows projects, reports, and tasks', async ({ page }) => {
   await expect(page.getByText('RECENT TASKS')).toBeVisible();
   await expect(page.getByText(seed.taskName)).toBeVisible();
   await page.getByText(seed.taskName).click();
-  await expect(page).toHaveURL(new RegExp(`/experiments/${seed.taskId}`));
+  await expect(page).toHaveURL(new RegExp(`/projects/[^/]+/tasks/${seed.taskId}`));
 });
 
 test('projects list, search, and detail', async ({ page }) => {
@@ -74,17 +74,16 @@ test('projects list, search, and detail', async ({ page }) => {
   await page.getByPlaceholder('Search projects').fill(seed.projectName);
   await expect(page.getByText(seed.projectName)).toBeVisible();
   await page.getByText(seed.projectName).click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${seed.projectId}`));
-  await expect(page.getByRole('heading', { name: seed.projectName })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/projects/${seed.projectId}/tasks`));
   await expect(page.getByText(seed.taskName)).toBeVisible();
 });
 
 test('experiment detail tabs render seeded data', async ({ page }) => {
   await signIn(page);
-  await page.goto('/experiments');
+  await page.goto('/projects/*/tasks');
   await page.getByRole('textbox', { name: 'Search experiments' }).fill(seed.taskName);
   await page.getByText(seed.taskName).click();
-  await expect(page).toHaveURL(new RegExp(`/experiments/${seed.taskId}`));
+  await expect(page).toHaveURL(new RegExp(`/projects/[^/]+/tasks/${seed.taskId}`));
   await expect(page.getByRole('heading', { name: seed.taskName })).toBeVisible();
   await expect(page.getByText('learning_rate')).not.toBeVisible();
 
@@ -117,11 +116,11 @@ test('experiment detail tabs render seeded data', async ({ page }) => {
 
 test('models list and detail', async ({ page }) => {
   await signIn(page);
-  await page.goto('/models');
+  await page.goto('/projects/*/models');
   await page.getByPlaceholder('Search models').fill(seed.modelName);
   await expect(page.getByText(seed.modelName)).toBeVisible();
   await page.getByText(seed.modelName).click();
-  await expect(page).toHaveURL(new RegExp(`/models/${seed.modelId}`));
+  await expect(page).toHaveURL(new RegExp(`/projects/[^/]+/models/${seed.modelId}`));
   await expect(page.getByText('PyTorch')).toBeVisible();
   await expect(page.getByText('file:///tmp/e2e-model.bin')).toBeVisible();
 });
@@ -153,7 +152,7 @@ test('reports list, detail markdown, and creation', async ({ page }) => {
   await expect(page).toHaveURL(/\/reports$/);
   await page.getByPlaceholder('Search reports').fill(seed.reportName);
   await page.getByText(seed.reportName).click();
-  await expect(page).toHaveURL(new RegExp(`/reports/${seed.reportId}`));
+  await expect(page).toHaveURL(new RegExp(`/reports/[^/]+/${seed.reportId}`));
   await expect(page.getByRole('heading', { name: 'E2E Report' })).toBeVisible();
   await expect(page.getByText('This report is rendered from')).toBeVisible();
   await expect(page.getByRole('cell', { name: 'accuracy' })).toBeVisible();
@@ -251,6 +250,6 @@ test('global search navigates to experiments', async ({ page }) => {
   await input.fill(seed.taskName);
   await expect(page.getByRole('dialog').getByText(seed.taskName)).toBeVisible();
   await input.press('Enter');
-  await expect(page).toHaveURL(/\/experiments\?search=/);
+  await expect(page).toHaveURL(/\/projects\/\*\/tasks\?search=/);
   await expect(page.getByText(seed.taskName)).toBeVisible();
 });

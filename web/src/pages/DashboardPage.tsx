@@ -9,6 +9,7 @@ import { useAuth } from '../lib/auth';
 import { useShowOnlyUserWork } from '../lib/workScope';
 import { Button, Modal, QueryBoundary, TextAreaField, TextField } from '../components/ui';
 import { ProjectCard } from './ProjectsPage';
+import { routes } from '../lib/routes';
 
 const CARD_WIDTH = 352;
 const CARD_GAP = 24;
@@ -77,7 +78,7 @@ function CreateProjectModal({ onClose }: { onClose: () => void }) {
       const data = await api<{ id: string }>('projects.create', { name: name.trim(), description: description.trim() });
       await queryClient.invalidateQueries({ queryKey: ['projects'] });
       onClose();
-      navigate(`/projects/${data.id}`);
+      navigate(routes.project(data.id));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -108,7 +109,7 @@ function CreateReportModal({ onClose }: { onClose: () => void }) {
       const data = await api<{ id: string }>('reports.create', { name: name.trim(), project: project || undefined, comment: comment.trim() || undefined });
       await queryClient.invalidateQueries({ queryKey: ['reports'] });
       onClose();
-      navigate(`/reports/${data.id}`);
+      navigate(routes.report(data.id));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -158,7 +159,7 @@ export function DashboardPage() {
             <Button className="projects-new" variant="primary" icon={<span className="al-ico-add" />} onClick={() => setCreatingProject(true)}>NEW PROJECT</Button>
           </div>
           <QueryBoundary loading={projects.isLoading} error={projects.error}>
-            {projectItems.map((project) => <ProjectCard key={project.id} project={project} to={`/projects/${project.id}`} />)}
+            {projectItems.map((project) => <ProjectCard key={project.id} project={project} to={routes.project(project.id)} />)}
           </QueryBoundary>
         </section>
 
@@ -172,7 +173,7 @@ export function DashboardPage() {
           </div>
           <QueryBoundary loading={reports.isLoading} error={reports.error}>
             {reportItems.map((report) => (
-              <Link className="report-card" to={`/reports/${report.id}`} key={report.id}>
+              <Link className="report-card" to={routes.report(report.id)} key={report.id}>
                 <div className="report-card__container">
                   <header>
                     <div className="card-name"><span className="report-name">{report.name}</span></div>
@@ -198,7 +199,7 @@ export function DashboardPage() {
         <section className="recent-tasks" style={{ width: rowWidth }}>
           <div className="recent-header">
             <div className="recent-title">RECENT TASKS</div>
-            <Button className="projects-new" variant="primary" icon={<span className="al-ico-queues" />} onClick={() => navigate('/workers-and-queues')}>MANAGE WORKERS AND QUEUES</Button>
+            <Button className="projects-new" variant="primary" icon={<span className="al-ico-queues" />} onClick={() => navigate(routes.workers())}>MANAGE WORKERS AND QUEUES</Button>
           </div>
           <div className="table-container">
             <QueryBoundary loading={tasks.isLoading} error={tasks.error}>
@@ -206,7 +207,7 @@ export function DashboardPage() {
                 <thead><tr><th>TYPE</th><th>TITLE</th><th>PROJECT</th><th>STARTED</th><th>UPDATED</th><th>STATUS</th></tr></thead>
                 <tbody>
                   {(tasks.data ?? []).map((task) => (
-                    <tr key={task.id} data-row-link="true" onClick={() => navigate(`/experiments/${task.id}`)}>
+                    <tr key={task.id} data-row-link="true" onClick={() => navigate(routes.task(task.id))}>
                       <td><span className="task-type"><span className={`al-icon al-ico-type-${(task.type ?? 'training').replace(/_/g, '-')}`} /><span>{titleCase(task.type)}</span></span></td>
                       <td><div className="experiment-name">{task.name}</div></td>
                       <td><div className="experiment-name">{task.project?.name ?? ''}</div></td>

@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { formatClock } from '../lib/format';
 import { useProjects } from '../hooks';
 import type { Project } from '../lib/types';
+import { routes } from '../lib/routes';
 
 function projectBase(project: Project): string {
   return project.basename || project.name.split('/').filter(Boolean).at(-1) || project.name;
@@ -113,7 +114,7 @@ export function ProjectsPage() {
       const data = await api<{ id: string }>('projects.create', { name: name.trim(), description: description.trim() });
       await queryClient.invalidateQueries({ queryKey: ['projects'] });
       closeCreate();
-      window.location.assign(`/projects/${data.id}`);
+      window.location.assign(routes.project(data.id));
     } finally {
       setSaving(false);
     }
@@ -153,8 +154,8 @@ export function ProjectsPage() {
             </div>
           ) : (
             <>
-              <ProjectCard title="All Tasks" to="/experiments" />
-              {items.map((project) => <ProjectCard key={project.id} project={project} to={`/projects/${project.id}`} />)}
+              <ProjectCard title="All Tasks" to={routes.tasks()} />
+              {items.map((project) => <ProjectCard key={project.id} project={project} to={routes.project(project.id)} />)}
             </>
           )}
         </QueryBoundary>

@@ -7,6 +7,7 @@ import { formatDate, formatDuration, projectName, titleCase } from '../lib/forma
 import { useTask } from '../hooks';
 import { EmptyState, PageHeader, QueryBoundary, StatusBadge, Tabs, Tags } from '../components/ui';
 import type { DebugImage, Plot, ScalarSeries } from '../lib/types';
+import { routes } from '../lib/routes';
 
 const tabs = [
   { value: 'overview', label: 'Overview' },
@@ -147,7 +148,7 @@ export function ExperimentDetailPage() {
       <PageHeader
         title={current?.name ?? 'Experiment'}
         subtitle={current ? <StatusBadge status={current.status} /> : undefined}
-        actions={<Link className="btn btn--outlined" to="/experiments">Back to experiments</Link>}
+        actions={<Link className="btn btn--outlined" to={routes.tasks()}>Back to experiments</Link>}
       />
       <Tabs tabs={[...tabs]} value={tab} onChange={setTab} />
       <QueryBoundary loading={task.isLoading} error={task.error}>
@@ -159,7 +160,7 @@ export function ExperimentDetailPage() {
                   <h2 className="section-title">Details</h2>
                   <dl className="key-value">
                     <dt>ID</dt><dd><code>{current.id}</code></dd>
-                    <dt>Project</dt><dd><Link to={`/projects/${current.project?.id}`}>{projectName(current.project)}</Link></dd>
+                    <dt>Project</dt><dd><Link to={routes.project(current.project?.id)}>{projectName(current.project)}</Link></dd>
                     <dt>Type</dt><dd>{titleCase(current.type)}</dd>
                     <dt>Status</dt><dd><StatusBadge status={current.status} /></dd>
                     <dt>Created</dt><dd>{formatDate(current.created)}</dd>

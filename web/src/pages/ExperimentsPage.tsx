@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { FlaskConical, Plus } from 'lucide-react';
 import { Button, EmptyState, Modal, PageHeader, QueryBoundary, SearchInput, StatusBadge, Tags, TextField, useDebouncedValue } from '../components/ui';
 import { api } from '../lib/api';
 import { formatDuration, formatTimeShort, projectName } from '../lib/format';
 import { useProjects, useTasks } from '../hooks';
+import { routes } from '../lib/routes';
 
 export function ExperimentsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const initialProject = searchParams.get('project') ?? '';
+  const { projectId } = useParams<{ projectId: string }>();
+  const initialProject = searchParams.get('project') ?? (projectId && projectId !== '*' ? projectId : '');
   const [project, setProject] = useState(initialProject);
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
   const debounced = useDebouncedValue(search);
@@ -49,7 +51,7 @@ export function ExperimentsPage() {
       });
       await queryClient.invalidateQueries({ queryKey: ['tasks'] });
       close();
-      navigate(`/experiments/${data.id}`);
+      navigate(routes.task(data.id));
     } finally {
       setSaving(false);
     }
@@ -80,7 +82,7 @@ export function ExperimentsPage() {
               </thead>
               <tbody>
                 {items.map((task) => (
-                  <tr key={task.id} data-row-link="true" onClick={() => navigate(`/experiments/${task.id}`)}>
+                  <tr key={task.id} data-row-link="true" onClick={() => navigate(routes.task(task.id))}>
                     <td className="cell-primary">{task.name}</td>
                     <td>{projectName(task.project)}</td>
                     <td><StatusBadge status={task.status} /></td>

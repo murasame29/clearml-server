@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { useProjects, useReports } from '../hooks';
 import { Button, EmptyState, Modal, PageHeader, QueryBoundary, SearchInput, TextAreaField, TextField, useDebouncedValue } from '../components/ui';
 import { formatTimeShort, projectName } from '../lib/format';
+import { routes } from '../lib/routes';
 
 export function ReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -48,7 +49,7 @@ export function ReportsPage() {
       });
       await queryClient.invalidateQueries({ queryKey: ['reports'] });
       close();
-      navigate(`/reports/${data.id}`);
+      navigate(routes.report(data.id));
     } finally {
       setSaving(false);
     }
@@ -63,7 +64,7 @@ export function ReportsPage() {
           <div className="page-body">
             <div className="card-grid">
               {items.map((report) => (
-                <article className="card card--link" key={report.id} onClick={() => navigate(`/reports/${report.id}`)}>
+                <article className="card card--link" key={report.id} onClick={() => navigate(routes.report(report.id))}>
                   <h3 className="card__title">{report.name}</h3>
                   <p className="card__description">{report.comment || 'ClearML report'}</p>
                   <div className="card__meta"><span>{projectName(report.project)}</span><span>{formatTimeShort(report.last_update)}</span></div>

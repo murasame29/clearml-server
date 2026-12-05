@@ -4,6 +4,7 @@ import { Workflow } from 'lucide-react';
 import { useTasks } from '../hooks';
 import { EmptyState, PageHeader, QueryBoundary, SearchInput, StatusBadge, useDebouncedValue } from '../components/ui';
 import { formatDate, formatDuration, projectName } from '../lib/format';
+import { routes } from '../lib/routes';
 
 export function PipelinesPage() {
   const [search, setSearch] = useState('');
@@ -23,7 +24,7 @@ export function PipelinesPage() {
               <thead><tr><th>Pipeline</th><th>Project</th><th>Status</th><th>Duration</th><th>Last iteration</th><th>Last update</th></tr></thead>
               <tbody>
                 {items.map((pipeline) => (
-                  <tr key={pipeline.id} data-row-link="true" onClick={() => navigate(`/experiments/${pipeline.id}`)}>
+                  <tr key={pipeline.id} data-row-link="true" onClick={() => navigate(routes.task(pipeline.id))}>
                     <td className="cell-primary">{pipeline.name}</td>
                     <td>{projectName(pipeline.project)}</td>
                     <td><StatusBadge status={pipeline.status} /></td>

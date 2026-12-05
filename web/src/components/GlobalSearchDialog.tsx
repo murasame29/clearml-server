@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { formatRelative } from '../lib/format';
+import { routes } from '../lib/routes';
 
 // Port of the official dashboard-search dialog (dashboard-search.effects.ts).
 type TabId = 'projects' | 'datasets' | 'tasks' | 'models' | 'pipelines' | 'reports' | 'endpoints';
@@ -49,7 +50,7 @@ async function search(tab: TabId, query: string, regExp: boolean, users: string[
         system_tags: systemTags, search_hidden: tab !== 'projects', order_by: ['-last_update'],
         only_fields: ['name', 'basename', 'company', 'user.name', 'created', 'last_update'],
       });
-      const link = tab === 'projects' ? '/projects/' : tab === 'datasets' ? '/datasets?project=' : '/pipelines?project=';
+      const link = tab === 'projects' ? '/projects/' : tab === 'datasets' ? '/datasets/simple/' : '/pipelines/';
       const icon = tab === 'projects' ? 'al-ico-project-path' : tab === 'datasets' ? 'al-ico-datasets' : 'al-ico-pipelines';
       return (data.projects ?? []).map((item) => fromProject(item, `${link}${item.id}`, icon));
     }
@@ -60,7 +61,7 @@ async function search(tab: TabId, query: string, regExp: boolean, users: string[
         system_tags: ['-archived', '-pipeline', '-dataset'],
         only_fields: ['name', 'type', 'status', 'last_update', 'user.name', 'project.name'],
       });
-      return (data.tasks ?? []).map((item) => fromTask(item, `/experiments/${item.id}`, 'al-ico-type-training'));
+      return (data.tasks ?? []).map((item) => fromTask(item, routes.task(item.id), 'al-ico-type-training'));
     }
     case 'models': {
       const data = await api<{ models: Entity[] }>('models.get_all_ex', {
@@ -68,7 +69,7 @@ async function search(tab: TabId, query: string, regExp: boolean, users: string[
         system_tags: ['-archived'],
         only_fields: ['name', 'created', 'last_change', 'user.name', 'project.name'],
       });
-      return (data.models ?? []).map((item) => fromTask(item, `/models/${item.id}`, 'al-ico-model'));
+      return (data.models ?? []).map((item) => fromTask(item, routes.model(item.id), 'al-ico-model'));
     }
     case 'reports': {
       const data = await api<{ tasks: Entity[] }>('reports.get_all_ex', {
@@ -76,7 +77,7 @@ async function search(tab: TabId, query: string, regExp: boolean, users: string[
         order_by: ['-last_update'], system_tags: ['-archived'],
         only_fields: ['name', 'last_update', 'user.name', 'project.name'],
       });
-      return (data.tasks ?? []).map((item) => fromTask(item, `/reports/${item.id}`, 'al-ico-reports'));
+      return (data.tasks ?? []).map((item) => fromTask(item, routes.report(item.id), 'al-ico-reports'));
     }
     case 'endpoints': {
       const data = await api<{ endpoints?: { id?: string; endpoint?: string; url?: string; model?: string; last_update?: string }[] }>('serving.get_endpoints', {});
@@ -93,8 +94,8 @@ async function search(tab: TabId, query: string, regExp: boolean, users: string[
 const viewAll: Record<TabId, (query: string) => string> = {
   projects: () => '/projects',
   datasets: () => '/datasets',
-  tasks: (query) => `/experiments${query ? `?search=${encodeURIComponent(query)}` : ''}`,
-  models: () => '/models',
+  tasks: (query) => `${routes.tasks()}${query ? `?search=${encodeURIComponent(query)}` : ''}`,
+  models: () => routes.models(),
   pipelines: () => '/pipelines',
   reports: () => '/reports',
   endpoints: () => '/endpoints/active',

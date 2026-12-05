@@ -19,8 +19,8 @@ const sideItems = [
 ];
 
 const headerTabs = [
-  { to: '/experiments', label: 'EXPERIMENTS', matches: ['/experiments'] },
-  { to: '/models', label: 'MODELS', matches: ['/models'] },
+  { to: '/projects/*/tasks', label: 'TASKS', matches: ['/projects/*/tasks'] },
+  { to: '/projects/*/models', label: 'MODELS', matches: ['/projects/*/models'] },
   { to: '/reports', label: 'REPORTS', matches: ['/reports'] },
 ];
 
@@ -53,8 +53,6 @@ function breadcrumbs(pathname: string): { name: string; last?: boolean }[] {
   const titles: [string, string][] = [
     ['/dashboard', 'PROJECTS DASHBOARD'],
     ['/projects', 'PROJECTS'],
-    ['/experiments', 'EXPERIMENTS'],
-    ['/models', 'MODELS'],
     ['/reports', 'REPORTS'],
     ['/pipelines', 'PIPELINES'],
     ['/endpoints', 'MODEL ENDPOINTS'],
@@ -164,7 +162,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, []);
 
   const crumbs = breadcrumbs(location.pathname);
-  const showTabs = pathMatches(location.pathname, ['/experiments', '/models', '/reports']);
+  const showTabs = /^\/projects\/[^/]+\/(tasks|models)/.test(location.pathname);
 
   return (
     <div className="root-container">
