@@ -1,23 +1,70 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Copy, KeyRound, LogOut } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Copy, KeyRound, LogOut, Plus, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useServerInfo } from '../hooks';
-import { Button, PageHeader, QueryBoundary, Tabs } from '../components/ui';
+import { Button, ErrorBanner, Modal, PageHeader, QueryBoundary, Tabs } from '../components/ui';
 
 type SettingsTab = 'profile' | 'credentials' | 'server';
+type Credential = { access_key: string; last_used?: string; last_used_from?: string };
+type NewCredential = { access_key: string; secret_key: string };
 
 export function SettingsPage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState<SettingsTab>('profile');
+  const [creating, setCreating] = useState(false);
+  const [revoking, setRevoking] = useState('');
+  const [newCredential, setNewCredential] = useState<NewCredential | null>(null);
+  const [credentialError, setCredentialError] = useState<unknown>(null);
+  const [copied, setCopied] = useState('');
   const server = useServerInfo();
   const credentials = useQuery({
     queryKey: ['credentials'],
-    queryFn: async () => (await api<{ credentials: { access_key: string; last_used?: string; last_used_from?: string }[] }>('auth.get_credentials', {})).credentials ?? [],
+    queryFn: async () => (await api<{ credentials: Credential[] }>('auth.get_credentials', {})).credentials ?? [],
   });
+
+  const copy = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+      setCredentialError(null);
+    } catch (caught) {
+      setCredentialError(caught);
+    }
+  };
+
+  const createCredential = async () => {
+    setCreating(true);
+    setCredentialError(null);
+    try {
+      const data = await api<{ credentials: NewCredential }>('auth.create_credentials', {});
+      setNewCredential(data.credentials);
+      setCopied('');
+      await queryClient.invalidateQueries({ queryKey: ['credentials'] });
+    } catch (caught) {
+      setCredentialError(caught);
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const revokeCredential = async (accessKey: string) => {
+    if (!window.confirm(`Revoke access key ${accessKey}?`)) return;
+    setRevoking(accessKey);
+    setCredentialError(null);
+    try {
+      await api('auth.revoke_credentials', { access_key: accessKey });
+      await queryClient.invalidateQueries({ queryKey: ['credentials'] });
+    } catch (caught) {
+      setCredentialError(caught);
+    } finally {
+      setRevoking('');
+    }
+  };
 
   return (
     <>
@@ -43,18 +90,34 @@ export function SettingsPage() {
           ) : null}
           {tab === 'credentials' ? (
             <section className="card">
-              <h2 className="section-title">API Credentials</h2>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                <h2 className="section-title">API Credentials</h2>
+                <Button variant="primary" icon={<Plus size={16} />} onClick={() => void createCredential()} disabled={creating}>
+                  {creating ? 'Creating…' : 'Create new credentials'}
+                </Button>
+              </div>
+              <ErrorBanner error={credentialError} />
               <QueryBoundary loading={credentials.isLoading} error={credentials.error}>
-                <div className="tag-list">
-                  {(credentials.data ?? []).map((credential) => (
-                    <code key={credential.access_key} title={`Last used from ${credential.last_used_from || 'unknown'}`}>
+                {(credentials.data ?? []).length === 0 ? <p className="cell-secondary">No API credentials yet.</p> : null}
+                {(credentials.data ?? []).map((credential) => (
+                  <div key={credential.access_key} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '12px 0' }}>
+                    <code title={`Last used from ${credential.last_used_from || 'unknown'}`}>
                       <KeyRound size={13} style={{ verticalAlign: 'text-bottom' }} /> {credential.access_key}
                     </code>
-                  ))}
-                </div>
+                    <Button variant="outlined" icon={<Copy size={14} />} onClick={() => void copy('Access key', credential.access_key)}>Copy</Button>
+                    <Button
+                      variant="danger"
+                      icon={<Trash2 size={14} />}
+                      onClick={() => void revokeCredential(credential.access_key)}
+                      disabled={revoking === credential.access_key}
+                    >
+                      {revoking === credential.access_key ? 'Revoking…' : 'Revoke'}
+                    </Button>
+                  </div>
+                ))}
                 <p className="cell-secondary" style={{ marginTop: 14 }}>Use an access key and its secret to sign in to the API and SDK.</p>
+                {copied ? <p className="cell-secondary" role="status">{copied} copied to clipboard.</p> : null}
               </QueryBoundary>
-              <Button variant="outlined" icon={<Copy size={16} />} onClick={() => void navigator.clipboard.writeText(credentials.data?.[0]?.access_key ?? '')}>Copy access key</Button>
             </section>
           ) : null}
           {tab === 'server' ? (
@@ -73,6 +136,31 @@ export function SettingsPage() {
           ) : null}
         </div>
       </div>
+      {newCredential ? (
+        <Modal
+          title="New API credentials"
+          onClose={() => setNewCredential(null)}
+          actions={<Button variant="primary" onClick={() => setNewCredential(null)}>Done</Button>}
+        >
+          <p>Copy the secret key now. It will not be shown again.</p>
+          <label className="field">
+            <span>Access key</span>
+            <input className="input" readOnly value={newCredential.access_key} onFocus={(event) => event.currentTarget.select()} />
+          </label>
+          <label className="field">
+            <span>Secret key</span>
+            <input className="input" readOnly value={newCredential.secret_key} onFocus={(event) => event.currentTarget.select()} />
+          </label>
+          <Button
+            variant="outlined"
+            icon={<Copy size={16} />}
+            onClick={() => void copy('Credentials', `access_key: ${newCredential.access_key}\nsecret_key: ${newCredential.secret_key}`)}
+          >
+            Copy access key and secret
+          </Button>
+          {copied === 'Credentials' ? <p className="cell-secondary" role="status">Credentials copied to clipboard.</p> : null}
+        </Modal>
+      ) : null}
     </>
   );
 }

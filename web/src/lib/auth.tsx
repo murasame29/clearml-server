@@ -104,8 +104,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [simpleUsers]);
 
   const logout = useCallback(async () => {
-    await apiLogout();
-    setUser(null);
+    try {
+      await apiLogout();
+    } catch {
+      // Clear the local session even when the server cannot be reached.
+    } finally {
+      setUser(null);
+    }
   }, []);
 
   const value = useMemo(

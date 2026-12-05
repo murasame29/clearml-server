@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, HelpCircle, LogOut, Search, Settings } from 'lucide-react';
 import { useAuth } from '../lib/auth';
@@ -23,6 +23,23 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
 
   const submitSearch = (event: React.FormEvent) => {
     event.preventDefault();
@@ -95,7 +112,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <button className="menu-trigger" aria-label="Help" title="Help">
                 <HelpCircle size={20} />
               </button>
-              <div className="user-menu">
+              <div className="user-menu" ref={menuRef}>
                 <button className="menu-trigger" onClick={() => setMenuOpen((open) => !open)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={user?.name || user?.id || 'User'}>
                   <span className="user-icon">{(user?.name || user?.id || '?').slice(0, 1).toUpperCase()}</span>
                   <ChevronDown size={14} />

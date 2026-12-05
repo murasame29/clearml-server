@@ -459,7 +459,8 @@ button {
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: #00538f;
+  background: var(--color-primary);
+  filter: brightness(1.08);
 }
 
 .btn--outlined {
@@ -472,6 +473,24 @@ button {
 }
 
 .btn--danger {
+  color: var(--color-error);
+}
+
+/* Official Angular global anchor styles must not override button variants. */
+a.btn {
+  color: var(--color-primary);
+}
+
+a.btn.btn--primary,
+a.btn.btn--primary:hover:not(:disabled) {
+  color: var(--color-on-primary);
+}
+
+a.btn.btn--tonal {
+  color: var(--color-on-primary-container);
+}
+
+a.btn.btn--danger {
   color: var(--color-error);
 }
 
