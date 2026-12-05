@@ -729,3 +729,12 @@
 .dp-tabs { display: flex; margin-left: 12px; }
 .dp-tabs button { height: 48px; padding: 0 16px; color: var(--color-on-surface-variant); background: transparent; border: 0; border-bottom: 2px solid transparent; cursor: pointer; font: 500 12px Heebo, sans-serif; }
 .dp-tabs button.active { color: var(--color-primary); border-bottom-color: var(--color-primary); }
+
+/* New dataset / pipeline dialogs: match the official 1248px dialog surface */
+.modal[aria-label^='CREATE NEW'] { max-width: min(96vw, 1248px); border: 1px solid var(--color-outline-variant); box-sizing: content-box; }
+.modal[aria-label^='CREATE NEW'] .modal__header h2 { margin-bottom: 32px; }
+.modal[aria-label^='CREATE NEW'] .modal__body { padding-bottom: 36px; }
+.modal[aria-label^='CREATE NEW'] .dp-code { background: #f5f5f9; }
+:root[data-theme='dark'] .modal[aria-label^='CREATE NEW'] .dp-code { background: var(--color-surface-container-low); }
+.dp-code__copy { opacity: 0; transition: opacity 0.3s ease-in-out; }
+.dp-code:hover .dp-code__copy { opacity: 1; }
