@@ -1,0 +1,152 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { api } from './lib/api';
+import type { Model, Project, Queue, ServerInfo, Task, Worker } from './lib/types';
+
+function matches(value: string | undefined, search: string): boolean {
+  return !search || (value ?? '').toLowerCase().includes(search.toLowerCase());
+}
+
+export function useProjects(search = '', pageSize = 100) {
+  return useQuery({
+    queryKey: ['projects', pageSize],
+    queryFn: async () => {
+      const data = await api<{ projects: Project[] }>('projects.get_all_ex', {
+        page: 0,
+        page_size: pageSize,
+        order_by: ['-last_update'],
+      });
+      return data.projects ?? [];
+    },
+    placeholderData: keepPreviousData,
+    select: (projects) => projects.filter((project) => matches(project.name, search) || matches(project.description, search)),
+  });
+}
+
+export function useProject(id?: string) {
+  return useQuery({
+    queryKey: ['project', id],
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const data = await api<{ project: Project }>('projects.get_by_id', { project: id });
+      return data.project;
+    },
+  });
+}
+
+export function useTasks({
+  search = '',
+  project,
+  pageSize = 100,
+  type,
+}: {
+  search?: string;
+  project?: string;
+  pageSize?: number;
+  type?: string[];
+} = {}) {
+  return useQuery({
+    queryKey: ['tasks', project, pageSize, type],
+    queryFn: async () => {
+      const data = await api<{ tasks: Task[] }>('tasks.get_all_ex', {
+        page: 0,
+        page_size: pageSize,
+        order_by: ['-last_update'],
+        ...(project ? { project: [project] } : {}),
+        ...(type ? { type } : {}),
+      });
+      return data.tasks ?? [];
+    },
+    placeholderData: keepPreviousData,
+    select: (tasks) => tasks.filter((task) => matches(task.name, search) || matches(task.comment, search)),
+  });
+}
+
+export function useTask(id?: string) {
+  return useQuery({
+    queryKey: ['task', id],
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const data = await api<{ tasks: Task[] }>('tasks.get_by_id_ex', { id });
+      return data.tasks?.[0];
+    },
+  });
+}
+
+export function useModels(search = '', pageSize = 100) {
+  return useQuery({
+    queryKey: ['models', pageSize],
+    queryFn: async () => {
+      const data = await api<{ models: Model[] }>('models.get_all_ex', {});
+      return (data.models ?? []).slice(0, pageSize);
+    },
+    placeholderData: keepPreviousData,
+    select: (models) => models.filter((model) => matches(model.name, search) || matches(model.framework, search)),
+  });
+}
+
+export function useModel(id?: string) {
+  return useQuery({
+    queryKey: ['model', id],
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const data = await api<{ models: Model[] }>('models.get_by_id_ex', { id });
+      return data.models?.[0];
+    },
+  });
+}
+
+export function useQueues() {
+  return useQuery({
+    queryKey: ['queues'],
+    queryFn: async () => {
+      const data = await api<{ queues: Queue[] }>('queues.get_all', {});
+      return data.queues ?? [];
+    },
+    refetchInterval: 15_000,
+  });
+}
+
+export function useWorkers() {
+  return useQuery({
+    queryKey: ['workers'],
+    queryFn: async () => {
+      const data = await api<{ workers: Worker[] }>('workers.get_all', {});
+      return data.workers ?? [];
+    },
+    refetchInterval: 15_000,
+  });
+}
+
+export function useReports(search = '', pageSize = 100) {
+  return useQuery({
+    queryKey: ['reports', pageSize],
+    queryFn: async () => {
+      const data = await api<{ tasks: Task[] }>('reports.get_all_ex', {});
+      return (data.tasks ?? [])
+        .slice()
+        .sort((a, b) => Date.parse(b.last_update ?? '') - Date.parse(a.last_update ?? ''))
+        .slice(0, pageSize);
+    },
+    placeholderData: keepPreviousData,
+    select: (reports) => reports.filter((report) => matches(report.name, search) || matches(report.comment, search)),
+  });
+}
+
+export function useReport(id?: string) {
+  return useQuery({
+    queryKey: ['report', id],
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const data = await api<{ tasks: Task[] }>('tasks.get_by_id_ex', { id });
+      return data.tasks?.[0];
+    },
+  });
+}
+
+export function useServerInfo() {
+  return useQuery({
+    queryKey: ['server-info'],
+    queryFn: () => api<ServerInfo>('server.info', {}),
+    staleTime: 5 * 60_000,
+  });
+}

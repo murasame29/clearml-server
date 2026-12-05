@@ -127,4 +127,6 @@ Python 公式 API テストは、最良の実行で 150 件中 failure 0、環�
 環境依存エラーは `test_project_aggregations` と `test_users` 4 件で、Python 参照実装でも同じ結果になる。
 
 Go の実行経路から Python 実装と Python ランタイムは外れている。
-Web UI のソース置き換えは別作業として扱う。
+Web UI は `web/` の React + Vite + TypeScript 実装へ置き換え、nginx の別コンテナで配信する。
+Playwright によりログイン、dashboard、projects、experiments、models、queues、workers、reports、
+pipelines、serving、settings の画面 E2E を検証している。

@@ -2,6 +2,7 @@ GO ?= go
 BINS := apiserver fileserver webserver async-delete healthprobe
 BIN_DIR ?= bin
 COMPOSE := docker compose -f docker/compose.go.yaml
+GO_PACKAGES := ./cmd/... ./internal/... ./pkg/... ./test/...
 
 .PHONY: all build test lint vet fmt fmt-check fix fix-check docker-build up down $(BINS)
 
@@ -13,10 +14,10 @@ $(BINS):
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags="-s -w" -o $(BIN_DIR)/$@ ./cmd/$@
 
 test:
-	$(GO) test -race ./...
+	$(GO) test -race $(GO_PACKAGES)
 
 vet:
-	$(GO) vet ./...
+	$(GO) vet $(GO_PACKAGES)
 
 lint: fmt-check vet fix-check
 
@@ -28,10 +29,10 @@ fmt-check:
 	if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 
 fix:
-	$(GO) fix ./...
+	$(GO) fix $(GO_PACKAGES)
 
 fix-check:
-	$(GO) fix -diff ./...
+	$(GO) fix -diff $(GO_PACKAGES)
 
 docker-build:
 	$(COMPOSE) build

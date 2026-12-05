@@ -2,10 +2,12 @@
 
 ## 前提
 
-- `cmd/apiserver`, `cmd/fileserver`, `cmd/webserver`, `cmd/async-delete` が存在すること（Dockerfile と Makefile はこの名前でビルドする）。
+- `cmd/apiserver`, `cmd/fileserver`, `cmd/async-delete` が存在すること。
+- Web UI は `web/` の React アプリを `web/Dockerfile` でビルドし、nginx の別コンテナとして配信する。
 - Python stack と同じホストパス（`/opt/clearml/...`）とポート（8008/8081/8080）を使うため、同時起動しない。
-- コンテナは distroless の nonroot ユーザー（uid/gid 65532）で動く。`/opt/clearml/data/fileserver` と `/opt/clearml/logs` に書き込み権限が必要。
-- 実行イメージは distroless のため、シェルやパッケージマネージャーは含まない。ヘルスチェックは `/usr/local/bin/healthprobe` を使う。
+- Go 実行イメージは distroless の nonroot ユーザー（uid/gid 65532）で動く。
+  `/opt/clearml/data/fileserver` と `/opt/clearml/logs` に書き込み権限が必要。
+- Web UI の nginx イメージも UID/GID 65532 の非 root ユーザーで動作する。
 
 ## 起動
 
@@ -17,10 +19,28 @@ docker compose -f docker/compose.go.yaml up -d --build
 uid 10001 で作成した既存の名前付きボリュームやホストディレクトリは、
 起動前に `65532:65532` へ所有権を変更する。
 
-Web UI の静的ファイルは `CLEARML_WEB_IMAGE`（既定 `clearml/server:2.4.0`）の `/usr/share/nginx/html` から取り込む。
-webserver は非 root のため 8080 で待ち受け、ホスト側も `8080:8080`。
+`webserver` サービスは `web/Dockerfile` の multi-stage build で Vite の成果物を作り、
+nginx が 8080 で配信する。Go サーバーイメージには Web UI の静的資産を含めない。
+`WEB_IMAGE` や upstream `clearml/server` の web assets への依存はない。
 
-ローカルビルドは `make build`（`bin/` に出力）、検証は `make all`。
+ブラウザは同一オリジンの `/api` と `/files` にアクセスし、nginx がそれぞれ
+`apiserver:8008` と `fileserver:8081` へプロキシする。API のベース URL を変える場合は
+`VITE_API_URL` をビルド時に指定する。
+
+ローカルビルドは `make build`（`bin/` に出力）、Go 検証は `make all`。
+フロントエンドの検証は次のとおり。
+
+```bash
+cd web
+npm ci
+npm run typecheck
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright は既定で `http://127.0.0.1:5173` の Vite dev server を起動し、
+`E2E_BASE_URL` を指定した場合はその URL に対して実行する。
 
 ## Python stack との比較
 

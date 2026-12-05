@@ -6,8 +6,6 @@ name: clearml-go
 x-go-build: &go-build
   context: ..
   dockerfile: docker/Dockerfile.server
-  args:
-    WEB_IMAGE: ${CLEARML_WEB_IMAGE:-clearml/server:2.4.0}
 
 x-backend-env: &backend-env
   CLEARML_ELASTIC_SERVICE_HOST: elasticsearch
@@ -84,20 +82,20 @@ services:
 
   webserver:
     build:
-      <<: *go-build
-      target: webserver
-    image: clearml-go/webserver:dev
+      context: ../web
+      dockerfile: Dockerfile
+    image: clearml-go/web:dev
     container_name: clearml-webserver
     restart: unless-stopped
-    environment:
-      CLEARML_WEB_LISTEN_ADDRESS: 0.0.0.0:8080
     depends_on:
       apiserver:
         condition: service_healthy
+      fileserver:
+        condition: service_started
     ports:
       - "8080:8080"
     healthcheck:
-      test: ["CMD", "/usr/local/bin/healthprobe", "http://127.0.0.1:8080/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 15s
       timeout: 5s
       retries: 5

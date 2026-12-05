@@ -19,3 +19,11 @@ dist
 code.tar.gz
 server/schema/services/_cache.json
 server/apierrors/errors/*
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report
+web/.env
+web/.env.*
+
+web/tsconfig.tsbuildinfo

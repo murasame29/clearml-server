@@ -17,7 +17,7 @@ ClearML Server を fork し、bugfix と機能追加を行いながら、最終�
 
 最終形では次を満たす。
 
-- API サーバー、ファイルサーバー、非同期ジョブ、Web UI の静的配信を Go で実行する。
+- API サーバー、ファイルサーバー、非同期ジョブを Go で実行し、Web UI は React + nginx の別コンテナで配信する。
 - 本番コンテナに Python ランタイムを残さない。
 - API の URL、HTTP メソッド、リクエスト・レスポンス形式、エラー、認証、API バージョン交渉を維持する。
 - MongoDB、Elasticsearch、Redis の既存データと設定を引き継げるようにする。
@@ -30,12 +30,13 @@ ClearML Server を fork し、bugfix と機能追加を行いながら、最終�
 
 - MongoDB、Elasticsearch、Redis を別のデータストアへ置き換えること。
 - API やデータベーススキーマの独自変更。
-- Web UI 自体の Go への書き換え。
+- Web UI を React + nginx の別コンテナとして再実装する。
 - ClearML Agent / Agent Services の Go への置き換え。
 - 互換性を犠牲にした内部構造の簡素化。
 
 Web UI は `clearml/clearml-web` が別リポジトリで管理されており、ライセンスは Apache-2.0 である。
-この fork では Web UI の配信を Go 化するが、UI の JavaScript / TypeScript ソースの置き換えは別計画とする。
+この fork では UI を React + Vite + TypeScript で再実装し、nginx の別コンテナで配信する。
+Go サーバーイメージには Web UI の静的資産を含めない。
 Agent Services も別イメージであり、置き換え対象ではなく接続互換性の対象とする。
 
 ## 初回調査で確認した構成

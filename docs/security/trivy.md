@@ -6,7 +6,8 @@
 
 - リポジトリの依存関係 (`trivy fs --scanners vuln`)
 - Dockerfile の設定 (`trivy config`)
-- `docker/Dockerfile.server` の各実行イメージ (`apiserver`, `fileserver`, `webserver`, `async-delete`)
+- `docker/Dockerfile.server` の各実行イメージ (`apiserver`, `fileserver`, `async-delete`)
+- `web/Dockerfile` の Web UI 実行イメージ (`web`)
 
 ## 修正済みの検出
 
@@ -19,7 +20,8 @@
 
 - 実行イメージは `gcr.io/distroless/static-debian12:nonroot` に移行し、
   UID/GID 65532 の rootless コンテナにした。シェルとパッケージマネージャーを含まない。
-- ヘルスチェックは distroless 内に持ち込んだ `/usr/local/bin/healthprobe` で実行する。
+- Web UI は `nginx:1.31-alpine` を `apk upgrade` した上で UID/GID 65532 で実行する。
+- Go イメージのヘルスチェックは distroless 内に持ち込んだ `/usr/local/bin/healthprobe` で実行する。
 - `clearml/server` のデータイメージ参照を `latest` から `2.4.0` に固定した。
 
 ### Dockerfile 設定
@@ -39,14 +41,14 @@
 | Dockerfile | `trivy config` | 0 |
 | `clearml-go/apiserver:trivy` | `trivy image` | 0 |
 | `clearml-go/fileserver:trivy` | `trivy image` | 0 |
-| `clearml-go/webserver:trivy` | `trivy image` | 0 |
+| `clearml-go/web:trivy` | `trivy image` | 0 |
 | `clearml-go/async-delete:trivy` | `trivy image` | 0 |
 
 ## rootless / distroless の検証
 
-- 4 イメージとも `USER 65532:65532` で起動し、`docker top` で UID 65532 を確認した。
-- `docker compose` で新規ボリュームから起動し、API / fileserver / webserver のヘルスチェックが
-  `healthprobe` で成功することを確認した。
+- Go 3 イメージと Web UI 1 イメージを `USER 65532:65532` で起動し、`docker top` で UID 65532 を確認した。
+- `docker compose` で新規ボリュームから起動し、API / fileserver / async-delete は
+  `healthprobe`、Web UI は nginx の `/healthz` でヘルスチェックが成功することを確認した。
 - 新規 DB に対する pre-populate と Python 公式 API テストを実行し、
   failure 0、環境依存エラー 5 件、skip 2 件を確認した。
 - 新規 DB で不足していた MongoDB / auth のインデックス作成を追加し、
