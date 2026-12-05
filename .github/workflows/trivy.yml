@@ -1,0 +1,63 @@
+name: trivy
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  filesystem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Trivy vulnerability scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: MEDIUM,HIGH,CRITICAL
+          exit-code: "1"
+      - name: Trivy misconfiguration scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: MEDIUM,HIGH,CRITICAL
+          exit-code: "1"
+
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: apiserver
+            context: .
+            dockerfile: docker/Dockerfile.server
+          - target: fileserver
+            context: .
+            dockerfile: docker/Dockerfile.server
+          - target: async-delete
+            context: .
+            dockerfile: docker/Dockerfile.server
+          - target: web
+            context: ./web
+            dockerfile: web/Dockerfile
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Build ${{ matrix.target }}
+        run: docker build -f ${{ matrix.dockerfile }} --target ${{ matrix.target }} -t clearml-go/${{ matrix.target }}:ci ${{ matrix.context }}
+      - name: Verify rootless image
+        run: test "$(docker image inspect clearml-go/${{ matrix.target }}:ci --format '{{.Config.User}}')" = "65532:65532"
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: clearml-go/${{ matrix.target }}:ci
+          scanners: vuln
+          severity: MEDIUM,HIGH,CRITICAL
+          exit-code: "1"

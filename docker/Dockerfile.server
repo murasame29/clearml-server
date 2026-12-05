@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1
+ARG GO_VERSION=1.27
+ARG PRE_POPULATE_IMAGE=clearml/server:2.4.0
+ARG DISTROLESS_IMAGE=gcr.io/distroless/static-debian12:nonroot
+
+FROM golang:${GO_VERSION}-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY . .
+ENV CGO_ENABLED=0 GOFLAGS=-trimpath
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    for c in apiserver fileserver async-delete healthprobe; do \
+      go build -ldflags="-s -w" -o /out/$c ./cmd/$c || exit 1; \
+    done && \
+    mkdir -p /out/rootfs/mnt/fileserver /out/rootfs/var/log/clearml /out/rootfs/opt/clearml/config
+
+# Initial data sets are data files, not Python code. They are copied so the
+# runtime image stays free of the Python implementation.
+FROM ${PRE_POPULATE_IMAGE} AS prepopulate_data
+
+FROM ${DISTROLESS_IMAGE} AS base
+COPY --from=build --chown=65532:65532 /out/rootfs/ /
+COPY --from=build --chown=65532:65532 /out/healthprobe /usr/local/bin/healthprobe
+COPY --chown=65532:65532 apiserver/config /opt/clearml/apiserver/config
+COPY --chown=65532:65532 apiserver/elastic /opt/clearml/apiserver/elastic
+COPY --chown=65532:65532 fileserver/config /opt/clearml/fileserver/config
+ENV CLEARML_DEFAULT_CONFIG_DIR=/opt/clearml/apiserver/config/default:/opt/clearml/fileserver/config/default
+USER 65532:65532
+
+FROM base AS apiserver
+COPY --from=build /out/apiserver /usr/local/bin/apiserver
+COPY --from=prepopulate_data --chown=65532:65532 /opt/clearml/db-pre-populate /opt/clearml/db-pre-populate
+EXPOSE 8008
+ENTRYPOINT ["/usr/local/bin/apiserver"]
+
+FROM base AS fileserver
+COPY --from=build /out/fileserver /usr/local/bin/fileserver
+EXPOSE 8081
+VOLUME ["/mnt/fileserver"]
+ENTRYPOINT ["/usr/local/bin/fileserver"]
+
+FROM base AS async-delete
+COPY --from=build /out/async-delete /usr/local/bin/async-delete
+ENTRYPOINT ["/usr/local/bin/async-delete"]

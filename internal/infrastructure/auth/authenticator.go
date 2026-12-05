@@ -1,0 +1,198 @@
+package auth
+
+import (
+	"context"
+	"encoding/base64"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/clearml/clearml-server/internal/model"
+)
+
+// Authenticator implements model.Authenticator for bearer tokens and basic credentials.
+type Authenticator struct {
+	Users     UserStore
+	Companies CompanyStore
+	Tokens    *Tokens
+	Settings  Settings
+	Now       func() time.Time
+}
+
+var _ model.Authenticator = (*Authenticator)(nil)
+
+// AllowEndpoint applies the fixed-user guest endpoint allowlist.
+func (a *Authenticator) AllowEndpoint(identity *model.Identity, endpoint string) bool {
+	if identity == nil || identity.Role != RoleGuest {
+		return true
+	}
+	return a.Settings.IsGuestEndpoint(endpoint)
+}
+
+func (a *Authenticator) now() time.Time {
+	if a.Now != nil {
+		return a.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+func headerValue(h http.Header, names ...string) string {
+	for _, n := range names {
+		if v := h.Get(n); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// Authenticate resolves the caller identity. Headers take precedence over the session cookie.
+func (a *Authenticator) Authenticate(ctx context.Context, headers http.Header, cookie *http.Cookie) (*model.Identity, error) {
+	authorization := headers.Get("Authorization")
+	if strings.TrimSpace(authorization) == "" && cookie != nil && cookie.Value != "" {
+		authorization = "Bearer " + cookie.Value
+	}
+	if strings.TrimSpace(authorization) == "" {
+		return nil, NoCredentials("")
+	}
+	kind, data, _ := strings.Cut(authorization, " ")
+	var identity *model.Identity
+	var err error
+	switch kind {
+	case "Bearer":
+		identity, err = a.authorizeToken(ctx, data)
+	case "Basic":
+		identity, err = a.authorizeCredentials(ctx, data, headers)
+	default:
+		return nil, BadAuthType("")
+	}
+	if err != nil {
+		return nil, err
+	}
+	return a.impersonate(ctx, identity, headers)
+}
+
+func (a *Authenticator) authorizeToken(ctx context.Context, encoded string) (*model.Identity, error) {
+	tok, err := a.Tokens.Authorize(ctx, encoded)
+	if err != nil {
+		return nil, err
+	}
+	return &model.Identity{
+		UserID:      tok.Identity.User,
+		CompanyID:   tok.Identity.Company,
+		Role:        tok.Identity.Role,
+		UserName:    tok.Identity.UserName,
+		CompanyName: tok.Identity.CompanyName,
+	}, nil
+}
+
+func (a *Authenticator) authorizeCredentials(ctx context.Context, data string, headers http.Header) (*model.Identity, error) {
+	raw, err := base64.StdEncoding.DecodeString(data)
+	if err != nil {
+		return nil, BadCredentials(err.Error())
+	}
+	accessKey, secret, _ := strings.Cut(latin1(raw), ":")
+
+	var fixed *FixedUser
+	if users, ferr := a.Settings.FixedUsers(); ferr == nil {
+		for i := range users {
+			if users[i].Username == accessKey {
+				fixed = &users[i]
+				break
+			}
+		}
+	}
+	var user *User
+	if fixed != nil {
+		ok := secret == fixed.Password
+		if a.Settings.FixedUsersHashed {
+			ok = CompareSecretHash(secret, fixed.Password)
+		}
+		if !ok {
+			return nil, InvalidCredentials("bad username or password")
+		}
+		user, err = a.Users.Get(ctx, fixed.ID, "")
+	} else {
+		user, err = a.Users.FindByCredentials(ctx, accessKey, secret)
+	}
+	if err != nil || user == nil {
+		return nil, InvalidCredentials("failed to locate provided credentials")
+	}
+	if fixed == nil {
+		from := headerValue(headers, "X-Clearml-Worker", "X-Trains-Worker")
+		if from == "" {
+			from = realIP(headers)
+		}
+		if terr := a.Users.TouchCredential(ctx, user.ID, accessKey, a.now(), from); terr != nil {
+			return nil, GeneralError("failed updating credentials", "ex", terr.Error())
+		}
+	}
+	company, err := a.Companies.Get(ctx, user.Company)
+	if err != nil || company == nil {
+		return nil, InvalidCredentials("invalid user company")
+	}
+	return &model.Identity{
+		UserID: user.ID, CompanyID: user.Company, Role: user.Role,
+		UserName: user.Name, CompanyName: company.Name,
+	}, nil
+}
+
+func realIP(h http.Header) string {
+	if v := h.Get("X-Forwarded-For"); v != "" {
+		return v
+	}
+	if v := h.Get("X-Real-IP"); v != "" {
+		return v
+	}
+	return "untrackable"
+}
+
+func latin1(b []byte) string {
+	r := make([]rune, len(b))
+	for i, c := range b {
+		r[i] = rune(c)
+	}
+	return string(r)
+}
+
+// impersonate applies the Act-As / Impersonate-As headers.
+func (a *Authenticator) impersonate(ctx context.Context, id *model.Identity, h http.Header) (*model.Identity, error) {
+	actAs := headerValue(h, "X-Clearml-Act-As", "X-Trains-Act-As")
+	impersonateAs := headerValue(h, "X-Clearml-Impersonate-As", "X-Trains-Impersonate-As")
+	if actAs == "" && impersonateAs == "" {
+		return id, nil
+	}
+	if actAs != "" && impersonateAs != "" {
+		return nil, InvalidHeaders("only one allowed", "headers", []string{"act-as", "impersonate-as"})
+	}
+	if !IsSystemRole(id.Role) && id.Role != RoleAdmin {
+		return nil, ImpersonationError("impersonation not allowed", "role", id.Role)
+	}
+	userID := actAs
+	if userID == "" {
+		userID = impersonateAs
+	}
+	company := id.CompanyID
+	if id.Role == RoleRoot {
+		company = ""
+	}
+	user, err := a.Users.Get(ctx, userID, company)
+	if err != nil || user == nil {
+		return nil, ImpersonationError("unknown user", "id", userID)
+	}
+	comp, err := a.Companies.Get(ctx, user.Company)
+	if err != nil || comp == nil {
+		return nil, ImpersonationError("unknown company for user", "id", userID, "company", user.Company)
+	}
+	if actAs != "" {
+		return &model.Identity{
+			UserID: user.ID, CompanyID: user.Company, Role: id.Role,
+			UserName:    id.UserName + " (acting as " + user.Name + ")",
+			CompanyName: comp.Name,
+		}, nil
+	}
+	return &model.Identity{
+		UserID: user.ID, CompanyID: user.Company, Role: user.Role,
+		UserName:    user.Name + " (impersonated by " + id.UserName + ")",
+		CompanyName: comp.Name,
+	}, nil
+}

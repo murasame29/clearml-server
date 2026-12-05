@@ -1,14 +1,15 @@
-FROM node:20-bookworm-slim as webapp_builder
+FROM node:20-bookworm-slim AS webapp_builder
 
 ARG CLEARML_WEB_GIT_URL=https://github.com/allegroai/clearml-web.git
 
-USER root
-WORKDIR /opt
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git \
+    && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /opt/open-webapp && chown node:node /opt/open-webapp
+USER node
+WORKDIR /opt/open-webapp
 
-RUN apt-get update && apt-get install -y git
-RUN git clone ${CLEARML_WEB_GIT_URL} clearml-web
-RUN mv clearml-web /opt/open-webapp
-COPY --chmod=744 docker/build/internal_files/build_webapp.sh /tmp/internal_files/
+RUN git clone ${CLEARML_WEB_GIT_URL} /opt/open-webapp
+COPY --chmod=755 docker/build/internal_files/build_webapp.sh /tmp/internal_files/
 RUN /bin/bash -c '/tmp/internal_files/build_webapp.sh'
 
 FROM python:3.11-slim-bookworm
