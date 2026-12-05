@@ -26,7 +26,7 @@ export function ProjectRoutes() {
       <Route path=":projectId/tasks/:id/*" element={<ExperimentDetailPage />} />
       <Route path=":projectId/models" element={<ModelsPage />} />
       <Route path=":projectId/models/:id/*" element={<ModelDetailPage />} />
-      <Route path=":projectId/compare-tasks/*" element={<ComparePage />} />
+      <Route path=":projectId/:compare/*" element={<ComparePage />} />
       <Route path=":projectId/compare-models/*" element={<div className="empty-state"><h3>Compare models</h3></div>} />
     </Routes>
   );

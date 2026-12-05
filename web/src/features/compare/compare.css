@@ -528,3 +528,10 @@
 /* toast */
 .cmp-toast { position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 3000; background: #2f3033; color: #fff; padding: 12px 24px; border-radius: 4px; transition: opacity 0.2s, transform 0.2s; font-size: 14px; }
 .cmp-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* neutralise global .field / .counter from app.css */
+.cmp-settings-bar .field { flex-direction: row; gap: 0; }
+.cmp-settings-bar .field > span.label-text { font-size: inherit; font-weight: inherit; }
+.metric-group-container .header-text .counter { display: inline; width: auto; height: auto; margin: 0 0 0 4px; font: inherit; font-size: 14px; color: var(--color-on-surface-variant); }
+.cmp-crumb:not(.last) { flex: 0 1 auto; overflow: hidden; }
+.sm-header .cmp-crumb-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
