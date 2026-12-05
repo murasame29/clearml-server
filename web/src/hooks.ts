@@ -6,9 +6,9 @@ function matches(value: string | undefined, search: string): boolean {
   return !search || (value ?? '').toLowerCase().includes(search.toLowerCase());
 }
 
-export function useProjects(search = '', pageSize = 100) {
+export function useProjects(search = '', pageSize = 100, userId?: string) {
   return useQuery({
-    queryKey: ['projects', pageSize, 'stats'],
+    queryKey: ['projects', pageSize, 'stats', userId ?? ''],
     queryFn: async () => {
       const data = await api<{ projects: Project[] }>('projects.get_all_ex', {
         page: 0,
@@ -18,6 +18,7 @@ export function useProjects(search = '', pageSize = 100) {
         include_stats: true,
         check_own_contents: true,
         include_stats_filter: { system_tags: ['-pipeline'] },
+        ...(userId ? { active_users: [userId] } : {}),
       });
       return data.projects ?? [];
     },
@@ -121,11 +122,11 @@ export function useWorkers() {
   });
 }
 
-export function useReports(search = '', pageSize = 100) {
+export function useReports(search = '', pageSize = 100, userId?: string) {
   return useQuery({
-    queryKey: ['reports', pageSize],
+    queryKey: ['reports', pageSize, userId ?? ''],
     queryFn: async () => {
-      const data = await api<{ tasks: Task[] }>('reports.get_all_ex', {});
+      const data = await api<{ tasks: Task[] }>('reports.get_all_ex', { order_by: ['-last_update'], page: 0, page_size: pageSize, only_fields: ['name', 'comment', 'company', 'tags', 'report_assets', 'status', 'user.name', 'system_tags', 'last_update', 'project.name'], ...(userId ? { user: [userId] } : {}) });
       return (data.tasks ?? [])
         .slice()
         .sort((a, b) => Date.parse(b.last_update ?? '') - Date.parse(a.last_update ?? ''))

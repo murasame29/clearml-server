@@ -9,10 +9,6 @@ const SIMPLE_USER = process.env.E2E_SIMPLE_USER ?? 'Default User';
 const ACCESS_KEY = process.env.E2E_ACCESS_KEY ?? 'EGRTCO8JMSIGI6S39GTP43NFWXDQOW';
 let seed: Seed;
 
-function currentUserName(): string {
-  return seed.loginMode === 'simple' ? SIMPLE_USER : 'Demo User';
-}
-
 async function signIn(page: Page): Promise<void> {
   await page.goto('/login');
   if (seed.loginMode === 'simple') {
@@ -50,8 +46,7 @@ test('login and logout', async ({ page }) => {
     await page.getByRole('button', { name: 'LOGIN' }).click();
   }
   await expect(page).toHaveURL(/\/dashboard$/);
-  const userName = seed.loginMode === 'simple' ? SIMPLE_USER : 'Demo User';
-  await page.getByRole('button', { name: userName }).click();
+  await page.getByRole('button', { name: 'User menu' }).click();
   await page.getByRole('menuitem', { name: 'Logout' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
@@ -59,18 +54,21 @@ test('login and logout', async ({ page }) => {
 test('dashboard shows projects, reports, and tasks', async ({ page }) => {
   await signIn(page);
   await expect(page.getByText('RECENT PROJECTS')).toBeVisible();
-  await expect(page.getByText(seed.projectName)).toBeVisible();
+  await expect(page.locator('.project-card').getByText(seed.projectName)).toBeVisible();
   await expect(page.getByText('RECENT REPORTS')).toBeVisible();
   await expect(page.getByText(seed.reportName)).toBeVisible();
   await expect(page.getByText('RECENT TASKS')).toBeVisible();
   await expect(page.getByText(seed.taskName)).toBeVisible();
-  await page.getByRole('link', { name: 'Experiments', exact: true }).click();
-  await expect(page).toHaveURL(/\/experiments$/);
+  await page.getByText(seed.taskName).click();
+  await expect(page).toHaveURL(new RegExp(`/experiments/${seed.taskId}`));
 });
 
 test('projects list, search, and detail', async ({ page }) => {
   await signIn(page);
   await navigate(page, 'Projects');
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.getByRole('link', { name: 'VIEW ALL' }).first().click();
+  await expect(page).toHaveURL(/\/projects$/);
   await expect(page.getByRole('button', { name: 'NEW PROJECT' })).toBeVisible();
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByPlaceholder('Search projects').fill(seed.projectName);
@@ -83,7 +81,7 @@ test('projects list, search, and detail', async ({ page }) => {
 
 test('experiment detail tabs render seeded data', async ({ page }) => {
   await signIn(page);
-  await navigate(page, 'Experiments');
+  await page.goto('/experiments');
   await page.getByRole('textbox', { name: 'Search experiments' }).fill(seed.taskName);
   await page.getByText(seed.taskName).click();
   await expect(page).toHaveURL(new RegExp(`/experiments/${seed.taskId}`));
@@ -119,7 +117,7 @@ test('experiment detail tabs render seeded data', async ({ page }) => {
 
 test('models list and detail', async ({ page }) => {
   await signIn(page);
-  await navigate(page, 'Models');
+  await page.goto('/models');
   await page.getByPlaceholder('Search models').fill(seed.modelName);
   await expect(page.getByText(seed.modelName)).toBeVisible();
   await page.getByText(seed.modelName).click();
@@ -131,6 +129,9 @@ test('models list and detail', async ({ page }) => {
 test('queues can be created and deleted, workers tab renders', async ({ page }) => {
   await signIn(page);
   await navigate(page, 'Workers & Queues');
+  await expect(page).toHaveURL(/\/workers-and-queues\/workers$/);
+  await page.getByRole('tab', { name: 'QUEUES' }).click();
+  await expect(page).toHaveURL(/\/workers-and-queues\/queues$/);
   await expect(page.getByText(seed.queueName)).toBeVisible();
   const createdName = `e2e-ui-created-${Date.now()}`;
   await page.getByRole('button', { name: 'New queue' }).click();
@@ -141,14 +142,15 @@ test('queues can be created and deleted, workers tab renders', async ({ page }) 
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: `Delete ${createdName}` }).click();
   await expect(page.getByText(createdName)).not.toBeVisible();
-  await page.getByRole('tab', { name: 'Workers' }).click();
-  await expect(page).toHaveURL(/\/workers$/);
+  await page.getByRole('tab', { name: 'WORKERS' }).click();
+  await expect(page).toHaveURL(/\/workers-and-queues\/workers$/);
   await expect(page.getByRole('heading', { name: 'No workers', exact: true })).toBeVisible();
 });
 
 test('reports list, detail markdown, and creation', async ({ page }) => {
   await signIn(page);
-  await navigate(page, 'Reports');
+  await page.getByRole('link', { name: 'VIEW ALL' }).nth(1).click();
+  await expect(page).toHaveURL(/\/reports$/);
   await page.getByPlaceholder('Search reports').fill(seed.reportName);
   await page.getByText(seed.reportName).click();
   await expect(page).toHaveURL(new RegExp(`/reports/${seed.reportId}`));
@@ -180,33 +182,75 @@ test('pipelines and serving pages render', async ({ page }) => {
   await navigate(page, 'Pipelines');
   await expect(page.getByText(seed.pipelineName)).toBeVisible();
   await navigate(page, 'Model Endpoints');
-  await expect(page).toHaveURL(/\/endpoints$/);
+  await expect(page).toHaveURL(/\/endpoints\/active$/);
   await expect(page.getByRole('cell', { name: seed.endpointName, exact: true })).toBeVisible();
   await navigate(page, 'Datasets');
   await expect(page).toHaveURL(/\/datasets$/);
   await expect(page.getByRole('heading', { name: 'Datasets', exact: true })).toBeVisible();
 });
 
-test('settings profile, credentials, and server tabs render', async ({ page }) => {
+test('settings sections render and navigate', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('button', { name: currentUserName() }).click();
+  await page.getByRole('button', { name: 'User menu' }).click();
   await page.getByRole('menuitem', { name: 'Settings' }).click();
-  await expect(page).toHaveURL(/\/settings$/);
-  await expect(page.getByRole('heading', { name: 'User profile' })).toBeVisible();
-  await page.getByRole('tab', { name: 'API Credentials' }).click();
+  await expect(page).toHaveURL(/\/settings\/profile$/);
+  await expect(page.getByRole('button', { name: 'Copy user ID' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Configuration', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/webapp-configuration$/);
+  await expect(page.getByText('USER PREFERENCES')).toBeVisible();
+  await expect(page.getByText('Show Hidden Projects')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Workspace', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/workspace-configuration$/);
+  await expect(page.getByText('API CREDENTIALS')).toBeVisible();
   if (seed.loginMode === 'simple') {
     await expect(page.getByText(ACCESS_KEY)).toBeVisible();
-  } else {
-    await expect(page.getByText('Use an access key and its secret to sign in to the API and SDK.')).toBeVisible();
   }
-  await page.getByRole('tab', { name: 'Server' }).click();
-  await expect(page.getByText('React 19 · Vite 8 · TypeScript 7')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Storage Cleanup', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/storage-credentials$/);
+  await page.getByRole('button', { name: /AWS S3 Storage/ }).click();
+  await expect(page.getByText('AWS STORAGE CREDENTIALS')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'SAVE' })).toBeDisabled();
+  await page.getByLabel('Default Region').fill('us-east-1');
+  await expect(page.getByRole('button', { name: 'SAVE' })).toBeEnabled();
+  await page.getByRole('button', { name: 'RESET CHANGES' }).click();
+  await expect(page.getByLabel('Default Region')).toHaveValue('');
+});
+
+test('appearance and help dialogs open from the header', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('button', { name: 'User menu' }).click();
+  await page.getByRole('menuitem', { name: 'Appearance' }).click();
+  await page.getByRole('radio', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('radio', { name: 'Light' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: 'Close dialog' }).click();
+
+  await page.getByRole('button', { name: 'Help' }).click();
+  await page.getByRole('menuitem', { name: 'Pro Tips' }).click();
+  await expect(page.getByText('1 / ')).toBeVisible();
+  await page.getByRole('button', { name: 'Next tip' }).click();
+  await expect(page.getByText('2 / ')).toBeVisible();
+  await page.getByRole('button', { name: 'Close dialog' }).click();
+
+  await page.getByRole('button', { name: 'Help' }).click();
+  await page.getByRole('menuitem', { name: 'ClearML Python Package setup' }).click();
+  await expect(page.getByText('pip install clearml')).toBeVisible();
+  await page.getByRole('tab', { name: 'JUPYTER NOTEBOOK' }).click();
+  await expect(page.getByText(/%env CLEARML_API_HOST=/)).toBeVisible();
 });
 
 test('global search navigates to experiments', async ({ page }) => {
   await signIn(page);
-  await page.getByLabel('Global search').fill(seed.taskName);
-  await page.getByLabel('Global search').press('Enter');
+  await page.getByRole('button', { name: 'Search all' }).click();
+  await page.getByRole('tab', { name: 'TASKS' }).click();
+  const input = page.getByRole('textbox', { name: 'Search all' });
+  await input.fill(seed.taskName);
+  await expect(page.getByRole('dialog').getByText(seed.taskName)).toBeVisible();
+  await input.press('Enter');
   await expect(page).toHaveURL(/\/experiments\?search=/);
   await expect(page.getByText(seed.taskName)).toBeVisible();
 });

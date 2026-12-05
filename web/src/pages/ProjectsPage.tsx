@@ -21,7 +21,7 @@ function Counter({ label, value, underLabel, variant }: { label: string; value: 
   );
 }
 
-function ProjectCard({ project, title, to }: { project?: Project; title?: string; to: string }) {
+export function ProjectCard({ project, title, to }: { project?: Project; title?: string; to: string }) {
   const isAllTasks = title === 'All Tasks';
   const stats = project?.stats?.active;
   const status = stats?.status_count ?? {};
@@ -71,6 +71,7 @@ function ProjectCard({ project, title, to }: { project?: Project; title?: string
               <div className="footer-title">{`COMPUTE TIME:  ${formatClock(runtime)}`}</div>
               <div className="tag" />
             </div>
+            {project && !project.company?.id ? <div className="ribbon"><div className="txt">EXAMPLE</div></div> : null}
           </footer>
         </div>
       </div>

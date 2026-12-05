@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ListPlus, Server, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useQueues, useWorkers } from '../hooks';
-import { Button, EmptyState, Modal, PageHeader, QueryBoundary, Tabs, Tags, TextField } from '../components/ui';
+import { Button, EmptyState, ErrorBanner, Modal, PageHeader, QueryBoundary, Tabs, Tags, TextField } from '../components/ui';
 import { formatDate } from '../lib/format';
 
 export function WorkersQueuesPage() {
-  const location = useLocation();
+  const { tab: tabParam } = useParams<{ tab: string }>();
   const navigate = useNavigate();
-  const initialTab = location.pathname === '/workers' ? 'workers' : 'queues';
-  const [tab, setTab] = useState(initialTab);
+  const tab = tabParam === 'queues' ? 'queues' : 'workers';
+  const [error, setError] = useState<unknown>(null);
   const queues = useQueues();
   const workers = useWorkers();
   const queryClient = useQueryClient();
@@ -21,8 +21,7 @@ export function WorkersQueuesPage() {
   const [saving, setSaving] = useState(false);
 
   const changeTab = (value: string) => {
-    setTab(value);
-    navigate(value === 'workers' ? '/workers' : '/queues', { replace: true });
+    navigate(`/workers-and-queues/${value}`);
   };
 
   const create = async () => {
@@ -34,6 +33,8 @@ export function WorkersQueuesPage() {
       setCreating(false);
       setName('');
       setDisplayName('');
+    } catch (caught) {
+      setError(caught);
     } finally {
       setSaving(false);
     }
@@ -41,8 +42,12 @@ export function WorkersQueuesPage() {
 
   const remove = async (id: string, queueName: string) => {
     if (!window.confirm(`Delete queue "${queueName}"?`)) return;
-    await api('queues.delete', { queue: id });
-    await queryClient.invalidateQueries({ queryKey: ['queues'] });
+    try {
+      await api('queues.delete', { queue: id });
+      await queryClient.invalidateQueries({ queryKey: ['queues'] });
+    } catch (caught) {
+      setError(caught);
+    }
   };
 
   return (
@@ -52,7 +57,8 @@ export function WorkersQueuesPage() {
         subtitle={tab === 'workers' ? `${workers.data?.length ?? 0} workers` : `${queues.data?.length ?? 0} queues`}
         actions={tab === 'queues' ? <Button variant="primary" icon={<ListPlus size={17} />} onClick={() => setCreating(true)}>New queue</Button> : undefined}
       />
-      <Tabs tabs={[{ value: 'queues', label: 'Queues' }, { value: 'workers', label: 'Workers' }]} value={tab} onChange={changeTab} />
+      <Tabs tabs={[{ value: 'workers', label: 'WORKERS' }, { value: 'queues', label: 'QUEUES' }]} value={tab} onChange={changeTab} />
+      <ErrorBanner error={error} />
       {tab === 'queues' ? (
         <QueryBoundary loading={queues.isLoading} error={queues.error}>
           {!queues.data?.length ? <EmptyState icon={<Server size={42} />} title="No queues" description="Create a queue to route experiments to workers." /> : (
@@ -100,8 +106,8 @@ export function WorkersQueuesPage() {
       {creating ? (
         <Modal
           title="New Queue"
-          onClose={() => setCreating(false)}
-          actions={<><Button onClick={() => setCreating(false)}>Cancel</Button><Button variant="primary" onClick={() => void create()} disabled={!name.trim() || saving}>{saving ? 'Creating…' : 'Create'}</Button></>}
+          onClose={() => { setCreating(false); setName(''); setDisplayName(''); }}
+          actions={<><Button onClick={() => { setCreating(false); setName(''); setDisplayName(''); }}>Cancel</Button><Button variant="primary" onClick={() => void create()} disabled={!name.trim() || saving}>{saving ? 'Creating…' : 'Create'}</Button></>}
         >
           <TextField label="Queue name" value={name} onChange={setName} required autoFocus placeholder="e.g. gpu-training" />
           <TextField label="Display name" value={displayName} onChange={setDisplayName} placeholder="Optional display name" />

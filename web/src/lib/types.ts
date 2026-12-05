@@ -13,6 +13,7 @@ export type User = {
 export type Project = {
   id: string;
   name: string;
+  company?: { id?: string };
   basename?: string;
   description?: string;
   created?: string;
@@ -35,6 +36,7 @@ export type Project = {
 export type Task = {
   id: string;
   name: string;
+  company?: { id?: string } | string;
   type?: string;
   status?: string;
   status_message?: string;

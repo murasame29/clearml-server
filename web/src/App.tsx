@@ -39,15 +39,18 @@ export function App() {
       <Route path="/experiments/:id" element={<Protected><ExperimentDetailPage /></Protected>} />
       <Route path="/models" element={<Protected><ModelsPage /></Protected>} />
       <Route path="/models/:id" element={<Protected><ModelDetailPage /></Protected>} />
-      <Route path="/queues" element={<Protected><WorkersQueuesPage /></Protected>} />
-      <Route path="/workers" element={<Protected><WorkersQueuesPage /></Protected>} />
-      <Route path="/workers-and-queues" element={<Protected><WorkersQueuesPage /></Protected>} />
+      <Route path="/queues" element={<Navigate to="/workers-and-queues/queues" replace />} />
+      <Route path="/workers" element={<Navigate to="/workers-and-queues/workers" replace />} />
+      <Route path="/workers-and-queues" element={<Navigate to="/workers-and-queues/workers" replace />} />
+      <Route path="/workers-and-queues/:tab" element={<Protected><WorkersQueuesPage /></Protected>} />
       <Route path="/reports" element={<Protected><ReportsPage /></Protected>} />
       <Route path="/reports/:id" element={<Protected><ReportDetailPage /></Protected>} />
       <Route path="/pipelines" element={<Protected><PipelinesPage /></Protected>} />
-      <Route path="/endpoints" element={<Protected><ServingPage /></Protected>} />
+      <Route path="/endpoints" element={<Navigate to="/endpoints/active" replace />} />
+      <Route path="/endpoints/:tab" element={<Protected><ServingPage /></Protected>} />
       <Route path="/serving" element={<Protected><ServingPage /></Protected>} />
-      <Route path="/settings" element={<Protected><SettingsPage /></Protected>} />
+      <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
+      <Route path="/settings/:section" element={<Protected><SettingsPage /></Protected>} />
       <Route path="*" element={<Protected><div className="empty-state"><h3>Page not found</h3><p>The requested ClearML page does not exist.</p></div></Protected>} />
     </Routes>
   );

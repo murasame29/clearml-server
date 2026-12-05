@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Search, X } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { shortId } from '../lib/format';
 
 export function Button({
@@ -108,11 +108,17 @@ export function Modal({
   children,
   onClose,
   actions,
+  iconClass,
+  subHeader,
+  width,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   actions?: ReactNode;
+  iconClass?: string;
+  subHeader?: ReactNode;
+  width?: number;
 }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -126,10 +132,12 @@ export function Modal({
 
   return (
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="modal" role="dialog" aria-modal="true" aria-label={title}>
+      <section className="modal" role="dialog" aria-modal="true" aria-label={title} style={width ? { width } : undefined}>
+        <button type="button" className="modal__close" onClick={onClose} aria-label="Close dialog"><span className="al-icon al-ico-dialog-x" /></button>
         <header className="modal__header">
+          {iconClass ? <span className={`modal__icon al-icon ${iconClass} lg`} /> : null}
           <h2>{title}</h2>
-          <Button variant="icon" onClick={onClose} aria-label="Close dialog"><X size={18} /></Button>
+          {subHeader ? <p className="modal__subheader">{subHeader}</p> : null}
         </header>
         <div className="modal__body">{children}</div>
         {actions ? <footer className="modal__actions">{actions}</footer> : null}
