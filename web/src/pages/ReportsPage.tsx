@@ -1,96 +1,237 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { FilePlus2 } from 'lucide-react';
-import { api } from '../lib/api';
-import { useProjects, useReports } from '../hooks';
-import { Button, EmptyState, Modal, PageHeader, QueryBoundary, SearchInput, TextAreaField, TextField, useDebouncedValue } from '../components/ui';
-import { formatTimeShort, projectName } from '../lib/format';
+import { useMemo, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Button, ErrorBanner, Loading } from '../components/ui';
+import { useAuth } from '../lib/auth';
+import { usePreferences } from '../lib/preferences';
 import { routes } from '../lib/routes';
+import { useShowOnlyUserWork } from '../lib/workScope';
+import { CardSearch, EMPTY_FILTERS, FilterMenu, SortMenu, nextSort, useDebounced, type CardFilters, type SortState } from '../features/projects/ListHeader';
+import { ConfirmDialog, DotsLoadMore, ToastHost, toast } from '../features/projects/widgets';
+import {
+  isArchived,
+  reportsApi,
+  useInvalidateReports,
+  useReportProjectsPage,
+  useReportTags,
+  useReportsPage,
+  type IReport,
+  type ReportSortField,
+} from '../features/reports/api';
+import { NestedReportCard } from '../features/reports/NestedReportCard';
+import { MoveReportDialog, NewReportDialog, ReportCard } from '../features/reports/ReportParts';
+import '../features/projects/projects.css';
+import '../features/reports/reports.css';
 
-export function ReportsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [search, setSearch] = useState('');
-  const debounced = useDebouncedValue(search);
-  const reports = useReports(debounced);
-  const projects = useProjects();
-  const queryClient = useQueryClient();
+const STATUS_OPTIONS = [{ label: 'Draft', value: 'created' }, { label: 'Published', value: 'published' }];
+
+type DialogState =
+  | { type: 'new' }
+  | { type: 'move'; report: IReport }
+  | { type: 'delete'; report: IReport };
+
+function ViewToggle({ nested, disabled, onChange }: { nested: boolean; disabled: boolean; onChange: (nested: boolean) => void }) {
+  return (
+    <div className="pr-view-toggle" role="group" aria-label="View">
+      <button type="button" className={!nested ? 'selected' : ''} title="List view" disabled={disabled} onClick={() => { if (nested) onChange(false); }}>
+        <span className="al-icon al-ico-flat-view" />
+      </button>
+      <button type="button" className={nested ? 'selected' : ''} title="Project view" disabled={disabled} onClick={() => { if (!nested) onChange(true); }}>
+        <span className="al-icon al-ico-project-path" />
+      </button>
+    </div>
+  );
+}
+
+// Official: reports-page (flat list) and nested-reports-page (project view), webapp-common/reports.
+export function ReportsPage({ nested = false }: { nested?: boolean }) {
+  const { projectId: routeProjectId } = useParams<{ projectId?: string }>();
+  const projectId = routeProjectId && routeProjectId !== '*' ? routeProjectId : undefined;
   const navigate = useNavigate();
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState('');
-  const [project, setProject] = useState('');
-  const [comment, setComment] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
+  const onlyMine = useShowOnlyUserWork();
+  const [prefs] = usePreferences();
+  const invalidate = useInvalidateReports();
+  const archive = searchParams.get('archive') === 'true';
 
-  useEffect(() => {
-    if (searchParams.get('new') === '1') setCreating(true);
-  }, [searchParams]);
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounced(search.trim(), 300);
+  const [sort, setSort] = useState<SortState>({ field: 'last_update', desc: true });
+  const [filters, setFilters] = useState<CardFilters>(EMPTY_FILTERS);
+  const [dialog, setDialog] = useState<DialogState | null>(searchParams.get('new') === '1' ? { type: 'new' } : null);
+  const tags = useReportTags();
+  const userIds = useMemo(() => (onlyMine && user?.id ? [user.id] : filters.users), [onlyMine, user?.id, filters.users]);
 
-  const items = useMemo(() => reports.data ?? [], [reports.data]);
-  const close = () => {
-    setCreating(false);
-    setName('');
-    setProject('');
-    setComment('');
+  const flat = useReportsPage({
+    archive,
+    orderBy: (sort.field === 'basename' ? 'name' : sort.field === 'name' ? 'name' : 'last_update') as ReportSortField,
+    desc: sort.desc,
+    search: debouncedSearch,
+    projectId,
+    userIds,
+    status: filters.status,
+    tags: filters.tags,
+    tagsAll: filters.tagsAll,
+    hideExamples: prefs.hideExamples,
+    enabled: !nested,
+  });
+  const nestedList = useReportProjectsPage({
+    parent: projectId,
+    search: debouncedSearch,
+    orderBy: sort.field === 'name' ? 'basename' : 'last_update',
+    desc: sort.desc,
+    userIds,
+    tags: filters.tags,
+    tagsAll: filters.tagsAll,
+  });
+
+  const reports = useMemo(() => flat.data?.pages.flatMap((page) => page.reports) ?? [], [flat.data]);
+  const projects = useMemo(() => nestedList.data?.pages.flatMap((page) => page.projects) ?? [], [nestedList.data]);
+
+  const closeDialog = () => {
+    setDialog(null);
     if (searchParams.has('new')) {
       searchParams.delete('new');
       setSearchParams(searchParams, { replace: true });
     }
   };
 
-  const create = async () => {
-    if (!name.trim()) return;
-    setSaving(true);
+  const toggleArchive = () => {
+    const next = new URLSearchParams(searchParams);
+    if (archive) next.delete('archive'); else next.set('archive', 'true');
+    setSearchParams(next);
+  };
+
+  const toggleNested = (value: boolean) => {
+    if (value) navigate(`/reports/${projectId ?? '*'}/projects`);
+    else navigate(routes.reports());
+  };
+
+  const act = async (action: () => Promise<unknown>, failure: string) => {
     try {
-      const data = await api<{ id: string }>('reports.create', {
-        name: name.trim(),
-        project: project || undefined,
-        comment: comment.trim() || undefined,
-      });
-      await queryClient.invalidateQueries({ queryKey: ['reports'] });
-      close();
-      navigate(routes.report(data.id));
-    } finally {
-      setSaving(false);
+      await action();
+      await invalidate();
+    } catch (error) {
+      toast(`${failure}: ${error instanceof Error ? error.message : String(error)}`, 'error');
     }
   };
 
+  const rename = (report: IReport, name: string) => void act(() => reportsApi.update(report.id, { name }), 'failed to update report');
+  const addTag = (report: IReport, tag: string) => void act(() => reportsApi.update(report.id, { tags: [...(report.tags ?? []), tag].sort() }), 'failed to update report');
+  const removeTag = (report: IReport, tag: string) => void act(() => reportsApi.update(report.id, { tags: (report.tags ?? []).filter((item) => item !== tag) }), 'failed to update report');
+  const share = (report: IReport) => {
+    void navigator.clipboard?.writeText(`${window.location.origin}/reports/${report.project?.id ?? '*'}/${report.id}`)
+      .then(() => toast('Report link copied to clipboard'))
+      .catch(() => toast('Failed to copy link', 'error'));
+  };
+  const moveToArchive = (report: IReport, toArchive: boolean) => {
+    const run = (item: IReport, archiveIt: boolean, skipUndo: boolean): Promise<void> => (
+      act(() => (archiveIt ? reportsApi.archive(item.id) : reportsApi.unarchive(item.id)), archiveIt ? 'Failed To Archive reports' : 'Failed To restore reports').then(() => {
+        if (!skipUndo) toast(archiveIt ? 'Report archived successfully' : 'Report restored successfully', 'success', { label: 'Undo', run: () => void run(item, !archiveIt, true) });
+      })
+    );
+    void run(report, toArchive, false);
+  };
+  const open = (report: IReport) => navigate(`/reports/${report.project?.id ?? '*'}/${report.id}${archive ? '?archive=true' : ''}`);
+
+  const loading = nested ? nestedList.isLoading : flat.isLoading;
+  const error = nested ? nestedList.error : flat.error;
+  const hasNext = nested ? nestedList.hasNextPage : flat.hasNextPage;
+  const fetchingNext = nested ? nestedList.isFetchingNextPage : flat.isFetchingNextPage;
+  const empty = !loading && (nested ? projects.length === 0 : reports.length === 0);
+
   return (
     <>
-      <PageHeader title="Reports" subtitle={`${items.length} reports`} actions={<Button variant="primary" icon={<FilePlus2 size={17} />} onClick={() => setCreating(true)}>New report</Button>} />
-      <div className="toolbar"><SearchInput value={search} onChange={setSearch} placeholder="Search reports" /></div>
-      <QueryBoundary loading={reports.isLoading} error={reports.error}>
-        {items.length === 0 ? <EmptyState title="No reports found" description="Create a report to share experiment results and notes." /> : (
-          <div className="page-body">
-            <div className="card-grid">
-              {items.map((report) => (
-                <article className="card card--link" key={report.id} onClick={() => navigate(routes.report(report.id))}>
-                  <h3 className="card__title">{report.name}</h3>
-                  <p className="card__description">{report.comment || 'ClearML report'}</p>
-                  <div className="card__meta"><span>{projectName(report.project)}</span><span>{formatTimeShort(report.last_update)}</span></div>
-                </article>
-              ))}
-            </div>
+      <div className={`projects-grid pr-report-grid${archive ? ' archive-mode' : ''}`}>
+        <div className="projects-header sm-card-list-header">
+          <div className="projects-header__left">
+            <SortMenu sort={sort} onChange={(field) => setSort((current) => nextSort(current, field === 'basename' ? 'name' : field))} />
+            <FilterMenu filters={filters} onChange={setFilters} statusOptions={nested ? undefined : STATUS_OPTIONS} tagOptions={tags.data} />
+            <ViewToggle nested={nested} disabled={archive} onChange={toggleNested} />
+            <CardSearch value={search} onChange={setSearch} placeholder="Search for reports" />
           </div>
-        )}
-      </QueryBoundary>
-      {creating ? (
-        <Modal
-          title="New Report"
-          onClose={close}
-          actions={<><Button onClick={close}>Cancel</Button><Button variant="primary" onClick={() => void create()} disabled={!name.trim() || saving}>{saving ? 'Creating…' : 'Create'}</Button></>}
-        >
-          <TextField label="Report name" value={name} onChange={setName} required autoFocus placeholder="e.g. weekly-training-summary" />
-          <label className="field">
-            <span>Project</span>
-            <select className="select" value={project} onChange={(event) => setProject(event.target.value)}>
-              <option value="">No project</option>
-              {(projects.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-          </label>
-          <TextAreaField label="Description" value={comment} onChange={setComment} placeholder="Optional report description" />
-        </Modal>
+          <div className="pr-header-right">
+            {!nested ? (
+              <Button variant="outlined" className="pr-archive-toggle" data-id="toggleArchive" onClick={toggleArchive} icon={<span className={`al-icon ${archive ? 'al-ico-exit-archive' : 'al-ico-archive'}`} />}>
+                {archive ? 'EXIT ARCHIVE' : 'OPEN ARCHIVE'}
+              </Button>
+            ) : null}
+            <Button className="projects-new" variant="primary" icon={<span className="al-ico-add" />} data-id="createNewReport" disabled={archive} onClick={() => setDialog({ type: 'new' })}>NEW REPORT</Button>
+          </div>
+        </div>
+        {loading ? <div className="pr-empty-grid"><Loading /></div> : null}
+        {error ? <div className="pr-empty-grid"><ErrorBanner error={error} /></div> : null}
+        {empty ? (
+          <div className="pr-empty-grid pr-empty-state">
+            <span className="al-icon al-ico-reports" />
+            <h4 className="pr-no-data-title">NO REPORTS TO SHOW</h4>
+            {!archive ? <Button variant="primary" data-id="createNewReport" onClick={() => setDialog({ type: 'new' })}>NEW REPORT</Button> : null}
+          </div>
+        ) : null}
+        {!nested && !loading ? reports.map((report) => (
+          <ReportCard
+            key={report.id}
+            report={report}
+            allTags={tags.data ?? []}
+            isArchive={archive}
+            onOpen={open}
+            onRename={rename}
+            onShare={share}
+            onMoveTo={(item) => setDialog({ type: 'move', report: item })}
+            onAddTag={addTag}
+            onRemoveTag={removeTag}
+            onArchive={moveToArchive}
+            onDelete={(item) => setDialog({ type: 'delete', report: item })}
+          />
+        )) : null}
+        {nested && !loading ? projects.map((project) => (
+          <NestedReportCard
+            key={project.id}
+            project={project}
+            to={(project.sub_projects?.length ?? 0) > 0 ? `/reports/${project.id}/projects` : routes.reportsInProject(project.id)}
+            onOpen={(item, hasSubs) => navigate(hasSubs ? `/reports/${item.id}/projects` : routes.reportsInProject(item.id))}
+            onOpenSub={(id) => navigate(`/reports/${id}/projects`)}
+          />
+        )) : null}
+        {hasNext ? (
+          <div className="pr-empty-grid">
+            <DotsLoadMore loading={fetchingNext} onLoadMore={() => { if (!fetchingNext) void (nested ? nestedList.fetchNextPage() : flat.fetchNextPage()); }} />
+          </div>
+        ) : null}
+      </div>
+      {dialog?.type === 'new' ? (
+        <NewReportDialog
+          defaultProjectName={projects.find((item) => item.id === projectId)?.name}
+          defaultProjectId={projectId}
+          onClose={(created) => {
+            closeDialog();
+            if (created) { void invalidate(); navigate(routes.report(created.id, created.project_id)); }
+          }}
+        />
       ) : null}
+      {dialog?.type === 'move' ? (
+        <MoveReportDialog
+          report={dialog.report}
+          onClose={(moved) => { closeDialog(); if (moved) void invalidate(); }}
+        />
+      ) : null}
+      {dialog?.type === 'delete' ? (
+        <ConfirmDialog
+          title="DELETE"
+          iconClass="al-ico-trash"
+          yes="DELETE"
+          no="Cancel"
+          body={<p>Permanently Delete Report</p>}
+          onClose={(confirmed) => {
+            const report = dialog.report;
+            closeDialog();
+            if (confirmed && isArchived(report)) {
+              void act(() => reportsApi.remove(report.id), 'Failed To delete reports').then(() => toast('Report deleted successfully'));
+            }
+          }}
+        />
+      ) : null}
+      <ToastHost />
     </>
   );
 }

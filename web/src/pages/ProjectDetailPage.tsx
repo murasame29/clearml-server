@@ -1,50 +1,57 @@
-import { Link, useParams } from 'react-router-dom';
-import { PageHeader, QueryBoundary, StatusBadge, Tags } from '../components/ui';
-import { formatDate } from '../lib/format';
-import { useProject, useTasks } from '../hooks';
-import { routes } from '../lib/routes';
+import { useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, ErrorBanner, Loading } from '../components/ui';
+import { api } from '../lib/api';
+import { useProjectDetail } from '../features/projects/api';
+import { MetricSnapshot } from '../features/projects/MetricSnapshot';
+import { MarkdownEditor } from '../features/reports/MarkdownEditor';
+import { ToastHost, toast } from '../features/projects/widgets';
+import { usePreferences } from '../lib/preferences';
+import '../features/projects/projects.css';
 
+// Official: webapp-common/project-info (Metric Snapshot panel + markdown description).
 export function ProjectDetailPage() {
   const { projectId: id } = useParams<{ projectId: string }>();
-  const project = useProject(id);
-  const tasks = useTasks({ project: id, pageSize: 100 });
+  const project = useProjectDetail(id);
+  const queryClient = useQueryClient();
+  const [prefs] = usePreferences();
+  const current = project.data;
+  const example = Boolean(current) && !current?.company?.id;
+
+  const save = async (description: string) => {
+    if (!id) return;
+    try {
+      await api('projects.update', { project: id, description });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['project', id] }),
+        queryClient.invalidateQueries({ queryKey: ['project-ex'] }),
+      ]);
+    } catch (error) {
+      toast(`Failed to update project: ${error instanceof Error ? error.message : String(error)}`, 'error');
+      throw error;
+    }
+  };
+
+  if (project.isLoading) return <Loading />;
+  if (project.error) return <ErrorBanner error={project.error} />;
 
   return (
-    <>
-      <PageHeader
-        title={project.data?.name ?? 'Project'}
-        subtitle={project.data ? `${tasks.data?.length ?? 0} experiments` : undefined}
-        actions={<Link className="btn btn--primary" to={routes.tasks(id)}>New experiment</Link>}
+    <div className="pr-overview" data-id="projectOverview">
+      {id ? <MetricSnapshot projectId={id} /> : null}
+      <MarkdownEditor
+        data={current?.description ?? ''}
+        readOnly={example}
+        blockUserScripts={prefs.blockUserScript}
+        onSave={save}
+        noData={example ? undefined : (startEditing) => (
+          <div className="pr-overview__placeholder">
+            <i className="al-icon al-ico-no-data-markdown xxl" />
+            <div className="pr-no-data-title">THERE’S NOTHING HERE YET…</div>
+            <Button variant="primary" onClick={startEditing}>ADD PROJECT OVERVIEW</Button>
+          </div>
+        )}
       />
-      <QueryBoundary loading={project.isLoading || tasks.isLoading} error={project.error ?? tasks.error}>
-        <div className="page-body">
-          {project.data?.description ? <p style={{ marginTop: 0, maxWidth: 900 }}>{project.data.description}</p> : null}
-          <div className="card" style={{ marginBottom: 20 }}>
-            <dl className="key-value">
-              <dt>Project ID</dt><dd><code>{id}</code></dd>
-              <dt>Created</dt><dd>{formatDate(project.data?.created)}</dd>
-              <dt>Last updated</dt><dd>{formatDate(project.data?.last_update)}</dd>
-              <dt>Tags</dt><dd><Tags values={project.data?.tags} /></dd>
-            </dl>
-          </div>
-          <div className="table-container">
-            <table className="data-table">
-              <thead><tr><th>Experiment</th><th>Type</th><th>Status</th><th>Last iteration</th><th>Last update</th></tr></thead>
-              <tbody>
-                {(tasks.data ?? []).map((task) => (
-                  <tr key={task.id} data-row-link="true" onClick={() => window.location.assign(routes.task(task.id))}>
-                    <td className="cell-primary"><Link to={routes.task(task.id)}>{task.name}</Link></td>
-                    <td>{task.type}</td>
-                    <td><StatusBadge status={task.status} /></td>
-                    <td>{task.last_iteration ?? 0}</td>
-                    <td>{formatDate(task.last_update)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </QueryBoundary>
-    </>
+      <ToastHost />
+    </div>
   );
 }
