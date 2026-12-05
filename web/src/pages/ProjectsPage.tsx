@@ -1,175 +1,154 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { Button, EmptyState, Modal, QueryBoundary, TextAreaField, TextField } from '../components/ui';
-import { api } from '../lib/api';
-import { formatClock } from '../lib/format';
-import { useProjects } from '../hooks';
-import type { Project } from '../lib/types';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Button, EmptyState, Loading, ErrorBanner } from '../components/ui';
+import { useAuth } from '../lib/auth';
+import { usePreferences } from '../lib/preferences';
 import { routes } from '../lib/routes';
+import { useShowOnlyUserWork } from '../lib/workScope';
+import { useProjectDetail, useProjectsPage, type ProjectRow, type SortField } from '../features/projects/api';
+import { CardSearch, EMPTY_FILTERS, FilterMenu, SortMenu, nextSort, useDebounced, type CardFilters, type SortState } from '../features/projects/ListHeader';
+import { ProjectCard, projectLandingRoute, useOpenProject } from '../features/projects/ProjectCard';
+import { DeleteProjectFlow, MoveProjectDialog, NewProjectDialog } from '../features/projects/ProjectDialogs';
+import { ProjectSettingsDialog } from '../features/projects/ProjectSettingsDialog';
+import { DotsLoadMore, ToastHost } from '../features/projects/widgets';
+import '../features/projects/projects.css';
 
-function projectBase(project: Project): string {
-  return project.basename || project.name.split('/').filter(Boolean).at(-1) || project.name;
-}
+// ProjectCard is consumed by DashboardPage.
+export { ProjectCard };
 
-function Counter({ label, value, underLabel, variant }: { label: string; value: number | string; underLabel?: string; variant: string }) {
-  return (
-    <div className="counter-container">
-      <div className={`circle-counter ${variant}`}><div className="counter">{value}</div></div>
-      <div className="counter-label">{label}</div>
-      {underLabel ? <div className="counter-label leave-space">{underLabel}</div> : null}
-    </div>
-  );
-}
-
-export function ProjectCard({ project, title, to }: { project?: Project; title?: string; to: string }) {
-  const isAllTasks = title === 'All Tasks';
-  const stats = project?.stats?.active;
-  const status = stats?.status_count ?? {};
-  const subProjects = project?.sub_projects?.length ?? 0;
-  const total: number | string = isAllTasks ? '∞' : stats?.total_tasks ?? 0;
-  const running: number | string = isAllTasks ? '∞' : status.in_progress ?? 0;
-  const completed: number | string = isAllTasks ? '∞' : status.completed ?? 0;
-  const runtime = isAllTasks ? 0 : stats?.total_runtime ?? 0;
-  return (
-    <Link className="project-card" to={to}>
-      <div className="folder-tab">
-        <div className={`first-tab-parts${subProjects ? '' : ' hide-second-tab'}`}>
-          <svg width="64" height="20" viewBox="0 0 64 20" aria-hidden="true">
-            {subProjects ? <path className="project-tab" d="M30.06,0H64V20H30.06C29.93,19.78,30.06,11.93,30.06,0Z" /> : null}
-            <path className="project-tab" d="M35.61,0H6A6,6,0,0,0,0,6V20H60C44.82,12.36,49.37,0,35.61,0Z" />
-          </svg>
-        </div>
-        {subProjects ? (
-          <>
-            <div className="second-tab text">{subProjects} sub projects</div>
-            <div className="second-tab">
-              <svg width="28" height="20" viewBox="0 0 28 20" aria-hidden="true">
-                <path className="project-tab" d="M3.61,0C17.37,0,12.82,12.36,28,20H0V0Z" />
-              </svg>
-            </div>
-          </>
-        ) : null}
-      </div>
-      <div className="card-container is-folder">
-        <div className="tab-container first-tab-container is-folder">
-          <header>
-            <div>
-              <div className="card-name"><span className="project-name">{title ?? (project ? projectBase(project) : '')}</span></div>
-            </div>
-          </header>
-          <div className="line" />
-          <div className="card-body">
-            <div className="project-card__stats-row">
-              <Counter label="TOTAL" value={total} variant={isAllTasks ? 'total' : 'empty'} />
-              <Counter label="RUNNING" value={running} variant={isAllTasks ? 'running' : 'empty'} />
-              <Counter label="COMPLETED" value={completed} underLabel="(24 hrs)" variant={isAllTasks ? 'completed' : 'empty'} />
-            </div>
-          </div>
-          <footer>
-            <div className="d-flex-center">
-              <div className="tag" />
-              <div className="footer-title">{`COMPUTE TIME:  ${formatClock(runtime)}`}</div>
-              <div className="tag" />
-            </div>
-            {project && !project.company?.id ? <div className="ribbon"><div className="txt">EXAMPLE</div></div> : null}
-          </footer>
-        </div>
-      </div>
-    </Link>
-  );
-}
+type DialogState =
+  | { type: 'new'; base?: ProjectRow | null }
+  | { type: 'move'; project: ProjectRow }
+  | { type: 'delete'; project: ProjectRow }
+  | { type: 'settings'; project: ProjectRow };
 
 export function ProjectsPage() {
+  const { projectId: routeProjectId } = useParams<{ projectId?: string }>();
+  const projectId = routeProjectId && routeProjectId !== '*' ? routeProjectId : undefined;
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const openProject = useOpenProject();
+  const { user } = useAuth();
+  const onlyMine = useShowOnlyUserWork();
+  const [prefs] = usePreferences();
+
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
-  const [searchOpen, setSearchOpen] = useState(Boolean(search));
-  const projects = useProjects(search);
-  const queryClient = useQueryClient();
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [saving, setSaving] = useState(false);
+  const debouncedSearch = useDebounced(search.trim(), 300);
+  const [sort, setSort] = useState<SortState>({ field: 'last_update', desc: true });
+  const [filters, setFilters] = useState<CardFilters>(EMPTY_FILTERS);
+  const [dialog, setDialog] = useState<DialogState | null>(searchParams.get('new') === '1' ? { type: 'new' } : null);
+
+  const userIds = useMemo(() => (onlyMine && user?.id ? [user.id] : filters.users), [onlyMine, user?.id, filters.users]);
+  const list = useProjectsPage({
+    parent: projectId,
+    search: debouncedSearch,
+    orderBy: sort.field as SortField,
+    desc: sort.desc,
+    userIds,
+    tags: filters.tags,
+    tagsAll: filters.tagsAll,
+    showHidden: prefs.showHidden,
+  });
+  const selected = useProjectDetail(projectId);
+  const rootStats = useProjectDetail(projectId, true);
+
+  const searching = debouncedSearch.length > 0;
+  const pageProjects = useMemo(() => list.data?.pages.flatMap((page) => page.projects) ?? [], [list.data]);
+  const visibleProjects = prefs.hideExamples ? pageProjects.filter((project) => Boolean(project.company?.id)) : pageProjects;
 
   useEffect(() => {
-    setCreating(searchParams.get('new') === '1');
+    if (searchParams.get('new') === '1') setDialog({ type: 'new' });
   }, [searchParams]);
 
-  const items = useMemo(() => projects.data ?? [], [projects.data]);
+  if (projectId && selected.data && (selected.data.sub_projects?.length ?? 0) === 0 && !searching) {
+    return <Navigate to={routes.tasks(projectId)} replace />;
+  }
 
-  const closeCreate = () => {
-    setCreating(false);
-    setName('');
-    setDescription('');
+  const closeDialog = () => {
+    setDialog(null);
     if (searchParams.has('new')) {
       searchParams.delete('new');
       setSearchParams(searchParams, { replace: true });
     }
   };
 
-  const create = async () => {
-    if (!name.trim()) return;
-    setSaving(true);
-    try {
-      const data = await api<{ id: string }>('projects.create', { name: name.trim(), description: description.trim() });
-      await queryClient.invalidateQueries({ queryKey: ['projects'] });
-      closeCreate();
-      window.location.assign(routes.project(data.id));
-    } finally {
-      setSaving(false);
+  const extraCards: ProjectRow[] = [];
+  if (!searching) {
+    if (projectId && selected.data) {
+      extraCards.push({ ...selected.data, id: projectId, name: 'All Tasks', basename: 'All Tasks', sub_projects: null });
+      const own = rootStats.data;
+      const exampleEmpty = own && !own.company?.id && own.own_models === 0 && own.own_tasks === 0;
+      if (own && !exampleEmpty) {
+        extraCards.push({ ...own, id: projectId, isRoot: true, sub_projects: null, name: `[${own.name}]`, basename: `[${own.basename ?? own.name.split('/').at(-1)}]` });
+      }
+    } else if (!projectId) {
+      extraCards.push({ id: '*', name: 'All Tasks', basename: 'All Tasks', sub_projects: null });
     }
+  }
+
+  const openCard = (card: ProjectRow | undefined) => {
+    if (!card) return;
+    if (card.name === 'All Tasks') { navigate(routes.tasks(card.id)); return; }
+    if (card.isRoot) { void projectLandingRoute(card.id).then((to) => navigate(to)); return; }
+    void openProject(card);
   };
+
+  const cardTo = (card: ProjectRow) => (card.name === 'All Tasks' ? routes.tasks(card.id) : (card.sub_projects?.length ?? 0) > 0 ? routes.subProjects(card.id) : routes.project(card.id));
+
+  const loading = list.isLoading || (Boolean(projectId) && selected.isLoading);
+  const empty = !loading && visibleProjects.length === 0 && extraCards.length === 0;
 
   return (
     <>
       <div className="projects-grid">
-        <div className="projects-header">
+        <div className="projects-header sm-card-list-header">
           <div className="projects-header__left">
-            <button className="projects-recent" onClick={() => void queryClient.invalidateQueries({ queryKey: ['projects'] })}>
-              RECENT <span className="al-ico-dropdown-arrow" />
-            </button>
-            <button className="icon-button projects-filter-button" aria-label="Filter projects" onClick={() => setSearchOpen(true)}>
-              <span className="al-ico-filter-off" />
-            </button>
-            <button className="icon-button projects-search-button" aria-label="Search" onClick={() => setSearchOpen(true)}>
-              <span className="al-ico-search" />
-            </button>
-            {searchOpen ? (
-              <input
-                className="projects-search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search projects"
-                aria-label="Search projects"
-                autoFocus
-              />
-            ) : null}
+            <SortMenu sort={sort} onChange={(field) => setSort((current) => nextSort(current, field))} />
+            <FilterMenu filters={filters} onChange={setFilters} />
+            <CardSearch value={search} onChange={setSearch} placeholder="Search for projects" />
           </div>
-          <Button className="projects-new" variant="primary" icon={<span className="al-ico-add" />} onClick={() => setCreating(true)}>NEW PROJECT</Button>
+          <Button className="projects-new" variant="primary" icon={<span className="al-ico-add" />} data-id="New Project" onClick={() => setDialog({ type: 'new', base: selected.data ?? null })}>NEW PROJECT</Button>
         </div>
-        <QueryBoundary loading={projects.isLoading} error={projects.error}>
-          {items.length === 0 ? (
-            <div style={{ gridColumn: '1 / -1' }}>
-              <EmptyState title="No projects found" description="Create a project to start organizing experiments, models, and reports." />
-            </div>
-          ) : (
-            <>
-              <ProjectCard title="All Tasks" to={routes.tasks()} />
-              {items.map((project) => <ProjectCard key={project.id} project={project} to={routes.project(project.id)} />)}
-            </>
-          )}
-        </QueryBoundary>
+        {loading ? <div style={{ gridColumn: '1 / -1' }}><Loading /></div> : null}
+        {list.error ? <div style={{ gridColumn: '1 / -1' }}><ErrorBanner error={list.error} /></div> : null}
+        {empty ? (
+          <div style={{ gridColumn: '1 / -1' }}>
+            <EmptyState title="No projects found" description="Create a project to start organizing experiments, models, and reports." />
+          </div>
+        ) : null}
+        {!loading ? extraCards.map((card, index) => (
+          <ProjectCard
+            key={`extra-${card.id}-${index}`}
+            project={card}
+            title={card.isRoot ? undefined : 'All Tasks'}
+            to={cardTo(card)}
+            onOpen={openCard}
+          />
+        )) : null}
+        {!loading ? visibleProjects.map((project) => (
+          <ProjectCard
+            key={project.id}
+            project={project}
+            to={cardTo(project)}
+            onOpen={openCard}
+            onOpenSub={(id) => navigate(routes.project(id))}
+            onSettings={(item) => setDialog({ type: 'settings', project: item })}
+            onNewProject={(item) => setDialog({ type: 'new', base: item })}
+            onMoveTo={(item) => setDialog({ type: 'move', project: item })}
+            onDelete={(item) => setDialog({ type: 'delete', project: item })}
+          />
+        )) : null}
+        {list.hasNextPage ? (
+          <div style={{ gridColumn: '1 / -1' }}>
+            <DotsLoadMore loading={list.isFetchingNextPage} onLoadMore={() => { if (!list.isFetchingNextPage) void list.fetchNextPage(); }} />
+          </div>
+        ) : null}
       </div>
-      {creating ? (
-        <Modal
-          title="New Project"
-          onClose={closeCreate}
-          actions={<><Button onClick={closeCreate}>Cancel</Button><Button variant="primary" onClick={() => void create()} disabled={!name.trim() || saving}>{saving ? 'Creating…' : 'Create'}</Button></>}
-        >
-          <TextField label="Project name" value={name} onChange={setName} required autoFocus placeholder="e.g. image-classification" />
-          <TextAreaField label="Description" value={description} onChange={setDescription} placeholder="Optional project description" />
-        </Modal>
-      ) : null}
+      {dialog?.type === 'new' ? <NewProjectDialog baseProject={dialog.base} onClose={() => closeDialog()} /> : null}
+      {dialog?.type === 'move' ? <MoveProjectDialog project={dialog.project} onClose={() => closeDialog()} /> : null}
+      {dialog?.type === 'delete' ? <DeleteProjectFlow project={dialog.project} onClose={() => closeDialog()} /> : null}
+      {dialog?.type === 'settings' ? <ProjectSettingsDialog project={dialog.project} onClose={() => closeDialog()} /> : null}
+      <ToastHost />
     </>
   );
 }
