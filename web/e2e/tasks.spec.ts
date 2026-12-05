@@ -1,21 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { signIn } from './auth';
 import type { Seed } from './global-setup';
 
-const SIMPLE_USER = process.env.E2E_SIMPLE_USER ?? 'Default User';
 let seed: Seed;
 const stamp = Date.now();
 const taskName = `tk-e2e-${stamp}`;
 const cloneName = `tk-e2e-clone-${stamp}`;
 const targetProject = `tk-e2e-target-${stamp}`;
 
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/login');
-  await page.getByLabel('Full Name').fill(SIMPLE_USER);
-  await page.getByRole('button', { name: 'START' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
 
 async function apiCall<T>(page: Page, endpoint: string, body: Record<string, unknown>): Promise<T> {
   return page.evaluate(async ([ep, payload]) => {

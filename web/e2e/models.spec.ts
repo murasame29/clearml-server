@@ -1,17 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { signIn } from './auth';
 
-const SIMPLE_USER = process.env.E2E_SIMPLE_USER ?? 'Default User';
 const stamp = Date.now();
 const NAME_A = `e2e-models-a-${stamp}`;
 const NAME_B = `e2e-models-b-${stamp}`;
 const created: string[] = [];
 
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/login');
-  await page.getByLabel('Full Name').fill(SIMPLE_USER);
-  await page.getByRole('button', { name: 'START' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
 
 async function call<T>(page: Page, endpoint: string, body: Record<string, unknown>): Promise<T> {
   return page.evaluate(async ([ep, payload]) => {

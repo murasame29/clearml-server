@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { signIn } from './auth';
 
-const SIMPLE_USER = process.env.E2E_SIMPLE_USER ?? 'Default User';
 const MNIST = 'pytorch mnist train';
 const TENSORBOARD = 'pytorch with tensorboard';
 const HYPER = 'hyper-parameters example';
@@ -9,12 +9,6 @@ const SCALAR = 'scalar reporting';
 
 type Found = { id: string; name: string; project?: { id: string } };
 
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/login');
-  await page.getByLabel('Full Name').fill(SIMPLE_USER);
-  await page.getByRole('button', { name: 'START' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
 
 async function findTasks(page: Page): Promise<Record<string, Found>> {
   const tasks = await page.evaluate(async () => {

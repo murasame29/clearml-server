@@ -1,14 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { signIn } from './auth';
 
-const SIMPLE_USER = process.env.E2E_SIMPLE_USER ?? 'Default User';
 const stamp = Date.now();
 
-async function signIn(page: Page): Promise<void> {
-  await page.goto('/login');
-  await page.getByLabel('Full Name').fill(SIMPLE_USER);
-  await page.getByRole('button', { name: 'START' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
 
 function card(page: Page, name: string) {
   return page.locator('.project-card', { has: page.locator('.project-name', { hasText: new RegExp(`^${name}$`) }) });
