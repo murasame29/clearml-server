@@ -1,0 +1,3 @@
+/* Dataset specific tweaks on top of pipelines.css. */
+.dp-tasks--datasets .dp-pane--datasets > .dp-info--dataset { width: 260px; }
+.dp-tasks--datasets .dp-results__content { background: var(--color-surface); }
