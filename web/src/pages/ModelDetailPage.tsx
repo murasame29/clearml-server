@@ -1,52 +1,40 @@
-import { Link, useParams } from 'react-router-dom';
-import { PageHeader, QueryBoundary, Tags } from '../components/ui';
-import { formatDate, projectName } from '../lib/format';
-import { useModel } from '../hooks';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { routes } from '../lib/routes';
+import type { ModelRow } from '../features/models/api';
+import type { ModelActions } from '../features/models/actions';
+import { ModelInfo } from '../features/models/ModelInfo';
 
-export function ModelDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  const model = useModel(id);
-  const current = model.data;
+export const modelTabUrl = (projectId: string, modelId: string, tab: string, maximized: boolean) =>
+  maximized ? `${routes.model(modelId, projectId, 'output')}/${tab}` : routes.model(modelId, projectId, tab);
 
+export function ModelDetailPage({ projectId, modelId, tab, maximized, listModel, actions, refreshKey, onChange, onClose }: {
+  projectId: string;
+  modelId: string;
+  tab: string;
+  maximized: boolean;
+  listModel?: ModelRow;
+  actions: ModelActions;
+  refreshKey: number;
+  onChange: (c: { ids: string[]; changes?: Partial<ModelRow>; removed?: boolean; moved?: { id?: string; name?: string } }) => void;
+  onClose: () => void;
+}) {
+  const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const suffix = search.toString() ? `?${search.toString()}` : '';
   return (
-    <>
-      <PageHeader title={current?.name ?? 'Model'} actions={<Link className="btn btn--outlined" to={routes.models()}>Back to models</Link>} />
-      <QueryBoundary loading={model.isLoading} error={model.error}>
-        {!current ? <div className="page-body">Model not found.</div> : (
-          <div className="page-body">
-            <div className="detail-grid">
-              <section className="card">
-                <h2 className="section-title">Details</h2>
-                <dl className="key-value">
-                  <dt>ID</dt><dd><code>{current.id}</code></dd>
-                  <dt>Project</dt><dd><Link to={routes.project(current.project?.id)}>{projectName(current.project)}</Link></dd>
-                  <dt>Framework</dt><dd>{current.framework || '—'}</dd>
-                  <dt>Ready</dt><dd>{current.ready ? 'Yes' : 'No'}</dd>
-                  <dt>Created</dt><dd>{formatDate(current.created)}</dd>
-                  <dt>Last updated</dt><dd>{formatDate(current.last_update)}</dd>
-                  <dt>URI</dt><dd>{current.uri || '—'}</dd>
-                  <dt>Tags</dt><dd><Tags values={current.tags} /></dd>
-                </dl>
-              </section>
-              <section className="card">
-                <h2 className="section-title">Metadata</h2>
-                <pre className="code-block">{JSON.stringify(current.metadata ?? {}, null, 2)}</pre>
-              </section>
-              <section className="card">
-                <h2 className="section-title">Labels</h2>
-                <pre className="code-block">{JSON.stringify(current.labels ?? {}, null, 2)}</pre>
-              </section>
-              {current.task?.id ? (
-                <section className="card">
-                  <h2 className="section-title">Produced by experiment</h2>
-                  <Link to={routes.task(current.task.id)}>{current.task.name || current.task.id}</Link>
-                </section>
-              ) : null}
-            </div>
-          </div>
-        )}
-      </QueryBoundary>
-    </>
+    <ModelInfo
+      modelId={modelId}
+      projectId={projectId}
+      minimized={!maximized}
+      tab={tab}
+      listModel={listModel}
+      actions={actions}
+      refreshKey={refreshKey}
+      onChange={onChange}
+      onClose={onClose}
+      onTab={(t) => navigate(`${modelTabUrl(projectId, modelId, t, maximized)}${suffix}`)}
+      onMaximize={() => navigate(`${modelTabUrl(projectId, modelId, tab, true)}${suffix}`)}
+      onMinimize={() => navigate(`${modelTabUrl(projectId, modelId, tab, false)}${suffix}`)}
+    />
   );
 }

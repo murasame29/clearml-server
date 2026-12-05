@@ -2,7 +2,7 @@ import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { routes } from '../lib/routes';
 import { ExperimentDetailPage } from '../pages/ExperimentDetailPage';
 import { ExperimentsPage } from '../pages/ExperimentsPage';
-import { ModelDetailPage } from '../pages/ModelDetailPage';
+import { ModelsComparePage } from '../features/models/ModelsComparePage';
 import { ModelsPage } from '../pages/ModelsPage';
 import { ProjectDetailPage } from '../pages/ProjectDetailPage';
 import { ProjectsPage } from '../pages/ProjectsPage';
@@ -11,6 +11,13 @@ import { ProjectsPage } from '../pages/ProjectsPage';
 function ProjectIndex() {
   const { projectId } = useParams<{ projectId: string }>();
   return <Navigate to={routes.tasks(projectId)} replace />;
+}
+
+// React Router cannot match the official `compare-models;ids=a,b` segment literally.
+function ModelsCompareRoute() {
+  const { section = '' } = useParams<{ section: string }>();
+  if (section.startsWith('compare-models')) return <ModelsComparePage />;
+  return <ProjectIndex />;
 }
 
 export function ProjectRoutes() {
@@ -23,10 +30,9 @@ export function ProjectRoutes() {
       <Route path=":projectId/experiments/*" element={<ProjectIndex />} />
       <Route path=":projectId/tasks" element={<ExperimentsPage />} />
       <Route path=":projectId/tasks/:id/*" element={<ExperimentDetailPage />} />
-      <Route path=":projectId/models" element={<ModelsPage />} />
-      <Route path=":projectId/models/:id/*" element={<ModelDetailPage />} />
+      <Route path=":projectId/models/*" element={<ModelsPage />} />
       <Route path=":projectId/compare-tasks/*" element={<div className="empty-state"><h3>Compare tasks</h3></div>} />
-      <Route path=":projectId/compare-models/*" element={<div className="empty-state"><h3>Compare models</h3></div>} />
+      <Route path=":projectId/:section/*" element={<ModelsCompareRoute />} />
     </Routes>
   );
 }
