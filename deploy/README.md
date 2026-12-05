@@ -4,16 +4,20 @@
 
 - `cmd/apiserver`, `cmd/fileserver`, `cmd/webserver`, `cmd/async-delete` が存在すること（Dockerfile と Makefile はこの名前でビルドする）。
 - Python stack と同じホストパス（`/opt/clearml/...`）とポート（8008/8081/8080）を使うため、同時起動しない。
-- コンテナは uid 10001 で動く。`/opt/clearml/data/fileserver` と `/opt/clearml/logs` に書き込み権限が必要。
+- コンテナは distroless の nonroot ユーザー（uid/gid 65532）で動く。`/opt/clearml/data/fileserver` と `/opt/clearml/logs` に書き込み権限が必要。
+- 実行イメージは distroless のため、シェルやパッケージマネージャーは含まない。ヘルスチェックは `/usr/local/bin/healthprobe` を使う。
 
 ## 起動
 
 ```bash
-sudo chown -R 10001:10001 /opt/clearml/data/fileserver /opt/clearml/logs
+sudo chown -R 65532:65532 /opt/clearml/data/fileserver /opt/clearml/logs
 docker compose -f docker/compose.go.yaml up -d --build
 ```
 
-Web UI の静的ファイルは `CLEARML_WEB_IMAGE`（既定 `clearml/server:latest`）の `/usr/share/nginx/html` から取り込む。
+uid 10001 で作成した既存の名前付きボリュームやホストディレクトリは、
+起動前に `65532:65532` へ所有権を変更する。
+
+Web UI の静的ファイルは `CLEARML_WEB_IMAGE`（既定 `clearml/server:2.4.0`）の `/usr/share/nginx/html` から取り込む。
 webserver は非 root のため 8080 で待ち受け、ホスト側も `8080:8080`。
 
 ローカルビルドは `make build`（`bin/` に出力）、検証は `make all`。

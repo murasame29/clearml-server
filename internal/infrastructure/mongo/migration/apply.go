@@ -22,5 +22,8 @@ func Apply(ctx context.Context, backend, auth Database, steps StepOptions, init 
 	if err := r.Run(ctx); err != nil {
 		return err
 	}
-	return EnsureData(ctx, backend, auth, init)
+	if err := EnsureData(ctx, backend, auth, init); err != nil {
+		return err
+	}
+	return EnsureIndexes(ctx, backend, auth)
 }

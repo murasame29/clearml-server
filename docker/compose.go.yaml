@@ -53,7 +53,7 @@ services:
       fileserver:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8008/debug.ping"]
+      test: ["CMD", "/usr/local/bin/healthprobe", "http://127.0.0.1:8008/debug.ping"]
       interval: 15s
       timeout: 5s
       retries: 10
@@ -76,7 +76,7 @@ services:
     ports:
       - "8081:8081"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--spider", "http://127.0.0.1:8081/"]
+      test: ["CMD", "/usr/local/bin/healthprobe", "http://127.0.0.1:8081/"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -97,7 +97,7 @@ services:
     ports:
       - "8080:8080"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      test: ["CMD", "/usr/local/bin/healthprobe", "http://127.0.0.1:8080/"]
       interval: 15s
       timeout: 5s
       retries: 5

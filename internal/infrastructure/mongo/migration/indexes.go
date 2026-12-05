@@ -1,0 +1,145 @@
+package migration
+
+import (
+	"context"
+	"fmt"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+)
+
+// EnsureIndexes creates the indexes declared by the Python mongoengine models.
+func EnsureIndexes(ctx context.Context, backend, auth Database) error {
+	for _, item := range []struct {
+		collection string
+		indexes    []mongo.IndexModel
+	}{
+		{collection: "task", indexes: taskIndexes()},
+		{collection: "model", indexes: modelIndexes()},
+		{collection: "project", indexes: projectIndexes()},
+		{collection: "queue", indexes: []mongo.IndexModel{uniqueIndex("name_1_company_1", "name", "company")}},
+		{collection: "storage_settings", indexes: []mongo.IndexModel{uniqueIndex("company_1", "company")}},
+		{collection: "versions", indexes: []mongo.IndexModel{index("created_-1_num_-1", bson.D{{Key: "created", Value: -1}, {Key: "num", Value: -1}})}},
+	} {
+		if err := createIndexes(ctx, backend, item.collection, item.indexes); err != nil {
+			return err
+		}
+	}
+	email := uniqueIndex("email_1", "email")
+	email.Options.SetSparse(true)
+	return createIndexes(ctx, auth, "user", []mongo.IndexModel{email})
+}
+
+func createIndexes(ctx context.Context, db Database, collection string, indexes []mongo.IndexModel) error {
+	if len(indexes) == 0 {
+		return nil
+	}
+	if _, err := db.Collection(collection).Indexes().CreateMany(ctx, indexes); err != nil {
+		return fmt.Errorf("create indexes for %s: %w", collection, err)
+	}
+	return nil
+}
+
+func key(fields ...string) bson.D {
+	doc := make(bson.D, len(fields))
+	for i, field := range fields {
+		doc[i] = bson.E{Key: field, Value: 1}
+	}
+	return doc
+}
+
+func index(name string, keys bson.D) mongo.IndexModel {
+	return mongo.IndexModel{Keys: keys, Options: options.Index().SetName(name)}
+}
+
+func uniqueIndex(name string, fields ...string) mongo.IndexModel {
+	return mongo.IndexModel{Keys: key(fields...), Options: options.Index().SetName(name).SetUnique(true)}
+}
+
+func named(name string, fields ...string) mongo.IndexModel {
+	return index(name, key(fields...))
+}
+
+func taskIndexes() []mongo.IndexModel {
+	return []mongo.IndexModel{
+		named("created_1", "created"),
+		named("started_1", "started"),
+		named("completed_1", "completed"),
+		named("active_duration_1", "active_duration"),
+		named("parent_1", "parent"),
+		named("project_1", "project"),
+		named("last_update_1", "last_update"),
+		named("status_changed_1", "status_changed"),
+		named("models.input.model_1", "models.input.model"),
+		named("company_1_name_1", "company", "name"),
+		named("company_1_status_1_type_1", "company", "status", "type"),
+		named("company_1_last_update_1_system_tags_1", "company", "last_update", "system_tags"),
+		named("company_1_type_1_system_tags_1_status_1", "company", "type", "system_tags", "status"),
+		named("company_1_project_1_type_1_system_tags_1_status_1", "company", "project", "type", "system_tags", "status"),
+		named("status_1_last_update_1", "status", "last_update"),
+		named("company_1_project_1", "company", "project"),
+		named("company_1_tags_1", "company", "tags"),
+		named("company_1_system_tags_1", "company", "system_tags"),
+		named("company_1_project_1_tags_1", "company", "project", "tags"),
+		named("company_1_project_1_system_tags_1", "company", "project", "system_tags"),
+		named("company_1_user_1", "company", "user"),
+		named("company_1_project_1_user_1", "company", "project", "user"),
+		named("company_1_parent_1", "company", "parent"),
+		named("company_1_project_1_parent_1", "company", "project", "parent"),
+		named("company_1_type_1", "company", "type"),
+		named("company_1_project_1_type_1", "company", "project", "type"),
+		textIndex("backend-db.task.main_text_index", bson.M{
+			"_id": 1, "name": 10, "id": 10, "comment": 10, "report": 10,
+			"models.input.model": 2, "models.output.model": 2,
+			"script.repository": 1, "script.entry_point": 1,
+		}),
+	}
+}
+
+func modelIndexes() []mongo.IndexModel {
+	return []mongo.IndexModel{
+		named("parent_1", "parent"),
+		named("project_1", "project"),
+		named("task_1", "task"),
+		named("last_update_1", "last_update"),
+		named("company_1_last_update_1", "company", "last_update"),
+		named("company_1_name_1", "company", "name"),
+		named("company_1_uri_1", "company", "uri"),
+		named("company_1_tags_1", "company", "tags"),
+		named("company_1_system_tags_1", "company", "system_tags"),
+		named("company_1_project_1_tags_1", "company", "project", "tags"),
+		named("company_1_project_1_system_tags_1", "company", "project", "system_tags"),
+		named("company_1_user_1", "company", "user"),
+		named("company_1_project_1_user_1", "company", "project", "user"),
+		named("company_1_framework_1", "company", "framework"),
+		named("company_1_project_1_framework_1", "company", "project", "framework"),
+		textIndex("backend-db.model.main_text_index", bson.M{
+			"_id": 1, "name": 10, "id": 10, "comment": 10, "parent": 5, "project": 3, "task": 3,
+		}),
+	}
+}
+
+func projectIndexes() []mongo.IndexModel {
+	return []mongo.IndexModel{
+		named("parent_1", "parent"),
+		named("path_1", "path"),
+		named("company_1_name_1", "company", "name"),
+		named("company_1_basename_1", "company", "basename"),
+		named("company_1_parent_1_system_tags_1_featured_1_last_update_1", "company", "parent", "system_tags", "featured", "last_update"),
+		textIndex("backend-db.project.main_text_index", bson.M{"_id": 1, "name": 10, "id": 10, "description": 10}),
+		uniqueIndex("name_1_company_1", "name", "company"),
+	}
+}
+
+func textIndex(name string, weights bson.M) mongo.IndexModel {
+	opts := options.Index().
+		SetName(name).
+		SetWeights(weights).
+		SetDefaultLanguage("english").
+		SetLanguageOverride("language")
+	return mongo.IndexModel{
+		Keys:    bson.D{{Key: "_fts", Value: "text"}, {Key: "_ftsx", Value: 1}},
+		Options: opts,
+	}
+}

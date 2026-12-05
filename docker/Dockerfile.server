@@ -2,6 +2,7 @@
 ARG GO_VERSION=1.27
 ARG WEB_IMAGE=clearml/server:2.4.0
 ARG PRE_POPULATE_IMAGE=clearml/server:2.4.0
+ARG DISTROLESS_IMAGE=gcr.io/distroless/static-debian12:nonroot
 
 FROM golang:${GO_VERSION}-alpine AS build
 WORKDIR /src
@@ -10,9 +11,10 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
 ENV CGO_ENABLED=0 GOFLAGS=-trimpath
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    for c in apiserver fileserver webserver async-delete; do \
+    for c in apiserver fileserver webserver async-delete healthprobe; do \
       go build -ldflags="-s -w" -o /out/$c ./cmd/$c || exit 1; \
-    done
+    done && \
+    mkdir -p /out/rootfs/mnt/fileserver /out/rootfs/var/log/clearml /out/rootfs/opt/clearml/config
 
 # Web assets come from the existing Python-stack image.
 FROM ${WEB_IMAGE} AS web_assets
@@ -21,21 +23,18 @@ FROM ${WEB_IMAGE} AS web_assets
 # runtime image stays free of the Python implementation.
 FROM ${PRE_POPULATE_IMAGE} AS prepopulate_data
 
-FROM alpine:3.22 AS base
-RUN apk upgrade --no-cache \
-    && apk add --no-cache ca-certificates tzdata \
-    && addgroup -g 10001 -S clearml && adduser -u 10001 -S -G clearml clearml \
-    && mkdir -p /mnt/fileserver /var/log/clearml /opt/clearml/config \
-    && chown -R clearml:clearml /mnt/fileserver /var/log/clearml /opt/clearml
-COPY --chown=10001:10001 apiserver/config /opt/clearml/apiserver/config
-COPY --chown=10001:10001 apiserver/elastic /opt/clearml/apiserver/elastic
-COPY --chown=10001:10001 fileserver/config /opt/clearml/fileserver/config
+FROM ${DISTROLESS_IMAGE} AS base
+COPY --from=build --chown=65532:65532 /out/rootfs/ /
+COPY --from=build --chown=65532:65532 /out/healthprobe /usr/local/bin/healthprobe
+COPY --chown=65532:65532 apiserver/config /opt/clearml/apiserver/config
+COPY --chown=65532:65532 apiserver/elastic /opt/clearml/apiserver/elastic
+COPY --chown=65532:65532 fileserver/config /opt/clearml/fileserver/config
 ENV CLEARML_DEFAULT_CONFIG_DIR=/opt/clearml/apiserver/config/default:/opt/clearml/fileserver/config/default
-USER 10001:10001
+USER 65532:65532
 
 FROM base AS apiserver
 COPY --from=build /out/apiserver /usr/local/bin/apiserver
-COPY --from=prepopulate_data --chown=10001:10001 /opt/clearml/db-pre-populate /opt/clearml/db-pre-populate
+COPY --from=prepopulate_data --chown=65532:65532 /opt/clearml/db-pre-populate /opt/clearml/db-pre-populate
 EXPOSE 8008
 ENTRYPOINT ["/usr/local/bin/apiserver"]
 
@@ -47,8 +46,8 @@ ENTRYPOINT ["/usr/local/bin/fileserver"]
 
 FROM base AS webserver
 COPY --from=build /out/webserver /usr/local/bin/webserver
-COPY --from=web_assets --chown=10001:10001 /usr/share/nginx/html /usr/share/clearml/web
-COPY --from=web_assets --chown=10001:10001 /usr/share/nginx/widgets /usr/share/clearml/widgets
+COPY --from=web_assets --chown=65532:65532 /usr/share/nginx/html /usr/share/clearml/web
+COPY --from=web_assets --chown=65532:65532 /usr/share/nginx/widgets /usr/share/clearml/widgets
 ENV CLEARML_WEB_LISTEN_ADDRESS=0.0.0.0:8080
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/webserver"]

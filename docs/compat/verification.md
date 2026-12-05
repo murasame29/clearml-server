@@ -87,6 +87,22 @@ Go 実装は `apiserver.pre_populate` に対応した。空の MongoDB に対し
   全エンドポイント sweep 564/564 で差分がないことを確認した。
 - Go スタックを再起動し、pre-populate が再実行されないことを確認した。
 
+## MongoDB インデックス
+
+Python 版は mongoengine のモデル定義から MongoDB のインデックスを作成する。
+Go 版も migration 後に同じインデックスを作成するようにした。
+
+対象には次を含む。
+
+- task / model / project の検索・ソート用インデックスと text インデックス
+- project の `(name, company)` 一意制約
+- queue の `(name, company)` 一意制約
+- storage_settings の `company` 一意制約
+- versions の `(created, num)` インデックス
+- auth user の `email` 一意・sparse インデックス
+
+新規 DB で Python 版と同じインデックス名・キーが作られることを確認した。
+
 ## 依存方向リファクタリング
 
 `internal/application` から `internal/infrastructure` への import をなくした。

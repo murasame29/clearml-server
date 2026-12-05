@@ -17,8 +17,9 @@
 
 ### 実行イメージ
 
-- `docker/Dockerfile.server` のベースイメージで `apk upgrade` を実行し、
-  Alpine の `busybox`, `libcrypto3`, `libssl3`, `ssl_client`, `zlib` を更新した。
+- 実行イメージは `gcr.io/distroless/static-debian12:nonroot` に移行し、
+  UID/GID 65532 の rootless コンテナにした。シェルとパッケージマネージャーを含まない。
+- ヘルスチェックは distroless 内に持ち込んだ `/usr/local/bin/healthprobe` で実行する。
 - `clearml/server` のデータイメージ参照を `latest` から `2.4.0` に固定した。
 
 ### Dockerfile 設定
@@ -40,6 +41,16 @@
 | `clearml-go/fileserver:trivy` | `trivy image` | 0 |
 | `clearml-go/webserver:trivy` | `trivy image` | 0 |
 | `clearml-go/async-delete:trivy` | `trivy image` | 0 |
+
+## rootless / distroless の検証
+
+- 4 イメージとも `USER 65532:65532` で起動し、`docker top` で UID 65532 を確認した。
+- `docker compose` で新規ボリュームから起動し、API / fileserver / webserver のヘルスチェックが
+  `healthprobe` で成功することを確認した。
+- 新規 DB に対する pre-populate と Python 公式 API テストを実行し、
+  failure 0、環境依存エラー 5 件、skip 2 件を確認した。
+- 新規 DB で不足していた MongoDB / auth のインデックス作成を追加し、
+  `project` の名前一意制約など Python 版と同じ制約が働くことを確認した。
 
 ## 既知の別問題
 

@@ -1,5 +1,5 @@
 GO ?= go
-BINS := apiserver fileserver webserver async-delete
+BINS := apiserver fileserver webserver async-delete healthprobe
 BIN_DIR ?= bin
 COMPOSE := docker compose -f docker/compose.go.yaml
 
