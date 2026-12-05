@@ -45,6 +45,14 @@ export function projectName(ref?: { name?: string; id?: string }): string {
   return ref?.name || (ref?.id ? shortId(ref.id) : '—');
 }
 
+export function formatClock(seconds?: number | null): string {
+  const total = Math.max(0, Math.floor(seconds ?? 0));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  return [hours, minutes, secs].map((value) => String(value).padStart(2, '0')).join(':');
+}
+
 export function formatTimeShort(value?: string | number | null): string {
   if (!value) return '—';
   const date = typeof value === 'number' ? new Date(value) : parseISO(value);

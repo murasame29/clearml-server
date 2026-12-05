@@ -21,6 +21,15 @@ export type Project = {
   system_tags?: string[];
   user?: EntityRef;
   featured?: number;
+  sub_projects?: string[];
+  stats?: {
+    active?: {
+      total_tasks?: number;
+      completed_tasks_24h?: number;
+      total_runtime?: number;
+      status_count?: Record<string, number>;
+    };
+  };
 };
 
 export type Task = {

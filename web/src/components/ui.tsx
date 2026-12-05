@@ -6,13 +6,14 @@ export function Button({
   children,
   variant = 'text',
   icon,
+  className,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'text' | 'primary' | 'outlined' | 'tonal' | 'danger' | 'icon';
   icon?: ReactNode;
 }) {
   return (
-    <button className={`btn btn--${variant}`} {...props}>
+    <button className={`btn btn--${variant}${className ? ` ${className}` : ''}`} {...props}>
       {icon}
       {children}
     </button>

@@ -8,12 +8,16 @@ function matches(value: string | undefined, search: string): boolean {
 
 export function useProjects(search = '', pageSize = 100) {
   return useQuery({
-    queryKey: ['projects', pageSize],
+    queryKey: ['projects', pageSize, 'stats'],
     queryFn: async () => {
       const data = await api<{ projects: Project[] }>('projects.get_all_ex', {
         page: 0,
         page_size: pageSize,
-        order_by: ['-last_update'],
+        order_by: ['featured', '-last_update'],
+        stats_for_state: 'active',
+        include_stats: true,
+        check_own_contents: true,
+        include_stats_filter: { system_tags: ['-pipeline'] },
       });
       return data.projects ?? [];
     },

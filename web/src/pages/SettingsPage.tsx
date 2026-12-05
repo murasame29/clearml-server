@@ -8,8 +8,9 @@ import { useServerInfo } from '../hooks';
 import { Button, ErrorBanner, Modal, PageHeader, QueryBoundary, Tabs } from '../components/ui';
 
 type SettingsTab = 'profile' | 'credentials' | 'server';
-type Credential = { access_key: string; last_used?: string; last_used_from?: string };
+type Credential = { access_key: string; label?: string; last_used?: string; last_used_from?: string };
 type NewCredential = { access_key: string; secret_key: string };
+type LabelEditor = { mode: 'create' } | { mode: 'edit'; accessKey: string };
 
 export function SettingsPage() {
   const { user, logout } = useAuth();
@@ -21,6 +22,8 @@ export function SettingsPage() {
   const [newCredential, setNewCredential] = useState<NewCredential | null>(null);
   const [credentialError, setCredentialError] = useState<unknown>(null);
   const [copied, setCopied] = useState('');
+  const [labelEditor, setLabelEditor] = useState<LabelEditor | null>(null);
+  const [labelValue, setLabelValue] = useState('');
   const server = useServerInfo();
   const credentials = useQuery({
     queryKey: ['credentials'],
@@ -37,18 +40,44 @@ export function SettingsPage() {
     }
   };
 
-  const createCredential = async () => {
+  const createCredential = async (label: string) => {
     setCreating(true);
     setCredentialError(null);
     try {
-      const data = await api<{ credentials: NewCredential }>('auth.create_credentials', {});
+      const data = await api<{ credentials: NewCredential }>('auth.create_credentials', {
+        label: label.trim() || undefined,
+      });
       setNewCredential(data.credentials);
       setCopied('');
+      setLabelEditor(null);
       await queryClient.invalidateQueries({ queryKey: ['credentials'] });
     } catch (caught) {
       setCredentialError(caught);
     } finally {
       setCreating(false);
+    }
+  };
+
+  const updateCredentialLabel = async (accessKey: string, label: string) => {
+    setCreating(true);
+    setCredentialError(null);
+    try {
+      await api('auth.edit_credentials', { access_key: accessKey, label: label.trim() });
+      setLabelEditor(null);
+      await queryClient.invalidateQueries({ queryKey: ['credentials'] });
+    } catch (caught) {
+      setCredentialError(caught);
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const saveLabel = () => {
+    if (!labelEditor) return;
+    if (labelEditor.mode === 'create') {
+      void createCredential(labelValue);
+    } else {
+      void updateCredentialLabel(labelEditor.accessKey, labelValue);
     }
   };
 
@@ -92,8 +121,16 @@ export function SettingsPage() {
             <section className="card">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                 <h2 className="section-title">API Credentials</h2>
-                <Button variant="primary" icon={<Plus size={16} />} onClick={() => void createCredential()} disabled={creating}>
-                  {creating ? 'Creating…' : 'Create new credentials'}
+                <Button
+                  variant="primary"
+                  icon={<Plus size={16} />}
+                  onClick={() => {
+                    setLabelValue('');
+                    setLabelEditor({ mode: 'create' });
+                  }}
+                  disabled={creating}
+                >
+                  Create new credentials
                 </Button>
               </div>
               <ErrorBanner error={credentialError} />
@@ -101,10 +138,20 @@ export function SettingsPage() {
                 {(credentials.data ?? []).length === 0 ? <p className="cell-secondary">No API credentials yet.</p> : null}
                 {(credentials.data ?? []).map((credential) => (
                   <div key={credential.access_key} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '12px 0' }}>
+                    <span className="cell-primary">{credential.label || 'No label'}</span>
                     <code title={`Last used from ${credential.last_used_from || 'unknown'}`}>
                       <KeyRound size={13} style={{ verticalAlign: 'text-bottom' }} /> {credential.access_key}
                     </code>
                     <Button variant="outlined" icon={<Copy size={14} />} onClick={() => void copy('Access key', credential.access_key)}>Copy</Button>
+                    <Button
+                      variant="outlined"
+                      onClick={() => {
+                        setLabelValue(credential.label ?? '');
+                        setLabelEditor({ mode: 'edit', accessKey: credential.access_key });
+                      }}
+                    >
+                      Edit label
+                    </Button>
                     <Button
                       variant="danger"
                       icon={<Trash2 size={14} />}
@@ -136,6 +183,33 @@ export function SettingsPage() {
           ) : null}
         </div>
       </div>
+      {labelEditor ? (
+        <Modal
+          title={labelEditor.mode === 'create' ? 'New API credentials' : 'Edit credential label'}
+          onClose={() => setLabelEditor(null)}
+          actions={(
+            <>
+              <Button onClick={() => setLabelEditor(null)}>Cancel</Button>
+              <Button variant="primary" onClick={saveLabel} disabled={creating}>
+                {creating ? 'Saving…' : labelEditor.mode === 'create' ? 'Create' : 'Save'}
+              </Button>
+            </>
+          )}
+        >
+          <label className="field">
+            <span>Label</span>
+            <input
+              className="input"
+              value={labelValue}
+              onChange={(event) => setLabelValue(event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Enter') saveLabel(); }}
+              placeholder="e.g. training-server"
+              autoFocus
+            />
+          </label>
+          <p className="cell-secondary">Optional. Use a label to identify where this credential is used.</p>
+        </Modal>
+      ) : null}
       {newCredential ? (
         <Modal
           title="New API credentials"

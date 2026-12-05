@@ -71,7 +71,8 @@ test('dashboard shows projects, reports, and tasks', async ({ page }) => {
 test('projects list, search, and detail', async ({ page }) => {
   await signIn(page);
   await navigate(page, 'Projects');
-  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'NEW PROJECT' })).toBeVisible();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByPlaceholder('Search projects').fill(seed.projectName);
   await expect(page.getByText(seed.projectName)).toBeVisible();
   await page.getByText(seed.projectName).click();
