@@ -170,6 +170,14 @@ func TestParseProjection(t *testing.T) {
 	if _, err := parseProjection([]string{"bogus"}, true); err == nil {
 		t.Error("unknown field must fail with join")
 	}
+	// Python projection expands "*" to every class field (database/projection.py).
+	star, err := parseProjection([]string{"*", "entries.task.name"}, true)
+	if err != nil {
+		t.Fatalf("star projection: %v", err)
+	}
+	if len(star.include) != len(queueTopFields) || !contains(star.include, "entries") || !star.hasEntry {
+		t.Errorf("star projection = %+v", star)
+	}
 	if _, err := parseProjection([]string{"-"}, false); err == nil {
 		t.Error("empty field must fail")
 	}

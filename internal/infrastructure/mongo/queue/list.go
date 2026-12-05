@@ -131,6 +131,15 @@ func parseProjection(fields []string, join bool) (*projection, error) {
 		if name == "" {
 			return nil, domain.ErrInvalidFields("", domain.KV{Key: "field", Value: f}, domain.KV{Key: "object", Value: "Queue"})
 		}
+		if name == "*" && !neg {
+			// Python expands "*" to every class field.
+			for _, top := range slices.Sorted(maps.Keys(queueTopFields)) {
+				if !contains(p.include, top) {
+					p.include = append(p.include, top)
+				}
+			}
+			continue
+		}
 		if join && !neg && strings.HasPrefix(name, joinPrefix) {
 			sub := strings.TrimPrefix(name, joinPrefix)
 			if strings.HasSuffix(f, ".*") && sub == "" {
