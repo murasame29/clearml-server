@@ -212,7 +212,7 @@ test('pipeline run detail: DAG, step info and console', async ({ page }) => {
   await page.goto('/pipelines');
   await card(page, pipelineName).click();
   await page.locator('.dp-table').waitFor();
-  await row(page, 'e2e run A').click();
+  await row(page, 'e2e run A').dblclick();
   await expect(page.getByText('stage_data', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('stage_train', { exact: true }).first()).toBeVisible();
   await page.getByText('stage_data', { exact: true }).first().click();

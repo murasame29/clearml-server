@@ -335,6 +335,43 @@ export function CodeBlock({ code, mode = 'python', height }: { code: string; mod
   );
 }
 
+export function durationLabel(value?: number | null): string {
+  if (value == null || Number.isNaN(value)) return '';
+  if (value === 0) return '>1 s';
+  const result: string[] = [];
+  let units = 's';
+  let rest = value;
+  const days = Math.floor(rest / 86400);
+  if (days) {
+    units = 'd';
+    result.push(String(days));
+  }
+  rest %= 86400;
+  const hours = Math.floor(rest / 3600) % 100;
+  if (days && !hours) return `${result}${units}`;
+  if (hours) {
+    result.push(units === 'd' ? String(hours).padStart(2, '0') : String(hours));
+    if (result.length === 2) return `${result.join(':')}${units}`;
+    units = 'h';
+  }
+  rest %= 3600;
+  const minutes = Math.floor(rest / 60) % 100;
+  if (hours && !minutes) return `${result}${units}`;
+  if (minutes) {
+    result.push(result.length > 0 ? String(minutes).padStart(2, '0') : String(minutes));
+    if (result.length === 2) return `${result.join(':')}${units}`;
+    units = 'm';
+  }
+  rest %= 60;
+  const seconds = Math.floor(rest) % 100;
+  if (seconds) {
+    result.push(result.length > 0 ? String(seconds).padStart(2, '0') : String(seconds));
+    if (result.length === 2) return `${result.join(':')}${units}`;
+    units = 's';
+  }
+  return `${result.join(':')}${units}`;
+}
+
 export function Duration({ seconds }: { seconds?: number | null }) {
   if (!seconds || seconds < 0) return <>—</>;
   const d = Math.floor(seconds / 86400);

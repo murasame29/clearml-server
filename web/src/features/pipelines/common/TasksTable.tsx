@@ -210,6 +210,7 @@ export function TasksTable({
   contextRowId?: string;
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const resizing = useRef(false);
   const allChecked = tasks.length > 0 && tasks.every((task) => checked.has(task.id));
   const someChecked = tasks.some((task) => checked.has(task.id));
@@ -290,11 +291,12 @@ export function TasksTable({
           {tasks.map((task) => (
             <tr
               key={task.id}
-              className={`${selectedId === task.id ? 'selected' : ''}${contextRowId === task.id ? ' context-menu-opened' : ''}`}
+              className={`${selectedId === task.id || picked === task.id ? 'selected' : ''}${contextRowId === task.id ? ' context-menu-opened' : ''}`}
               data-id="taskRow"
               onMouseEnter={() => setHovered(task.id)}
               onMouseLeave={() => setHovered(null)}
-              onClick={() => onRowClick(task)}
+              onClick={() => setPicked(task.id)}
+              onDoubleClick={() => onRowClick(task)}
               onContextMenu={(event) => {
                 event.preventDefault();
                 onContext(task, event.clientX, event.clientY);
@@ -302,7 +304,7 @@ export function TasksTable({
             >
               {columns.map((col) => <td key={col.id}>{cell(task, col)}</td>)}
               <td className="dp-row-menu-cell">
-                <div className={`dp-row-menu${hovered === task.id || selectedId === task.id || contextRowId === task.id ? ' visible' : ''}`}>
+                <div className={`dp-row-menu${hovered === task.id || selectedId === task.id || picked === task.id || contextRowId === task.id ? ' visible' : ''}`}>
                   <MenuButton className="dp-row-menu__button al-icon al-ico-dots-v-menu" items={rowMenu(task)} title="Row menu" align="end" testId="rowMenuButton">{null}</MenuButton>
                 </div>
               </td>

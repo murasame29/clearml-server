@@ -139,16 +139,17 @@ export function buildDag(json: string | undefined, options: { staging: boolean; 
 
 export type Arrow = { path: string; head: string; sourceId: number; targetId: number };
 
-/** Cubic curve between the facing edges of two boxes (parent below or above the child). */
-export function arrowBetween(from: { x: number; y: number; w: number; h: number }, to: { x: number; y: number; w: number; h: number }, gap = 7) {
+/** Straight when aligned; otherwise leaves the facing side of the source and enters the target vertically. */
+export function arrowBetween(from: { x: number; y: number; w: number; h: number }, to: { x: number; y: number; w: number; h: number }, gap = 14) {
   const up = to.y + to.h <= from.y;
-  const sx = from.x + from.w / 2;
+  const fromCenter = from.x + from.w / 2;
   const ex = to.x + to.w / 2;
-  const sy = up ? from.y : from.y + from.h;
+  const aligned = Math.abs(ex - fromCenter) < 1;
+  const sx = aligned ? fromCenter : ex > fromCenter ? from.x + from.w : from.x;
+  const sy = aligned ? (up ? from.y : from.y + from.h) : from.y + from.h / 2;
   const ey = up ? to.y + to.h + gap : to.y - gap;
-  const d = Math.max(30, Math.abs(ey - sy) / 2) * (up ? -1 : 1);
-  return {
-    path: `M${sx} ${sy} C${sx} ${sy + d}, ${ex} ${ey - d}, ${ex} ${ey}`,
-    head: `translate(${ex},${ey}) rotate(${up ? -90 : 90})`,
-  };
+  const path = aligned
+    ? `M${sx} ${sy} L${ex} ${ey}`
+    : `M${sx} ${sy} C${sx + (ex - sx) * 0.55} ${sy}, ${ex} ${sy + (ey - sy) * 0.45}, ${ex} ${ey}`;
+  return { path, head: `translate(${ex},${ey}) rotate(${up ? -90 : 90})` };
 }

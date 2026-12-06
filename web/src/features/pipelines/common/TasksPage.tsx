@@ -432,15 +432,6 @@ export function TasksPage({ kind }: { kind: Kind }) {
               <button type="button" className="dp-new-run__main" disabled={newRunDisabled} data-id="newRunButton" onClick={() => setRun({ task: null, createNew: false })}>
                 <span className="al-icon al-ico-add" />NEW RUN
               </button>
-              <MenuButton
-                className="dp-new-run__arrow"
-                disabled={newRunDisabled}
-                testId="addExperimentButton"
-                title="More run options"
-                items={[{ label: 'Run in New Pipeline', icon: 'al-ico-add', testId: 'newPipelineButton', disabled: newRunDisabled, onClick: () => setRun({ task: null, createNew: true }) }]}
-              >
-                <span className="al-icon al-ico-dropdown-arrow" />
-              </MenuButton>
             </span>
           ) : null}
           <button type="button" className="dp-archive-toggle" data-id="Open Archive" onClick={() => setArchived((value) => !value)}>
