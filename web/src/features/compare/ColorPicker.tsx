@@ -12,12 +12,7 @@ function rgbToHsv([r, g, b]: number[]): Hsv {
   const rn = r / 255; const gn = g / 255; const bn = b / 255;
   const max = Math.max(rn, gn, bn);
   const d = max - Math.min(rn, gn, bn);
-  let h = 0;
-  if (d !== 0) {
-    if (max === rn) h = ((gn - bn) / d) % 6;
-    else if (max === gn) h = (bn - rn) / d + 2;
-    else h = (rn - gn) / d + 4;
-  }
+  const h = d === 0 ? 0 : max === rn ? ((gn - bn) / d) % 6 : max === gn ? (bn - rn) / d + 2 : (rn - gn) / d + 4;
   return { h: (h * 60 + 360) % 360, s: max === 0 ? 0 : d / max, v: max };
 }
 

@@ -20,3 +20,8 @@ export function errorMessage(error: unknown): string {
   if (typeof error === 'string') return error;
   return JSON.stringify(error) ?? '';
 }
+
+/** Reads a property by a computed name from an object whose type does not list it. */
+export function fieldOf(value: object | null | undefined, key: string): unknown {
+  return value && key in value ? Reflect.get(value, key) : undefined;
+}

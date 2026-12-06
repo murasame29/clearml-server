@@ -4,6 +4,7 @@ import { useMetricTasks, type LastMetric } from './data';
 import { SelectableGroupedFilterList, type GroupedList } from './MetricList';
 import { EmptyOutput, Icon, IconButton } from './parts';
 import { setCompareState, useCompareState } from './store';
+import { displayValue } from '../../lib/format';
 
 const FIELDS = ['last_metrics', 'name', 'status', 'completed', 'last_update', 'last_iteration', 'project.name', 'tags'];
 const KEY = { values: 'value', 'min-values': 'min_value', 'max-values': 'max_value' } as const;
@@ -17,11 +18,12 @@ type Row = {
 const sortKey = (value: string) => value.replace(':', '~').toLowerCase();
 
 function csvCell(value: unknown): string {
-  const text = String(value ?? '');
+  const text = displayValue(value);
   const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
   return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
+/** Table of last, min or max scalar values per task. */
 export default function ScalarValues({ mode, registerExport }: { mode: 'values' | 'min-values' | 'max-values'; registerExport: (fn: () => void) => void }) {
   const { ids, tick, colors, names } = useCompare();
   const state = useCompareState();
@@ -41,26 +43,17 @@ export default function ScalarValues({ mode, registerExport }: { mode: 'values' 
     }));
     const groupedList: GroupedList = {};
     const all: Row[] = Object.keys(merged).sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1)).flatMap((metricId) => Object.keys(merged[metricId]).map((variantId) => {
-      const values: Row['values'] = {};
-      let metric = '';
-      let variant = '';
-      let min: number | undefined;
-      let max: number | undefined;
-      tasks.forEach((task) => {
-        const entry = task.last_metrics?.[metricId]?.[variantId];
-        values[task.id] = entry;
-        if (entry && !metric && !variant) {
-          metric = entry.metric.replace('Summary', ' Summary');
-          variant = entry.variant;
-        }
-        const number = entry?.[valueKey];
-        if (number !== undefined && number !== null) {
-          min = min === undefined ? number : Math.min(min, number);
-          max = max === undefined ? number : Math.max(max, number);
-        }
-      });
+      const entries = tasks.map((task) => ({ id: task.id, entry: task.last_metrics?.[metricId]?.[variantId] }));
+      const values: Row['values'] = Object.fromEntries(entries.map(({ id, entry }) => [id, entry]));
+      const named = entries.find(({ entry }) => entry)?.entry;
+      const metric = named ? named.metric.replace('Summary', ' Summary') : '';
+      const variant = named?.variant ?? '';
+      const numbers = entries.map(({ entry }) => entry?.[valueKey]).filter((number) => number !== undefined && number !== null);
+      const min = numbers.length ? Math.min(...numbers) : undefined;
+      const max = numbers.length ? Math.max(...numbers) : undefined;
       groupedList[metric] = { ...(groupedList[metric] ?? {}), [variant]: {} };
-      return { metricId, variantId, metric, variant, values, min, max, first: false, last: false } as Row;
+      const row: Row = { metricId, variantId, metric, variant, values, min, max, first: false, last: false };
+      return row;
     }));
     return { rows: all, list: groupedList };
   }, [tasks, valueKey]);

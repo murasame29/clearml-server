@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { containsTarget } from '../../lib/dom';
 
+/** Icon from the official icon font. */
 export const Icon = ({ name, className = '', size, onClick, title }: { name: string; className?: string; size?: 'sm' | 'md' | 'lg' | 'xl' | 'xxl'; onClick?: (event: React.MouseEvent) => void; title?: string }) => (
   <i className={`al-icon al-ico-${name}${size ? ` ${size}` : ''}${className ? ` ${className}` : ''}`} onClick={onClick} title={title} />
 );
 
+/** Icon-only button. */
 export function IconButton({ icon, title, onClick, disabled, small, className = '', ...rest }: { icon: string; title?: string; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void; disabled?: boolean; small?: boolean; className?: string } & Record<string, unknown>) {
   return (
     <button type="button" className={`cmp-icon-button${small ? ' sm' : ''}${className ? ` ${className}` : ''}`} title={title} onClick={onClick} disabled={disabled} {...rest}>
@@ -13,6 +15,7 @@ export function IconButton({ icon, title, onClick, disabled, small, className = 
   );
 }
 
+/** Labeled switch. */
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: ReactNode }) {
   return (
     <label className="cmp-toggle">
@@ -29,6 +32,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
+/** Calls `close` on a click outside the returned element or on Escape. */
 export function useClickOutside<T extends HTMLElement>(open: boolean, close: () => void) {
   const ref = useRef<T>(null);
   useEffect(() => {
@@ -42,6 +46,7 @@ export function useClickOutside<T extends HTMLElement>(open: boolean, close: () 
   return ref;
 }
 
+/** Shortened id that copies the full id on click. */
 export function IdBadge({ id, onCopied }: { id: string; onCopied?: () => void }) {
   return (
     <div
@@ -65,6 +70,7 @@ const STATUS_ICON: Record<string, string> = {
   published: 'published', completed: 'completed', closed: 'completed', in_progress: 'running', failed: 'failed', stopped: 'abort', queued: 'queue', created: 'status-draft', unknown: 'status-draft',
 };
 
+/** Task status label. */
 export function StatusLabel({ status }: { status?: string }) {
   const value = status ?? 'unknown';
   const labels: Record<string, string> = { in_progress: 'Running', created: 'Draft', published: 'Published', completed: 'Completed', closed: 'Closed', failed: 'Failed', stopped: 'Aborted', queued: 'Pending' };
@@ -77,6 +83,7 @@ export function StatusLabel({ status }: { status?: string }) {
   );
 }
 
+/** Tag chips. */
 export function TagList({ tags }: { tags?: string[] }) {
   if (!tags?.length) return <div className="cmp-tag-list" />;
   return (
@@ -86,21 +93,28 @@ export function TagList({ tags }: { tags?: string[] }) {
   );
 }
 
-let toastTimer: number | undefined;
-export function showToast(message: string) {
-  let el = document.getElementById('cmp-toast');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'cmp-toast';
-    el.className = 'cmp-toast';
-    document.body.appendChild(el);
-  }
-  el.textContent = message;
-  el.classList.add('show');
-  window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => el?.classList.remove('show'), 3000);
+const toastState: { timer?: number } = {};
+
+function toastElement(): HTMLElement {
+  const existing = document.getElementById('cmp-toast');
+  if (existing) return existing;
+  const el = document.createElement('div');
+  el.id = 'cmp-toast';
+  el.className = 'cmp-toast';
+  document.body.appendChild(el);
+  return el;
 }
 
+/** Shows a short message in the compare page toast. */
+export function showToast(message: string) {
+  const el = toastElement();
+  el.textContent = message;
+  el.classList.add('show');
+  window.clearTimeout(toastState.timer);
+  toastState.timer = window.setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+/** Dropdown menu of string options. */
 export function Dropdown<T extends string>({ value, options, onChange, trigger, className = '' }: {
   value: T;
   options: { value: T; label: string; icon?: string }[];
@@ -129,6 +143,7 @@ export function Dropdown<T extends string>({ value, options, onChange, trigger, 
   );
 }
 
+/** Placeholder for an empty chart area. */
 export function EmptyOutput({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {
   return (
     <div className="cmp-no-output">

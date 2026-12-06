@@ -1,17 +1,18 @@
 import type { Data, Layout } from 'plotly.js-dist-min';
+import type { ChartTrace } from '../../lib/plotly';
 import type { HistogramData } from './data';
 import type { ScalarSettings } from './store';
 
+/** Exponential moving average with bias correction, like TensorBoard. */
 export const averageDebiased = (arr: number[], weight: number): number[] => {
-  let last = arr.length ? 0 : NaN;
-  let validPoints = 0;
+  const scan = { last: arr.length ? 0 : NaN, validPoints: 0 };
   return arr.map((d, i) => {
-    if (!Number.isFinite(last)) return NaN;
-    last = last * weight + (1 - weight) * d;
-    validPoints += 1;
+    if (!Number.isFinite(scan.last)) return NaN;
+    scan.last = scan.last * weight + (1 - weight) * d;
+    scan.validPoints += 1;
     if (i === 0) return d;
-    const debias = i > 0 && weight < 1 ? 1 - weight ** validPoints : 1;
-    return last / debias;
+    const debias = i > 0 && weight < 1 ? 1 - weight ** scan.validPoints : 1;
+    return scan.last / debias;
   });
 };
 
@@ -30,6 +31,7 @@ const gaussian = (data: number[], sigma: number, kernelSize: number): number[] =
   return data.map((_, i) => normalized.reduce((sum, weight, j) => sum + data[Math.max(0, Math.min(data.length - 1, i + j - center))] * weight, 0));
 };
 
+/** Applies the selected smoothing to a series. */
 export const getSmoothedLine = (arr: number[], weight: number, type: string, sigma: number): number[] => {
   switch (type) {
     case 'runningAverage': return arr.length > 5 ? movingAverage(arr, weight) : arr;
@@ -43,6 +45,7 @@ export const X_LABEL: Record<ScalarSettings['xAxisType'], string> = { iter: 'Ite
 
 type Series = { task: string; taskName: string; variant: string; x: number[]; y: number[] };
 
+/** Layout shared by the scalar charts. */
 export const baseLayout = (title: string, xTitle: string): Partial<Layout> => ({
   title: { text: title, font: { size: 16, color: '#43474e' }, y: 0.93, yanchor: 'top' },
   margin: { l: 56, r: 24, t: 70, b: 80 },
@@ -52,53 +55,54 @@ export const baseLayout = (title: string, xTitle: string): Partial<Layout> => ({
   hovermode: 'x',
 });
 
+const xValues = (x: number[], axis: ScalarSettings['xAxisType']): (number | string)[] => {
+  if (axis === 'timestamp') {
+    const min = Math.min(...x);
+    return x.map((value) => (value - min) / 3600000);
+  }
+  return axis === 'iso_time' ? x.map((value) => new Date(value).toISOString()) : x;
+};
+
+const DASHES = ['solid', 'dash', 'dot', 'dashdot'] as const;
+
+/** Scatter traces of scalar series, with optional smoothing and faded originals. */
 export function scalarTraces(series: Series[], settings: ScalarSettings, colors: Record<string, string>, multiVariant: boolean): Data[] {
   const smoothing = settings.smoothType !== 'any' && settings.smoothWeight > 0;
-  const traces: Data[] = [];
-  series.forEach((entry, index) => {
+  return series.flatMap((entry, index): ChartTrace[] => {
     const color = colors[entry.task] ?? '#888';
-    const dash = multiVariant ? (['solid', 'dash', 'dot', 'dashdot'] as const)[index % 4] : 'solid';
-    let x: (number | string)[] = entry.x;
-    if (settings.xAxisType === 'timestamp') {
-      const min = Math.min(...entry.x);
-      x = entry.x.map((value) => (value - min) / 3600000);
-    } else if (settings.xAxisType === 'iso_time') {
-      x = entry.x.map((value) => new Date(value).toISOString());
-    }
+    const dash = multiVariant ? DASHES[index % 4] : 'solid';
+    const x = xValues(entry.x, settings.xAxisType);
     const name = multiVariant ? `${entry.variant} - ${entry.taskName}` : entry.taskName;
     const y = smoothing ? getSmoothedLine(entry.y, settings.smoothWeight, settings.smoothType, settings.smoothSigma) : entry.y;
-    if (smoothing && settings.showOriginals) {
-      traces.push({ type: 'scatter', mode: 'lines', x, y: entry.y, name: `${name} (original)`, showlegend: false, hoverinfo: 'skip', opacity: 0.3, line: { color, width: settings.lineWidth, dash }, meta: entry.task } as Data);
-    }
-    traces.push({
+    const main: ChartTrace = {
       type: 'scatter', mode: entry.x.length > 1 ? 'lines+markers' : 'markers', x, y, name,
       line: { color, width: settings.lineWidth, dash }, marker: { color, size: 5 }, meta: entry.task,
-    } as Data);
+    };
+    if (!(smoothing && settings.showOriginals)) return [main];
+    const original: ChartTrace = { type: 'scatter', mode: 'lines', x, y: entry.y, name: `${name} (original)`, showlegend: false, hoverinfo: 'skip', opacity: 0.3, line: { color, width: settings.lineWidth, dash }, meta: entry.task };
+    return [original, main];
   });
-  return traces;
 }
 
 export type ScalarPlot = { id: string; metric: string; title: string; series: Series[]; multiVariant: boolean };
 
+/** Scalar charts per metric, or per metric and variant, in the order of the metrics list. */
 export function buildScalarPlots(histogram: HistogramData, groupBy: 'metric' | 'none', selected: string[], order: { metric: string; variant: string }[]): ScalarPlot[] {
-  const plots: ScalarPlot[] = [];
   const metricOrder = Array.from(new Set(order.map((entry) => entry.metric)));
-  metricOrder.forEach((metric) => {
+  return metricOrder.flatMap((metric): ScalarPlot[] => {
     const variantsData = histogram[metric] ?? histogram[metric.replace(' Summary', 'Summary')];
-    if (!variantsData) return;
+    if (!variantsData) return [];
     const variants = order.filter((entry) => entry.metric === metric).map((entry) => entry.variant);
     const toSeries = (variant: string): Series[] => Object.entries(variantsData[variant] ?? {}).map(([task, data]) => ({ task, taskName: data.name, variant, x: data.x, y: data.y }));
     if (groupBy === 'metric') {
-      if (!selected.includes(metric)) return;
+      if (!selected.includes(metric)) return [];
       const series = variants.flatMap(toSeries);
-      if (series.length) plots.push({ id: metric, metric, title: metric, series, multiVariant: variants.length > 1 });
-    } else {
-      variants.forEach((variant) => {
-        if (!selected.includes(metric + variant)) return;
-        const series = toSeries(variant);
-        if (series.length) plots.push({ id: metric + variant, metric, title: variant, series, multiVariant: false });
-      });
+      return series.length ? [{ id: metric, metric, title: metric, series, multiVariant: variants.length > 1 }] : [];
     }
+    return variants.flatMap((variant): ScalarPlot[] => {
+      if (!selected.includes(metric + variant)) return [];
+      const series = toSeries(variant);
+      return series.length ? [{ id: metric + variant, metric, title: variant, series, multiVariant: false }] : [];
+    });
   });
-  return plots;
 }

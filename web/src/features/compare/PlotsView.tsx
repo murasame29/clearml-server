@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import type { Data, Layout } from 'plotly.js-dist-min';
+import type { Layout } from 'plotly.js-dist-min';
+import { layoutTitleText, parsePlotJson, type ChartTrace } from '../../lib/plotly';
+import { fieldOf } from '../../lib/json';
 import { useCompare } from './context';
 import { useMultiPlots, useMultiTaskMetrics, type MultiPlots } from './data';
 import { GraphGroup } from './ScalarGraphs';
@@ -13,95 +15,88 @@ import { setCompareState, useCompareState } from './store';
 const MERGED_TYPES = ['scatter', 'scattergl', 'bar', 'scatter3d', 'box', 'histogram', 'scatterpolar'];
 const HIDDEN_BY_DEFAULT = ['Pipeline - Execution Flow', 'Pipeline Details - Execution Details'];
 
-type Trace = Record<string, any>;
-type Chart = { id: string; metric: string; variant: string; tasks: string[]; seriesName?: string; data: Data[]; layout: Partial<Layout>; config?: Record<string, unknown> };
+type Trace = ChartTrace;
+type Chart = { id: string; metric: string; variant: string; tasks: string[]; seriesName?: string; data: Trace[]; layout: Partial<Layout>; config?: Record<string, unknown> };
+type Placed = { chartKey: string; seriesName?: string; trace: Trace };
 
 const sortKey = (value: string) => value.replace(':', '~').toLowerCase();
 
-function parsePlot(text?: string): { data: Trace[]; layout: Record<string, any>; config?: Record<string, unknown> } | null {
-  if (!text) return null;
-  try {
-    return JSON.parse(text.replace(/\bNaN\b/g, 'null').replace(/-?\bInfinity\b/g, 'null'));
-  } catch {
-    return null;
+const axisDomain = (layout: Partial<Layout>, id: string | undefined, axis: 'x' | 'y'): string => {
+  const layoutKey = !id || id === axis ? `${axis}axis` : `${axis}axis${id.replace(axis, '')}`;
+  const domain = fieldOf(fieldOf(layout, layoutKey) ?? null, 'domain');
+  return Array.isArray(domain) ? domain.join(',') : '';
+};
+
+type PlotContext = { key: string; taskId: string; taskName: string; iteration: string; color: string; variantsSplit: boolean; hasSubplots: boolean; sameDomain: boolean; allWithoutName: boolean };
+
+function placeTrace(trace: Trace, index: number, ctx: PlotContext): Placed {
+  const originalName = trace.name;
+  if (!trace.type || MERGED_TYPES.includes(trace.type)) {
+    const chartKey = (originalName && !ctx.hasSubplots) || (ctx.hasSubplots && ctx.sameDomain) ? `${ctx.key} - ${originalName}` : ctx.key;
+    const seriesName = (ctx.variantsSplit && !ctx.hasSubplots) || (ctx.hasSubplots && ctx.sameDomain) ? originalName : undefined;
+    const name = ctx.allWithoutName ? `${ctx.taskName} ${ctx.iteration.trim()}${index ? ` ${index}` : ''}` : `${ctx.taskName}${ctx.iteration}`;
+    const solid = trace.type === 'bar' || trace.type === 'box' || trace.type === 'histogram';
+    const markerColor = solid ? ctx.color : (trace.marker?.color ?? ctx.color);
+    return { chartKey, seriesName, trace: { ...trace, name, showlegend: true, meta: ctx.taskId, legendgroup: ctx.taskName, line: { ...(trace.line ?? {}), color: ctx.color }, marker: { ...(trace.marker ?? {}), color: markerColor } } };
   }
+  const chartKey = `${ctx.key} - ${ctx.taskName}`;
+  return { chartKey, seriesName: trace.type === 'table' ? undefined : originalName, trace: { ...trace, name: ctx.taskName, meta: ctx.taskId } };
 }
 
-const layoutTitle = (layout: Record<string, any>): string => (typeof layout?.title === 'object' ? layout.title?.text : layout?.title) ?? '';
+function hasSharedDomain(layout: Partial<Layout>, traces: Trace[]): boolean {
+  const keys = traces.filter((trace) => Boolean(trace.xaxis)).map((trace) => `${axisDomain(layout, trace.xaxis, 'x')}|${axisDomain(layout, trace.yaxis, 'y')}`);
+  return new Set(keys).size < keys.length;
+}
 
+/** Groups the latest plot of each task into charts the way the official compare view merges variants. */
 export function buildPlotCharts(plots: MultiPlots, ids: string[], names: Record<string, string>, colors: Record<string, string>) {
-  const groups: Record<string, Chart[]> = {};
-  let parsingError = false;
-  Object.entries(plots).forEach(([metric, variants]) => {
-    Object.entries(variants).forEach(([variant, tasks]) => {
-      const key = `${metric} - ${variant}`;
-      const charts: Record<string, Chart> = {};
-      const taskIds = ids.filter((id) => tasks[id]);
-      const showIteration = taskIds.some((id) => Object.keys(tasks[id])[0] !== '0');
-      taskIds.forEach((taskId) => {
-        const iterKey = Object.keys(tasks[taskId])[0];
-        const entry = tasks[taskId][iterKey];
-        const parsed = parsePlot(entry?.plots?.[0]?.plot_str);
-        if (!parsed) { parsingError = true; return; }
-        const taskName = names[taskId] ?? entry.name ?? taskId;
-        const iteration = showIteration ? ` (iteration ${iterKey})` : '';
-        if (parsed.layout?.images) {
-          charts[`${key}-${taskId}`] = { id: `${key}-${taskId}`, metric, variant, tasks: [taskId], data: parsed.data as Data[], layout: { ...parsed.layout, title: { text: `${taskName}${iteration}` } } };
-          return;
-        }
-        // Split conditions of the official seperateMultiplotsVariants.
-        const variantsSplit = new Set(parsed.data.map((trace) => trace.name)).size > 1;
-        const hasSubplots = Boolean(parsed.layout?.xaxis && parsed.layout?.xaxis2);
-        const domain = (id: string | undefined, axis: 'x' | 'y') => {
-          const layoutKey = !id || id === axis ? `${axis}axis` : `${axis}axis${id.replace(axis, '')}`;
-          return (parsed.layout?.[layoutKey]?.domain ?? []).join(',');
-        };
-        const seen = new Set<string>();
-        const sameDomain = hasSubplots && parsed.data.filter((trace) => Boolean(trace.xaxis)).some((trace) => {
-          const domainKey = `${domain(trace.xaxis, 'x')}|${domain(trace.yaxis, 'y')}`;
-          if (seen.has(domainKey)) return true;
-          seen.add(domainKey);
-          return false;
-        });
-        const allWithoutName = parsed.data.length > 1 && parsed.data.some((trace) => !trace.name);
-        parsed.data.forEach((trace, index) => {
-          const originalName: string | undefined = trace.name;
-          let chartKey: string;
-          let seriesName: string | undefined;
-          let merged: Trace;
-          if (!trace.type || MERGED_TYPES.includes(trace.type)) {
-            chartKey = (originalName && !hasSubplots) || (hasSubplots && sameDomain) ? `${key} - ${originalName}` : key;
-            if ((variantsSplit && !hasSubplots) || (hasSubplots && sameDomain)) seriesName = originalName;
-            const name = allWithoutName ? `${taskName} ${iteration.trim()}${index ? ` ${index}` : ''}` : `${taskName}${iteration}`;
-            merged = { ...trace, name, showlegend: true, meta: taskId, legendgroup: taskName, line: { ...(trace.line ?? {}), color: colors[taskId] }, marker: { ...(trace.marker ?? {}), color: trace.type === 'bar' || trace.type === 'box' || trace.type === 'histogram' ? colors[taskId] : (trace.marker?.color ?? colors[taskId]) } };
-          } else if (trace.type === 'table') {
-            chartKey = `${key} - ${taskName}`;
-            merged = { ...trace, name: taskName, meta: taskId };
-          } else {
-            chartKey = `${key} - ${taskName}`;
-            seriesName = originalName;
-            merged = { ...trace, name: taskName, meta: taskId };
-          }
-          const multiple = Boolean(charts[chartKey]);
-          if (!charts[chartKey]) {
-            charts[chartKey] = { id: chartKey, metric, variant, tasks: [taskId], seriesName, data: [merged as Data], layout: { ...parsed.layout }, config: parsed.config };
-          } else {
-            const chart = charts[chartKey];
-            chart.data.push(merged as Data);
-            chart.data.forEach((item, i) => { (item as Trace).showlegend = chart.data.findIndex((other) => (other as Trace).meta === (item as Trace).meta) === i; });
-            if (!chart.tasks.includes(taskId)) chart.tasks.push(taskId);
-            (chart.layout as Record<string, unknown>).barmode = 'group';
-          }
-          const titleText = hasSubplots && !sameDomain ? layoutTitle(parsed.layout) : seriesName || (multiple ? '' : (merged.name as string)) || '';
-          (charts[chartKey].layout as Record<string, unknown>).title = { text: titleText };
-        });
-      });
-      if (Object.keys(charts).length) groups[key] = Object.values(charts);
+  const built = Object.entries(plots).flatMap(([metric, variants]) => Object.entries(variants).map(([variant, tasks]) => {
+    const key = `${metric} - ${variant}`;
+    const taskIds = ids.filter((id) => tasks[id]);
+    const showIteration = taskIds.some((id) => Object.keys(tasks[id])[0] !== '0');
+    const entries = taskIds.map((taskId) => {
+      const iterKey = Object.keys(tasks[taskId])[0];
+      const entry = tasks[taskId][iterKey];
+      return { taskId, iterKey, entry, parsed: parsePlotJson(entry?.plots?.[0]?.plot_str) };
     });
-  });
-  return { groups, parsingError };
+    const charts = entries.reduce<Record<string, Chart>>((acc, { taskId, iterKey, entry, parsed }) => {
+      if (!parsed) return acc;
+      const taskName = names[taskId] ?? entry.name ?? taskId;
+      const iteration = showIteration ? ` (iteration ${iterKey})` : '';
+      if (parsed.layout.images) {
+        const id = `${key}-${taskId}`;
+        return { ...acc, [id]: { id, metric, variant, tasks: [taskId], data: parsed.data, layout: { ...parsed.layout, title: { text: `${taskName}${iteration}` } } } };
+      }
+      // Split conditions of the official seperateMultiplotsVariants.
+      const hasSubplots = Boolean(parsed.layout.xaxis && parsed.layout.xaxis2);
+      const ctx: PlotContext = {
+        key, taskId, taskName, iteration, color: colors[taskId],
+        variantsSplit: new Set(parsed.data.map((trace) => trace.name)).size > 1,
+        hasSubplots,
+        sameDomain: hasSubplots && hasSharedDomain(parsed.layout, parsed.data),
+        allWithoutName: parsed.data.length > 1 && parsed.data.some((trace) => !trace.name),
+      };
+      return parsed.data.map((trace, index) => placeTrace(trace, index, ctx)).reduce<Record<string, Chart>>((byKey, { chartKey, seriesName, trace }) => {
+        const existing = byKey[chartKey];
+        const chart: Chart = existing
+          ? {
+            ...existing,
+            data: [...existing.data, trace].map((item, i, all) => ({ ...item, showlegend: all.findIndex((other) => other.meta === item.meta) === i })),
+            tasks: existing.tasks.includes(taskId) ? existing.tasks : [...existing.tasks, taskId],
+            layout: { ...existing.layout, barmode: 'group' },
+          }
+          : { id: chartKey, metric, variant, tasks: [taskId], seriesName, data: [trace], layout: { ...parsed.layout }, config: parsed.config };
+        const titleText = ctx.hasSubplots && !ctx.sameDomain ? layoutTitleText(parsed.layout) : seriesName || (existing ? '' : trace.name) || '';
+        return { ...byKey, [chartKey]: { ...chart, layout: { ...chart.layout, title: { text: titleText } } } };
+      }, acc);
+    }, {});
+    return { key, charts: Object.values(charts), failed: entries.some((item) => !item.parsed) };
+  }));
+  const groups = Object.fromEntries(built.filter((item) => item.charts.length > 0).map((item) => [item.key, item.charts]));
+  return { groups, parsingError: built.some((item) => item.failed) };
 }
 
+/** Plot comparison of the selected tasks. */
 export default function PlotsView() {
   const { ids, tick, names, colors, highlighted } = useCompare();
   const state = useCompareState();
@@ -131,7 +126,7 @@ export default function PlotsView() {
   const chartLayout = useMemo(() => {
     const result: Record<string, Partial<Layout>> = {};
     Object.values(built?.groups ?? {}).flat().forEach((chart) => {
-      result[chart.id] = { ...chart.layout, margin: { l: 60, r: 30, t: 70, b: 70, ...(chart.layout.margin ?? {}) }, title: { text: (chart.layout.title as { text?: string } | undefined)?.text ?? '', font: { size: 16, color: '#43474e' } }, legend: { orientation: 'h', x: 0.02, y: -0.2, font: { size: 12 } } };
+      result[chart.id] = { ...chart.layout, margin: { l: 60, r: 30, t: 70, b: 70, ...(chart.layout.margin ?? {}) }, title: { text: layoutTitleText(chart.layout), font: { size: 16, color: '#43474e' } }, legend: { orientation: 'h', x: 0.02, y: -0.2, font: { size: 12 } } };
     });
     return result;
   }, [built]);

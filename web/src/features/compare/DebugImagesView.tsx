@@ -124,18 +124,19 @@ function TaskColumn({ taskId, task, multi, first, last, bound, onToggleBound, ti
             {expanded ? (
               <div className="grid">
                 {iteration.events.map((sample) => (
-                  <DebugSnippet key={`${sample.key ?? sample.url}-${sample.variant}`} sample={{ ...sample, task: sample.task ?? taskId } as DebugSampleRef} onClick={() => setViewer(flat.indexOf(sample))} onEmbed={embed} />
+                  <DebugSnippet key={`${sample.key ?? sample.url}-${sample.variant}`} sample={{ ...sample, task: sample.task ?? taskId }} onClick={() => setViewer(flat.indexOf(sample))} onEmbed={embed} />
                 ))}
               </div>
             ) : null}
           </div>
         );
       })}
-      {viewer !== null && flat[viewer] ? <DebugSampleViewer sample={{ ...flat[viewer], task: flat[viewer].task ?? taskId } as DebugSampleRef} isAllMetrics={state.metric === ALL_IMAGES} onEmbed={embed} onClose={() => setViewer(null)} /> : null}
+      {viewer !== null && flat[viewer] ? <DebugSampleViewer sample={{ ...flat[viewer], task: flat[viewer].task ?? taskId }} isAllMetrics={state.metric === ALL_IMAGES} onEmbed={embed} onClose={() => setViewer(null)} /> : null}
     </div>
   );
 }
 
+/** Debug image comparison per iteration. */
 export default function DebugImagesView() {
   const { ids, tick } = useCompare();
   const [bound, setBound] = useState(false);

@@ -10,21 +10,23 @@ import { copyEmbedCode } from '../graphs/embed';
 import { setCompareState, useCompareState, type ScalarSettings } from './store';
 import { SelectField, SliderField } from './fields';
 import type { Data } from 'plotly.js-dist-min';
+import type { ChartTrace } from '../../lib/plotly';
 
-const GROUP_OPTIONS = [{ value: 'metric', label: 'Metric' }, { value: 'none', label: 'Metric + Variant' }];
-const AXIS_OPTIONS = [{ value: 'iter', label: 'Iterations' }, { value: 'timestamp', label: 'Time from start' }, { value: 'iso_time', label: 'Wall time' }];
-const SMOOTH_OPTIONS = [{ value: 'any', label: 'No Smoothing' }, { value: 'exponential', label: 'Exp. Moving Average' }, { value: 'gaussian', label: 'Gaussian' }, { value: 'runningAverage', label: 'Running Average' }];
+const GROUP_OPTIONS: { value: ScalarSettings['groupBy']; label: string }[] = [{ value: 'metric', label: 'Metric' }, { value: 'none', label: 'Metric + Variant' }];
+const AXIS_OPTIONS: { value: ScalarSettings['xAxisType']; label: string }[] = [{ value: 'iter', label: 'Iterations' }, { value: 'timestamp', label: 'Time from start' }, { value: 'iso_time', label: 'Wall time' }];
+const SMOOTH_OPTIONS: { value: ScalarSettings['smoothType']; label: string }[] = [{ value: 'any', label: 'No Smoothing' }, { value: 'exponential', label: 'Exp. Moving Average' }, { value: 'gaussian', label: 'Gaussian' }, { value: 'runningAverage', label: 'Running Average' }];
 
+/** Settings for the scalar charts: grouping, axis and smoothing. */
 export function ScalarSettingsBar({ settings, onChange }: { settings: ScalarSettings; onChange: (patch: Partial<ScalarSettings>) => void }) {
   const smooth = settings.smoothType;
   return (
     <div className="cmp-settings-bar drawer-settings-bar">
       <div className="x-axis-options vertical-layout">
-        <SelectField label="Group by" value={settings.groupBy} options={GROUP_OPTIONS} onChange={(value) => onChange({ groupBy: value as ScalarSettings['groupBy'] })} />
-        <SelectField label="Horizontal Axis" value={settings.xAxisType} options={AXIS_OPTIONS} onChange={(value) => onChange({ xAxisType: value as ScalarSettings['xAxisType'] })} />
+        <SelectField label="Group by" value={settings.groupBy} options={GROUP_OPTIONS} onChange={(value) => onChange({ groupBy: value })} />
+        <SelectField label="Horizontal Axis" value={settings.xAxisType} options={AXIS_OPTIONS} onChange={(value) => onChange({ xAxisType: value })} />
         <SelectField
           label="Smoothing" divider value={smooth} options={SMOOTH_OPTIONS}
-          onChange={(value) => onChange({ smoothType: value as ScalarSettings['smoothType'], smoothWeight: value === 'exponential' ? 0 : value === 'any' ? 0 : 5 })}
+          onChange={(value) => onChange({ smoothType: value, smoothWeight: value === 'exponential' ? 0 : value === 'any' ? 0 : 5 })}
         />
         {smooth !== 'any' ? (
           <>
@@ -43,6 +45,7 @@ export function ScalarSettingsBar({ settings, onChange }: { settings: ScalarSett
   );
 }
 
+/** Collapsible group of charts with a title and an embed button. */
 export function GraphGroup({ title, counter, children, onEmbed }: { title: string; counter?: string; children: React.ReactNode; onEmbed?: () => void }) {
   const [open, setOpen] = useState(true);
   return (
@@ -62,6 +65,7 @@ export function GraphGroup({ title, counter, children, onEmbed }: { title: strin
   );
 }
 
+/** Scalar charts of the compared tasks. */
 export default function ScalarGraphs() {
   const { ids, tick, colors, names, highlighted } = useCompare();
   const state = useCompareState();
@@ -74,13 +78,12 @@ export default function ScalarGraphs() {
   const container = useRef<HTMLDivElement>(null);
 
   const defaults = useMemo(() => {
-    if (metrics.length === 0) return [] as string[];
-    let cols = metrics.slice(0, 8);
-    if (settings.groupBy === 'metric') {
-      const unique = Array.from(new Set(metrics.map((entry) => entry.metric)));
-      const fifth = unique[8] ?? unique.at(-1);
-      cols = metrics.slice(0, Math.max(0, metrics.findIndex((entry) => entry.metric === fifth)) || 8);
-    }
+    if (metrics.length === 0) return [];
+    const unique = Array.from(new Set(metrics.map((entry) => entry.metric)));
+    const fifth = unique[8] ?? unique.at(-1);
+    const cols = settings.groupBy === 'metric'
+      ? metrics.slice(0, Math.max(0, metrics.findIndex((entry) => entry.metric === fifth)) || 8)
+      : metrics.slice(0, 8);
     return [...cols.map((entry) => entry.metric + entry.variant), ...Array.from(new Set(cols.map((entry) => entry.metric)))];
   }, [metrics, settings.groupBy]);
   const selected = settings.selected ?? defaults;
@@ -103,26 +106,17 @@ export default function ScalarGraphs() {
 
   const plots = useMemo(() => (histogram.data ? buildScalarPlots(histogram.data, settings.groupBy, selected, metrics.filter((entry) => entry.metric !== ' Summary')) : []), [histogram.data, settings.groupBy, selected, metrics]);
   const groups = useMemo(() => {
-    const out: { metric: string; plots: ScalarPlot[] }[] = [];
-    plots.forEach((plot) => {
-      const group = out.find((entry) => entry.metric === plot.metric);
-      if (group) group.plots.push(plot);
-      else out.push({ metric: plot.metric, plots: [plot] });
-    });
-    return out;
+    const order = [...new Set(plots.map((plot) => plot.metric))];
+    return order.map((metric) => ({ metric, plots: plots.filter((plot) => plot.metric === metric) }));
   }, [plots]);
 
   const summaryPlots = useMemo(() => {
-    const out: { id: string; title: string; data: Data[] }[] = [];
-    (singles.data ?? []).forEach((task) => task.values.forEach((entry) => {
-      let plot = out.find((item) => item.title === entry.variant);
-      if (!plot) {
-        plot = { id: `summary-${entry.variant}`, title: entry.variant, data: [] };
-        out.push(plot);
-      }
-      plot.data.push({ type: 'bar', x: [names[task.task] ?? task.task], y: [entry.value], name: names[task.task] ?? task.task, marker: { color: colors[task.task] }, meta: task.task } as Data);
+    const bars = (singles.data ?? []).flatMap((task) => task.values.map((entry) => {
+      const bar: ChartTrace = { type: 'bar', x: [names[task.task] ?? task.task], y: [entry.value], name: names[task.task] ?? task.task, marker: { color: colors[task.task] }, meta: task.task };
+      return { variant: entry.variant, bar };
     }));
-    return out;
+    const variants = [...new Set(bars.map((item) => item.variant))];
+    return variants.map((variant): { id: string; title: string; data: Data[] } => ({ id: `summary-${variant}`, title: variant, data: bars.filter((item) => item.variant === variant).map((item) => item.bar) }));
   }, [singles.data, names, colors]);
 
   const patch = (change: Partial<ScalarSettings>) => setCompareState({ scalar: { ...settings, ...change } });

@@ -45,14 +45,14 @@ function normalizeView(view: string): string | null {
 function useHeaderNode(selector: string): HTMLElement | null {
   const [node, setNode] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    let frame = 0;
+    const pending = { frame: 0 };
     const find = () => {
       const element = document.querySelector<HTMLElement>(selector);
       if (element) setNode(element);
-      else frame = window.requestAnimationFrame(find);
+      else pending.frame = window.requestAnimationFrame(find);
     };
     find();
-    return () => window.cancelAnimationFrame(frame);
+    return () => window.cancelAnimationFrame(pending.frame);
   }, [selector]);
   return node;
 }
@@ -233,6 +233,7 @@ function Legend({ ctx, onRemove }: { ctx: CompareCtx; onRemove: (id: string) => 
   );
 }
 
+/** Task comparison page with details, parameters, scalars, plots and debug images. */
 export function ComparePage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -289,12 +290,11 @@ export function ComparePage() {
 
   const page = pageOf(view);
   const mode = view.split('/')[1];
-  let body;
-  if (page === 'details') body = <DetailsView />;
-  else if (page === 'hyper-params') body = mode === 'values' ? <ParamsView /> : <HyperParamsGraph scatter={mode === 'scatter'} />;
-  else if (page === 'scalars') body = mode === 'graph' ? <ScalarGraphs /> : <ScalarValues mode={mode as 'values' | 'min-values' | 'max-values'} registerExport={(fn) => { exportRef.current = fn; }} />;
-  else if (page === 'metrics-plots') body = <PlotsView />;
-  else body = <DebugImagesView />;
+  const valuesMode = mode === 'min-values' || mode === 'max-values' ? mode : 'values';
+  const body = page === 'details' ? <DetailsView />
+    : page === 'hyper-params' ? (mode === 'values' ? <ParamsView /> : <HyperParamsGraph scatter={mode === 'scatter'} />)
+      : page === 'scalars' ? (mode === 'graph' ? <ScalarGraphs /> : <ScalarValues mode={valuesMode} registerExport={(fn) => { exportRef.current = fn; }} />)
+        : page === 'metrics-plots' ? <PlotsView /> : <DebugImagesView />;
 
   return (
     <CompareContext.Provider value={ctx}>

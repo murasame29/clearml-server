@@ -3,6 +3,7 @@ import { Icon } from './parts';
 
 export type GroupedList = Record<string, Record<string, unknown>>;
 
+/** Groups metric/variant pairs by metric, with the metric itself as a selectable entry. */
 export function buildMetricsList(metrics: { metric: string; variant: string }[]): GroupedList {
   return metrics.reduce<GroupedList>((acc, { metric, variant }) => {
     acc[metric] = { ...(acc[metric] ?? {}), [variant]: {} };
@@ -10,6 +11,7 @@ export function buildMetricsList(metrics: { metric: string; variant: string }[])
   }, {});
 }
 
+/** Lists "metric - variant" entries without grouping. */
 export function buildMetricsListFlat(metrics: { metric: string; variant: string }[]): GroupedList {
   return metrics.reduce<GroupedList>((acc, { metric, variant }) => {
     acc[`${metric} - ${variant}`] = {};
@@ -44,6 +46,7 @@ type Props = {
   onSelectItem?: (id: string) => void;
 };
 
+/** Searchable checkbox list of metrics grouped by metric. */
 export function SelectableGroupedFilterList({ list, nested, checked, searchTerm, placeholder = 'Find scalars', title, onSearch, onChange, onSelectItem }: Props) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const listNested = useMemo<GroupedList>(() => (nested ? list : Object.keys(list).reduce<GroupedList>((acc, key) => { acc[key] = {}; return acc; }, {})), [list, nested]);
@@ -59,10 +62,9 @@ export function SelectableGroupedFilterList({ list, nested, checked, searchTerm,
   const shouldHideParent = (parent: string, next: string[]) => !Object.keys(list[parent] ?? {}).some((item) => next.includes(parent + item));
 
   const toggleItem = (path: string, parent: string) => {
-    let next = checked.includes(path) ? checked.filter((item) => item !== path) : [...checked, path];
-    if (shouldHideParent(parent, next)) next = next.filter((item) => item !== parent);
-    else if (!next.includes(parent)) next = [...next, parent];
-    onChange(next);
+    const toggled = checked.includes(path) ? checked.filter((item) => item !== path) : [...checked, path];
+    if (shouldHideParent(parent, toggled)) onChange(toggled.filter((item) => item !== parent));
+    else onChange(toggled.includes(parent) ? toggled : [...toggled, parent]);
   };
 
   const toggleGroup = (key: string) => {

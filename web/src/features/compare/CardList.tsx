@@ -15,6 +15,7 @@ export type CardTask = {
   system_tags?: string[];
 };
 
+/** Card body with a compared task's status, project and update time. */
 export function GeneralData({ task }: { task: CardTask }) {
   const archived = task.system_tags?.includes('archived');
   return (
@@ -44,6 +45,7 @@ export function GeneralData({ task }: { task: CardTask }) {
   );
 }
 
+/** "x minutes ago" text of a timestamp. */
 export function agoText(value?: string): string {
   if (!value) return 'N/A';
   const date = new Date(value.endsWith('Z') || /[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
@@ -66,6 +68,7 @@ export function agoText(value?: string): string {
   return `${years} years ago`;
 }
 
+/** Header cards of the compared tasks; they can be reordered by drag. */
 export function CompareCardList({
   tasks, totalIds, onChange, children, className = '', header,
 }: {
@@ -82,10 +85,8 @@ export function CompareCardList({
   const ids = tasks.map((task) => task.id);
   const move = (from: number, to: number) => {
     if (from === to) return;
-    const next = [...ids];
-    const [item] = next.splice(from, 1);
-    next.splice(to, 0, item);
-    onChange(next);
+    const rest = ids.toSpliced(from, 1);
+    onChange(rest.toSpliced(to, 0, ids[from]));
   };
 
   return (

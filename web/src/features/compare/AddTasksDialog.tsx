@@ -53,6 +53,7 @@ function FilterMenu({ title, options, value, onChange, searchable }: { title: st
   );
 }
 
+/** Dialog to add or remove tasks from the comparison. */
 export function AddTasksDialog({ selected, onClose, onApply }: { projectId?: string; selected: string[]; onClose: () => void; onApply: (ids: string[]) => void }) {
   const [search, setSearch] = useState('');
   const debounced = useDebouncedValue(search, 300);
@@ -99,15 +100,8 @@ export function AddTasksDialog({ selected, onClose, onApply }: { projectId?: str
   });
 
   const rows = useMemo(() => {
-    const seen = new Set<string>();
-    const out: Row[] = [];
-    [...(selectedRows.data ?? []), ...(tasks.data?.pages.flat() ?? [])].forEach((row) => {
-      if (!seen.has(row.id)) {
-        seen.add(row.id);
-        out.push(row);
-      }
-    });
-    return out;
+    const all = [...(selectedRows.data ?? []), ...(tasks.data?.pages.flat() ?? [])];
+    return all.filter((row, index) => all.findIndex((other) => other.id === row.id) === index);
   }, [selectedRows.data, tasks.data]);
 
   const users = useQuery({
@@ -168,14 +162,14 @@ export function AddTasksDialog({ selected, onClose, onApply }: { projectId?: str
           <div className="cmp-add-table">
             <div className="thead">
               <span />
-              <span className="th"><span className="sort" onClick={() => sortBy('type')}>{sortIcon('type') ? <Icon name={sortIcon('type') as string} size="sm" /> : <span className="sort-placeholder" />}TYPE</span>
+              <span className="th"><span className="sort" onClick={() => sortBy('type')}>{sortIcon('type') ? <Icon name={sortIcon('type') ?? ''} size="sm" /> : <span className="sort-placeholder" />}TYPE</span>
                 <FilterMenu title="type" options={TYPES.map((value) => ({ value, label: TYPE_LABEL(value) }))} value={filters.type} onChange={(type) => setFilters({ ...filters, type })} /></span>
-              <span className="th"><span className="sort" onClick={() => sortBy('name')}>{sortIcon('name') ? <Icon name={sortIcon('name') as string} size="sm" /> : <span className="sort-placeholder" />}NAME</span></span>
+              <span className="th"><span className="sort" onClick={() => sortBy('name')}>{sortIcon('name') ? <Icon name={sortIcon('name') ?? ''} size="sm" /> : <span className="sort-placeholder" />}NAME</span></span>
               <span className="th">TAGS<FilterMenu title="tags" searchable options={(tagsQuery.data ?? []).map((value) => ({ value, label: value }))} value={filters.tags} onChange={(tags) => setFilters({ ...filters, tags })} /></span>
               <span className="th">STATUS<FilterMenu title="status" options={STATUSES.map((value) => ({ value, label: STATUS_LABEL[value] }))} value={filters.status} onChange={(status) => setFilters({ ...filters, status })} /></span>
               <span className="th">PROJECT<FilterMenu title="project" searchable options={(projects.data ?? []).map((project) => ({ value: project.id, label: project.name }))} value={filters.project} onChange={(project) => setFilters({ ...filters, project })} /></span>
               <span className="th">USER<FilterMenu title="user" searchable options={(users.data ?? []).map((user) => ({ value: user.id, label: user.name }))} value={filters.user} onChange={(user) => setFilters({ ...filters, user })} /></span>
-              <span className="th"><span className="sort" onClick={() => sortBy('started')}>{sortIcon('started') ? <Icon name={sortIcon('started') as string} size="sm" /> : <span className="sort-placeholder" />}STARTED</span></span>
+              <span className="th"><span className="sort" onClick={() => sortBy('started')}>{sortIcon('started') ? <Icon name={sortIcon('started') ?? ''} size="sm" /> : <span className="sort-placeholder" />}STARTED</span></span>
             </div>
             <div className="tbody" ref={scroller} onScroll={onScroll}>
               {rows.map((row) => (

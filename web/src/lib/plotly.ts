@@ -1,0 +1,46 @@
+import Plotly from 'plotly.js-dist-min';
+import type { Data, Layout, PlotData } from 'plotly.js-dist-min';
+import { parseJson } from './json';
+
+/** One axis of a parallel-coordinates trace (not modeled by @types/plotly.js). */
+export type ParcoordsDimension = { label: string; ticktext: string[]; tickvals: number[]; values: number[]; range: number[] };
+
+/** Parallel-coordinates trace; it extends the scatter trace type that @types/plotly.js provides. */
+export type ParcoordsTrace = Partial<PlotData> & { dimensions: ParcoordsDimension[]; labelangle: number };
+
+/** A trace as the charts use it: plotly's scatter-like trace plus the `meta` field, which carries the task id. */
+export type ChartTrace = Partial<PlotData> & { meta?: unknown };
+
+/** A plot as stored in a `plot` event: traces, layout and an optional config. */
+export type PlotJson = { data: ChartTrace[]; layout: Partial<Layout>; config?: Record<string, unknown> };
+
+/** Parses a `plot_str` event body; NaN and Infinity, which the SDK may emit, become null. */
+export function parsePlotJson(text?: string): PlotJson | null {
+  if (!text) return null;
+  try {
+    const plot = parseJson<Partial<PlotJson>>(text.replace(/\bNaN\b/g, 'null').replace(/-?\bInfinity\b/g, 'null'));
+    return { data: plot.data ?? [], layout: plot.layout ?? {}, config: plot.config };
+  } catch {
+    return null;
+  }
+}
+
+/** Reads a trace's opacity, defaulting to fully opaque. */
+export const traceOpacity = (trace: Data): number => ('opacity' in trace && typeof trace.opacity === 'number' ? trace.opacity : 1);
+
+/** Reads a trace's `meta` value, which the charts use to carry the task id. */
+export const traceMeta = (trace: Data): unknown => ('meta' in trace ? trace.meta : undefined);
+
+/** Reads the title text of a layout whose title may be a string or an object. */
+export function layoutTitleText(layout: Partial<Layout> | undefined): string {
+  const title: unknown = layout?.title;
+  if (typeof title === 'string') return title;
+  if (typeof title === 'object' && title !== null && 'text' in title && typeof title.text === 'string') return title.text;
+  return '';
+}
+
+/** Sets one opacity per trace, one restyle call per distinct value. */
+export async function restyleOpacity(root: HTMLElement, opacities: number[]): Promise<void> {
+  const groups = opacities.reduce((acc, opacity, index) => acc.set(opacity, [...(acc.get(opacity) ?? []), index]), new Map<number, number[]>());
+  for (const [opacity, traces] of groups) await Plotly.restyle(root, { opacity }, traces);
+}
