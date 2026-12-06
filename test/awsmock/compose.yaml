@@ -50,7 +50,7 @@ services:
     image: alpine:3.22
     # A synthetic service account token; moto does not validate it.
     command: >
-      sh -c "printf '%s' 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJzeXN0ZW06c2VydmljZWFjY291bnQ6Y2xlYXJtbDpjbGVhcm1sIn0.c2lnbmF0dXJl' > /ca/token && chmod 0644 /ca/token"
+      sh -c "printf '%s' 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJzeXN0ZW06c2VydmljZWFjY291bnQ6Y2xlYXJtbDpjbGVhcm1sIn0.c2lnbmF0dXJl' > /ca/token && chmod 0644 /ca/token && chown 65532:65532 /ca"
     volumes: [ca:/ca]
 
   moto:
@@ -82,7 +82,10 @@ services:
       -allow-arn arn:aws:iam::123456789012:role/clearml -ca-out /ca/docdb-ca.pem
     volumes: [ca:/ca]
     ports: ["127.0.0.1:41020:27017"]
-    depends_on: [mongo, sts]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      mongo: {condition: service_started}
+      sts: {condition: service_started}
 
   valkey:
     image: valkey/valkey:8
@@ -96,7 +99,10 @@ services:
       -cache-names clearml-cache -user clearml -region ap-northeast-1 -ca-out /ca/valkey-ca.pem
     volumes: [ca:/ca]
     ports: ["127.0.0.1:41021:6379"]
-    depends_on: [valkey, moto]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      valkey: {condition: service_started}
+      moto: {condition: service_started}
 
   # Same proxy with the 12 hour disconnect shortened to 5 seconds.
   valkeyproxy-short:
@@ -107,7 +113,10 @@ services:
       -tls-hosts localhost,127.0.0.1,valkeyproxy-short
     volumes: [ca:/ca]
     ports: ["127.0.0.1:41022:6379"]
-    depends_on: [valkey, moto]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      valkey: {condition: service_started}
+      moto: {condition: service_started}
 
   # ---- profile e2e: Go apiserver through the mocks, Python 2.4.0 reference on plain backends ----
   es-go:

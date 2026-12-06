@@ -13,3 +13,4 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 
 FROM alpine:3.22
 COPY --from=build /out/ /usr/local/bin/
+USER 65532:65532
