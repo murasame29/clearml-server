@@ -27,8 +27,14 @@ type Repositories struct {
 	Events   domain.EventStore
 }
 
+// URLs are the collaborators that collect and schedule the external urls of deleted events.
+type URLs struct {
+	Collector URLCollector
+	Scheduler URLScheduler
+}
+
 // New builds the adapters; it returns nil when no MongoDB client is available.
-func New(client *mongo.Client, rds *redis.Client, es *elasticsearch.Client, now clock.NowFunc) *Repositories {
+func New(client *mongo.Client, rds *redis.Client, es *elasticsearch.Client, urls URLs, now clock.NowFunc) *Repositories {
 	if client == nil {
 		return nil
 	}
@@ -44,7 +50,7 @@ func New(client *mongo.Client, rds *redis.Client, es *elasticsearch.Client, now 
 		repos.Tags = &tagsCache{redis: rds}
 	}
 	if es != nil {
-		repos.Events = &events{es: es, urls: db.Collection("url_to_delete"), now: now}
+		repos.Events = &events{es: es, collector: urls.Collector, scheduler: urls.Scheduler}
 	}
 	return repos
 }

@@ -64,11 +64,12 @@ func folderOf(raw string) string {
 	return strings.TrimRight(parsed.String(), "/")
 }
 
-// Schedule mirrors task_cleanup.schedule_for_delete.
-func (s *URLScheduler) Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) error {
+// Schedule mirrors task_cleanup.schedule_for_delete and returns the urls it took over.
+func (s *URLScheduler) Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) ([]string, error) {
 	sorted := append([]string(nil), urls...)
 	sort.Strings(sorted)
 	scheduled := map[string]map[string]bool{}
+	processed := make([]string, 0, len(sorted))
 	for _, u := range sorted {
 		storage := s.storageType(u)
 		if storage == "" {
@@ -83,15 +84,15 @@ func (s *URLScheduler) Schedule(ctx context.Context, company, user, taskID strin
 				target, fileType = folder, "folder"
 			}
 		}
-		if scheduled[storage][target] {
-			continue
+		if !scheduled[storage][target] {
+			if err := s.store(ctx, company, user, taskID, target, storage, fileType); err != nil {
+				return nil, err
+			}
+			scheduled[storage][target] = true
 		}
-		if err := s.store(ctx, company, user, taskID, target, storage, fileType); err != nil {
-			return err
-		}
-		scheduled[storage][target] = true
+		processed = append(processed, u)
 	}
-	return nil
+	return processed, nil
 }
 
 func (s *URLScheduler) store(ctx context.Context, company, user, taskID, target, storage, fileType string) error {

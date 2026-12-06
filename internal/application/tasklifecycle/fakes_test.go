@@ -423,9 +423,9 @@ type scheduled struct {
 
 type fakeURLs struct{ calls []scheduled }
 
-func (f *fakeURLs) Schedule(_ context.Context, _, _, task string, urls []string, _ bool) error {
+func (f *fakeURLs) Schedule(_ context.Context, _, _, task string, urls []string, _ bool) ([]string, error) {
 	f.calls = append(f.calls, scheduled{task: task, urls: urls})
-	return nil
+	return urls, nil
 }
 
 var errBoom = errors.New("boom")

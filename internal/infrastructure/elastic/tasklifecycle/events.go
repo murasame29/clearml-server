@@ -3,6 +3,7 @@ package tasklifecycle
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -12,6 +13,7 @@ import (
 
 const (
 	urlPageSize = 1000
+	idsChunk    = 100
 	plotScroll  = "10m"
 )
 
@@ -26,7 +28,7 @@ type eventDeleter interface {
 }
 
 type urlScheduler interface {
-	Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) error
+	Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) ([]string, error)
 }
 
 // EventService implements task lifecycle event cleanup on Elasticsearch.
@@ -49,11 +51,13 @@ func (s *EventService) CollectURLs(ctx context.Context, company string, ids []st
 		return nil, nil
 	}
 	urls := map[string]struct{}{}
-	if err := s.collectDebugImageURLs(ctx, company, ids, urls); err != nil {
-		return nil, err
-	}
-	if err := s.collectPlotURLs(ctx, company, ids, urls); err != nil {
-		return nil, err
+	for chunk := range slices.Chunk(ids, idsChunk) {
+		if err := s.collectDebugImageURLs(ctx, company, chunk, urls); err != nil {
+			return nil, err
+		}
+		if err := s.collectPlotURLs(ctx, company, chunk, urls); err != nil {
+			return nil, err
+		}
 	}
 	return sortedURLs(urls), nil
 }
@@ -143,7 +147,8 @@ func (s *EventService) ScheduleURLDelete(ctx context.Context, taskID, company, u
 	if s == nil || s.scheduler == nil || len(urls) == 0 {
 		return nil
 	}
-	return s.scheduler.Schedule(ctx, company, user, taskID, urls, false)
+	_, err := s.scheduler.Schedule(ctx, company, user, taskID, urls, false)
+	return err
 }
 
 // collectURLBuckets adds the composite buckets' urls to target and returns the after_key of the next page, if any.

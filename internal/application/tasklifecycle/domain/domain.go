@@ -162,7 +162,7 @@ type WorkerService interface {
 
 // URLScheduler schedules file URLs for asynchronous deletion.
 type URLScheduler interface {
-	Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) error
+	Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) ([]string, error)
 }
 
 // QueueMetrics logs queue metrics after queue changes (best effort).

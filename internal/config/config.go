@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/caarlos0/env/v11"
 	"github.com/joho/godotenv"
@@ -17,6 +18,7 @@ type Config struct {
 	Redis      Redis
 	Elastic    Elastic
 	Featured   FeaturedProjects
+	AsyncDel   AsyncURLsDelete
 
 	// EventsIgnoreIterationMetrics lists metrics that must not advance task last_iteration.
 	EventsIgnoreIterationMetrics string `env:"CLEARML__services__events__ignore_iteration__metrics"`
@@ -41,6 +43,31 @@ type PrePopulate struct {
 	ZipFiles      string `env:"zip_files"`
 	ArtifactsPath string `env:"artifacts_path"`
 	FailOnError   bool   `env:"fail_on_error" envDefault:"false"`
+}
+
+// AsyncURLsDelete is services.async_urls_delete; the URL prefixes use the list syntax of ParseStringList.
+type AsyncURLsDelete struct {
+	FileserverURLPrefixes string `env:"CLEARML__services__async_urls_delete__fileserver__url_prefixes"`
+}
+
+// FileserverPrefixes returns the configured prefixes; nil means the setting is absent.
+func (a AsyncURLsDelete) FileserverPrefixes() []string {
+	if strings.TrimSpace(a.FileserverURLPrefixes) == "" {
+		return nil
+	}
+	return ParseStringList(a.FileserverURLPrefixes)
+}
+
+// ParseStringList splits "[a,b]" or "a,b" into trimmed, unquoted items; the result is never nil.
+func ParseStringList(raw string) []string {
+	raw = strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(raw), "["), "]")
+	res := []string{}
+	for p := range strings.SplitSeq(raw, ",") {
+		if p = strings.Trim(strings.TrimSpace(p), `"'`); p != "" {
+			res = append(res, p)
+		}
+	}
+	return res
 }
 
 // FeaturedProjects is services.projects.featured; Order holds a JSON list of id/name/name_regex entries.

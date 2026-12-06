@@ -26,14 +26,15 @@ type Repositories struct {
 }
 
 // NewRepositories builds the repositories on the backend database.
-func NewRepositories(client *mongo.Client, now clock.NowFunc) Repositories {
+// fileserverPrefixes are the services.async_urls_delete.fileserver.url_prefixes; nil selects the defaults.
+func NewRepositories(client *mongo.Client, fileserverPrefixes []string, now clock.NowFunc) Repositories {
 	db := client.Database(databaseName)
 	return Repositories{
 		Tasks:    &TaskRepository{coll: db.Collection("task"), now: now},
 		Queues:   &QueueRepository{coll: db.Collection("queue"), now: now},
 		Models:   &ModelRepository{coll: db.Collection("model"), now: now},
 		Projects: &ProjectRepository{coll: db.Collection("project"), now: now},
-		URLs:     NewURLScheduler(db.Collection("url_to_delete"), nil, now),
+		URLs:     NewURLScheduler(db.Collection("url_to_delete"), fileserverPrefixes, now),
 	}
 }
 

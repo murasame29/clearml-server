@@ -47,3 +47,27 @@ func TestLoad_ReadsDefaultHOCON(t *testing.T) {
 		t.Error("expected secure.auth.token_secret to be exported from HOCON")
 	}
 }
+
+func TestAsyncURLsDeletePrefixes(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want []string
+		nil_ bool
+	}{
+		{raw: "", nil_: true},
+		{raw: "[]", want: []string{}},
+		{raw: "[http://a:8081, \"http://b\"]", want: []string{"http://a:8081", "http://b"}},
+		{raw: "http://a,http://b", want: []string{"http://a", "http://b"}},
+	}
+	for _, c := range cases {
+		got := AsyncURLsDelete{FileserverURLPrefixes: c.raw}.FileserverPrefixes()
+		if c.nil_ != (got == nil) || len(got) != len(c.want) {
+			t.Fatalf("%q = %#v, want %#v", c.raw, got, c.want)
+		}
+		for i := range got {
+			if got[i] != c.want[i] {
+				t.Fatalf("%q = %#v, want %#v", c.raw, got, c.want)
+			}
+		}
+	}
+}

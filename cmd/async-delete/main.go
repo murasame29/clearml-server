@@ -158,13 +158,5 @@ func envInt(key string, fallback int) int {
 
 // envList parses "[a, b]" style values used for list settings in environment overrides.
 func envList(key string) []string {
-	raw := strings.TrimSpace(os.Getenv(key))
-	raw = strings.TrimSuffix(strings.TrimPrefix(raw, "["), "]")
-	var res []string
-	for p := range strings.SplitSeq(raw, ",") {
-		if p = strings.Trim(strings.TrimSpace(p), `"'`); p != "" {
-			res = append(res, p)
-		}
-	}
-	return res
+	return config.ParseStringList(os.Getenv(key))
 }

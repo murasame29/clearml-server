@@ -121,3 +121,34 @@ func TestScenarios(t *testing.T) {
 	results := runCases(t, r, ScenarioCases(), nil)
 	writeReport(t, "scenarios", results)
 }
+
+// TestDeletionSideEffects compares the url_to_delete rows left by delete and reset calls.
+// It needs MongoDB access to both servers and the fileserver base URL each server has in url_prefixes.
+func TestDeletionSideEffects(t *testing.T) {
+	refMongo, candMongo := os.Getenv("COMPAT_REFERENCE_MONGO_URI"), os.Getenv("COMPAT_CANDIDATE_MONGO_URI")
+	refFiles, candFiles := os.Getenv("COMPAT_REFERENCE_FILES_URL"), os.Getenv("COMPAT_CANDIDATE_FILES_URL")
+	if refMongo == "" || candMongo == "" || refFiles == "" || candFiles == "" {
+		t.Skip("set COMPAT_{REFERENCE,CANDIDATE}_{MONGO_URI,FILES_URL} to compare url_to_delete rows")
+	}
+	r := newTestRunner(t)
+	run := fmt.Sprintf("%x", time.Now().UnixNano())
+	for _, target := range []string{"python", "go"} {
+		r.SetVar(target, "run", run)
+	}
+	r.SetVar("python", "files", refFiles)
+	r.SetVar("go", "files", candFiles)
+	runCases(t, r, DeletionCases(), nil)
+
+	ctx := context.Background()
+	ref, err := ReadURLRows(ctx, refMongo, run, refFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cand, err := ReadURLRows(ctx, candMongo, run, candFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range DiffURLRows(ref, cand) {
+		t.Error("url_to_delete: " + d)
+	}
+}
