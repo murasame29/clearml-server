@@ -54,9 +54,7 @@ func DeletionCases() []Case {
 			Capture: map[string]string{"tid": "data.id"},
 		}
 		steps := append([]Case{task}, extra...)
-		// The reset response shape is not under test here; only the rows it leaves behind.
-		steps = append(steps, Case{Name: name + " " + op, Path: "/" + op, Body: body, Wait: esRefresh,
-			IgnorePaths: []string{"data.urls", "data.succeeded[0].urls"}})
+		steps = append(steps, Case{Name: name + " " + op, Path: "/" + op, Body: body, Wait: esRefresh})
 		project.After = steps
 		return project
 	}

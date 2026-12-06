@@ -292,6 +292,8 @@ func (s *Service) resetHandler(ctx context.Context, a Actor, data map[string]any
 	body["dequeued"] = dequeued
 	body["events"] = map[string]any{}
 	body["deleted_models"] = out.Cleanup.DeletedModels
+	// Python's reset response schema renders the omitted urls as an empty object.
+	body["urls"] = map[string]any{}
 	if req.ReturnFileURLs {
 		body["urls"] = out.Cleanup.urls()
 	}
@@ -318,6 +320,7 @@ func (s *Service) resetManyHandler(ctx context.Context, a Actor, data map[string
 		item["id"] = r.id
 		item["dequeued"] = r.val.Dequeued != nil && *r.val.Dequeued != 0
 		item["deleted_models"] = r.val.Cleanup.DeletedModels
+		item["urls"] = map[string]any{}
 		if req.ReturnFileURLs {
 			item["urls"] = r.val.Cleanup.urls()
 		}

@@ -25,8 +25,9 @@ func TestReset(t *testing.T) {
 		if body["dequeued"].(map[string]any)["removed"] != float64(1) {
 			t.Fatalf("dequeued = %v", body["dequeued"])
 		}
-		if _, has := body["urls"]; has {
-			t.Fatal("urls must be omitted unless requested")
+		// Python returns an empty urls object unless return_file_urls is set.
+		if urls, ok := body["urls"].(map[string]any); !ok || len(urls) != 0 {
+			t.Fatalf("urls = %#v, want empty object", body["urls"])
 		}
 		if e.queues.has("q1", "t1") {
 			t.Fatal("task still queued")
@@ -156,6 +157,12 @@ func TestResetMany(t *testing.T) {
 	}
 	if len(e.events.deleted) != 1 || len(e.events.deleted[0]) != 2 {
 		t.Fatalf("events deleted = %v", e.events.deleted)
+	}
+
+	plain := okBody(t, e.call(t, "tasks.reset_many", map[string]any{"ids": []any{"c"}, "force": true}))
+	item := plain["succeeded"].([]any)[0].(map[string]any)
+	if urls, ok := item["urls"].(map[string]any); !ok || len(urls) != 0 {
+		t.Fatalf("urls without return_file_urls = %#v, want empty object", item["urls"])
 	}
 }
 
