@@ -158,9 +158,15 @@ test('legend color can be edited and is saved to the user preferences', async ({
   const index = colors.findIndex((color) => color !== before);
   const chosen = colors[index];
   await presets.nth(index).click();
+  // Like the official app, the color is saved to the server after a 2 second debounce.
+  const saveRequest = page.waitForRequest((request) => request.url().endsWith('/users.set_preferences'), { timeout: 5000 });
+  const appliedAt = Date.now();
   await page.locator('[data-id="colorPickerApply"]').click();
   await expect(page.locator('[data-id="colorPicker"]')).toHaveCount(0);
   await expect.poll(() => dot.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(before);
+  await saveRequest;
+  expect(Date.now() - appliedAt).toBeGreaterThanOrEqual(1900);
+  await page.waitForLoadState('networkidle');
   await page.reload();
   await expect.poll(() => page.locator('[data-id="experimentLegendColor"]').first().evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(chosen);
   } finally {
