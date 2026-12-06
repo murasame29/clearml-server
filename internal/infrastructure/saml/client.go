@@ -180,7 +180,7 @@ func (c *Client) reloadLocked(ctx context.Context) error {
 	}
 	if c.spKey != nil {
 		if err := sp.SetSPKeyStore(c.spKey); err != nil {
-			return err
+			return fmt.Errorf("set SP key store: %w", err)
 		}
 	}
 	c.idp, c.sp = info, sp

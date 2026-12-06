@@ -24,7 +24,7 @@ var _ sso.FlowStore = Store{}
 func (s Store) put(ctx context.Context, key string, v any, ttl time.Duration) error {
 	raw, err := json.Marshal(v)
 	if err != nil {
-		return err
+		return fmt.Errorf("encode %s: %w", key, err)
 	}
 	if err := s.Client.Set(ctx, prefix+key, raw, ttl).Err(); err != nil {
 		return fmt.Errorf("redis set %s: %w", key, err)

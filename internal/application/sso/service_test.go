@@ -20,7 +20,7 @@ type fakeSAML struct {
 func (f *fakeSAML) Metadata(context.Context) ([]byte, error) { return []byte("<md/>"), nil }
 func (f *fakeSAML) NewAuthnRequest(_ context.Context, relay string) (*sso.AuthnRequest, error) {
 	f.requests++
-	return &sso.AuthnRequest{ID: "_req" + relay[:4], Redirect: sso.Redirect{URL: "https://idp.example/sso?RelayState=" + relay}}, nil
+	return &sso.AuthnRequest{ID: "_req" + relay[:4], URL: "https://idp.example/sso?RelayState=" + relay}, nil
 }
 func (f *fakeSAML) ParseResponse(context.Context, string) (*sso.Assertion, error) {
 	if f.err != nil {

@@ -2,6 +2,7 @@ package identity
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	auth "github.com/clearml/clearml-server/internal/application/auth/contract"
@@ -30,12 +31,7 @@ func NewRoleMapping(raw map[string]string) (RoleMapping, error) {
 }
 
 func validGrant(role string) bool {
-	for _, r := range rolePriority {
-		if r == role {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(rolePriority, role)
 }
 
 // ValidRole reports whether role can be a default role of provisioned users.

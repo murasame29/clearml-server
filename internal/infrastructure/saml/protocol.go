@@ -84,13 +84,13 @@ func (c *Client) NewAuthnRequest(ctx context.Context, relayState string) (*sso.A
 		if err != nil {
 			return nil, fmt.Errorf("build AuthnRequest form: %w", err)
 		}
-		return &sso.AuthnRequest{ID: id, Redirect: sso.Redirect{HTML: body}}, nil
+		return &sso.AuthnRequest{ID: id, HTML: body}, nil
 	}
 	target, err := sp.BuildAuthURLRedirect(relayState, doc)
 	if err != nil {
 		return nil, fmt.Errorf("build AuthnRequest URL: %w", err)
 	}
-	return &sso.AuthnRequest{ID: id, Redirect: sso.Redirect{URL: target}}, nil
+	return &sso.AuthnRequest{ID: id, URL: target}, nil
 }
 
 // NewLogoutRequest builds the redirect for single logout.
