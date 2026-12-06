@@ -307,3 +307,25 @@ func TestFixedAccountID(t *testing.T) {
 		t.Fatal("guest role expected")
 	}
 }
+
+func TestCredentialsFromEnviron(t *testing.T) {
+	got := CredentialsFromEnviron([]string{
+		"PATH=/bin",
+		"CLEARML__secure__credentials__tests__role=user",
+		"CLEARML__secure__credentials__tests__user_key=k",
+		"CLEARML__secure__credentials__tests__user_secret=s",
+		"CLEARML__secure__credentials__tests__display_name=Default User",
+		"CLEARML__secure__credentials__tests__revoke_in_fixed_mode=true",
+		"CLEARML__secure__credentials__services_agent__role=admin",
+		"CLEARML__secure__credentials__extra__role=system",
+		"CLEARML__secure__credentials__norole__user_key=x",
+	})
+	want := []Credential{
+		{Name: "extra", Role: "system"},
+		{Name: "services_agent", Role: "admin"},
+		{Name: "tests", Role: "user", DisplayName: "Default User", Key: "k", Secret: "s", RevokeInFixed: true},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("credentials = %+v, want %+v", got, want)
+	}
+}

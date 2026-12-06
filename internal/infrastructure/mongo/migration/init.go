@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -29,24 +29,46 @@ type Credential struct {
 	RevokeInFixed bool
 }
 
-// DefaultCredentials returns secure.conf defaults, overridable with CLEARML__secure__credentials__<name>__user_key/user_secret.
-func DefaultCredentials() []Credential {
-	creds := []Credential{
-		{Name: "apiserver", Role: "system", Key: "62T8CP7HGBC6647XF9314C2VY67RJO", Secret: "gaOfhDX2-bpkeI7-cwEcaMuGijxaG2UG3jbIvg4DxmVGF0LNI7rgvCb1-ne38IlBo1w"},
-		{Name: "fileserver", Role: "system", Key: "GSQWPEKSKNKF354LC9V6BHXKTYFD5I", Secret: "tuBXcGQBECsEhcNiK2kiWi750z9r8Z85XrQ9V0c24huTuCb2xf2X1nKG"},
-		{Name: "webserver", Role: "system", Key: "EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP", Secret: "XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes", RevokeInFixed: true},
-		{Name: "services_agent", Role: "admin"},
-		{Name: "tests", Role: "user", DisplayName: "Default User", Key: "EGRTCO8JMSIGI6S39GTP43NFWXDQOW", Secret: "LPEJbGJ6bK4tujQcmrD3i1dbMBDdwUwelVa-LG0K0FFmY9bzH_H0Sw", RevokeInFixed: true},
-	}
-	for i := range creds {
-		prefix := "CLEARML__secure__credentials__" + creds[i].Name + "__"
-		if v, ok := os.LookupEnv(prefix + "user_key"); ok {
-			creds[i].Key = v
+const credentialsEnvPrefix = "CLEARML__secure__credentials__"
+
+// CredentialsFromEnviron builds the secure.credentials entries from CLEARML__secure__credentials__<name>__<field> variables, sorted by name.
+func CredentialsFromEnviron(environ []string) []Credential {
+	byName := map[string]*Credential{}
+	for _, entry := range environ {
+		name, value, ok := strings.Cut(entry, "=")
+		rest, found := strings.CutPrefix(name, credentialsEnvPrefix)
+		if !ok || !found {
+			continue
 		}
-		if v, ok := os.LookupEnv(prefix + "user_secret"); ok {
-			creds[i].Secret = v
+		user, field, found := strings.Cut(rest, "__")
+		if !found || user == "" {
+			continue
+		}
+		c := byName[user]
+		if c == nil {
+			c = &Credential{Name: user}
+			byName[user] = c
+		}
+		switch field {
+		case "role":
+			c.Role = value
+		case "user_key":
+			c.Key = value
+		case "user_secret":
+			c.Secret = value
+		case "display_name":
+			c.DisplayName = value
+		case "revoke_in_fixed_mode":
+			c.RevokeInFixed = strings.EqualFold(value, "true") || value == "1"
 		}
 	}
+	creds := make([]Credential, 0, len(byName))
+	for _, c := range byName {
+		if c.Role != "" {
+			creds = append(creds, *c)
+		}
+	}
+	sort.Slice(creds, func(i, j int) bool { return creds[i].Name < creds[j].Name })
 	return creds
 }
 
@@ -319,7 +341,7 @@ func deleteMissingUsers(ctx context.Context, auth Database, company string, keep
 		return err
 	}
 	for _, u := range users {
-		log.Info("removing user that is no longer in configuration", "id", u["_id"], "email", u["email"], "name", u["name"])
+		log.Info("removing user that is no longer in configuration", "id", u["_id"], "name", u["name"])
 		if _, err := auth.Collection("user").DeleteOne(ctx, bson.M{"_id": u["_id"]}); err != nil {
 			return fmt.Errorf("delete user: %w", err)
 		}

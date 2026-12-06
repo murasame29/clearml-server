@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -131,19 +132,34 @@ func flattenHOCONEnv(values map[string]any, prefix []string) {
 		case map[string]any:
 			flattenHOCONEnv(typed, path)
 		case []any:
-			parts := make([]string, 0, len(typed))
-			for _, item := range typed {
-				if text, ok := scalarString(item); ok {
-					parts = append(parts, text)
-				}
-			}
-			setEnvDefault("CLEARML__"+strings.ToLower(strings.ReplaceAll(strings.Join(path, "."), ".", "__")), strings.Join(parts, ","))
+			setEnvDefault(envKey(path), listEnvValue(typed))
 		default:
 			if text, ok := scalarString(value); ok {
-				setEnvDefault("CLEARML__"+strings.ToLower(strings.ReplaceAll(strings.Join(path, "."), ".", "__")), text)
+				setEnvDefault(envKey(path), text)
 			}
 		}
 	}
+}
+
+func envKey(path []string) string {
+	return "CLEARML__" + strings.ToLower(strings.ReplaceAll(strings.Join(path, "."), ".", "__"))
+}
+
+// listEnvValue joins scalar lists with commas and encodes lists holding objects as JSON.
+func listEnvValue(items []any) string {
+	parts := make([]string, 0, len(items))
+	for _, item := range items {
+		text, ok := scalarString(item)
+		if !ok {
+			encoded, err := json.Marshal(items)
+			if err != nil {
+				return ""
+			}
+			return string(encoded)
+		}
+		parts = append(parts, text)
+	}
+	return strings.Join(parts, ",")
 }
 
 func applyDirectHOCONAliases(values map[string]any) {

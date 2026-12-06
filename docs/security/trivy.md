@@ -9,6 +9,8 @@
 - `docker/Dockerfile.server` の各実行イメージ (`apiserver`, `fileserver`, `async-delete`)
 - `web/Dockerfile` の Web UI 実行イメージ (`web`)
 
+`push` / `pull_request` に加えて毎週月曜 03:00 UTC に実行する。trivy-action に渡す Trivy は、下記の検証版 `v0.77.0` に固定している。
+
 ## 修正済みの検出
 
 ### 依存関係

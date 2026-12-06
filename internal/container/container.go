@@ -230,11 +230,11 @@ func bootstrapDatabase(deps model.Dependencies, logger *slog.Logger) error {
 		Logger:                        logger,
 		DefaultCompany:                deps.Config.APIServer.DefaultCompany,
 		ServerVersion:                 settings.ServerVersion,
-		Credentials:                   migration.DefaultCredentials(),
+		Credentials:                   migration.CredentialsFromEnviron(os.Environ()),
 		FixedMode:                     settings.FixedUsersEnabled,
 		FixedUsers:                    accounts,
 		GuestCompany:                  settings.GuestCompany,
-		DeleteMissingAutocreatedUsers: true,
+		DeleteMissingAutocreatedUsers: settings.DeleteMissingAutocreatedUsers,
 		Now:                           now,
 	}
 	backend := deps.Mongo.Database("backend")

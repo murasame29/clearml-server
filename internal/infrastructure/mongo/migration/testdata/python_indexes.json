@@ -1,0 +1,1065 @@
+[
+ {
+  "db": "backend",
+  "collection": "versions",
+  "index": {
+   "key": [
+    [
+     "created",
+     -1
+    ],
+    [
+     "num",
+     -1
+    ]
+   ],
+   "name": "created_-1_num_-1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "parent",
+     1
+    ]
+   ],
+   "name": "parent_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "project",
+     1
+    ]
+   ],
+   "name": "project_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "task",
+     1
+    ]
+   ],
+   "name": "task_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "last_update",
+     1
+    ]
+   ],
+   "name": "last_update_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "last_update",
+     1
+    ]
+   ],
+   "name": "company_1_last_update_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "name",
+     1
+    ]
+   ],
+   "name": "company_1_name_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "uri",
+     1
+    ]
+   ],
+   "name": "company_1_uri_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "tags",
+     1
+    ]
+   ],
+   "name": "company_1_tags_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "system_tags",
+     1
+    ]
+   ],
+   "name": "company_1_system_tags_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "project",
+     1
+    ],
+    [
+     "tags",
+     1
+    ]
+   ],
+   "name": "company_1_project_1_tags_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "project",
+     1
+    ],
+    [
+     "system_tags",
+     1
+    ]
+   ],
+   "name": "company_1_project_1_system_tags_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "user",
+     1
+    ]
+   ],
+   "name": "company_1_user_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "project",
+     1
+    ],
+    [
+     "user",
+     1
+    ]
+   ],
+   "name": "company_1_project_1_user_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "framework",
+     1
+    ]
+   ],
+   "name": "company_1_framework_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "project",
+     1
+    ],
+    [
+     "framework",
+     1
+    ]
+   ],
+   "name": "company_1_project_1_framework_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "model",
+  "index": {
+   "key": [
+    [
+     "_fts",
+     "text"
+    ],
+    [
+     "_ftsx",
+     1
+    ]
+   ],
+   "name": "backend-db.model.main_text_index",
+   "weights": {
+    "_id": 1,
+    "comment": 10,
+    "id": 10,
+    "name": 10,
+    "parent": 5,
+    "project": 3,
+    "task": 3
+   },
+   "default_language": "english",
+   "language_override": "language",
+   "textIndexVersion": 3
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "project",
+  "index": {
+   "key": [
+    [
+     "parent",
+     1
+    ]
+   ],
+   "name": "parent_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "project",
+  "index": {
+   "key": [
+    [
+     "path",
+     1
+    ]
+   ],
+   "name": "path_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "project",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "name",
+     1
+    ]
+   ],
+   "name": "company_1_name_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "project",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "basename",
+     1
+    ]
+   ],
+   "name": "company_1_basename_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "project",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "parent",
+     1
+    ],
+    [
+     "system_tags",
+     1
+    ],
+    [
+     "featured",
+     1
+    ],
+    [
+     "last_update",
+     1
+    ]
+   ],
+   "name": "company_1_parent_1_system_tags_1_featured_1_last_update_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "project",
+  "index": {
+   "key": [
+    [
+     "_fts",
+     "text"
+    ],
+    [
+     "_ftsx",
+     1
+    ]
+   ],
+   "name": "backend-db.project.main_text_index",
+   "weights": {
+    "_id": 1,
+    "description": 10,
+    "id": 10,
+    "name": 10
+   },
+   "default_language": "english",
+   "language_override": "language",
+   "textIndexVersion": 3
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "project",
+  "index": {
+   "key": [
+    [
+     "name",
+     1
+    ],
+    [
+     "company",
+     1
+    ]
+   ],
+   "name": "name_1_company_1",
+   "unique": true,
+   "sparse": false
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "queue",
+  "index": {
+   "key": [
+    [
+     "name",
+     1
+    ],
+    [
+     "company",
+     1
+    ]
+   ],
+   "name": "name_1_company_1",
+   "unique": true,
+   "sparse": false
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "created",
+     1
+    ]
+   ],
+   "name": "created_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "started",
+     1
+    ]
+   ],
+   "name": "started_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "completed",
+     1
+    ]
+   ],
+   "name": "completed_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "active_duration",
+     1
+    ]
+   ],
+   "name": "active_duration_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "parent",
+     1
+    ]
+   ],
+   "name": "parent_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "project",
+     1
+    ]
+   ],
+   "name": "project_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "last_update",
+     1
+    ]
+   ],
+   "name": "last_update_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "status_changed",
+     1
+    ]
+   ],
+   "name": "status_changed_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "models.input.model",
+     1
+    ]
+   ],
+   "name": "models.input.model_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "name",
+     1
+    ]
+   ],
+   "name": "company_1_name_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "status",
+     1
+    ],
+    [
+     "type",
+     1
+    ]
+   ],
+   "name": "company_1_status_1_type_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "last_update",
+     1
+    ],
+    [
+     "system_tags",
+     1
+    ]
+   ],
+   "name": "company_1_last_update_1_system_tags_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "type",
+     1
+    ],
+    [
+     "system_tags",
+     1
+    ],
+    [
+     "status",
+     1
+    ]
+   ],
+   "name": "company_1_type_1_system_tags_1_status_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "project",
+     1
+    ],
+    [
+     "type",
+     1
+    ],
+    [
+     "system_tags",
+     1
+    ],
+    [
+     "status",
+     1
+    ]
+   ],
+   "name": "company_1_project_1_type_1_system_tags_1_status_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "status",
+     1
+    ],
+    [
+     "last_update",
+     1
+    ]
+   ],
+   "name": "status_1_last_update_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "project",
+     1
+    ]
+   ],
+   "name": "company_1_project_1",
+   "collation": {
+    "locale": "en_US",
+    "caseLevel": false,
+    "caseFirst": "off",
+    "strength": 3,
+    "numericOrdering": true,
+    "alternate": "non-ignorable",
+    "maxVariable": "punct",
+    "normalization": false,
+    "backwards": false,
+    "version": "57.1"
+   }
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "tags",
+     1
+    ]
+   ],
+   "name": "company_1_tags_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "system_tags",
+     1
+    ]
+   ],
+   "name": "company_1_system_tags_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "project",
+     1
+    ],
+    [
+     "tags",
+     1
+    ]
+   ],
+   "name": "company_1_project_1_tags_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "project",
+     1
+    ],
+    [
+     "system_tags",
+     1
+    ]
+   ],
+   "name": "company_1_project_1_system_tags_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "user",
+     1
+    ]
+   ],
+   "name": "company_1_user_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "project",
+     1
+    ],
+    [
+     "user",
+     1
+    ]
+   ],
+   "name": "company_1_project_1_user_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "parent",
+     1
+    ]
+   ],
+   "name": "company_1_parent_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "project",
+     1
+    ],
+    [
+     "parent",
+     1
+    ]
+   ],
+   "name": "company_1_project_1_parent_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "type",
+     1
+    ]
+   ],
+   "name": "company_1_type_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "project",
+     1
+    ],
+    [
+     "type",
+     1
+    ]
+   ],
+   "name": "company_1_project_1_type_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "task",
+  "index": {
+   "key": [
+    [
+     "_fts",
+     "text"
+    ],
+    [
+     "_ftsx",
+     1
+    ]
+   ],
+   "name": "backend-db.task.main_text_index",
+   "weights": {
+    "_id": 1,
+    "comment": 10,
+    "id": 10,
+    "models.input.model": 2,
+    "models.output.model": 2,
+    "name": 10,
+    "report": 10,
+    "script.entry_point": 1,
+    "script.repository": 1
+   },
+   "default_language": "english",
+   "language_override": "language",
+   "textIndexVersion": 3
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "storage_settings",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ]
+   ],
+   "name": "company_1",
+   "unique": true,
+   "sparse": false
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "url_to_delete",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "user",
+     1
+    ],
+    [
+     "task",
+     1
+    ]
+   ],
+   "name": "company_1_user_1_task_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "url_to_delete",
+  "index": {
+   "key": [
+    [
+     "company",
+     1
+    ],
+    [
+     "storage_type",
+     1
+    ],
+    [
+     "url",
+     1
+    ]
+   ],
+   "name": "company_1_storage_type_1_url_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "url_to_delete",
+  "index": {
+   "key": [
+    [
+     "status",
+     1
+    ],
+    [
+     "retry_count",
+     1
+    ],
+    [
+     "storage_type",
+     1
+    ]
+   ],
+   "name": "status_1_retry_count_1_storage_type_1"
+  }
+ },
+ {
+  "db": "backend",
+  "collection": "url_to_delete",
+  "index": {
+   "key": [
+    [
+     "url",
+     1
+    ],
+    [
+     "company",
+     1
+    ]
+   ],
+   "name": "url_1_company_1",
+   "unique": true,
+   "sparse": true
+  }
+ },
+ {
+  "db": "auth",
+  "collection": "user",
+  "index": {
+   "key": [
+    [
+     "email",
+     1
+    ]
+   ],
+   "name": "email_1",
+   "unique": true,
+   "sparse": true
+  }
+ }
+]

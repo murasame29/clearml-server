@@ -19,6 +19,9 @@ docker compose -f docker/compose.go.yaml up -d --build
 uid 10001 で作成した既存の名前付きボリュームやホストディレクトリは、
 起動前に `65532:65532` へ所有権を変更する。
 
+既存データは Python stack（root）が作ったものである。Python と Go を交互に起動する場合は、
+Go の起動前に毎回 `chown -R 65532:65532` をやり直す。Python は root で動くため、書き込んだファイルの所有者が戻る。
+
 `webserver` サービスは `web/Dockerfile` の multi-stage build で Vite の成果物を作り、
 nginx が 8080 で配信する。Go サーバーイメージには Web UI の静的資産を含めない。
 `WEB_IMAGE` や upstream `clearml/server` の web assets への依存はない。
