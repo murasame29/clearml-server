@@ -4,7 +4,7 @@ export type TaskRow = Task & {
   parent?: { id?: string; name?: string; project?: { id?: string; name?: string } };
   runtime?: { progress?: number } & Record<string, unknown>;
   execution?: { queue?: { id?: string; name?: string; display_name?: string } } & Record<string, unknown>;
-  script?: { diff?: string; repository?: string; entry_point?: string; requirements?: { pip?: string; org_pip?: string; conda?: string; org_conda?: string } } & Record<string, unknown>;
+  script?: { diff?: string; repository?: string; entry_point?: string; requirements?: { pip?: string | string[]; org_pip?: string | string[]; conda?: string | string[]; org_conda?: string | string[] } } & Record<string, unknown>;
   last_worker?: string;
 };
 

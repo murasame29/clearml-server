@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import Plotly from 'plotly.js-dist-min';
+import { fireAndForget } from '../../lib/async';
+import { isRecord } from '../../lib/json';
 
 export const PLOT_COLORS = {
   font: '#1a1c1e',
@@ -25,11 +27,8 @@ export function PlotlyChart({ data, layout, config, height = 450, className = ''
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    try {
-      Plotly.react(el, data, layout, { displaylogo: false, responsive: true, displayModeBar: 'hover', ...config }).catch(() => undefined);
-    } catch {
-      // A malformed plot must not unmount the whole page.
-    }
+    // A malformed plot must not unmount the whole page.
+    fireAndForget(() => Plotly.react(el, data, layout, { displaylogo: false, responsive: true, displayModeBar: 'hover', ...config }));
   }, [data, layout, config]);
 
   useEffect(() => {
@@ -48,7 +47,7 @@ export function PlotlyChart({ data, layout, config, height = 450, className = ''
 
 /** Axis/legend styling shared by scalar and plot charts (mirrors the official light theme). */
 export function themedLayout(layout: Partial<Plotly.Layout>): Partial<Plotly.Layout> {
-  const axis = (a?: Partial<Plotly.LayoutAxis>): Partial<Plotly.LayoutAxis> => ({
+  const axis = (a?: object): Partial<Plotly.LayoutAxis> => ({
     color: PLOT_COLORS.tick,
     gridcolor: PLOT_COLORS.lines,
     zerolinecolor: PLOT_COLORS.lines,
@@ -56,15 +55,15 @@ export function themedLayout(layout: Partial<Plotly.Layout>): Partial<Plotly.Lay
     tickfont: { color: PLOT_COLORS.tick },
     ...a,
   });
-  const next: Record<string, unknown> = { ...layout };
-  for (const key of Object.keys(layout)) {
-    if (/^[xy]axis\d*$/.test(key)) next[key] = axis((layout as Record<string, Partial<Plotly.LayoutAxis>>)[key]);
-  }
-  if (!next.xaxis) next.xaxis = axis();
-  if (!next.yaxis) next.yaxis = axis();
-  next.paper_bgcolor = (layout as { paper_bgcolor?: string }).paper_bgcolor ?? 'rgba(0,0,0,0)';
-  next.plot_bgcolor = (layout as { plot_bgcolor?: string }).plot_bgcolor ?? 'rgba(0,0,0,0)';
-  next.font = { color: PLOT_COLORS.font, ...(layout.font ?? {}) };
-  next.modebar = { color: PLOT_COLORS.icon, activecolor: PLOT_COLORS.iconActive };
-  return next as Partial<Plotly.Layout>;
+  const axes = Object.fromEntries(Object.entries(layout).flatMap(([key, value]) => (/^[xy]axis\d*$/.test(key) ? [[key, axis(isRecord(value) ? value : undefined)]] : [])));
+  return {
+    ...layout,
+    ...axes,
+    xaxis: axis(layout.xaxis),
+    yaxis: axis(layout.yaxis),
+    paper_bgcolor: layout.paper_bgcolor ?? 'rgba(0,0,0,0)',
+    plot_bgcolor: layout.plot_bgcolor ?? 'rgba(0,0,0,0)',
+    font: { color: PLOT_COLORS.font, ...(layout.font ?? {}) },
+    modebar: { color: PLOT_COLORS.icon, activecolor: PLOT_COLORS.iconActive },
+  };
 }

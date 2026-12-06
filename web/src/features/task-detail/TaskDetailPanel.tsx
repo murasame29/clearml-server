@@ -167,6 +167,11 @@ export type TaskDetailPanelProps = {
   onToggleMaximize?: () => void;
 };
 
+const entityRef = (ref?: { id?: string; name?: string }) => (ref?.id ? { id: ref.id, name: ref.name } : undefined);
+
+/** The task menu works on list rows; the detail task has the same fields with optional reference ids. */
+const asTaskRow = ({ models: _models, ...task }: TaskFull): TaskRow => ({ ...task, project: entityRef(task.project), user: entityRef(task.user) });
+
 /** Task detail panel with its header, menu and tabs. */
 export function TaskDetailPanel({ taskId, projectId = '*', minimized = true, menuSlot, onClose, onToggleMaximize }: TaskDetailPanelProps) {
   const location = useLocation();
@@ -206,17 +211,21 @@ export function TaskDetailPanel({ taskId, projectId = '*', minimized = true, men
   const statusColor = `var(--td-status-${STATUS_COLOR[status] ?? 'draft'})`;
 
   const tab = known?.key;
-  let body: ReactNode = null;
-  if (task && tab) {
-    if (tab === 'execution') body = <ExecutionTab task={task} />;
-    if (tab === 'hyper-params') body = <ConfigurationTab task={task} segments={segments} />;
-    if (tab === 'artifacts') body = <ArtifactsTab task={task} segments={segments} />;
-    if (tab === 'general') body = <InfoTab task={task} />;
-    if (tab === 'log') body = <ConsoleTab task={task} refreshKey={refreshKey} />;
-    if (tab === 'scalars') body = <ScalarsTab task={task} refreshKey={refreshKey} />;
-    if (tab === 'plots') body = <PlotsTab task={task} refreshKey={refreshKey} />;
-    if (tab === 'debugImages') body = <DebugImagesTab task={task} refreshKey={refreshKey} />;
-  }
+  const tabBody = (): ReactNode => {
+    if (!task || !tab) return null;
+    switch (tab) {
+      case 'execution': return <ExecutionTab task={task} />;
+      case 'hyper-params': return <ConfigurationTab task={task} segments={segments} />;
+      case 'artifacts': return <ArtifactsTab task={task} segments={segments} />;
+      case 'general': return <InfoTab task={task} />;
+      case 'log': return <ConsoleTab task={task} refreshKey={refreshKey} />;
+      case 'scalars': return <ScalarsTab task={task} refreshKey={refreshKey} />;
+      case 'plots': return <PlotsTab task={task} refreshKey={refreshKey} />;
+      case 'debugImages': return <DebugImagesTab task={task} refreshKey={refreshKey} />;
+      default: return null;
+    }
+  };
+  const body = tabBody();
   const noBodyPadding = (tab === 'execution' && !minimized) || tab === 'log' || tab === 'scalars' || tab === 'plots' || tab === 'hyper-params' || tab === 'artifacts';
 
   return (
@@ -241,7 +250,7 @@ export function TaskDetailPanel({ taskId, projectId = '*', minimized = true, men
               )}
               <span className="td-menu-slot" data-id="taskMenuSlot">{menuSlot ?? (task ? (
                 <TaskMenu
-                  task={task as unknown as TaskRow}
+                  task={asTaskRow(task)}
                   projectId={projectId === '*' ? null : projectId}
                   tableMode={false}
                   onDone={(info) => {

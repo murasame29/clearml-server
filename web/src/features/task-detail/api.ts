@@ -64,6 +64,7 @@ export type TaskFull = {
   container?: { image?: string; arguments?: string; setup_shell_script?: string };
   output?: { destination?: string; model?: string };
   models?: { input?: TaskModelRef[]; output?: TaskModelRef[] };
+  last_metrics?: Record<string, Record<string, { metric: string; variant: string; value: number; min_value: number; max_value: number }>>;
 };
 
 /** True for example tasks, which have no company. */

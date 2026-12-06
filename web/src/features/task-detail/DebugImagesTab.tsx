@@ -95,7 +95,7 @@ export function DebugImagesTab({ task, refreshKey }: { task: TaskFull; refreshKe
                   return (
                     <DebugSnippet
                       key={`${event.metric}/${event.variant}/${event.iter}`}
-                      sample={event as DebugSampleRef}
+                      sample={event}
                       label={label}
                       onClick={() => setViewer(index)}
                       onEmbed={embed}
@@ -107,7 +107,7 @@ export function DebugImagesTab({ task, refreshKey }: { task: TaskFull; refreshKe
           </section>
         );
       })}
-      {viewer !== null && flat[viewer] ? <DebugSampleViewer sample={flat[viewer] as DebugSampleRef} isAllMetrics={selected === ALL} onEmbed={embed} onClose={() => setViewer(null)} /> : null}
+      {viewer !== null && flat[viewer] ? <DebugSampleViewer sample={flat[viewer]} isAllMetrics={selected === ALL} onEmbed={embed} onClose={() => setViewer(null)} /> : null}
     </div>
   );
 }

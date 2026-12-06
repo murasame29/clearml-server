@@ -12,10 +12,10 @@ import { useTaskDetailContext } from './context';
 import { buildPlotGroups, legendToTitle, withIteration, type PlotChart } from './plotGroups';
 import { useTraceColors } from './traceColors';
 import './plots.css';
+import { traceLineColor, type ChartTrace } from '../../lib/plotly';
 
 const BREAK_POINT = 700;
 
-type TraceLike = { name?: string; line?: { color?: unknown }; marker?: { color?: unknown }; seriesName?: string };
 
 function PlotCard({ chart, graphsNumber, perRow, hidden, onHidden, colorize, openPicker, onEmbed, onMaximize }: {
   chart: PlotChart;
@@ -23,23 +23,23 @@ function PlotCard({ chart, graphsNumber, perRow, hidden, onHidden, colorize, ope
   perRow: number;
   hidden: number[];
   onHidden: (indices: number[]) => void;
-  colorize: (data: Plotly.Data[]) => Plotly.Data[];
+  colorize: (data: ChartTrace[]) => ChartTrace[];
   openPicker: (name: string | undefined, color: string, position: { x: number; y: number }) => void;
   onEmbed: () => void;
   onMaximize: (hidden: number[]) => void;
 }) {
-  const toTitle = useMemo(() => legendToTitle(chart.data as never, chart.layout as never), [chart]);
-  const data = useMemo(() => colorize(chart.data).map((trace, i) => ({ ...trace, visible: hidden.includes(i) ? 'legendonly' : true } as Plotly.Data)), [chart.data, colorize, hidden]);
+  const toTitle = useMemo(() => legendToTitle(chart.data, chart.layout), [chart]);
+  const data = useMemo(() => colorize(chart.data).map((trace, i): ChartTrace => ({ ...trace, visible: hidden.includes(i) ? 'legendonly' : true })), [chart.data, colorize, hidden]);
   const layout = useMemo(() => {
-    const themed = themedLayout(chart.layout) as Record<string, unknown>;
     const showlegend = Object.hasOwn(chart.layout, 'showlegend') ? chart.layout.showlegend : !toTitle;
-    return { ...themed, showlegend } as Partial<Plotly.Layout>;
+    const themed: Partial<Plotly.Layout> = { ...themedLayout(chart.layout), showlegend };
+    return themed;
   }, [chart.layout, toTitle]);
-  const first = data[0] as TraceLike | undefined;
+  const first = data.at(0);
   const dot = toTitle && first && typeof first.line?.color === 'string' && !Array.isArray(first.marker?.color) ? first.line.color : null;
   const base = withIteration(chart.title.trim(), chart.iter, graphsNumber);
   const title = toTitle ? base || first?.name || '' : base;
-  const table = (chart.data[0] as { type?: string } | undefined)?.type === 'table';
+  const table = chart.data.at(0)?.type === 'table';
   return (
     <div className={`td-chart td-chart--plot ${perRow > 1 && !table ? 'td-chart--half' : ''}`} data-id="plotChart">
       <GraphChart
@@ -51,8 +51,8 @@ function PlotCard({ chart, graphsNumber, perRow, hidden, onHidden, colorize, ope
         titleColor={dot}
         onTitleColor={(position) => openPicker(first?.name, dot ?? '', position)}
         onLegendColor={(index, position) => {
-          const trace = chart.data[index] as TraceLike | undefined;
-          const color = (data[index] as TraceLike | undefined)?.line?.color;
+          const trace = chart.data.at(index);
+          const color = data.at(index)?.line?.color;
           openPicker(trace?.name, typeof color === 'string' ? color : '', position);
         }}
         onHiddenChange={onHidden}
@@ -80,14 +80,12 @@ export function PlotsTab({ task, refreshKey }: { task: TaskFull; refreshKey: num
   const query = useQuery({
     queryKey: ['task-plots', task.id, refreshKey],
     queryFn: async () => {
-      const plots: PlotEvent[] = [];
-      let scrollId: string | undefined;
-      for (let i = 0; i < 20; i += 1) {
+      const fetchPage = async (pageIndex: number, scrollId: string | undefined, collected: PlotEvent[]): Promise<PlotEvent[]> => {
         const page = await api<{ plots: PlotEvent[]; scroll_id?: string; returned?: number }>('events.get_task_plots', { task: task.id, iters: 1, ...(scrollId ? { scroll_id: scrollId } : {}) });
-        plots.push(...(page.plots ?? []));
-        scrollId = page.scroll_id;
-        if (!page.plots?.length || !scrollId) break;
-      }
+        const all = [...collected, ...(page.plots ?? [])];
+        return !page.plots?.length || !page.scroll_id || pageIndex + 1 >= 20 ? all : fetchPage(pageIndex + 1, page.scroll_id, all);
+      };
+      const plots = await fetchPage(0, undefined, []);
       const unique = new Map<string, PlotEvent>();
       plots.forEach((plot) => unique.set(`${plot.metric}\u0000${plot.variant}\u0000${plot.iter}`, plot));
       return [...unique.values()];
@@ -117,7 +115,7 @@ export function PlotsTab({ task, refreshKey }: { task: TaskFull; refreshKey: num
   }, [task.id]);
 
   const openViewer = (chart: PlotChart, hiddenIndices: number[]) => {
-    const toTitle = legendToTitle(chart.data as never, chart.layout as never);
+    const toTitle = legendToTitle(chart.data, chart.layout);
     setViewer({
       kind: 'plot',
       title: `${chart.metric} - ${chart.variant}`,
@@ -128,8 +126,9 @@ export function PlotsTab({ task, refreshKey }: { task: TaskFull; refreshKey: num
       hidden: hiddenIndices,
       showLegend: Object.hasOwn(chart.layout, 'showlegend') ? chart.layout.showlegend !== false : !toTitle,
       titleColor: (current) => {
-        const trace = colorize(current.data)[0] as TraceLike | undefined;
-        return legendToTitle(current.data as never, current.layout as never) && typeof trace?.line?.color === 'string' ? trace.line.color : null;
+        const trace = colorize(current.data).at(0);
+        const color = trace ? traceLineColor(trace) : undefined;
+        return legendToTitle(current.data, current.layout) && typeof color === 'string' ? color : null;
       },
       initial: { id: chart.id, metric: chart.metric, variant: chart.variant, iter: chart.iter, data: colorize(chart.data), layout: chart.layout },
       convertAll: (events) => Object.values(buildPlotGroups(events))[0]?.map((item) => ({ ...item, data: colorize(item.data) })) ?? [],
@@ -184,7 +183,7 @@ export function PlotsTab({ task, refreshKey }: { task: TaskFull; refreshKey: num
                 <div className="td-plot-header__placeholder" />
                 <div className="td-plot-header__text">{metric}{variants.length > 1 ? <span className="td-plot-header__counter"> ({variants.length} of {variants.length} plots)</span> : null}</div>
                 <div className="td-plot-header__actions">
-                  <button type="button" className="td-icon-btn" title="Copy group embed code" data-id="copyGroupEmbedCode" onClick={(event) => { event.stopPropagation(); embed(metric, variants, true, charts.map((chart) => (chart.data[0] as TraceLike | undefined)?.seriesName)); }}><Icon name="code-square" /></button>
+                  <button type="button" className="td-icon-btn" title="Copy group embed code" data-id="copyGroupEmbedCode" onClick={(event) => { event.stopPropagation(); embed(metric, variants, true, charts.map((chart) => chart.data.at(0)?.seriesName)); }}><Icon name="code-square" /></button>
                   <button type="button" className="td-icon-btn td-plot-header__chevron" data-id="expandCollapsePlotGroup"><Icon name="ico-chevron-down" className={collapsed.has(metric) ? '' : 'is-open'} /></button>
                 </div>
               </div>
@@ -200,7 +199,7 @@ export function PlotsTab({ task, refreshKey }: { task: TaskFull; refreshKey: num
                       onHidden={(indices) => setHiddenTraces((current) => ({ ...current, [chart.id]: indices }))}
                       colorize={colorize}
                       openPicker={openPicker}
-                      onEmbed={() => embed(chart.metric, chart.variants, false, [(chart.data[0] as TraceLike | undefined)?.seriesName])}
+                      onEmbed={() => embed(chart.metric, chart.variants, false, [chart.data.at(0)?.seriesName])}
                       onMaximize={(indices) => openViewer(chart, indices)}
                     />
                   ))}

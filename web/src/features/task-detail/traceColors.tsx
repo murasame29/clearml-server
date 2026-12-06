@@ -4,6 +4,7 @@ import { ColorPicker } from '../compare/ColorPicker';
 import { hexToRgb, rgbaToHex, useColorPreferences } from '../compare/colorPrefs';
 import { COLOR_NAMES } from './colorNames';
 import { fireAndForget } from '../../lib/async';
+import { isMergeableTrace, type ChartTrace } from '../../lib/plotly';
 
 /** Same color derivation as the official string-to-color hash. */
 const NAMED = new Map(COLOR_NAMES.split(',').map((entry) => {
@@ -16,23 +17,19 @@ export function seriesColor(name: string): string {
   const text = JSON.stringify(`${name.trim()}?`);
   const seed = 16777215;
   const factor = 49979693;
-  let b = 1;
-  let d = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    const c = text.charCodeAt(i);
-    if (c > d) d = c;
-    b = (b + c * Math.trunc(seed / d) * factor) % seed;
-  }
-  let hex = ((b * text.length) % seed).toString(16);
-  while (hex.length < 6) hex += hex;
-  let rgb = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const codes = Array.from({ length: text.length }, (_, i) => text.charCodeAt(i));
+  const { b } = codes.reduce((acc, c) => {
+    const d = Math.max(acc.d, c);
+    return { d, b: (acc.b + c * Math.trunc(seed / d) * factor) % seed };
+  }, { b: 1, d: 0 });
+  const raw = ((b * text.length) % seed).toString(16);
+  const hex = raw.repeat(Math.ceil(6 / raw.length) + 1);
+  const base = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
   // string-to-color mixes in the colors named by words of the text (e.g. "blue").
   const named = (text.match(/[A-Z]{2,}(?=[A-Z][a-z]|\b)|[A-Z]?[a-z]+|[A-Z]+|\d+/g) ?? []).map((word) => NAMED.get(word.toLowerCase())).filter((value): value is number[] => Boolean(value));
-  if (named.length) {
-    const mixed = [0, 1, 2].map((i) => named.reduce((acc, value) => acc + value[i], 0) / named.length);
-    rgb = rgb.map((value, i) => Math.trunc(0.25 * value + 0.75 * mixed[i]));
-  }
-  if ((rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 > 210) rgb = rgb.map((v) => Math.round(v * 0.88));
+  const mixed = [0, 1, 2].map((i) => named.reduce((acc, value) => acc + value[i], 0) / named.length);
+  const tinted = named.length ? base.map((value, i) => Math.trunc(0.25 * value + 0.75 * mixed[i])) : base;
+  const rgb = (tinted[0] * 299 + tinted[1] * 587 + tinted[2] * 114) / 1000 > 210 ? tinted.map((v) => Math.round(v * 0.88)) : tinted;
   return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
 }
 
@@ -64,13 +61,12 @@ export function useTraceColors() {
   }, [prefs, preview]);
 
   /** Applies saved/preview colors to every trace that has no per point colors. */
-  const colorize = useCallback((data: Plotly.Data[]): Plotly.Data[] => data.map((trace) => {
-    const item = trace as { name?: string; type?: string; line?: { color?: unknown }; marker?: { color?: unknown; line?: { color?: unknown } } };
-    if (!item.type || !['scatter', 'scattergl', 'bar', 'scatter3d', 'box', 'histogram', 'scatterpolar'].includes(item.type)) return trace;
-    if (Array.isArray(item.line?.color) || Array.isArray(item.marker?.color)) return trace;
-    const original = item.marker?.color ?? item.line?.color;
-    const color = colorFor(item.name, original);
-    return { ...trace, line: { ...(item.line ?? {}), color }, ...(item.marker ? { marker: { ...item.marker, color } } : {}) } as Plotly.Data;
+  const colorize = useCallback(<T extends Plotly.Data>(data: T[]): (T | ChartTrace)[] => data.map((trace) => {
+    if (!isMergeableTrace(trace)) return trace;
+    if (Array.isArray(trace.line?.color) || Array.isArray(trace.marker?.color)) return trace;
+    const color = colorFor(trace.name, trace.marker?.color ?? trace.line?.color);
+    const recolored: ChartTrace = { ...trace, line: { ...trace.line, color }, ...(trace.marker ? { marker: { ...trace.marker, color } } : {}) };
+    return recolored;
   }), [colorFor]);
 
   const openPicker = useCallback((name: string | undefined, color: string, position: { x: number; y: number }) => {

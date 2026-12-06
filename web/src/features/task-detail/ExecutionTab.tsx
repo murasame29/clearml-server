@@ -5,13 +5,15 @@ import type { ClearChoice } from './dialogs';
 import { isEditable, requirementText, tasksEdit, useTaskMutation } from './api';
 import type { TaskFull } from './api';
 import { ConfirmModal, EditableSection, Icon, LabeledRow, ScrollTextarea, SectionHeader } from './widgets';
-import { errorMessage } from '../../lib/json';
+import { errorMessage, optionOf } from '../../lib/json';
 
 type ScriptType = 'version_num' | 'tag' | 'branch';
 type SectionName = 'source' | 'container' | 'output' | null;
 
 const LINKS = ['details', 'uncommitted changes', 'python packages', 'container'] as const;
-const REQ_LABELS: Record<string, string> = { pip: 'PIP', org_pip: 'Original PIP', conda: 'Conda', org_conda: 'Original Conda' };
+const REQ_KEYS = ['pip', 'org_pip', 'conda', 'org_conda'] as const;
+const REQ_LABELS: Record<(typeof REQ_KEYS)[number], string> = { pip: 'PIP', org_pip: 'Original PIP', conda: 'Conda', org_conda: 'Original Conda' };
+const SCRIPT_TYPES: ScriptType[] = ['version_num', 'tag', 'branch'];
 const FLAG_NAMES: Record<ScriptType, string> = { version_num: 'COMMIT ID', tag: 'TAG NAME', branch: 'BRANCH NAME' };
 const PLACEHOLDERS: Record<ScriptType, string> = { version_num: 'Insert commit id', tag: 'Insert tag name', branch: 'Insert branch name' };
 const BINARY_RE = /(^python.*)|(^sh$)|(^bash$)|(^zsh$)/;
@@ -43,11 +45,11 @@ export function ExecutionTab({ task }: { task: TaskFull }) {
 
   const script = task.script ?? {};
   const requirements = script.requirements ?? {};
-  const requirementOptions = Object.keys(REQ_LABELS).filter((key) => Object.hasOwn(requirements, key));
-  const activeRequirement = requirementOptions.includes(requirement) ? requirement : 'pip';
-  const requirementValue = requirementText(requirements[activeRequirement as keyof typeof requirements]);
+  const requirementOptions = REQ_KEYS.filter((key) => Object.hasOwn(requirements, key));
+  const activeRequirement = optionOf(requirementOptions, requirement, 'pip');
+  const requirementValue = requirementText(requirements[activeRequirement]);
 
-  const [source, setSource] = useState({ repository: '', entry_point: '', working_dir: '', binary: '', scriptType: 'branch' as ScriptType, branch: '', tag: '', version_num: '' });
+  const [source, setSource] = useState({ repository: '', entry_point: '', working_dir: '', binary: '', scriptType: SCRIPT_TYPES[2], branch: '', tag: '', version_num: '' });
   const [container, setContainer] = useState({ image: '', arguments: '' });
   const [destination, setDestination] = useState('');
 
@@ -103,7 +105,7 @@ export function ExecutionTab({ task }: { task: TaskFull }) {
             <LabeledRow label={inEdit('source') ? 'COMMIT' : FLAG_NAMES[type]}>
               {inEdit('source') ? (
                 <div className="td-commit-edit">
-                  <select className="td-select" data-id="commitDropdownButton" value={source.scriptType} onChange={(e) => setSource({ ...source, scriptType: e.target.value as ScriptType })}>
+                  <select className="td-select" data-id="commitDropdownButton" value={source.scriptType} onChange={(e) => setSource({ ...source, scriptType: optionOf(SCRIPT_TYPES, e.target.value, 'branch') })}>
                     <option value="version_num">Commit Id</option>
                     <option value="tag">Tag name</option>
                     <option value="branch">Branch</option>
