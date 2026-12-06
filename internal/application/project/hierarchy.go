@@ -71,7 +71,7 @@ func (s *Service) ensureProject(ctx context.Context, company, user, name string,
 	if aerr != nil {
 		return nil, aerr
 	}
-	doc := s.newProjectDoc(company, user, name, base, now)
+	doc := s.newProjectDoc(company, user, name, base)
 	if creation == nil {
 		doc["description"] = ""
 	} else {
@@ -92,15 +92,13 @@ func (s *Service) ensureProject(ctx context.Context, company, user, name string,
 	return doc, nil
 }
 
-func (s *Service) newProjectDoc(company, user, name, basename string, now time.Time) domain.Doc {
+func (s *Service) newProjectDoc(company, user, name, basename string) domain.Doc {
 	return domain.Doc{
 		"id":          s.newID(),
 		"user":        user,
 		"company":     company,
 		"name":        name,
 		"basename":    basename,
-		"created":     now,
-		"last_update": now,
 		"tags":        []any{},
 		"system_tags": []any{},
 		"featured":    9999,

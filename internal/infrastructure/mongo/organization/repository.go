@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"sort"
@@ -101,7 +102,7 @@ func (r *Repository) Get(ctx context.Context, key string) ([]byte, bool, error) 
 		return nil, false, err
 	}
 	v, err := r.redis.Get(ctx, key).Bytes()
-	if err == redis.Nil {
+	if errors.Is(err, redis.Nil) {
 		return nil, false, nil
 	}
 	return v, err == nil, wrapErr(err)
@@ -406,7 +407,7 @@ func GetEntitiesWithJoin(ctx context.Context, db *mongo.Database, scroll ScrollS
 func (r *Repository) ProjectBasename(ctx context.Context, id string) (string, bool, error) {
 	var doc bson.M
 	err := r.db.Collection("project").FindOne(ctx, bson.M{"_id": id}, options.FindOne().SetProjection(bson.M{"basename": 1})).Decode(&doc)
-	if err == mongo.ErrNoDocuments {
+	if errors.Is(err, mongo.ErrNoDocuments) {
 		return "", false, nil
 	}
 	if err != nil {

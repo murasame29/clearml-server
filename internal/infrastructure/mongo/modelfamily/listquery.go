@@ -1,6 +1,7 @@
 package modelfamily
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -636,7 +637,8 @@ func buildFilter(p ListParams, searchText string) (bson.D, error) {
 }
 
 func wrapQueryErr(err error, field string) error {
-	if _, ok := err.(*APIError); ok {
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
 		return err
 	}
 	return FieldsValueError("failed parsing query field", "error", err.Error(), "field", field)

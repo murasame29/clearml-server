@@ -285,3 +285,58 @@ func TestErrorMessageFormat(t *testing.T) {
 		t.Fatalf("unexpected response %+v", resp)
 	}
 }
+
+type failingUsers struct {
+	UserStore
+	err error
+}
+
+func (f failingUsers) Get(context.Context, string, string) (*User, error) { return nil, f.err }
+func (f failingUsers) FindByCredentials(context.Context, string, string) (*User, error) {
+	return nil, f.err
+}
+
+type failingCompanies struct{ err error }
+
+func (f failingCompanies) Get(context.Context, string) (*Company, error) { return nil, f.err }
+
+func TestAuthenticateStoreFailureIsNotInvalidCredentials(t *testing.T) {
+	down := errors.New("mongo down")
+	mem := NewMemory()
+	seed(mem)
+	t.Run("user lookup", func(t *testing.T) {
+		a := newAuthenticator(mem, testSettings())
+		a.Users = failingUsers{UserStore: mem, err: down}
+		_, err := a.Authenticate(context.Background(), basic("KEY", "SECRET"), nil)
+		var apiErr *APIError
+		if !errors.Is(err, down) || errors.As(err, &apiErr) {
+			t.Fatalf("err = %v, want wrapped store error", err)
+		}
+	})
+	t.Run("company lookup", func(t *testing.T) {
+		a := newAuthenticator(mem, testSettings())
+		a.Companies = failingCompanies{err: down}
+		_, err := a.Authenticate(context.Background(), basic("KEY", "SECRET"), nil)
+		var apiErr *APIError
+		if !errors.Is(err, down) || errors.As(err, &apiErr) {
+			t.Fatalf("err = %v, want wrapped store error", err)
+		}
+	})
+	t.Run("not found stays invalid credentials", func(t *testing.T) {
+		a := newAuthenticator(mem, testSettings())
+		_, err := a.Authenticate(context.Background(), basic("NOPE", "NOPE"), nil)
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) || apiErr.Code != 401 {
+			t.Fatalf("err = %v, want 401 api error", err)
+		}
+	})
+	t.Run("impersonation lookup", func(t *testing.T) {
+		a := newAuthenticator(mem, testSettings())
+		adminTok, _ := a.Tokens.Create(TokenIdentity{User: "a1", Company: "c1", Role: RoleAdmin, UserName: "Admin"}, 0, nil)
+		a.Users = failingUsers{UserStore: mem, err: down}
+		h := http.Header{"Authorization": {"Bearer " + adminTok}, "X-Clearml-Act-As": {"u1"}}
+		if _, err := a.Authenticate(context.Background(), h, nil); !errors.Is(err, down) {
+			t.Fatalf("err = %v, want wrapped store error", err)
+		}
+	})
+}

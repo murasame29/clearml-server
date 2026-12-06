@@ -17,6 +17,7 @@ import (
 	"github.com/clearml/clearml-server/internal/application/taskread/contract"
 	userapp "github.com/clearml/clearml-server/internal/application/user"
 	infraauth "github.com/clearml/clearml-server/internal/infrastructure/auth"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	eventmetricinfra "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventmetric"
 	queuemetrics "github.com/clearml/clearml-server/internal/infrastructure/elastic/queuemetrics"
 	eventadapter "github.com/clearml/clearml-server/internal/infrastructure/elastic/tasklifecycle"
@@ -39,7 +40,7 @@ func newModelRegistration(deps model.Dependencies) model.Registration {
 		stores := modelfamily.Stores{Events: newEventAdapter(deps)}
 		var refs modelfamily.RefChecker
 		if deps.Mongo != nil {
-			st := modelfamilystore.New(deps.Mongo, deps.Redis)
+			st := modelfamilystore.New(deps.Mongo, deps.Redis, clock.NowFunc(deps.Now))
 			stores.Models, stores.Tasks, stores.Projects, stores.Tags = st, st, st, st
 			refs = st
 		}
@@ -68,9 +69,9 @@ func newAuthService(deps model.Dependencies) (*auth.Service, error) {
 		cookie = "clearml_token_basic"
 	}
 	return &auth.Service{
-		Users:     authmongo.NewUsers(deps.AuthMongo),
+		Users:     authmongo.NewUsers(deps.AuthMongo, clock.NowFunc(deps.Now)),
 		Companies: authmongo.NewCompanies(deps.Mongo),
-		Backend:   authmongo.NewBackendUsers(deps.Mongo),
+		Backend:   authmongo.NewBackendUsers(deps.Mongo, clock.NowFunc(deps.Now)),
 		Tokens: &infraauth.Tokens{
 			Settings: settings, Revocations: infraauth.RedisRevocations{Client: deps.Redis},
 			APIVersion: deps.Config.APIServer.MaxVersion, Now: deps.Now,
@@ -102,8 +103,8 @@ func newUserRegistration(deps model.Dependencies) model.Registration {
 			return err
 		}
 		svc := &userapp.Service{
-			Backend:         authmongo.NewBackendUsers(deps.Mongo),
-			Auth:            authmongo.NewUsers(deps.AuthMongo),
+			Backend:         authmongo.NewBackendUsers(deps.Mongo, clock.NowFunc(deps.Now)),
+			Auth:            authmongo.NewUsers(deps.AuthMongo, clock.NowFunc(deps.Now)),
 			Companies:       authmongo.NewCompanies(deps.Mongo),
 			ServerVersion:   settings.ServerVersion,
 			MaxDownloadRows: settings.MaxDownloadItems,
@@ -126,7 +127,7 @@ func newTaskReadRegistration(deps model.Dependencies) model.Registration {
 func newTaskEditRegistration(deps model.Dependencies) model.Registration {
 	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
 		svc := &taskedit.Service{Now: deps.Now}
-		if repos := mongotaskedit.New(deps.Mongo, deps.Redis, deps.Elastic); repos != nil {
+		if repos := mongotaskedit.New(deps.Mongo, deps.Redis, deps.Elastic, clock.NowFunc(deps.Now)); repos != nil {
 			svc.Tasks, svc.Models, svc.Projects = repos.Tasks, repos.Models, repos.Projects
 			svc.Queues, svc.Tags, svc.Events = repos.Queues, repos.Tags, repos.Events
 		}
@@ -176,7 +177,7 @@ func registerProject(registry model.Registry, deps model.Dependencies, cleaner p
 	var opts []project.Option
 	var repo projectdomain.Repository
 	if deps.Mongo != nil {
-		repo = mongoproject.New(deps.Mongo, deps.Config.Mongo.BackendURI)
+		repo = mongoproject.New(deps.Mongo, deps.Config.Mongo.BackendURI, clock.NowFunc(deps.Now))
 	}
 	if deps.Redis != nil {
 		opts = append(opts, project.WithKV(project.NewRedisKV(deps.Redis)))
@@ -200,8 +201,8 @@ func newQueueRegistration(deps model.Dependencies) model.Registration {
 		svc := queue.NewService(deps)
 		if deps.Mongo != nil {
 			db := deps.Mongo.Database(queue.DatabaseName(deps.Config.Mongo.BackendURI))
-			svc.Queues = mongoqueue.NewQueueRepository(db)
-			svc.Tasks = mongoqueue.NewTaskRepository(db)
+			svc.Queues = mongoqueue.NewQueueRepository(db, clock.NowFunc(deps.Now))
+			svc.Tasks = mongoqueue.NewTaskRepository(db, clock.NowFunc(deps.Now))
 		}
 		if deps.WorkersRedis != nil {
 			svc.Workers = redisqueue.NewWorkerRepository(deps.WorkersRedis)
@@ -246,7 +247,7 @@ func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
 			Metrics: metrics,
 		}
 		if deps.Mongo != nil {
-			repos := mongotasklifecycle.NewRepositories(deps.Mongo)
+			repos := mongotasklifecycle.NewRepositories(deps.Mongo, clock.NowFunc(deps.Now))
 			d.Tasks, d.Queues, d.Models, d.Projects, d.URLs = repos.Tasks, repos.Queues, repos.Models, repos.Projects, repos.URLs
 		}
 		return tasklifecycle.RegisterWithDeps(registry, d)

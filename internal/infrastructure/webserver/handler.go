@@ -4,6 +4,7 @@ package webserver
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -36,7 +37,7 @@ func NewHandler(staticRoot string, logger *slog.Logger) (*Handler, error) {
 func NewHandlerWithWidgets(staticRoot, widgetsRoot string, logger *slog.Logger) (*Handler, error) {
 	root, err := os.OpenRoot(staticRoot)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("new handler with widgets: open root: %w", err)
 	}
 	if logger == nil {
 		logger = slog.Default()
@@ -46,9 +47,9 @@ func NewHandlerWithWidgets(staticRoot, widgetsRoot string, logger *slog.Logger) 
 		widgets, err := os.OpenRoot(widgetsRoot)
 		if err == nil {
 			handler.widgets = widgets
-		} else if !os.IsNotExist(err) {
+		} else if !errors.Is(err, os.ErrNotExist) {
 			_ = root.Close()
-			return nil, err
+			return nil, fmt.Errorf("new handler with widgets: open root: %w", err)
 		}
 	}
 	return handler, nil
@@ -58,7 +59,10 @@ func (h *Handler) Close() error {
 	if h.widgets != nil {
 		_ = h.widgets.Close()
 	}
-	return h.root.Close()
+	if err := h.root.Close(); err != nil {
+		return fmt.Errorf("close root: %w", err)
+	}
+	return nil
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -171,7 +175,7 @@ func Serve(ctx context.Context, addr string, handler http.Handler, logger *slog.
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return err
+		return fmt.Errorf("serve: shutdown: %w", err)
 	}
 	if err := <-errCh; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err

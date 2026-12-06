@@ -27,11 +27,13 @@ func (o *Operations) CloneTask(ctx context.Context, companyID, userID, taskID st
 	data := map[string]any{"task": taskID}
 	if len(hyperparams) > 0 {
 		merged := map[string]any{}
-		if response, err := o.call(ctx, "tasks.get_by_id", identity, map[string]any{"task": taskID}); err == nil {
-			if task, ok := response["task"].(map[string]any); ok {
-				if existing, ok := task["hyperparams"].(map[string]any); ok {
-					merged = mergeHyperparams(existing, hyperparams)
-				}
+		response, err := o.call(ctx, "tasks.get_by_id", identity, map[string]any{"task": taskID})
+		if err != nil {
+			return port.ClonedTask{}, fmt.Errorf("get task %s for clone: %w", taskID, err)
+		}
+		if task, ok := response["task"].(map[string]any); ok {
+			if existing, ok := task["hyperparams"].(map[string]any); ok {
+				merged = mergeHyperparams(existing, hyperparams)
 			}
 		}
 		if len(merged) == 0 {

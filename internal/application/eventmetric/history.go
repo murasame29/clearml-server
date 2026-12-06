@@ -425,7 +425,7 @@ func (s *Service) plotNextSample(ctx context.Context, company, task, stateID str
 }
 
 // plotSamplesForMetric is HistoryPlotsIterator.get_samples_for_metric.
-func (s *Service) plotSamplesForMetric(ctx context.Context, company, task, metric string, iteration *int64, refresh bool, stateID string, navigateCurrent bool) (plotSamplesResult, error) {
+func (s *Service) plotSamplesForMetric(ctx context.Context, company, task, metric string, iteration *int64, refresh bool, stateID string, navigateCurrent bool) (result plotSamplesResult, retErr error) {
 	res := plotSamplesResult{Events: []obj{}}
 	empty, err := s.isEmpty(ctx, []string{company}, EventTypePlot)
 	if err != nil || empty {
@@ -451,7 +451,11 @@ func (s *Service) plotSamplesForMetric(ctx context.Context, company, task, metri
 		}
 	}
 	res.ScrollID = state.ID
-	defer func() { _ = saveState(ctx, s, plotsSampleStateClass, state.ID, state) }()
+	defer func() {
+		if saveErr := saveState(ctx, s, plotsSampleStateClass, state.ID, state); saveErr != nil && retErr == nil {
+			retErr = saveErr
+		}
+	}()
 
 	var metricState *plotMetricState
 	for i := range state.MetricStates {

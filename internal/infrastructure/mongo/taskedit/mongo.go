@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	elasticsearch "github.com/elastic/go-elasticsearch/v8"
 	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -27,23 +28,23 @@ type Repositories struct {
 }
 
 // New builds the adapters; it returns nil when no MongoDB client is available.
-func New(client *mongo.Client, rds *redis.Client, es *elasticsearch.Client) *Repositories {
+func New(client *mongo.Client, rds *redis.Client, es *elasticsearch.Client, now clock.NowFunc) *Repositories {
 	if client == nil {
 		return nil
 	}
 	db := client.Database(databaseName)
 	repos := &Repositories{
-		Tasks:    &tasks{coll: db.Collection("task"), trash: "task__trash"},
+		Tasks:    &tasks{coll: db.Collection("task"), trash: "task__trash", now: now},
 		Models:   &models{coll: db.Collection("model")},
-		Projects: &projects{coll: db.Collection("project")},
-		Queues:   &queues{coll: db.Collection("queue")},
+		Projects: &projects{coll: db.Collection("project"), now: now},
+		Queues:   &queues{coll: db.Collection("queue"), now: now},
 		Tags:     noopTags{},
 	}
 	if rds != nil {
 		repos.Tags = &tagsCache{redis: rds}
 	}
 	if es != nil {
-		repos.Events = &events{es: es, urls: db.Collection("url_to_delete")}
+		repos.Events = &events{es: es, urls: db.Collection("url_to_delete"), now: now}
 	}
 	return repos
 }
@@ -94,7 +95,7 @@ func decodeDocs(ctx context.Context, cur *mongo.Cursor) ([]domain.Doc, error) {
 	defer cur.Close(ctx)
 	var raw []bson.M
 	if err := cur.All(ctx, &raw); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decode docs: all: %w", err)
 	}
 	docs := make([]domain.Doc, len(raw))
 	for i, r := range raw {
@@ -180,7 +181,7 @@ func updateMany(ctx context.Context, coll *mongo.Collection, f domain.Filter, u 
 	}
 	res, err := coll.UpdateMany(ctx, filter, update)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("update many: %w", err)
 	}
 	return res.MatchedCount, nil
 }
@@ -192,7 +193,7 @@ func findDocs(ctx context.Context, coll *mongo.Collection, f domain.Filter) ([]d
 	}
 	cur, err := coll.Find(ctx, filter)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("find docs: find: %w", err)
 	}
 	return decodeDocs(ctx, cur)
 }
@@ -203,7 +204,7 @@ func deleteByIDs(ctx context.Context, coll *mongo.Collection, ids []string) (int
 	}
 	res, err := coll.DeleteMany(ctx, bson.M{"_id": bson.M{"$in": ids}})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("delete by ids: delete many: %w", err)
 	}
 	return res.DeletedCount, nil
 }

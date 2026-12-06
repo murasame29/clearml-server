@@ -2,6 +2,7 @@ package mongoqueue
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/clearml/clearml-server/internal/application/queue/domain"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -65,7 +66,7 @@ func (r *QueueRepository) Reposition(ctx context.Context, company, id, taskID st
 	filter := append(idFilter(company, id), bson.E{Key: "entries.task", Value: taskID})
 	res, err := r.queues.UpdateOne(ctx, filter, repositionPipeline(taskID, move))
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("reposition: update one: %w", err)
 	}
 	return res.MatchedCount > 0, nil
 }

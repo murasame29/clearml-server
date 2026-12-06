@@ -119,7 +119,7 @@ func (s *Service) touchProjects(ctx context.Context, ids ...string) error {
 	if len(list) == 0 {
 		return nil
 	}
-	return s.projects.Touch(ctx, list, s.now())
+	return s.projects.Touch(ctx, list)
 }
 
 func (s *Service) now() time.Time {

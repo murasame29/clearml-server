@@ -127,7 +127,9 @@ func (f *fakeRepo) Insert(_ context.Context, kind domain.Kind, doc domain.Doc) e
 			}
 		}
 	}
-	f.docs[kind] = append(f.docs[kind], clone(doc))
+	stamped := clone(doc)
+	stamped["created"], stamped["last_update"] = repoNow, repoNow
+	f.docs[kind] = append(f.docs[kind], stamped)
 	return nil
 }
 
@@ -225,6 +227,8 @@ type env struct {
 	kv   *memKV
 	seq  int
 }
+
+var repoNow = time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)
 
 func newEnv(t *testing.T) *env {
 	t.Helper()

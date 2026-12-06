@@ -387,15 +387,14 @@ func (s *Service) AddEvents(ctx context.Context, companyID string, identity *mod
 		}
 	}
 
-	now := s.now()
 	for id := range usedModels {
-		if err := s.updateStats(ctx, KindModel, companyID, userID, id, now, taskIter, lastScalar, nil); err != nil {
+		if err := s.updateStats(ctx, KindModel, companyID, userID, id, taskIter, lastScalar, nil); err != nil {
 			return nil, err
 		}
 	}
 	var remaining []string
 	for id := range usedTasks {
-		updated, err := s.updateStatsResult(ctx, KindTask, companyID, userID, id, now, taskIter, lastScalar, lastEvents)
+		updated, err := s.updateStatsResult(ctx, KindTask, companyID, userID, id, taskIter, lastScalar, lastEvents)
 		if err != nil {
 			return nil, err
 		}
@@ -404,7 +403,7 @@ func (s *Service) AddEvents(ctx context.Context, companyID string, identity *mod
 		}
 	}
 	if len(remaining) > 0 {
-		if err := s.Repo.SetLastUpdate(ctx, companyID, userID, remaining, now); err != nil {
+		if err := s.Repo.SetLastUpdate(ctx, companyID, userID, remaining); err != nil {
 			return nil, err
 		}
 	}
@@ -422,15 +421,15 @@ func (s *Service) AddEvents(ctx context.Context, companyID string, identity *mod
 	return &AddResult{Added: added, Errors: total, ErrorsInfo: errorsPerType}, nil
 }
 
-func (s *Service) updateStats(ctx context.Context, kind EntityKind, companyID, userID, id string, now time.Time,
+func (s *Service) updateStats(ctx context.Context, kind EntityKind, companyID, userID, id string,
 	iters map[string]int64, scalars map[string]map[string]map[string]map[string]any, events map[string]map[string]map[string]map[string]any) error {
-	_, err := s.updateStatsResult(ctx, kind, companyID, userID, id, now, iters, scalars, events)
+	_, err := s.updateStatsResult(ctx, kind, companyID, userID, id, iters, scalars, events)
 	return err
 }
 
-func (s *Service) updateStatsResult(ctx context.Context, kind EntityKind, companyID, userID, id string, now time.Time,
+func (s *Service) updateStatsResult(ctx context.Context, kind EntityKind, companyID, userID, id string,
 	iters map[string]int64, scalars map[string]map[string]map[string]map[string]any, events map[string]map[string]map[string]map[string]any) (bool, error) {
-	upd := StatisticsUpdate{EntityID: id, Now: now}
+	upd := StatisticsUpdate{EntityID: id}
 	if n, ok := iters[id]; ok {
 		upd.IterMax = &n
 	}

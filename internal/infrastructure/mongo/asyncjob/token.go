@@ -67,7 +67,7 @@ func (t *TokenIssuer) sign(role, userName, companyName string, expiration time.D
 	}
 	sid := make([]byte, 16)
 	if _, err := rand.Read(sid); err != nil {
-		return "", err
+		return "", fmt.Errorf("sign: read: %w", err)
 	}
 	identity := map[string]any{"user": t.UserID, "company": t.CompanyID, "role": role}
 	if userName != "" {
@@ -92,7 +92,7 @@ func encodeHS256(payload any, secret string) (string, error) {
 	header := enc.EncodeToString([]byte(`{"typ":"JWT","alg":"HS256"}`))
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("encode hs256: marshal: %w", err)
 	}
 	signing := header + "." + enc.EncodeToString(body)
 	mac := hmac.New(sha256.New, []byte(secret))

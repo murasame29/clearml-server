@@ -53,11 +53,11 @@ func (r *Repository) Record(ctx context.Context, company string, queues []domain
 		doc := BuildDoc(q, now)
 		body, err := json.Marshal(doc)
 		if err != nil {
-			return err
+			return fmt.Errorf("record: marshal: %w", err)
 		}
 		res, err := r.es.Index(index, bytes.NewReader(body), r.es.Index.WithContext(ctx))
 		if err != nil {
-			return err
+			return fmt.Errorf("record: index: %w", err)
 		}
 		_ = res.Body.Close()
 		if res.IsError() {
@@ -136,7 +136,7 @@ type searchResponse struct {
 func ParseBuckets(data []byte) ([]domain.DateBucket, error) {
 	var resp searchResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("parse buckets: unmarshal: %w", err)
 	}
 	if resp.Aggregations == nil {
 		return nil, nil
@@ -162,7 +162,7 @@ func ParseBuckets(data []byte) ([]domain.DateBucket, error) {
 func (r *Repository) Query(ctx context.Context, q domain.MetricsQuery) ([]domain.DateBucket, error) {
 	body, err := json.Marshal(SearchBody(q))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("query: marshal: %w", err)
 	}
 	res, err := r.es.Search(
 		r.es.Search.WithContext(ctx),
@@ -170,12 +170,12 @@ func (r *Repository) Query(ctx context.Context, q domain.MetricsQuery) ([]domain
 		r.es.Search.WithBody(bytes.NewReader(body)),
 	)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("query: search: %w", err)
 	}
 	defer res.Body.Close()
 	var buf bytes.Buffer
 	if _, err := buf.ReadFrom(res.Body); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("query: read from: %w", err)
 	}
 	if res.IsError() {
 		return nil, fmt.Errorf("search queue metrics: %s", res.Status())

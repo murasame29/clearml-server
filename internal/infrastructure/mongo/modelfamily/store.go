@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -57,7 +58,14 @@ func (s *Store) Get(ctx context.Context, company, id string, only []string) (Doc
 	return s.findOne(ctx, "model", bson.D{{Key: "_id", Value: id}, {Key: "company", Value: company}}, only)
 }
 
+// Insert stores the model; created, last_update and last_change default to the current time.
 func (s *Store) Insert(ctx context.Context, doc Doc) error {
+	now := s.now().UTC()
+	for _, key := range []string{"created", "last_update", "last_change"} {
+		if _, ok := doc[key]; !ok {
+			doc[key] = now
+		}
+	}
 	_, err := s.coll("model").InsertOne(ctx, toRaw(doc))
 	return translateMongoErr(err)
 }
@@ -304,8 +312,11 @@ func (s *Store) ensureProject(ctx context.Context, user, company, name string) (
 		return "", nil, translateMongoErr(err)
 	}
 	if len(path) > 0 {
-		_, _ = s.coll("project").UpdateOne(ctx, bson.D{{Key: "_id", Value: path[len(path)-1]}},
+		_, err = s.coll("project").UpdateOne(ctx, bson.D{{Key: "_id", Value: path[len(path)-1]}},
 			bson.D{{Key: "$set", Value: bson.D{{Key: "last_update", Value: now}}}})
+		if err != nil {
+			return "", nil, fmt.Errorf("update parent project last_update: %w", translateMongoErr(err))
+		}
 	}
 	return id, path, nil
 }

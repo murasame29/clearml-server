@@ -66,19 +66,19 @@ func (f *fakeRedis) serve(conn net.Conn) {
 func readCommand(r *bufio.Reader) ([]string, error) {
 	line, err := r.ReadString('\n')
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read command: read string: %w", err)
 	}
 	count, _ := strconv.Atoi(strings.TrimSpace(line[1:]))
 	args := make([]string, 0, count)
 	for range count {
 		header, err := r.ReadString('\n')
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("read command: read string: %w", err)
 		}
 		size, _ := strconv.Atoi(strings.TrimSpace(header[1:]))
 		buf := make([]byte, size+2)
 		if _, err := io.ReadFull(r, buf); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("read command: read full: %w", err)
 		}
 		args = append(args, string(buf[:size]))
 	}

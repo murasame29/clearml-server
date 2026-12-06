@@ -225,12 +225,18 @@ func (m *memColl) remove(ids []string) int64 {
 type fakeTasks struct {
 	*memColl
 	trash []string
+	now   func() time.Time
 }
 
 func (f *fakeTasks) Find(_ context.Context, fl domain.Filter) ([]domain.Doc, error) {
 	return f.find(fl), nil
 }
-func (f *fakeTasks) Insert(_ context.Context, doc domain.Doc) error { f.put(doc); return nil }
+func (f *fakeTasks) Insert(_ context.Context, doc domain.Doc) error {
+	now := f.now()
+	doc["created"], doc["last_update"], doc["last_change"] = now, now, now
+	f.put(doc)
+	return nil
+}
 func (f *fakeTasks) Update(_ context.Context, fl domain.Filter, u domain.Update) (int64, error) {
 	return f.update(fl, u), nil
 }
@@ -301,7 +307,7 @@ type fakeProjects struct {
 func (f *fakeProjects) Find(_ context.Context, fl domain.Filter) ([]domain.Doc, error) {
 	return f.find(fl), nil
 }
-func (f *fakeProjects) Touch(_ context.Context, ids []string, _ time.Time) error {
+func (f *fakeProjects) Touch(_ context.Context, ids []string) error {
 	f.touched = append(f.touched, ids...)
 	return nil
 }
@@ -326,7 +332,7 @@ type fakeQueues struct {
 	removed []string
 }
 
-func (f *fakeQueues) RemoveTask(_ context.Context, company, queueID, taskID string, _ time.Time) (int, error) {
+func (f *fakeQueues) RemoveTask(_ context.Context, company, queueID, taskID string) (int, error) {
 	for i, t := range f.entries[queueID] {
 		if t == taskID {
 			f.entries[queueID] = append(f.entries[queueID][:i:i], f.entries[queueID][i+1:]...)
@@ -336,7 +342,7 @@ func (f *fakeQueues) RemoveTask(_ context.Context, company, queueID, taskID stri
 	}
 	return 0, domain.InvalidQueueOrTaskNotQueued("", domain.A("task", taskID), domain.A("id", queueID), domain.A("company", company))
 }
-func (f *fakeQueues) RemoveTaskFromAll(_ context.Context, _, taskID, _ string, _ time.Time) (int64, error) {
+func (f *fakeQueues) RemoveTaskFromAll(_ context.Context, _, taskID, _ string) (int64, error) {
 	var n int64
 	for q, list := range f.entries {
 		var kept []string
@@ -378,7 +384,7 @@ func (f *fakeEvents) DeleteEventsAndCollectURLs(_ context.Context, _ string, ids
 	f.deleted = append(f.deleted, ids)
 	return []string{"s3://bucket/event.png"}, nil
 }
-func (f *fakeEvents) ScheduleForDelete(_ context.Context, _, _, taskID string, urls []string, _ time.Time) error {
+func (f *fakeEvents) ScheduleForDelete(_ context.Context, _, _, taskID string, urls []string) error {
 	if f.scheduled == nil {
 		f.scheduled = map[string][]string{}
 	}
@@ -415,6 +421,7 @@ func newEnv(t *testing.T) *env {
 		events:   &fakeEvents{},
 		now:      time.Date(2024, 5, 1, 12, 0, 0, 0, time.UTC),
 	}
+	e.tasks.now = func() time.Time { return e.now }
 	e.svc = &Service{
 		Tasks: e.tasks, Models: e.models, Projects: e.projects, Queues: e.queues, Tags: e.tags, Events: e.events,
 		Now: func() time.Time { return e.now },

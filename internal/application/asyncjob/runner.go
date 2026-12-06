@@ -2,6 +2,7 @@ package asyncjob
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 )
@@ -10,7 +11,7 @@ import (
 type Runner struct {
 	Repo         Repository
 	Logger       *slog.Logger
-	Storages     map[string]func(company string) Storage
+	Storages     map[string]func(company string) (Storage, error)
 	MaxRetries   int
 	RetryTimeout time.Duration
 	IdleSleep    time.Duration
@@ -43,7 +44,11 @@ func (r *Runner) RunOnce(ctx context.Context) (bool, error) {
 	r.Logger.Info("deleting objects", "storage_type", next.StorageType, "company", next.Company, "user", next.User)
 	q.Company, q.StorageType = next.Company, next.StorageType
 	d := &Deleter{Repo: r.Repo, Logger: r.Logger, MaxRetries: r.MaxRetries}
-	return true, d.DeleteURLs(ctx, q, r.Storages[next.StorageType](next.Company))
+	storage, err := r.Storages[next.StorageType](next.Company)
+	if err != nil {
+		return true, fmt.Errorf("build %s storage for company %s: %w", next.StorageType, next.Company, err)
+	}
+	return true, d.DeleteURLs(ctx, q, storage)
 }
 
 // Run loops until ctx is canceled. Errors are logged and retried after the idle sleep.

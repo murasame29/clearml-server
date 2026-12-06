@@ -3,7 +3,6 @@ package eventingest
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/clearml/clearml-server/internal/model"
 )
@@ -39,7 +38,6 @@ func (e Entity) IndexCompany() string {
 // LastScalarEvents is keyed by metric hash then variant hash; LastEvents by metric then event type.
 type StatisticsUpdate struct {
 	EntityID         string
-	Now              time.Time
 	IterMax          *int64
 	LastScalarEvents map[string]map[string]map[string]any
 	LastEvents       map[string]map[string]map[string]any
@@ -57,7 +55,7 @@ type Repository interface {
 	// UpdateStatistics reports whether the entity was updated.
 	UpdateStatistics(ctx context.Context, kind EntityKind, companyID, userID string, update StatisticsUpdate) (bool, error)
 	// SetLastUpdate touches tasks that received no statistics update.
-	SetLastUpdate(ctx context.Context, companyID, userID string, taskIDs []string, at time.Time) error
+	SetLastUpdate(ctx context.Context, companyID, userID string, taskIDs []string) error
 }
 
 type (

@@ -4,12 +4,14 @@ package tasklifecycle
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"github.com/clearml/clearml-server/internal/application/tasklifecycle/domain"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 )
 
 const databaseName = "backend"
@@ -24,14 +26,14 @@ type Repositories struct {
 }
 
 // NewRepositories builds the repositories on the backend database.
-func NewRepositories(client *mongo.Client) Repositories {
+func NewRepositories(client *mongo.Client, now clock.NowFunc) Repositories {
 	db := client.Database(databaseName)
 	return Repositories{
-		Tasks:    &TaskRepository{coll: db.Collection("task")},
-		Queues:   &QueueRepository{coll: db.Collection("queue")},
-		Models:   &ModelRepository{coll: db.Collection("model")},
-		Projects: &ProjectRepository{coll: db.Collection("project")},
-		URLs:     NewURLScheduler(db.Collection("url_to_delete"), nil),
+		Tasks:    &TaskRepository{coll: db.Collection("task"), now: now},
+		Queues:   &QueueRepository{coll: db.Collection("queue"), now: now},
+		Models:   &ModelRepository{coll: db.Collection("model"), now: now},
+		Projects: &ProjectRepository{coll: db.Collection("project"), now: now},
+		URLs:     NewURLScheduler(db.Collection("url_to_delete"), nil, now),
 	}
 }
 
@@ -122,6 +124,7 @@ func (d taskDoc) toDomain() domain.Task {
 // TaskRepository implements domain.TaskRepository.
 type TaskRepository struct {
 	coll *mongo.Collection
+	now  clock.NowFunc
 }
 
 func (r *TaskRepository) findOne(ctx context.Context, filter bson.M) (*domain.Task, error) {
@@ -131,7 +134,7 @@ func (r *TaskRepository) findOne(ctx context.Context, filter bson.M) (*domain.Ta
 		return nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("find one: decode: %w", err)
 	}
 	t := doc.toDomain()
 	return &t, nil
@@ -148,7 +151,7 @@ func (r *TaskRepository) GetForWriting(ctx context.Context, company, id string) 
 func (r *TaskRepository) ChangeStatus(ctx context.Context, id, expectedStatus string, update domain.Update) (int64, error) {
 	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "status": expectedStatus}, BuildUpdate(update))
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("change status: update one: %w", err)
 	}
 	return res.MatchedCount, nil
 }
@@ -156,24 +159,28 @@ func (r *TaskRepository) ChangeStatus(ctx context.Context, id, expectedStatus st
 func (r *TaskRepository) Update(ctx context.Context, id string, update domain.Update) (int64, error) {
 	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id}, BuildUpdate(update))
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("update: update one: %w", err)
 	}
 	return res.MatchedCount, nil
 }
 
 func (r *TaskRepository) SetStatus(ctx context.Context, id, status string) error {
 	_, err := r.coll.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{"status": status}})
-	return err
+	if err != nil {
+		return fmt.Errorf("set status: update one: %w", err)
+	}
+	return nil
 }
 
-func (r *TaskRepository) Touch(ctx context.Context, company string, ids []string, userID string, at time.Time) (int64, error) {
+func (r *TaskRepository) Touch(ctx context.Context, company string, ids []string, userID string) (int64, error) {
+	at := r.now.Now()
 	cur, err := r.coll.Find(ctx, bson.M{"_id": bson.M{"$in": ids}, "company": company})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("touch: find: %w", err)
 	}
 	var docs []taskDoc
 	if err := cur.All(ctx, &docs); err != nil {
-		return 0, err
+		return 0, fmt.Errorf("touch: all: %w", err)
 	}
 	var count int64
 	for _, d := range docs {
@@ -183,7 +190,7 @@ func (r *TaskRepository) Touch(ctx context.Context, company string, ids []string
 		}
 		res, err := r.coll.UpdateOne(ctx, bson.M{"_id": d.ID, "company": company}, bson.M{"$set": set})
 		if err != nil {
-			return count, err
+			return count, fmt.Errorf("touch: update one: %w", err)
 		}
 		count += res.MatchedCount
 	}
@@ -193,11 +200,11 @@ func (r *TaskRepository) Touch(ctx context.Context, company string, ids []string
 func (r *TaskRepository) ListPipelineSteps(ctx context.Context, company, controllerID string) ([]domain.Task, error) {
 	cur, err := r.coll.Find(ctx, bson.M{"company": company, "parent": controllerID})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list pipeline steps: find: %w", err)
 	}
 	var docs []taskDoc
 	if err := cur.All(ctx, &docs); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list pipeline steps: all: %w", err)
 	}
 	out := make([]domain.Task, len(docs))
 	for i, d := range docs {
@@ -208,21 +215,28 @@ func (r *TaskRepository) ListPipelineSteps(ctx context.Context, company, control
 
 func (r *TaskRepository) ExistsIncludingPublic(ctx context.Context, company, id string) (bool, error) {
 	n, err := r.coll.CountDocuments(ctx, bson.M{"_id": id, "company": companyOrPublic(company)})
-	return n > 0, err
+	if err != nil {
+		return n > 0, fmt.Errorf("exists including public: count documents: %w", err)
+	}
+	return n > 0, nil
 }
 
 func (r *TaskRepository) CountPublishedChildren(ctx context.Context, parentID string) (int64, error) {
-	return r.coll.CountDocuments(ctx, bson.M{"parent": parentID, "status": domain.StatusPublished})
+	n, err := r.coll.CountDocuments(ctx, bson.M{"parent": parentID, "status": domain.StatusPublished})
+	if err != nil {
+		return 0, fmt.Errorf("count published children: %w", err)
+	}
+	return n, nil
 }
 
 func (r *TaskRepository) TasksUsingInputModels(ctx context.Context, modelIDs []string) ([]string, error) {
 	cur, err := r.coll.Find(ctx, bson.M{"models.input.model": bson.M{"$in": modelIDs}})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("tasks using input models: find: %w", err)
 	}
 	var docs []taskDoc
 	if err := cur.All(ctx, &docs); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("tasks using input models: all: %w", err)
 	}
 	want := make(map[string]bool, len(modelIDs))
 	for _, id := range modelIDs {
@@ -247,6 +261,7 @@ func (r *TaskRepository) TasksUsingInputModels(ctx context.Context, modelIDs []s
 // ProjectRepository implements domain.ProjectRepository.
 type ProjectRepository struct {
 	coll *mongo.Collection
+	now  clock.NowFunc
 }
 
 func (r *ProjectRepository) Get(ctx context.Context, company, id string) (*domain.ProjectRef, error) {
@@ -259,19 +274,24 @@ func (r *ProjectRepository) Get(ctx context.Context, company, id string) (*domai
 		return nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get: decode: %w", err)
 	}
 	return &domain.ProjectRef{ID: doc.ID, Company: doc.Company}, nil
 }
 
-func (r *ProjectRepository) Touch(ctx context.Context, ids []string, at time.Time) error {
+func (r *ProjectRepository) Touch(ctx context.Context, ids []string) error {
+	at := r.now.Now()
 	_, err := r.coll.UpdateMany(ctx, bson.M{"_id": bson.M{"$in": ids}}, bson.M{"$set": bson.M{"last_update": at}})
-	return err
+	if err != nil {
+		return fmt.Errorf("touch: update many: %w", err)
+	}
+	return nil
 }
 
 // ModelRepository implements domain.ModelRepository.
 type ModelRepository struct {
 	coll *mongo.Collection
+	now  clock.NowFunc
 }
 
 type modelDoc struct {
@@ -283,11 +303,11 @@ type modelDoc struct {
 func (r *ModelRepository) find(ctx context.Context, filter bson.M) ([]domain.ModelRef, error) {
 	cur, err := r.coll.Find(ctx, filter)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("find: %w", err)
 	}
 	var docs []modelDoc
 	if err := cur.All(ctx, &docs); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("find: all: %w", err)
 	}
 	out := make([]domain.ModelRef, len(docs))
 	for i, d := range docs {
@@ -324,25 +344,33 @@ func (r *ModelRepository) GetOwned(ctx context.Context, company, id string) (*do
 	return &models[0], nil
 }
 
-func (r *ModelRepository) MarkReady(ctx context.Context, id, userID string, at time.Time) error {
+func (r *ModelRepository) MarkReady(ctx context.Context, id, userID string) error {
+	at := r.now.Now()
 	_, err := r.coll.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{
 		"ready": true, "last_update": at, "last_change": at, "last_changed_by": userID,
 	}})
-	return err
+	if err != nil {
+		return fmt.Errorf("mark ready: update one: %w", err)
+	}
+	return nil
 }
 
 func (r *ModelRepository) Delete(ctx context.Context, ids []string) (int64, error) {
 	res, err := r.coll.DeleteMany(ctx, bson.M{"_id": bson.M{"$in": ids}})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("delete: delete many: %w", err)
 	}
 	return res.DeletedCount, nil
 }
 
-func (r *ModelRepository) UnsetTask(ctx context.Context, ids []string, userID string, at time.Time) error {
+func (r *ModelRepository) UnsetTask(ctx context.Context, ids []string, userID string) error {
+	at := r.now.Now()
 	_, err := r.coll.UpdateMany(ctx, bson.M{"_id": bson.M{"$in": ids}}, bson.M{
 		"$unset": bson.M{"task": 1},
 		"$set":   bson.M{"last_change": at, "last_changed_by": userID},
 	})
-	return err
+	if err != nil {
+		return fmt.Errorf("unset task: update many: %w", err)
+	}
+	return nil
 }

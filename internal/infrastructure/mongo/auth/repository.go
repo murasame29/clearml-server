@@ -12,6 +12,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	infra "github.com/clearml/clearml-server/internal/infrastructure/auth"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -62,14 +63,17 @@ func (d authUserDoc) toUser() *infra.User {
 }
 
 // Users implements infra.UserStore on the auth database.
-type Users struct{ coll *mongo.Collection }
+type Users struct {
+	coll *mongo.Collection
+	now  clock.NowFunc
+}
 
 // NewUsers returns the auth user store; a nil client yields a store that fails on use.
-func NewUsers(client *mongo.Client) *Users {
+func NewUsers(client *mongo.Client, now clock.NowFunc) *Users {
 	if client == nil {
 		return &Users{}
 	}
-	return &Users{coll: client.Database(AuthDatabase).Collection("user")}
+	return &Users{coll: client.Database(AuthDatabase).Collection("user"), now: now}
 }
 
 func (s *Users) ready() error {
@@ -97,7 +101,7 @@ func (s *Users) Get(ctx context.Context, id, company string) (*infra.User, error
 		return nil, model.ErrNotFound
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get: decode: %w", err)
 	}
 	return doc.toUser(), nil
 }
@@ -115,7 +119,7 @@ func (s *Users) FindByCredentials(ctx context.Context, key, secret string) (*inf
 		return nil, model.ErrNotFound
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("find by credentials: decode: %w", err)
 	}
 	return doc.toUser(), nil
 }
@@ -124,8 +128,9 @@ func (s *Users) Insert(ctx context.Context, u *infra.User) error {
 	if err := s.ready(); err != nil {
 		return err
 	}
+	created := s.now.Now()
 	doc := authUserDoc{
-		ID: u.ID, Name: u.Name, Created: u.Created, Validated: u.Validated, Role: u.Role,
+		ID: u.ID, Name: u.Name, Created: &created, Validated: u.Validated, Role: u.Role,
 		Company: u.Company, Email: u.Email, Autocreated: u.Autocreated, Credentials: []credentialDoc{},
 	}
 	for _, c := range u.Credentials {
@@ -135,7 +140,10 @@ func (s *Users) Insert(ctx context.Context, u *infra.User) error {
 	if mongo.IsDuplicateKeyError(err) {
 		return model.ErrDuplicate
 	}
-	return err
+	if err != nil {
+		return fmt.Errorf("insert: insert one: %w", err)
+	}
+	return nil
 }
 
 func (s *Users) Delete(ctx context.Context, id, company string) (int64, error) {
@@ -144,7 +152,7 @@ func (s *Users) Delete(ctx context.Context, id, company string) (int64, error) {
 	}
 	res, err := s.coll.DeleteOne(ctx, idFilter(id, company))
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("delete: delete one: %w", err)
 	}
 	return res.DeletedCount, nil
 }
@@ -153,7 +161,11 @@ func (s *Users) update(ctx context.Context, filter bson.D, update bson.D) (*mong
 	if err := s.ready(); err != nil {
 		return nil, err
 	}
-	return s.coll.UpdateOne(ctx, filter, update)
+	res, err := s.coll.UpdateOne(ctx, filter, update)
+	if err != nil {
+		return nil, fmt.Errorf("update user: %w", err)
+	}
+	return res, nil
 }
 
 func (s *Users) AddCredential(ctx context.Context, id, company string, c infra.Credential) (int64, error) {
@@ -227,7 +239,7 @@ func (s *Companies) Get(ctx context.Context, id string) (*infra.Company, error) 
 		return nil, model.ErrNotFound
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get: decode: %w", err)
 	}
 	return &infra.Company{ID: doc.ID, Name: doc.Name}, nil
 }
@@ -245,13 +257,16 @@ type backendUserDoc struct {
 }
 
 // BackendUsers implements infra.BackendUserStore.
-type BackendUsers struct{ db *mongo.Database }
+type BackendUsers struct {
+	db  *mongo.Database
+	now clock.NowFunc
+}
 
-func NewBackendUsers(client *mongo.Client) *BackendUsers {
+func NewBackendUsers(client *mongo.Client, now clock.NowFunc) *BackendUsers {
 	if client == nil {
 		return &BackendUsers{}
 	}
-	return &BackendUsers{db: client.Database(BackendDatabase)}
+	return &BackendUsers{db: client.Database(BackendDatabase), now: now}
 }
 
 func (s *BackendUsers) users() (*mongo.Collection, error) {
@@ -266,14 +281,18 @@ func (s *BackendUsers) Insert(ctx context.Context, u *infra.BackendUser) error {
 	if err != nil {
 		return err
 	}
+	created := s.now.Now()
 	_, err = coll.InsertOne(ctx, backendUserDoc{
 		ID: u.ID, Company: u.Company, Name: u.Name, FamilyName: u.FamilyName, GivenName: u.GivenName,
-		Avatar: u.Avatar, Preferences: u.Preferences, CreatedInVersion: u.CreatedInVersion, Created: u.Created,
+		Avatar: u.Avatar, Preferences: u.Preferences, CreatedInVersion: u.CreatedInVersion, Created: &created,
 	})
 	if mongo.IsDuplicateKeyError(err) {
 		return model.ErrDuplicate
 	}
-	return err
+	if err != nil {
+		return fmt.Errorf("insert: insert one: %w", err)
+	}
+	return nil
 }
 
 func (s *BackendUsers) Exists(ctx context.Context, id string) (bool, error) {
@@ -282,7 +301,10 @@ func (s *BackendUsers) Exists(ctx context.Context, id string) (bool, error) {
 		return false, err
 	}
 	n, err := coll.CountDocuments(ctx, bson.D{{Key: "_id", Value: id}}, options.Count().SetLimit(1))
-	return n > 0, err
+	if err != nil {
+		return n > 0, fmt.Errorf("exists: count documents: %w", err)
+	}
+	return n > 0, nil
 }
 
 func (s *BackendUsers) Delete(ctx context.Context, id string) (int64, error) {
@@ -292,7 +314,7 @@ func (s *BackendUsers) Delete(ctx context.Context, id string) (int64, error) {
 	}
 	res, err := coll.DeleteOne(ctx, bson.D{{Key: "_id", Value: id}})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("delete: delete one: %w", err)
 	}
 	return res.DeletedCount, nil
 }
@@ -308,7 +330,7 @@ func (s *BackendUsers) Get(ctx context.Context, id, company string) (*infra.Back
 		return nil, model.ErrNotFound
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get: decode: %w", err)
 	}
 	prefs, _ := doc.Preferences.(string)
 	return &infra.BackendUser{
@@ -369,11 +391,11 @@ func (s *BackendUsers) List(ctx context.Context, q infra.ListQuery) ([]map[strin
 
 	cur, err := coll.Find(ctx, filter, opts)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list: find: %w", err)
 	}
 	var docs []bson.M
 	if err := cur.All(ctx, &docs); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list: all: %w", err)
 	}
 	out := make([]map[string]any, 0, len(docs))
 	for _, d := range docs {
@@ -407,7 +429,7 @@ func (s *BackendUsers) UpdateFields(ctx context.Context, company, id string, fie
 	}
 	res, err := coll.UpdateOne(ctx, idFilter(id, company), bson.D{{Key: "$set", Value: set}})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("update fields: update one: %w", err)
 	}
 	return res.ModifiedCount, nil
 }
@@ -446,13 +468,13 @@ func (s *BackendUsers) ActiveUserIDs(ctx context.Context, company string, projec
 		cur, err := projects.Find(ctx, bson.D{{Key: "company", Value: company}, {Key: "path", Value: bson.D{{Key: "$in", Value: projectIDs}}}},
 			options.Find().SetProjection(bson.D{{Key: "_id", Value: 1}}))
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("active user ids: find: %w", err)
 		}
 		var docs []struct {
 			ID string `bson:"_id"`
 		}
 		if err := cur.All(ctx, &docs); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("active user ids: all: %w", err)
 		}
 		all := append([]string{}, projectIDs...)
 		for _, d := range docs {

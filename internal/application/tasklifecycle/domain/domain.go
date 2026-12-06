@@ -101,7 +101,7 @@ type TaskRepository interface {
 	// SetStatus unconditionally stores the status.
 	SetStatus(ctx context.Context, id, status string) error
 	// Touch updates last_update, last_change and last_changed_by of the company tasks.
-	Touch(ctx context.Context, company string, ids []string, userID string, at time.Time) (int64, error)
+	Touch(ctx context.Context, company string, ids []string, userID string) (int64, error)
 	// ListPipelineSteps returns the company tasks whose parent is the controller.
 	ListPipelineSteps(ctx context.Context, company, controllerID string) ([]Task, error)
 	// ExistsIncludingPublic reports whether the task exists in the company or is public.
@@ -119,13 +119,13 @@ type QueueRepository interface {
 	// GetWithTask returns the queue only if it holds an entry of the task.
 	GetWithTask(ctx context.Context, company, queueID, taskID string) (*Queue, error)
 	FindDefaults(ctx context.Context, company string) ([]Queue, error)
-	Create(ctx context.Context, company, name string, at time.Time) (*Queue, error)
+	Create(ctx context.Context, company, name string) (*Queue, error)
 	// PushEntry appends the task unless already present and returns the matched count.
-	PushEntry(ctx context.Context, company, queueID, taskID string, at time.Time) (int64, error)
+	PushEntry(ctx context.Context, company, queueID, taskID string) (int64, error)
 	// PullEntries removes the task entries and returns the matched count.
-	PullEntries(ctx context.Context, company, queueID, taskID string, at time.Time) (int64, error)
+	PullEntries(ctx context.Context, company, queueID, taskID string) (int64, error)
 	// PullFromAll removes the task from all company queues except the excluded one.
-	PullFromAll(ctx context.Context, company, taskID, excludeQueueID string, at time.Time) (int64, error)
+	PullFromAll(ctx context.Context, company, taskID, excludeQueueID string) (int64, error)
 }
 
 // ModelRepository accesses the model collection.
@@ -136,17 +136,17 @@ type ModelRepository interface {
 	ExistingIDs(ctx context.Context, company string, ids []string) ([]string, error)
 	// GetOwned returns the company model or nil.
 	GetOwned(ctx context.Context, company, id string) (*ModelRef, error)
-	MarkReady(ctx context.Context, id, userID string, at time.Time) error
+	MarkReady(ctx context.Context, id, userID string) error
 	Delete(ctx context.Context, ids []string) (int64, error)
 	// UnsetTask clears the task reference of the models.
-	UnsetTask(ctx context.Context, ids []string, userID string, at time.Time) error
+	UnsetTask(ctx context.Context, ids []string, userID string) error
 }
 
 // ProjectRepository accesses the project collection.
 type ProjectRepository interface {
 	// Get returns a company or public project, or nil.
 	Get(ctx context.Context, company, id string) (*ProjectRef, error)
-	Touch(ctx context.Context, ids []string, at time.Time) error
+	Touch(ctx context.Context, ids []string) error
 }
 
 // EventService deletes task events and collects their file URLs.

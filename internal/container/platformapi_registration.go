@@ -12,6 +12,7 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/application/platformapi/storage"
 	"github.com/clearml/clearml-server/internal/application/platformapi/workers"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	mongostore "github.com/clearml/clearml-server/internal/infrastructure/mongo/platformapi"
 	redisstore "github.com/clearml/clearml-server/internal/infrastructure/redis/platformapi"
 	"github.com/clearml/clearml-server/internal/model"
@@ -93,7 +94,7 @@ func registerWorkers(registry model.Registry, deps model.Dependencies) error {
 			authClient = deps.Mongo
 		}
 		auth := authClient.Database(mongostore.DatabaseName(deps.Config.Mongo.AuthURI, "auth"))
-		svc.Dir = mongostore.NewWorkerDirectory(backend, auth)
+		svc.Dir = mongostore.NewWorkerDirectory(backend, auth, clock.NowFunc(deps.Now))
 	}
 	if deps.WorkersElastic != nil {
 		svc.Stats = elasticstats.New(deps.WorkersElastic, elasticstats.Options{

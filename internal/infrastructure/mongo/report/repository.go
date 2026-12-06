@@ -3,6 +3,7 @@ package report
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -58,7 +59,7 @@ func (r *Repository) GetTask(ctx context.Context, company, id string, only []str
 	}
 	var doc bson.M
 	err := r.db.Collection("task").FindOne(ctx, bson.M{"_id": id, "company": bson.M{"$in": []string{company, ""}}}, opts).Decode(&doc)
-	if err == mongo.ErrNoDocuments {
+	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil, nil
 	}
 	if err != nil {
@@ -146,7 +147,7 @@ func (r *Repository) ProjectForWrite(ctx context.Context, company, id string) (s
 	var doc bson.M
 	err := r.db.Collection("project").FindOne(ctx, bson.M{"_id": id, "company": bson.M{"$in": []string{company, ""}}},
 		options.FindOne().SetProjection(bson.M{"name": 1, "company": 1})).Decode(&doc)
-	if err == mongo.ErrNoDocuments {
+	if errors.Is(err, mongo.ErrNoDocuments) {
 		return "", false, nil
 	}
 	if err != nil {
@@ -164,7 +165,7 @@ func (r *Repository) DeleteReportsProjectIfEmpty(ctx context.Context, projectID 
 	var doc bson.M
 	err := r.db.Collection("project").FindOne(ctx, bson.M{"_id": projectID},
 		options.FindOne().SetProjection(bson.M{"basename": 1})).Decode(&doc)
-	if err == mongo.ErrNoDocuments {
+	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil
 	}
 	if err != nil {
@@ -185,7 +186,7 @@ func (r *Repository) DeleteReportsProjectIfEmpty(ctx context.Context, projectID 
 }
 
 // MoveTask moves the task under an existing company project.
-func (r *Repository) MoveTask(ctx context.Context, company, user, taskID, projectID string, now time.Time) error {
+func (r *Repository) MoveTask(ctx context.Context, company, user, taskID, projectID string) error {
 	n, err := r.db.Collection("project").CountDocuments(ctx, bson.M{"_id": projectID, "company": company})
 	if err != nil {
 		return dbErr(err)
@@ -194,7 +195,7 @@ func (r *Repository) MoveTask(ctx context.Context, company, user, taskID, projec
 		return org.InvalidProjectID("id", projectID)
 	}
 	_, err = r.db.Collection("task").UpdateMany(ctx, bson.M{"company": company, "_id": bson.M{"$in": []string{taskID}}},
-		bson.M{"$set": bson.M{"project": projectID, "last_change": now.UTC(), "last_changed_by": user}})
+		bson.M{"$set": bson.M{"project": projectID, "last_change": r.now().UTC(), "last_changed_by": user}})
 	return dbErr(err)
 }
 
@@ -223,7 +224,11 @@ func (r *Repository) ReportsProjectIDs(ctx context.Context, ids []any) ([]string
 
 // ProjectsWithChildren returns the ids together with all their sub project ids.
 func (r *Repository) ProjectsWithChildren(ctx context.Context, ids []string) ([]string, error) {
-	return r.orgs.IDsWithChildren(ctx, ids)
+	children, err := r.orgs.IDsWithChildren(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("projects with children: %w", err)
+	}
+	return children, nil
 }
 
 // GetReports ports Task.get_many_with_join for reports.get_all_ex.
@@ -232,14 +237,17 @@ func (r *Repository) GetReports(ctx context.Context, company string, params map[
 	docs, err := org.GetManyWithJoin(ctx, r.db, org.TaskEntity, org.FindParams{
 		Company: company, Params: params, AllowPublic: allowPublic, Scroll: r.orgs, NewID: org.NewID,
 	}, ret)
-	return docs, ret, err
+	if err != nil {
+		return docs, ret, fmt.Errorf("get reports: get many with join: %w", err)
+	}
+	return docs, ret, nil
 }
 
 // GetTaskData ports the entity retrieval of reports.get_task_data (task paths are escaped for models too).
 func (r *Repository) GetTaskData(ctx context.Context, company string, params map[string]any, allowPublic, modelEvents bool) ([]map[string]any, map[string]any, error) {
 	escaped, err := org.EscapeQuery(params, org.EscapeTaskPaths)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("get task data: escape query: %w", err)
 	}
 	entity := org.TaskEntity
 	if modelEvents {
@@ -258,7 +266,10 @@ func (r *Repository) GetTaskData(ctx context.Context, company string, params map
 		Company: company, Params: escaped, Extra: extra, AllowPublic: allowPublic, Scroll: r.orgs, NewID: org.NewID,
 		DefaultOrder: defaultOrder,
 	}, ret)
-	return docs, ret, err
+	if err != nil {
+		return docs, ret, fmt.Errorf("get task data: get many with join: %w", err)
+	}
+	return docs, ret, nil
 }
 
 func truthy(v any) bool {
@@ -449,7 +460,7 @@ func (r *Repository) EnsureReportsProject(ctx context.Context, company, user, na
 		id, _ := found["_id"].(string)
 		return id, nil
 	}
-	if err != mongo.ErrNoDocuments {
+	if !errors.Is(err, mongo.ErrNoDocuments) {
 		return "", dbErr(err)
 	}
 	if projectDepth(name) > maxProjectDepth {

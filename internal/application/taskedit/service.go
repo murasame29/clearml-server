@@ -194,7 +194,7 @@ func (s *Service) touchProjects(ctx context.Context, ids ...string) error {
 	if len(valid) == 0 {
 		return nil
 	}
-	return s.Projects.Touch(ctx, valid, s.now())
+	return s.Projects.Touch(ctx, valid)
 }
 
 func (s *Service) updateCachedTags(ctx context.Context, company, project string, fields map[string]any) error {

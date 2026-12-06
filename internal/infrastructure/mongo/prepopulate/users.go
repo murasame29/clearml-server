@@ -35,13 +35,13 @@ func importUsers(ctx context.Context, backend, auth *mongo.Database, files []*zi
 	}{{backend.Collection("user")}, {auth.Collection("user")}} {
 		cursor, err := db.collection.Find(ctx, bson.M{}, options.Find().SetProjection(bson.M{"_id": 1}))
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("import users: find: %w", err)
 		}
 		var docs []struct {
 			ID string `bson:"_id"`
 		}
 		if err := cursor.All(ctx, &docs); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("import users: all: %w", err)
 		}
 		for _, doc := range docs {
 			existingIDs[doc.ID] = true
@@ -51,14 +51,14 @@ func importUsers(ctx context.Context, backend, auth *mongo.Database, files []*zi
 	existingEmails := map[string]string{}
 	cursor, err := auth.Collection("user").Find(ctx, bson.M{}, options.Find().SetProjection(bson.M{"_id": 1, "email": 1}))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("import users: find: %w", err)
 	}
 	var authDocs []struct {
 		ID    string `bson:"_id"`
 		Email string `bson:"email"`
 	}
 	if err := cursor.All(ctx, &authDocs); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("import users: all: %w", err)
 	}
 	for _, doc := range authDocs {
 		existingEmails[doc.Email] = doc.ID
@@ -98,12 +98,12 @@ func importUsers(ctx context.Context, backend, auth *mongo.Database, files []*zi
 		}
 		user["company"] = companyID
 		if _, err := auth.Collection("user").InsertOne(ctx, user); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("import users: insert one: %w", err)
 		}
 		if backendUser, ok := backendUsers[uid]; ok {
 			backendUser["company"] = companyID
 			if _, err := backend.Collection("user").InsertOne(ctx, backendUser); err != nil {
-				return nil, err
+				return nil, fmt.Errorf("import users: insert one: %w", err)
 			}
 		}
 	}

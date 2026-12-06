@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"time"
 
@@ -26,7 +27,10 @@ func (r RedisRevocations) IsRevoked(ctx context.Context, sessionID string) (bool
 	if errors.Is(err, redis.Nil) {
 		return false, nil
 	}
-	return err == nil, err
+	if err != nil {
+		return false, fmt.Errorf("is revoked: zscore: %w", err)
+	}
+	return true, nil
 }
 
 func (r RedisRevocations) Revoke(ctx context.Context, sessionID string, expiresAt, now time.Time) error {
@@ -34,7 +38,10 @@ func (r RedisRevocations) Revoke(ctx context.Context, sessionID string, expiresA
 		return errRedisMissing
 	}
 	if err := r.Client.ZAdd(ctx, revokedTokensKey, redis.Z{Score: float64(expiresAt.Unix()), Member: sessionID}).Err(); err != nil {
-		return err
+		return fmt.Errorf("revoke: err: %w", err)
 	}
-	return r.Client.ZRemRangeByScore(ctx, revokedTokensKey, "0", strconv.FormatInt(now.Unix(), 10)).Err()
+	if err := r.Client.ZRemRangeByScore(ctx, revokedTokensKey, "0", strconv.FormatInt(now.Unix(), 10)).Err(); err != nil {
+		return fmt.Errorf("revoke: remove expired: %w", err)
+	}
+	return nil
 }

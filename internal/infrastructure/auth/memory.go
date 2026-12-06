@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contract "github.com/clearml/clearml-server/internal/application/auth/contract"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -21,6 +22,7 @@ type Memory struct {
 	Backend     map[string]*BackendUser
 	Revoked     map[string]time.Time
 	ActiveUsers []string
+	Now         clock.NowFunc
 }
 
 func NewMemory() *Memory {
@@ -68,6 +70,8 @@ func (m *Memory) Insert(_ context.Context, user *User) error {
 		}
 	}
 	cp := *user
+	created := m.Now.Now()
+	cp.Created = &created
 	m.Users[user.ID] = &cp
 	return nil
 }
@@ -185,6 +189,8 @@ func (b memBackend) Insert(_ context.Context, u *BackendUser) error {
 		return model.ErrDuplicate
 	}
 	cp := *u
+	created := b.m.Now.Now()
+	cp.Created = &created
 	b.m.Backend[u.ID] = &cp
 	return nil
 }

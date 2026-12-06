@@ -444,7 +444,7 @@ func withScroll(ctx context.Context, p FindParams, params map[string]any, ret ma
 		if id != "" {
 			pos, found, err := p.Scroll.GetScroll(ctx, id)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("with scroll: get scroll: %w", err)
 			}
 			if found {
 				position = pos
@@ -475,7 +475,7 @@ func withScroll(ctx context.Context, p FindParams, params map[string]any, ret ma
 	if st.id != "" {
 		pos, _ := toInt(params["start"])
 		if err := p.Scroll.SetScroll(ctx, st.id, pos); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("with scroll: set scroll: %w", err)
 		}
 		if ret != nil {
 			ret["scroll_id"] = st.id

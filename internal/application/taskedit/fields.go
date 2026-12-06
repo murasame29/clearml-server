@@ -2,6 +2,7 @@ package taskedit
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"sort"
@@ -136,7 +137,7 @@ func (s *Service) parseFromCall(ctx context.Context, data map[string]any, spec [
 			}
 		case kindDict:
 			if err := pyDictError(value); err != nil {
-				if err == errTypeDict {
+				if errors.Is(err, errTypeDict) {
 					return nil, domain.FieldsValueError("expecting dict", domain.A("field", f.name))
 				}
 				return nil, domain.FieldsValueError(err.Error(), domain.A("field", f.name))

@@ -93,7 +93,7 @@ func (s *S3Storage) NewClient(ctx context.Context, base string, urls []app.URL) 
 	}
 	cfg, err := awsconfig.LoadDefaultConfig(ctx, options...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("new client: load default config: %w", err)
 	}
 	client := s3.NewFromConfig(cfg, func(o *s3.Options) {
 		if resolved.endpoint != "" {
@@ -187,7 +187,7 @@ func (c *s3Client) ChunkSize() int { return 1000 }
 func (c *s3Client) Path(u app.URL) (string, error) {
 	parsed, err := url.Parse(u.URL)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("path: parse: %w", err)
 	}
 	path := strings.TrimPrefix(parsed.Path, "/")
 	if c.stripBucket {
@@ -209,7 +209,7 @@ func (c *s3Client) DeleteMany(ctx context.Context, paths []string) ([]string, ma
 		Delete: &s3types.Delete{Objects: objects},
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("delete many: delete objects: %w", err)
 	}
 	deleted := make([]string, 0, len(out.Deleted))
 	for _, item := range out.Deleted {

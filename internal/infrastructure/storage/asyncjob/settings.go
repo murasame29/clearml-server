@@ -3,6 +3,7 @@ package asyncjob
 
 import (
 	"context"
+	"fmt"
 	"os"
 
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
@@ -16,10 +17,14 @@ type CompanySettings struct {
 }
 
 // LoadCompanySettings reads storage settings from Mongo and falls back to environment credentials.
-func LoadCompanySettings(ctx context.Context, repo port.StorageRepository, company string) CompanySettings {
+func LoadCompanySettings(ctx context.Context, repo port.StorageRepository, company string) (CompanySettings, error) {
 	var stored *port.StorageSettings
 	if repo != nil {
-		stored, _ = repo.Get(ctx, company)
+		var err error
+		stored, err = repo.Get(ctx, company)
+		if err != nil {
+			return CompanySettings{}, fmt.Errorf("load storage settings for company %s: %w", company, err)
+		}
 	}
 	settings := CompanySettings{
 		AWS:    envAWS(),
@@ -27,7 +32,7 @@ func LoadCompanySettings(ctx context.Context, repo port.StorageRepository, compa
 		Azure:  envAzure(),
 	}
 	if stored == nil {
-		return settings
+		return settings, nil
 	}
 	if stored.AWS != nil {
 		settings.AWS = mergeAWS(settings.AWS, stored.AWS)
@@ -38,7 +43,7 @@ func LoadCompanySettings(ctx context.Context, repo port.StorageRepository, compa
 	if stored.Azure != nil {
 		settings.Azure = stored.Azure
 	}
-	return settings
+	return settings, nil
 }
 
 func envAWS() *port.AWSSettings {

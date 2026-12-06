@@ -2,11 +2,12 @@ package tasklifecycle
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"sort"
 	"strings"
-	"time"
 
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -22,10 +23,11 @@ type storageRule struct {
 type URLScheduler struct {
 	coll  *mongo.Collection
 	rules []storageRule
+	now   clock.NowFunc
 }
 
 // NewURLScheduler creates a scheduler; nil fileserverPrefixes selects the defaults.
-func NewURLScheduler(coll *mongo.Collection, fileserverPrefixes []string) *URLScheduler {
+func NewURLScheduler(coll *mongo.Collection, fileserverPrefixes []string, now clock.NowFunc) *URLScheduler {
 	if fileserverPrefixes == nil {
 		fileserverPrefixes = defaultFileserverPrefixes
 	}
@@ -33,7 +35,7 @@ func NewURLScheduler(coll *mongo.Collection, fileserverPrefixes []string) *URLSc
 	for _, p := range fileserverPrefixes {
 		rules = append(rules, storageRule{p, "fileserver"})
 	}
-	return &URLScheduler{coll: coll, rules: rules}
+	return &URLScheduler{coll: coll, rules: rules, now: now}
 }
 
 func (s *URLScheduler) storageType(u string) string {
@@ -97,13 +99,16 @@ func (s *URLScheduler) store(ctx context.Context, company, user, taskID, target,
 	if err != nil {
 		return err
 	}
-	now := time.Now().UTC()
+	now := s.now.Now()
 	_, err = s.coll.InsertOne(ctx, bson.M{
 		"_id": id, "company": company, "user": user, "url": target, "task": taskID,
 		"created": now, "storage_type": storage, "type": fileType, "retry_count": 0, "status": "created",
 	})
+	if err == nil {
+		return nil
+	}
 	if !mongo.IsDuplicateKeyError(err) {
-		return err
+		return fmt.Errorf("store: insert one: %w", err)
 	}
 	_, err = s.coll.UpdateOne(ctx, bson.M{"company": company, "url": target}, bson.M{
 		"$set": bson.M{
@@ -111,5 +116,8 @@ func (s *URLScheduler) store(ctx context.Context, company, user, taskID, target,
 		},
 		"$unset": bson.M{"last_failure_time": 1, "last_failure_reason": 1},
 	})
-	return err
+	if err != nil {
+		return fmt.Errorf("store: update one: %w", err)
+	}
+	return nil
 }

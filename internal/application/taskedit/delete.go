@@ -409,7 +409,7 @@ func (s *Service) deleteTaskEvents(ctx context.Context, c *call, tasks []cleanup
 	for _, t := range tasks {
 		urls := uniqueStrings(append(append([]string(nil), t.cleanup.modelURLs...), t.cleanup.artifactURLs...))
 		if len(urls) > 0 {
-			if err := s.Events.ScheduleForDelete(ctx, c.company, c.user, t.taskID, urls, s.now()); err != nil {
+			if err := s.Events.ScheduleForDelete(ctx, c.company, c.user, t.taskID, urls); err != nil {
 				return err
 			}
 		}
@@ -426,7 +426,7 @@ func (s *Service) deleteTaskEvents(ctx context.Context, c *call, tasks []cleanup
 		eventURLs = append(eventURLs, more...)
 	}
 	if urls := uniqueStrings(eventURLs); len(urls) > 0 {
-		return s.Events.ScheduleForDelete(ctx, c.company, c.user, taskIDs[0], urls, s.now())
+		return s.Events.ScheduleForDelete(ctx, c.company, c.user, taskIDs[0], urls)
 	}
 	return nil
 }

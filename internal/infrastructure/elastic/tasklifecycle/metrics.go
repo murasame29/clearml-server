@@ -5,6 +5,7 @@ import (
 	"time"
 
 	queuedb "github.com/clearml/clearml-server/internal/application/queue/domain"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/clearml/clearml-server/internal/infrastructure/elastic/queuemetrics"
 	mongoqueue "github.com/clearml/clearml-server/internal/infrastructure/mongo/queue"
 	redisqueue "github.com/clearml/clearml-server/internal/infrastructure/redis/queue"
@@ -24,7 +25,7 @@ func NewQueueMetrics(db *mongo.Database, es *elasticsearch.Client, cache *redisq
 		now = time.Now
 	}
 	return &QueueMetrics{
-		queues:  mongoqueue.NewQueueRepository(db),
+		queues:  mongoqueue.NewQueueRepository(db, clock.NowFunc(now)),
 		metrics: esmetrics.New(es, cache),
 		now:     now,
 	}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/project/domain"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -26,14 +27,15 @@ var numericCollation = &options.Collation{Locale: "en_US", NumericOrdering: true
 
 // Repository implements domain.Repository on MongoDB.
 type Repository struct {
-	db *mongo.Database
+	db  *mongo.Database
+	now clock.NowFunc
 }
 
 var _ domain.Repository = (*Repository)(nil)
 
 // New creates a repository; the database name is taken from the backend URI (default "backend").
-func New(client *mongo.Client, backendURI string) *Repository {
-	return &Repository{db: client.Database(DatabaseName(backendURI))}
+func New(client *mongo.Client, backendURI string, now clock.NowFunc) *Repository {
+	return &Repository{db: client.Database(DatabaseName(backendURI)), now: now}
 }
 
 // DatabaseName extracts the database name from a MongoDB URI.
@@ -58,7 +60,7 @@ func mapErr(err error) error {
 		return domain.ErrDuplicate
 	}
 	if strings.Contains(strings.ToLower(err.Error()), "regular expression") {
-		return fmt.Errorf("%w: %v", domain.ErrInvalidRegex, err)
+		return fmt.Errorf("%w: %w", domain.ErrInvalidRegex, err)
 	}
 	return err
 }
@@ -132,7 +134,10 @@ func (r *Repository) Distinct(ctx context.Context, kind domain.Kind, cond domain
 	return vals, nil
 }
 
+// Insert stores the document; created and last_update are stamped here.
 func (r *Repository) Insert(ctx context.Context, kind domain.Kind, doc domain.Doc) error {
+	now := r.now.Now()
+	doc["created"], doc["last_update"] = now, now
 	_, err := r.coll(kind).InsertOne(ctx, toDBDoc(doc))
 	return mapErr(err)
 }
@@ -144,8 +149,11 @@ func (r *Repository) Update(ctx context.Context, kind domain.Kind, cond domain.C
 	}
 	set := bson.D{}
 	unset := bson.D{}
+	now := r.now.Now()
 	for _, k := range sortedKeys(upd.Set) {
-		if v := upd.Set[k]; v == nil {
+		if v := upd.Set[k]; k == "last_update" || k == "last_change" {
+			set = append(set, bson.E{Key: k, Value: now})
+		} else if v == nil {
 			unset = append(unset, bson.E{Key: k, Value: 1})
 		} else {
 			set = append(set, bson.E{Key: k, Value: array(v)})
@@ -508,7 +516,7 @@ func (r *Repository) DetachDeletedModels(ctx context.Context, p domain.DetachMod
 	_, err = tasks.UpdateMany(ctx,
 		bson.D{{Key: "_id", Value: taskIDs}, {Key: "project", Value: outside}, {Key: "models.output.model", Value: inIDs}, {Key: "status", Value: "published"}},
 		bson.D{{Key: "$set", Value: bson.D{{Key: "models.output.$[elem].model", Value: p.Tombstone},
-			{Key: "last_change", Value: p.Now}, {Key: "last_changed_by", Value: p.User}}}},
+			{Key: "last_change", Value: r.now.Now()}, {Key: "last_changed_by", Value: p.User}}}},
 		options.UpdateMany().SetArrayFilters(elemFilter))
 	if err != nil {
 		return mapErr(err)
@@ -517,7 +525,7 @@ func (r *Repository) DetachDeletedModels(ctx context.Context, p domain.DetachMod
 		bson.D{{Key: "_id", Value: taskIDs}, {Key: "project", Value: outside}, {Key: "status", Value: bson.D{{Key: "$ne", Value: "published"}}}},
 		bson.D{
 			{Key: "$pull", Value: bson.D{{Key: "models.output", Value: bson.D{{Key: "model", Value: inIDs}}}}},
-			{Key: "$set", Value: bson.D{{Key: "last_change", Value: p.Now}, {Key: "last_changed_by", Value: p.User}}},
+			{Key: "$set", Value: bson.D{{Key: "last_change", Value: r.now.Now()}, {Key: "last_changed_by", Value: p.User}}},
 		})
 	return mapErr(err)
 }

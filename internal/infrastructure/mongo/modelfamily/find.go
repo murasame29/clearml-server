@@ -3,6 +3,7 @@ package modelfamily
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -32,8 +34,8 @@ type Store struct {
 }
 
 // New creates a Store over the backend database. redisClient may be nil.
-func New(client *mongo.Client, redisClient *redis.Client) *Store {
-	return &Store{db: client.Database("backend"), redis: redisClient, now: time.Now}
+func New(client *mongo.Client, redisClient *redis.Client, now clock.NowFunc) *Store {
+	return &Store{db: client.Database("backend"), redis: redisClient, now: now.Now}
 }
 
 func (s *Store) coll(name string) *mongo.Collection { return s.db.Collection(name) }
@@ -440,7 +442,8 @@ func translateMongoErr(err error) error {
 	if err == nil {
 		return nil
 	}
-	if _, ok := err.(*APIError); ok {
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
 		return err
 	}
 	return InternalError("", "err", err.Error())
@@ -562,7 +565,9 @@ func (s *Store) List(ctx context.Context, p ListParams) (ListResult, error) {
 			return result, err
 		}
 		id, _ := scrollID.(string)
-		state = s.loadScroll(ctx, id)
+		if state, err = s.loadScroll(ctx, id); err != nil {
+			return result, err
+		}
 		if refresh, _ := params["refresh_scroll"].(bool); refresh {
 			if state.Position > size {
 				size = state.Position
@@ -614,7 +619,9 @@ func (s *Store) List(ctx context.Context, p ListParams) (ListResult, error) {
 	if state != nil {
 		start, _, _ := intParam(ctrl, "start")
 		state.Position = start + int64(len(docs))
-		s.saveScroll(ctx, state)
+		if err := s.saveScroll(ctx, state); err != nil {
+			return result, err
+		}
 		result.ScrollID = state.ID
 	}
 	return result, nil
@@ -625,27 +632,39 @@ type scrollState struct {
 	Position int64  `json:"position"`
 }
 
-func (s *Store) loadScroll(ctx context.Context, id string) *scrollState {
-	if s.redis != nil && id != "" {
-		if raw, err := s.redis.Get(ctx, scrollKeyPrefix+id).Bytes(); err == nil {
-			var st scrollState
-			if json.Unmarshal(raw, &st) == nil && st.ID != "" {
-				return &st
-			}
-		}
+func (s *Store) loadScroll(ctx context.Context, id string) (*scrollState, error) {
+	if s.redis == nil || id == "" {
+		return &scrollState{ID: newID()}, nil
 	}
-	return &scrollState{ID: newID()}
+	raw, err := s.redis.Get(ctx, scrollKeyPrefix+id).Bytes()
+	if errors.Is(err, redis.Nil) {
+		return &scrollState{ID: newID()}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load scroll state: %w", err)
+	}
+	var st scrollState
+	if err := json.Unmarshal(raw, &st); err != nil {
+		return nil, fmt.Errorf("decode scroll state: %w", err)
+	}
+	if st.ID == "" {
+		return &scrollState{ID: newID()}, nil
+	}
+	return &st, nil
 }
 
-func (s *Store) saveScroll(ctx context.Context, st *scrollState) {
+func (s *Store) saveScroll(ctx context.Context, st *scrollState) error {
 	if s.redis == nil {
-		return
+		return nil
 	}
 	raw, err := json.Marshal(st)
 	if err != nil {
-		return
+		return fmt.Errorf("encode scroll state: %w", err)
 	}
-	s.redis.Set(ctx, scrollKeyPrefix+st.ID, raw, scrollTTL)
+	if err := s.redis.Set(ctx, scrollKeyPrefix+st.ID, raw, scrollTTL).Err(); err != nil {
+		return fmt.Errorf("save scroll state: %w", err)
+	}
+	return nil
 }
 
 // joinReferences expands reference ids, joining referenced documents for projected sub-fields.

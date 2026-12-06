@@ -4,7 +4,7 @@ BIN_DIR ?= bin
 COMPOSE := docker compose -f docker/compose.go.yaml
 GO_PACKAGES := ./cmd/... ./internal/... ./pkg/... ./test/...
 
-.PHONY: all build test lint vet fmt fmt-check fix fix-check docker-build up down $(BINS)
+.PHONY: all build test lint golangci-lint vet fmt fmt-check fix fix-check docker-build up down $(BINS)
 
 all: fix-check fmt-check vet test build
 
@@ -19,7 +19,12 @@ test:
 vet:
 	$(GO) vet $(GO_PACKAGES)
 
-lint: fmt-check vet fix-check
+GOLANGCI_LINT_VERSION := v2.15.0
+
+lint: fmt-check vet fix-check golangci-lint
+
+golangci-lint:
+	$(GO) run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run ./...
 
 fmt:
 	gofmt -w cmd internal pkg

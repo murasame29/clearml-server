@@ -11,16 +11,18 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 )
 
 // WorkerDirectory reads users, companies, queues, projects and tasks referenced by workers.
 type WorkerDirectory struct {
 	backend *mongo.Database
 	auth    *mongo.Database
+	now     clock.NowFunc
 }
 
-func NewWorkerDirectory(backend, auth *mongo.Database) *WorkerDirectory {
-	return &WorkerDirectory{backend: backend, auth: auth}
+func NewWorkerDirectory(backend, auth *mongo.Database, now clock.NowFunc) *WorkerDirectory {
+	return &WorkerDirectory{backend: backend, auth: auth, now: now}
 }
 
 type idName struct {
@@ -93,11 +95,12 @@ func (d *WorkerDirectory) SetQueueResources(ctx context.Context, companyID strin
 }
 
 func (d *WorkerDirectory) TouchTask(ctx context.Context, companyID, taskID, workerID, userID string, now time.Time) (*port.TaskBrief, error) {
+	stamp := d.now.Now()
 	update := bson.M{"$set": bson.M{
 		"last_worker":        workerID,
 		"last_worker_report": now,
-		"last_update":        now,
-		"last_change":        now,
+		"last_update":        stamp,
+		"last_change":        stamp,
 		"last_changed_by":    userID,
 	}}
 	opts := options.FindOneAndUpdate().SetReturnDocument(options.After).

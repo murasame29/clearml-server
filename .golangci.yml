@@ -1,0 +1,32 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - errorlint
+    - wrapcheck
+  settings:
+    errorlint:
+      errorf: true
+      asserts: true
+      comparison: true
+    wrapcheck:
+      ignore-package-globs:
+        - github.com/clearml/clearml-server/*
+      ignore-sigs:
+        - .Errorf(
+        - errors.New(
+        - errors.Join(
+        - .Write(
+  exclusions:
+    rules:
+      # Wrapping is enforced only for infrastructure; other layers are tracked separately.
+      - linters: [wrapcheck]
+        text: .
+        path-except: ^internal/infrastructure/
+      - linters: [wrapcheck, errorlint]
+        path: ^internal/infrastructure/mongo/migration/
+      - linters: [wrapcheck]
+        path: ^internal/infrastructure/elastic/tasklifecycle/
+      - linters: [wrapcheck, errorlint]
+        path: _test\.go$

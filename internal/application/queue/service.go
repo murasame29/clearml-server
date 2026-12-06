@@ -165,14 +165,11 @@ func (s *Service) Create(ctx context.Context, company string, in CreateInput) (s
 	if err != nil {
 		return "", err
 	}
-	now := s.now()
 	q := domain.Queue{
 		ID:          s.newID(),
 		Name:        name,
 		DisplayName: in.DisplayName,
 		Company:     company,
-		Created:     now,
-		LastUpdate:  now,
 		Tags:        stringsOrEmpty(in.Tags),
 		SystemTags:  stringsOrEmpty(in.SystemTags),
 		Entries:     []domain.Entry{},
@@ -232,7 +229,7 @@ func (s *Service) resetTasks(ctx context.Context, company, user string, taskIDs 
 			newStatus = defaultTaskStatus
 		}
 		reset = append(reset, task.ID)
-		if err := s.Tasks.ResetFromQueue(ctx, *task, newStatus, reason, user, s.now()); err != nil {
+		if err := s.Tasks.ResetFromQueue(ctx, *task, newStatus, reason, user); err != nil {
 			s.logger().ErrorContext(ctx, "failed updating task status on removal from queue", "task", id, "queue", queueID, "error", err)
 		}
 	}
@@ -271,7 +268,7 @@ func (s *Service) AddTask(ctx context.Context, company, queueID, taskID string) 
 			return domain.ErrTaskAlreadyQueued(domain.KV{Key: "task", Value: taskID})
 		}
 	}
-	pushed, err := s.Queues.PushEntry(ctx, company, queueID, domain.Entry{Task: taskID, Added: s.now()})
+	pushed, err := s.Queues.PushEntry(ctx, company, queueID, taskID)
 	if err != nil {
 		return err
 	}
@@ -300,7 +297,7 @@ func (s *Service) RemoveTask(ctx context.Context, company, user, queueID, taskID
 			removing++
 		}
 	}
-	pulled, err := s.Queues.PullTask(ctx, company, queueID, taskID, s.now())
+	pulled, err := s.Queues.PullTask(ctx, company, queueID, taskID)
 	if err != nil {
 		return 0, err
 	}
@@ -363,7 +360,7 @@ type NextTask struct {
 // GetNextTask pops the first entry (optionally only if it is taskID). It returns nil when there is none.
 func (s *Service) GetNextTask(ctx context.Context, company, queueID, taskID string, withTask bool) (*NextTask, error) {
 	invalid := domain.ErrInvalidQueueID(domain.KV{Key: "id", Value: queueID}, domain.KV{Key: "company", Value: company})
-	popped, err := s.Queues.PopFirst(ctx, company, queueID, taskID, s.now())
+	popped, err := s.Queues.PopFirst(ctx, company, queueID, taskID)
 	if err != nil {
 		return nil, notFoundAs(err, invalid)
 	}
@@ -380,7 +377,7 @@ func (s *Service) GetNextTask(ctx context.Context, company, queueID, taskID stri
 	if len(popped.Entries) == 0 {
 		return nil, nil
 	}
-	if err := s.Queues.TouchLastUpdate(ctx, company, queueID, s.now()); err != nil {
+	if err := s.Queues.TouchLastUpdate(ctx, company, queueID); err != nil {
 		s.logger().ErrorContext(ctx, "error while updating queue last_update", "queue", queueID, "error", err)
 	}
 	next := &NextTask{Entry: popped.Entries[0]}

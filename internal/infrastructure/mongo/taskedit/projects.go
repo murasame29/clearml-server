@@ -4,10 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"strings"
-	"time"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -17,18 +18,24 @@ const (
 	nameSeparator   = "/"
 )
 
-type projects struct{ coll *mongo.Collection }
+type projects struct {
+	coll *mongo.Collection
+	now  clock.NowFunc
+}
 
 func (r *projects) Find(ctx context.Context, f domain.Filter) ([]domain.Doc, error) {
 	return findDocs(ctx, r.coll, f)
 }
 
-func (r *projects) Touch(ctx context.Context, ids []string, now time.Time) error {
+func (r *projects) Touch(ctx context.Context, ids []string) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	_, err := r.coll.UpdateMany(ctx, bson.M{"_id": bson.M{"$in": ids}}, bson.M{"$set": bson.M{"last_update": now}})
-	return err
+	_, err := r.coll.UpdateMany(ctx, bson.M{"_id": bson.M{"$in": ids}}, bson.M{"$set": bson.M{"last_update": r.now.Now()}})
+	if err != nil {
+		return fmt.Errorf("touch: update many: %w", err)
+	}
+	return nil
 }
 
 func newID() string {
@@ -131,7 +138,7 @@ func (r *projects) ensure(ctx context.Context, company, user, name string) (doma
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := r.now.Now()
 	project := domain.Doc{
 		"_id": newID(), "user": user, "company": company, "created": now, "last_update": now,
 		"name": name, "basename": base, "description": "", "tags": []any{}, "system_tags": []any{},
@@ -148,10 +155,10 @@ func (r *projects) ensure(ctx context.Context, company, user, name string) (doma
 		project["path"] = append(append([]any(nil), path...), parentID)
 	}
 	if _, err := r.coll.InsertOne(ctx, project); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("ensure: insert one: %w", err)
 	}
 	if parent != nil {
-		if err := r.Touch(ctx, []string{project["parent"].(string)}, now); err != nil {
+		if err := r.Touch(ctx, []string{project["parent"].(string)}); err != nil {
 			return nil, err
 		}
 	}

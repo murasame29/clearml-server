@@ -437,8 +437,7 @@ func (s *Service) create(c *call) (any, error) {
 	if err := escapeMetadata(fields); err != nil {
 		return nil, err
 	}
-	now := s.now().UTC()
-	doc := Doc{"id": s.newID(), "user": c.user, "company": company, "created": now, "last_update": now, "last_change": now, "last_changed_by": c.user}
+	doc := Doc{"id": s.newID(), "user": c.user, "company": company, "last_changed_by": c.user}
 	maps.Copy(doc, fields)
 	if err := validateModelDoc(doc); err != nil {
 		return nil, err
@@ -553,9 +552,8 @@ func (s *Service) createModelForTask(c *call, task Doc) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	now := s.now().UTC()
 	status, _ := task["status"].(string)
-	doc := Doc{"id": s.newID(), "created": now, "last_update": now, "last_change": now, "last_changed_by": c.user,
+	doc := Doc{"id": s.newID(), "last_changed_by": c.user,
 		"user": c.user, "company": c.company, "ready": status == "published"}
 	set := func(key string, val any) {
 		if val != nil && val != "" {

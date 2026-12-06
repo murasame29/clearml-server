@@ -33,7 +33,7 @@ func importEvents(ctx context.Context, sink EventSink, file *zip.File, companyID
 			events = append(events, event)
 		}
 		if err := sink.AddEvents(ctx, companyID, identity, events, ""); err != nil {
-			return err
+			return fmt.Errorf("import events: add events: %w", err)
 		}
 	}
 	return nil
