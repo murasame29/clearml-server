@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect } from '@playwright/test';
-import { parseJson } from '../src/lib/json';
+import { parseJson, readJson } from '../src/lib/json';
+import type { Seed } from './global-setup';
 
 export const API_URL = process.env.E2E_API_URL ?? 'http://127.0.0.1:28008';
 const ACCESS_KEY = process.env.E2E_ACCESS_KEY ?? 'EGRTCO8JMSIGI6S39GTP43NFWXDQOW';
@@ -16,7 +17,7 @@ export const NOT_FOUND_SUBCODES = [101, 201, 401, 701];
 
 export type ApiResponse<T> = { httpStatus: number; resultCode: number; subcode: number; message: string; data: T };
 
-type Envelope<T> = { meta?: { result_code?: number; result_subcode?: number; result_msg?: string }; data?: T };
+type Envelope<T> = { meta?: { result_code?: number; result_subcode?: number; result_msg?: string }; data: T };
 
 /** Basic credentials for the login mode the server runs in. */
 export function basicAuthFor(mode: LoginMode): string {
@@ -31,13 +32,13 @@ export async function apiRaw<T>(endpoint: string, body: Record<string, unknown>,
     headers: { 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}) },
     body: JSON.stringify(body),
   });
-  const payload = (await response.json()) as Envelope<T>;
+  const payload = await readJson<Envelope<T>>(response);
   return {
     httpStatus: response.status,
     resultCode: payload.meta?.result_code ?? 0,
     subcode: payload.meta?.result_subcode ?? 0,
     message: payload.meta?.result_msg ?? response.statusText,
-    data: payload.data as T,
+    data: payload.data,
   };
 }
 
@@ -50,10 +51,17 @@ export async function apiChecked<T>(endpoint: string, body: Record<string, unkno
   return result.data;
 }
 
+const seedCache: { seed?: Seed } = {};
+
+/** Entities that global-setup created for this run; read lazily because test files load before global-setup runs. */
+export function seed(): Seed {
+  seedCache.seed ??= parseJson<Seed>(readFileSync(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8'));
+  return seedCache.seed;
+}
+
 /** Reads the login mode that global-setup stored for this run. */
 export function seededLoginMode(): LoginMode {
-  const seed = parseJson<{ loginMode: LoginMode }>(readFileSync(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8'));
-  return seed.loginMode;
+  return seed().loginMode;
 }
 
 const session: { token?: string } = {};

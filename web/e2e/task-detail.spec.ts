@@ -1,19 +1,13 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { api } from './api';
-import type { Seed } from './global-setup';
-import { parseJson } from '../src/lib/json';
+import { api, seed } from './api';
 
 const USERNAME = process.env.E2E_USERNAME ?? 'demo';
 const PASSWORD = process.env.E2E_PASSWORD ?? 'demo1234';
 const SIMPLE_USER = process.env.E2E_SIMPLE_USER ?? 'Default User';
-let seed: Seed;
-let taskId = '';
 
 async function signIn(page: Page): Promise<void> {
   await page.goto('/login');
-  if (seed.loginMode === 'simple') {
+  if (seed().loginMode === 'simple') {
     await page.getByLabel('Full Name').fill(SIMPLE_USER);
     await page.getByRole('button', { name: 'START' }).click();
   } else {
@@ -25,14 +19,10 @@ async function signIn(page: Page): Promise<void> {
 }
 
 
-test.beforeAll(async () => {
-  seed = parseJson<Seed>(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8'));
-});
-
 test('task detail: edit a draft task end to end', async ({ page }) => {
   await signIn(page);
   const created = await api<{ id: string }>('tasks.create', { name: `td-e2e-${Date.now()}`, type: 'training', comment: 'e2e task' });
-  taskId = created.id;
+  const taskId = created.id;
   try {
     await page.goto(`/projects/*/tasks/${taskId}`);
     await expect(page).toHaveURL(/\/execution$/);

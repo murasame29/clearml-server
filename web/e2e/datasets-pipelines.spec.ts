@@ -1,9 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { api, expectDeleted } from './api';
-import type { Seed } from './global-setup';
-import { parseJson } from '../src/lib/json';
+import { api, expectDeleted, seed } from './api';
 
 const SIMPLE_USER = process.env.E2E_SIMPLE_USER ?? 'Default User';
 const USERNAME = process.env.E2E_USERNAME ?? 'demo';
@@ -17,9 +13,8 @@ const pipelineName = 'e2e-flow';
 const renamedPipeline = 'e2e-flow-renamed';
 const datasetName = 'e2e-hello';
 
-let seed: Seed;
 const created: { queue?: string; roots: Set<string> } = { roots: new Set() };
-const ids = { runC: '' };
+const ids = { runC: '', datasetProjectId: '' };
 
 const project = async (name: string, systemTags: string[]) =>
   (await api<{ id: string }>('projects.create', { name, system_tags: systemTags, description: '' })).id;
@@ -52,13 +47,12 @@ async function seedPipeline(): Promise<{ projectId: string; runA: string; stepA:
   return { projectId, runA: a.controller, stepA: a.data };
 }
 
-let datasetProjectId = '';
 
 async function seedDataset(): Promise<{ v1: string; v2: string }> {
   created.roots.add(await project(dsRoot, []));
   await project(`${dsRoot}/.datasets`, ['hidden']);
   const projectId = await project(`${dsRoot}/.datasets/${datasetName}`, ['hidden', 'dataset']);
-  datasetProjectId = projectId;
+  ids.datasetProjectId = projectId;
   const make = async (name: string, comment: string) =>
     (await api<{ id: string }>('tasks.create', { name, type: 'data_processing', project: projectId, system_tags: ['dataset'], comment })).id;
   const v1 = await make('e2e ver 1', 'first version');
@@ -84,7 +78,7 @@ async function seedDataset(): Promise<{ v1: string; v2: string }> {
 
 async function signIn(page: Page): Promise<void> {
   await page.goto('/login');
-  if (seed.loginMode === 'simple') {
+  if (seed().loginMode === 'simple') {
     await page.getByLabel('Full Name').fill(SIMPLE_USER);
     await page.getByRole('button', { name: 'START' }).click();
   } else {
@@ -105,7 +99,6 @@ async function openRowMenu(page: Page, name: string): Promise<void> {
 }
 
 test.beforeAll(async () => {
-  seed = parseJson<Seed>(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8'));
   await seedPipeline();
   await seedDataset();
   created.queue = (await api<{ id: string }>('queues.create', { name: queueName })).id;
@@ -279,13 +272,13 @@ test('dataset version menu publishes and dataset card renames then deletes', asy
   await dialog.getByRole('button', { name: 'CANCEL' }).click();
 
   // The server only deletes a dataset once all its versions are archived.
-  const versions = await api<{ tasks: { id: string }[] }>('tasks.get_all_ex', { project: [datasetProjectId], search_hidden: true, only_fields: ['name'] });
+  const versions = await api<{ tasks: { id: string }[] }>('tasks.get_all_ex', { project: [ids.datasetProjectId], search_hidden: true, only_fields: ['name'] });
   await api('tasks.archive_many', { ids: versions.tasks.map((task) => task.id) });
   await page.reload();
   await card(page, 'e2e-hello-renamed').getByTitle('Card menu').click();
   await page.locator('[data-id=deleteButton]').click();
   await dialog.getByRole('button', { name: 'DELETE' }).click();
   await expect(card(page, 'e2e-hello-renamed')).toHaveCount(0);
-  await expectDeleted('projects.get_by_id', { project: datasetProjectId });
+  await expectDeleted('projects.get_by_id', { project: ids.datasetProjectId });
   for (const version of versions.tasks) await expectDeleted('tasks.get_by_id', { task: version.id });
 });

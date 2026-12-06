@@ -6,20 +6,21 @@ import { signIn } from './auth';
 /** Measures, with the page's monotonic clock (wall clock can be slewed on CI hosts), the time from the APPLY click to the debounced color preferences request. */
 async function watchColorSave(page: Page): Promise<() => Promise<number>> {
   await page.evaluate(() => {
-    const w = window as unknown as { __applyAt?: number; __savedAt?: number; __origFetch?: typeof fetch };
-    w.__applyAt = undefined;
-    w.__savedAt = undefined;
-    document.addEventListener('click', (event) => { if ((event.target as HTMLElement).closest('[data-id="colorPickerApply"]')) w.__applyAt = performance.now(); }, { capture: true, once: true });
-    w.__origFetch ??= window.fetch;
-    const orig = w.__origFetch;
+    window.__applyAt = undefined;
+    window.__savedAt = undefined;
+    document.addEventListener('click', (event) => { if (event.target instanceof Element && event.target.closest('[data-id="colorPickerApply"]')) window.__applyAt = performance.now(); }, { capture: true, once: true });
+    const original = window.__origFetch ?? window.fetch.bind(window);
+    window.__origFetch = original;
     window.fetch = (input, init) => {
-      if (String(input).endsWith('/users.set_preferences') && String(init?.body ?? '').includes('colorsPreference') && w.__savedAt === undefined) w.__savedAt = performance.now();
-      return orig(input, init);
+      const target = input instanceof Request ? input.url : input.toString();
+      const body = typeof init?.body === 'string' ? init.body : '';
+      if (target.endsWith('/users.set_preferences') && body.includes('colorsPreference') && window.__savedAt === undefined) window.__savedAt = performance.now();
+      return original(input, init);
     };
   });
   return async () => {
-    await page.waitForFunction(() => (window as unknown as { __savedAt?: number }).__savedAt !== undefined, undefined, { timeout: 5000 });
-    return page.evaluate(() => { const w = window as unknown as { __applyAt: number; __savedAt: number }; return w.__savedAt - w.__applyAt; });
+    await page.waitForFunction(() => window.__savedAt !== undefined, undefined, { timeout: 5000 });
+    return page.evaluate(() => (window.__savedAt ?? 0) - (window.__applyAt ?? 0));
   };
 }
 
@@ -65,12 +66,12 @@ test('task plots: merged variants, title dot, embed code and hidden traces in th
 
     // Hide the second trace through the legend; the viewer keeps it hidden.
     await merged.locator('.legend .traces').nth(1).locator('.legendtoggle').click();
-    await expect.poll(() => chart.evaluate((el) => (el as unknown as { data: { visible?: unknown }[] }).data.map((trace) => trace.visible))).toEqual([true, 'legendonly']);
+    await expect.poll(() => chart.evaluate((el): unknown[] => { const data: unknown = Reflect.get(el, 'data'); const traces: unknown[] = Array.isArray(data) ? data : []; return traces.map((trace): unknown => { const visible: unknown = typeof trace === 'object' && trace !== null ? Reflect.get(trace, 'visible') : undefined; return visible; }); })).toEqual([true, 'legendonly']);
     await chart.hover();
     await merged.locator('.modebar-btn[data-title="Maximize Graph"]').click();
     const viewerPlot = page.locator('[data-id="graphViewer"] .js-plotly-plot');
     await expect(viewerPlot).toBeVisible();
-    await expect.poll(() => viewerPlot.evaluate((el) => (el as unknown as { data: { visible?: unknown }[] }).data.map((trace) => trace.visible))).toEqual([true, 'legendonly']);
+    await expect.poll(() => viewerPlot.evaluate((el): unknown[] => { const data: unknown = Reflect.get(el, 'data'); const traces: unknown[] = Array.isArray(data) ? data : []; return traces.map((trace): unknown => { const visible: unknown = typeof trace === 'object' && trace !== null ? Reflect.get(trace, 'visible') : undefined; return visible; }); })).toEqual([true, 'legendonly']);
     await page.keyboard.press('Escape');
   } finally {
     await api('tasks.delete', { task: id, force: true });
@@ -110,12 +111,12 @@ test('debug sample viewer reloads the current sample every 60 seconds', async ({
     await page.goto(`/projects/*/tasks/${id}/output/debugImages`);
     await page.locator('[data-id="debugSnippet"]').first().click();
     await expect(page.locator('[data-id="debugSampleViewer"]')).toBeVisible();
-    let requests = 0;
-    page.on('request', (request) => { if (request.url().endsWith('/events.get_debug_image_sample')) requests += 1; });
+    const requests = { count: 0 };
+    page.on('request', (request) => { if (request.url().endsWith('/events.get_debug_image_sample')) requests.count += 1; });
     await page.clock.runFor(59_000);
-    expect(requests).toBe(0);
+    expect(requests.count).toBe(0);
     await page.clock.runFor(2_000);
-    await expect.poll(() => requests).toBe(1);
+    await expect.poll(() => requests.count).toBe(1);
     await expect(page.locator('[data-id="debugSampleName"]')).toContainText('debug');
   } finally {
     await api('tasks.delete', { task: id, force: true });

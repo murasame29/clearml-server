@@ -22,20 +22,17 @@ export default async function globalTeardown(): Promise<void> {
     { remove: 'tasks.delete', removeBody: { task: seed.pipelineId, force: true }, get: 'tasks.get_by_id', getBody: { task: seed.pipelineId } },
     { remove: 'projects.delete', removeBody: { project: seed.projectId, force: true }, get: 'projects.get_by_id', getBody: { project: seed.projectId } },
   ];
-  const failures: string[] = [];
-  for (const item of removals) {
-    const result = await apiRaw(item.remove, item.removeBody, authorization);
-    if (result.httpStatus !== 200 || result.resultCode !== 200) {
-      failures.push(`${item.remove}: HTTP ${result.httpStatus}, result_code ${result.resultCode}: ${result.message}`);
-      continue;
-    }
-    if (!item.get || !item.getBody) continue;
-    const check = await apiRaw(item.get, item.getBody, authorization);
-    if (check.resultCode !== 400 || !NOT_FOUND_SUBCODES.includes(check.subcode)) {
-      failures.push(`${item.get} still finds the entity after ${item.remove} (result_code ${check.resultCode}, subcode ${check.subcode})`);
-    }
-  }
+  // Removals run in order: the project goes last, after the entities inside it.
+  const failures = await removals.reduce<Promise<string[]>>(async (previous, item) => [...(await previous), ...(await removeAndCheck(item, authorization))], Promise.resolve([]));
   if (failures.length > 0) throw new Error(`E2E cleanup failed:\n${failures.join('\n')}`);
+}
+
+async function removeAndCheck(item: Removal, authorization: string): Promise<string[]> {
+  const result = await apiRaw(item.remove, item.removeBody, authorization);
+  if (result.httpStatus !== 200 || result.resultCode !== 200) return [`${item.remove}: HTTP ${result.httpStatus}, result_code ${result.resultCode}: ${result.message}`];
+  if (!item.get || !item.getBody) return [];
+  const check = await apiRaw(item.get, item.getBody, authorization);
+  return check.resultCode === 400 && NOT_FOUND_SUBCODES.includes(check.subcode) ? [] : [`${item.get} still finds the entity after ${item.remove} (result_code ${check.resultCode}, subcode ${check.subcode})`];
 }
 
 async function readSeed(): Promise<Seed | undefined> {

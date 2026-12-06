@@ -1,12 +1,7 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { api, expectDeleted } from './api';
+import { api, expectDeleted, seed } from './api';
 import { signIn } from './auth';
-import type { Seed } from './global-setup';
-import { parseJson } from '../src/lib/json';
 
-let seed: Seed;
 const stamp = Date.now();
 const taskName = `tk-e2e-${stamp}`;
 const cloneName = `tk-e2e-clone-${stamp}`;
@@ -16,23 +11,19 @@ const targetProject = `tk-e2e-target-${stamp}`;
 
 const row = (page: Page, name: string) => page.locator('tbody tr', { hasText: name }).first();
 
-test.beforeAll(async () => {
-  seed = parseJson<Seed>(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8'));
-});
-
 test('tasks table shows the seeded task and opens details on row click', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/projects/${seed.projectId}/tasks`);
+  await page.goto(`/projects/${seed().projectId}/tasks`);
   await expect(page.getByRole('button', { name: /OPEN ARCHIVE/ })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: /NAME/ })).toBeVisible();
-  await expect(row(page, seed.taskName)).toBeVisible();
-  await row(page, seed.taskName).locator('td').nth(4).click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${seed.projectId}/tasks/${seed.taskId}`));
+  await expect(row(page, seed().taskName)).toBeVisible();
+  await row(page, seed().taskName).locator('td').nth(4).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${seed().projectId}/tasks/${seed().taskId}`));
 });
 
 test('create, tag, clone, move, archive, restore and delete a task', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/projects/${seed.projectId}/tasks`);
+  await page.goto(`/projects/${seed().projectId}/tasks`);
 
   await page.getByRole('button', { name: /NEW TASK/ }).click();
   await page.locator('[data-id="taskNameField"]').fill(taskName);
@@ -60,7 +51,7 @@ test('create, tag, clone, move, archive, restore and delete a task', async ({ pa
   await expect(page).toHaveURL(/\/tasks\/[^/]+/);
 
   // Move the clone to a new project.
-  await page.goto(`/projects/${seed.projectId}/tasks`);
+  await page.goto(`/projects/${seed().projectId}/tasks`);
   await expect(row(page, cloneName)).toBeVisible();
   await row(page, cloneName).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Move to Project' }).click();
@@ -70,10 +61,10 @@ test('create, tag, clone, move, archive, restore and delete a task', async ({ pa
   await expect(page).toHaveURL(/\/tasks$/);
   await expect(row(page, cloneName)).toBeVisible({ timeout: 20_000 });
   const moved = await api<{ tasks: Array<{ id: string; project?: { id: string } }> }>('tasks.get_all_ex', { name: cloneName, only_fields: ['project.name'] });
-  expect(moved.tasks[0].project?.id).not.toBe(seed.projectId);
+  expect(moved.tasks[0].project?.id).not.toBe(seed().projectId);
 
   // Archive then restore the original.
-  await page.goto(`/projects/${seed.projectId}/tasks`);
+  await page.goto(`/projects/${seed().projectId}/tasks`);
   await row(page, taskName).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Archive' }).click();
   await expect(row(page, taskName)).toHaveCount(0, { timeout: 20_000 });
@@ -106,8 +97,8 @@ test('create, tag, clone, move, archive, restore and delete a task', async ({ pa
 
 test('multi selection shows the footer and compares', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/projects/${seed.projectId}/tasks`);
-  await expect(row(page, seed.taskName)).toBeVisible();
+  await page.goto(`/projects/${seed().projectId}/tasks`);
+  await expect(row(page, seed().taskName)).toBeVisible();
   await page.locator('tbody tr [role="checkbox"]').nth(0).click();
   await expect(page.locator('[data-id="footerActionMenuBar"] .tk-footer__container')).toHaveCount(0);
   const boxes = page.locator('tbody tr [role="checkbox"]');
@@ -124,13 +115,10 @@ test('enqueue, dequeue, reset, publish through menu and footer; sort and filter'
   const queueName = `tk-e2e-queue-${stamp}`;
   const names = [`tk-e2e-a-${stamp}`, `tk-e2e-b-${stamp}`];
   const queue = await api<{ id: string }>('queues.create', { name: queueName });
-  const ids: string[] = [];
-  for (const name of names) {
-    const created = await api<{ id: string }>('tasks.create', { name, project: seed.projectId, type: 'training' });
-    ids.push(created.id);
-  }
+  // Created one after another so the creation order, which the sort checks rely on, is fixed.
+  const ids = await names.reduce<Promise<string[]>>(async (previous, name) => [...(await previous), (await api<{ id: string }>('tasks.create', { name, project: seed().projectId, type: 'training' })).id], Promise.resolve([]));
   try {
-    await page.goto(`/projects/${seed.projectId}/tasks`);
+    await page.goto(`/projects/${seed().projectId}/tasks`);
     await expect(row(page, names[0])).toBeVisible();
 
     // Enqueue one task via the menu.
@@ -199,12 +187,12 @@ test('enqueue, dequeue, reset, publish through menu and footer; sort and filter'
 
 test('split view keeps the list as cards next to the details panel', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/projects/${seed.projectId}/tasks`);
-  await row(page, seed.taskName).locator('td').nth(4).click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${seed.projectId}/tasks/${seed.taskId}/[a-zA-Z-]+$`));
+  await page.goto(`/projects/${seed().projectId}/tasks`);
+  await row(page, seed().taskName).locator('td').nth(4).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${seed().projectId}/tasks/${seed().taskId}/[a-zA-Z-]+$`));
   const panel = page.locator('[data-id="taskDetailPanel"]');
   await expect(panel).toBeVisible();
-  const card = page.locator('[data-id="cardPanel"]', { hasText: seed.taskName });
+  const card = page.locator('[data-id="cardPanel"]', { hasText: seed().taskName });
   await expect(card).toBeVisible();
   await expect(card).toHaveClass(/selected/);
   await expect(page.locator('table.tk-table')).toHaveCount(0);
@@ -231,20 +219,20 @@ test('split view keeps the list as cards next to the details panel', async ({ pa
 
   // Full screen and back to the table.
   await page.locator('[data-id="fullscreenIcon"]').click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${seed.taskId}/output/`));
+  await expect(page).toHaveURL(new RegExp(`/tasks/${seed().taskId}/output/`));
   await expect(page.locator('.tk-split')).toHaveCount(0);
   await page.locator('[data-id="tasksDetailsView"]').click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${seed.taskId}/(?!output)[a-zA-Z-]+$`));
+  await expect(page).toHaveURL(new RegExp(`/tasks/${seed().taskId}/(?!output)[a-zA-Z-]+$`));
   await expect(card).toBeVisible();
   await page.locator('[data-id="Cross Button"]').click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${seed.projectId}/tasks$`));
-  await expect(row(page, seed.taskName)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/projects/${seed().projectId}/tasks$`));
+  await expect(row(page, seed().taskName)).toBeVisible();
 });
 
 test('custom columns add and remove a hyper-parameter and a metric', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/projects/${seed.projectId}/tasks`);
-  await expect(row(page, seed.taskName)).toBeVisible();
+  await page.goto(`/projects/${seed().projectId}/tasks`);
+  await expect(row(page, seed().taskName)).toBeVisible();
   await page.locator('[data-id="CustomizeColumn"]').click();
   await page.locator('[data-id="Hyperparameters Button"]').click();
   await page.locator('[data-id="expansionPanelHeader"]', { hasText: 'General' }).click();
@@ -253,12 +241,12 @@ test('custom columns add and remove a hyper-parameter and a metric', async ({ pa
   await expect(page.getByText('General.learning_rate').first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('columnheader', { name: /General\.learning_rate/ })).toBeVisible();
-  await expect(row(page, seed.taskName)).toContainText('0.001');
+  await expect(row(page, seed().taskName)).toContainText('0.001');
 
   // The column survives a reload.
   await page.reload();
   await expect(page.getByRole('columnheader', { name: /General\.learning_rate/ })).toBeVisible();
-  await expect(row(page, seed.taskName)).toContainText('0.001');
+  await expect(row(page, seed().taskName)).toContainText('0.001');
 
   // Metric column: LAST value of accuracy / train.
   await page.locator('[data-id="CustomizeColumn"]').click();
@@ -279,7 +267,7 @@ test('custom columns add and remove a hyper-parameter and a metric', async ({ pa
 
 test('new task custom code uses the Ace editor', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/projects/${seed.projectId}/tasks`);
+  await page.goto(`/projects/${seed().projectId}/tasks`);
   await page.getByRole('button', { name: /NEW TASK/ }).click();
   await page.locator('[data-id="taskNameField"]').fill(`tk-e2e-ace-${stamp}`);
   await page.locator('select').filter({ hasText: 'Custom code' }).selectOption('custom_code');
@@ -308,8 +296,8 @@ const headerNames = (page: Page) => page.locator('thead th[data-col]').evaluateA
 
 test('custom column order survives a reload', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/projects/${seed.projectId}/tasks`);
-  await expect(row(page, seed.taskName)).toBeVisible();
+  await page.goto(`/projects/${seed().projectId}/tasks`);
+  await expect(row(page, seed().taskName)).toBeVisible();
   await addLearningRateColumn(page);
   const param = 'hyperparams.General.learning_rate';
   await page.locator(`thead th[data-col="${param}"]`).dragTo(page.locator('thead th[data-col="status"]'));
@@ -324,8 +312,8 @@ test('custom column order survives a reload', async ({ page }) => {
 
 test('custom columns filter by hyper-parameter value and metric range', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/projects/${seed.projectId}/tasks`);
-  await expect(row(page, seed.taskName)).toBeVisible();
+  await page.goto(`/projects/${seed().projectId}/tasks`);
+  await expect(row(page, seed().taskName)).toBeVisible();
   await addLearningRateColumn(page);
   const header = page.locator('thead th[data-col="hyperparams.General.learning_rate"]');
   await header.locator('[data-id="OpenMenu"]').click();
@@ -333,17 +321,17 @@ test('custom columns filter by hyper-parameter value and metric range', async ({
   const listed = page.waitForRequest((request) => request.url().includes('tasks.get_all_ex') && (request.postData() ?? '').includes('"hyperparams.General.learning_rate.value":["0.001"]'));
   await page.locator('.tk-filter-popover .tk-filter-option', { hasText: '0.001' }).click();
   await listed;
-  await expect(row(page, seed.taskName)).toBeVisible();
+  await expect(row(page, seed().taskName)).toBeVisible();
   await page.keyboard.press('Escape');
 
   // A different value hides the task.
   await header.locator('[data-id="OpenMenu"]').click();
   await page.locator('.tk-filter-popover .tk-filter-option', { hasText: '0.001' }).click();
   await page.locator('.tk-filter-popover .tk-filter-option', { hasText: '(No Value)' }).click();
-  await expect(row(page, seed.taskName)).toHaveCount(0);
+  await expect(row(page, seed().taskName)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.locator('[data-id="Clear All Filter"]').click();
-  await expect(row(page, seed.taskName)).toBeVisible();
+  await expect(row(page, seed().taskName)).toBeVisible();
 
   // Metric column: numeric range filter.
   await page.locator('[data-id="CustomizeColumn"]').click();
@@ -356,18 +344,18 @@ test('custom columns filter by hyper-parameter value and metric range', async ({
   const metric = page.locator('thead th[data-col^="last_metrics."]').first();
   await metric.locator('[data-id="OpenMenu"]').click();
   await page.locator('.tk-filter-popover [data-id="Equals Or GreaterThan"]').fill('1000000');
-  await expect(row(page, seed.taskName)).toHaveCount(0);
+  await expect(row(page, seed().taskName)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.locator('[data-id="Clear All Filter"]').click();
-  await expect(row(page, seed.taskName)).toBeVisible();
+  await expect(row(page, seed().taskName)).toBeVisible();
   await page.locator('[data-id="CustomizeColumn"]').click();
   while (await page.locator('[data-id="removeColumn"]').count() > 0) await page.locator('[data-id="removeColumn"]').first().click();
 });
 
 test('card view filter menu filters by status', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/projects/${seed.projectId}/tasks/${seed.taskId}/execution`);
-  const card = page.locator('[data-id="cardPanel"]', { hasText: seed.taskName });
+  await page.goto(`/projects/${seed().projectId}/tasks/${seed().taskId}/execution`);
+  const card = page.locator('[data-id="cardPanel"]', { hasText: seed().taskName });
   await expect(card).toBeVisible();
   await page.locator('[data-id="filterIcon"]').click();
   await expect(page.locator('[data-id="filterButton"]')).toHaveCount(6);
@@ -380,21 +368,21 @@ test('card view filter menu filters by status', async ({ page }) => {
 
 test('returning from the full-screen details keeps the list without reloading', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/projects/${seed.projectId}/tasks`);
-  await expect(row(page, seed.taskName)).toBeVisible();
-  await row(page, seed.taskName).locator('[data-id="Select Task"]').click();
-  await row(page, seed.taskName).locator('td').nth(4).click();
+  await page.goto(`/projects/${seed().projectId}/tasks`);
+  await expect(row(page, seed().taskName)).toBeVisible();
+  await row(page, seed().taskName).locator('[data-id="Select Task"]').click();
+  await row(page, seed().taskName).locator('td').nth(4).click();
   await expect(page.locator('[data-id="taskDetailPanel"]')).toBeVisible();
   await page.locator('[data-id="fullscreenIcon"]').click();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${seed.taskId}/output/`));
-  const listRequests: string[] = [];
+  await expect(page).toHaveURL(new RegExp(`/tasks/${seed().taskId}/output/`));
+  const listRequests = new Set<string>();
   page.on('request', (request) => {
-    if (request.url().includes('tasks.get_all_ex') && (request.postData() ?? '').includes('"order_by"')) listRequests.push(request.postData() ?? '');
+    if (request.url().includes('tasks.get_all_ex') && (request.postData() ?? '').includes('"order_by"')) listRequests.add(request.postData() ?? '');
   });
   await page.locator('[data-id="tasksDetailsView"]').click();
-  const card = page.locator('[data-id="cardPanel"]', { hasText: seed.taskName });
+  const card = page.locator('[data-id="cardPanel"]', { hasText: seed().taskName });
   await expect(card).toBeVisible();
   await expect(card).toHaveClass(/checked/);
   await page.waitForTimeout(1000);
-  expect(listRequests).toHaveLength(0);
+  expect(listRequests.size).toBe(0);
 });

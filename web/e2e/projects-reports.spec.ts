@@ -17,7 +17,12 @@ function card(page: Page, name: string) {
 }
 
 async function setMarkdown(page: Page, text: string) {
-  await page.locator('.ace_editor').evaluate((el, value) => { (el as unknown as { env: { editor: { setValue: (v: string, c: number) => void } } }).env.editor.setValue(value, -1); }, text);
+  await page.locator('.ace_editor').evaluate((el, value) => {
+    const env: unknown = Reflect.get(el, 'env');
+    const editor: unknown = typeof env === 'object' && env !== null ? Reflect.get(env, 'editor') : undefined;
+    const setValue: unknown = typeof editor === 'object' && editor !== null ? Reflect.get(editor, 'setValue') : undefined;
+    if (typeof setValue === 'function') Reflect.apply(setValue, editor, [value, -1]);
+  }, text);
 }
 
 test('projects: create, sub project, move, delete', async ({ page }) => {

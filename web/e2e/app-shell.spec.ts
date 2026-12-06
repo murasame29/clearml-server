@@ -1,25 +1,17 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { api } from './api';
+import { api, seed } from './api';
+import type { Preferences } from '../src/lib/preferences';
 import { signIn } from './auth';
-import type { Seed } from './global-setup';
-import { parseJson } from '../src/lib/json';
 
 const PROTO = { cookies: [], origins: [] };
-let seed: Seed;
-
-test.beforeAll(async () => {
-  seed = parseJson<Seed>(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8'));
-});
 
 
-async function reactPrefs(): Promise<Record<string, unknown>> {
-  const data = await api<{ preferences: Record<string, Record<string, unknown>> }>('users.get_preferences', {});
+async function reactPrefs(): Promise<Partial<Preferences>> {
+  const data = await api<{ preferences: Record<string, Partial<Preferences> | undefined> }>('users.get_preferences', {});
   return data.preferences.react_web ?? {};
 }
 
-async function setReactPrefs(value: Record<string, unknown>) {
+async function setReactPrefs(value: Partial<Preferences>) {
   await api('users.set_preferences', { preferences: { react_web: value }, return_updated: false });
 }
 
@@ -54,7 +46,7 @@ test('s3:// media asks for credentials and is signed once they are saved', async
     await dialog.getByRole('button', { name: 'SAVE CREDENTIALS' }).click();
     await expect(dialog).toBeHidden();
     await expect.poll(() => page.locator('#e2e-s3-image').getAttribute('src')).toContain('e2e-shell-bucket.s3.eu-west-1.amazonaws.com/dir/pic%20one.png?X-Amz-Algorithm=AWS4-HMAC-SHA256');
-    const saved = (await reactPrefs()).s3Credentials as { Bucket: string; Key: string }[];
+    const saved = (await reactPrefs()).s3Credentials ?? [];
     expect(saved.some((row) => row.Bucket === 'e2e-shell-bucket' && row.Key === 'AKIAE2ESHELL')).toBe(true);
   } finally {
     await setReactPrefs(before);
@@ -124,10 +116,15 @@ test('leaving the report editor with unsaved changes asks for confirmation', asy
   await page.getByLabel('Report name').fill(name);
   await page.getByRole('button', { name: 'CREATE REPORT' }).click();
   await expect(page).toHaveURL(/\/reports\/[^/]+\/[0-9a-f]+$/);
-  const reportId = page.url().split('/').pop() as string;
+  const reportId = page.url().split('/').at(-1) ?? '';
   try {
     await page.getByRole('button', { name: 'START EDITING THE REPORT' }).click();
-    await page.locator('.ace_editor').evaluate((el) => { (el as unknown as { env: { editor: { setValue: (v: string, c: number) => void } } }).env.editor.setValue('# unsaved edit', -1); });
+    await page.locator('.ace_editor').evaluate((el) => {
+    const env: unknown = Reflect.get(el, 'env');
+    const editor: unknown = typeof env === 'object' && env !== null ? Reflect.get(env, 'editor') : undefined;
+    const setValue: unknown = typeof editor === 'object' && editor !== null ? Reflect.get(editor, 'setValue') : undefined;
+    if (typeof setValue === 'function') Reflect.apply(setValue, editor, ['# unsaved edit', -1]);
+  });
     await page.getByRole('link', { name: 'Datasets' }).click();
     const dialog = page.getByRole('dialog', { name: 'Attention' });
     await expect(dialog).toBeVisible();
@@ -144,10 +141,10 @@ test('leaving the report editor with unsaved changes asks for confirmation', asy
 
 test('full-screen task menu offers View in Task Table', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/projects/${seed.projectId}/tasks/${seed.taskId}/output/execution`);
+  await page.goto(`/projects/${seed().projectId}/tasks/${seed().taskId}/output/execution`);
   await page.locator('[data-id="menuIcon"]').first().click();
   await page.getByRole('menuitem', { name: 'View in Task Table' }).click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${seed.projectId}/tasks/${seed.taskId}/execution$`));
+  await expect(page).toHaveURL(new RegExp(`/projects/${seed().projectId}/tasks/${seed().taskId}/execution$`));
   await page.locator('[data-id="menuIcon"]').first().click();
   await expect(page.getByRole('menuitem', { name: 'View Full Screen' })).toBeVisible();
 });
