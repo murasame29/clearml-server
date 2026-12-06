@@ -10,7 +10,7 @@ import (
 )
 
 func TestNewWithoutMongoReturnsNil(t *testing.T) {
-	if New(nil, nil, nil, nil) != nil {
+	if New(nil, nil, nil, URLs{}, nil) != nil {
 		t.Fatal("expected nil repositories without a mongo client")
 	}
 }
@@ -117,21 +117,12 @@ func TestNormalizeBSON(t *testing.T) {
 	}
 }
 
-func TestTagCacheKeysAndStorageTypes(t *testing.T) {
+func TestTagCacheKeysAndEventsIndex(t *testing.T) {
 	if got := escapeGlob("tags_c[1]_Task*"); got != `tags_c\[1\]_Task*` {
 		t.Errorf("escapeGlob = %q", got)
 	}
 	if joinKey([]string{"tags", "comp", "p1", "Task"}) != "tags_comp_p1_Task" {
 		t.Error("unexpected cache key")
-	}
-	cases := map[string]string{
-		"s3://b/k": "s3", "gs://b/k": "gs", "azure://b/k": "azure",
-		"https://files/x": "fileserver", "http://files/x": "fileserver", "ftp://x": "", "/local": "",
-	}
-	for url, want := range cases {
-		if got := storageType(url); got != want {
-			t.Errorf("storageType(%q) = %q, want %q", url, got, want)
-		}
 	}
 	if eventsIndex("MyCo", "*") != "events-*-myco" {
 		t.Errorf("index = %s", eventsIndex("MyCo", "*"))

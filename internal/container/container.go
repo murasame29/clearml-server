@@ -108,7 +108,7 @@ func newURLScheduler(deps model.Dependencies) *tasklifecyclemongo.URLScheduler {
 	if deps.Mongo == nil {
 		return nil
 	}
-	return tasklifecyclemongo.NewRepositories(deps.Mongo, clock.NowFunc(deps.Now)).URLs
+	return tasklifecyclemongo.NewRepositories(deps.Mongo, deps.Config.AsyncDel.FileserverPrefixes(), clock.NowFunc(deps.Now)).URLs
 }
 
 func newEventAdapter(deps model.Dependencies) *eventadapter.EventService {

@@ -24,8 +24,8 @@ func TestEnvList(t *testing.T) {
 		want  []string
 	}{
 		{"[https://a.example.com/, \"/data\"]", []string{"https://a.example.com/", "/data"}},
-		{"[]", nil},
-		{"", nil},
+		{"[]", []string{}},
+		{"", []string{}},
 	}
 	for _, tc := range tests {
 		t.Setenv("TEST_LIST", tc.value)

@@ -127,12 +127,19 @@ func newTaskReadRegistration(deps model.Dependencies) model.Registration {
 func newTaskEditRegistration(deps model.Dependencies) model.Registration {
 	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
 		svc := &taskedit.Service{Now: deps.Now}
-		if repos := mongotaskedit.New(deps.Mongo, deps.Redis, deps.Elastic, clock.NowFunc(deps.Now)); repos != nil {
+		if repos := mongotaskedit.New(deps.Mongo, deps.Redis, deps.Elastic, taskEditURLs(deps), clock.NowFunc(deps.Now)); repos != nil {
 			svc.Tasks, svc.Models, svc.Projects = repos.Tasks, repos.Models, repos.Projects
 			svc.Queues, svc.Tags, svc.Events = repos.Queues, repos.Tags, repos.Events
 		}
 		return taskedit.RegisterService(registry, svc)
 	}}
+}
+
+func taskEditURLs(deps model.Dependencies) mongotaskedit.URLs {
+	if deps.Mongo == nil {
+		return mongotaskedit.URLs{}
+	}
+	return mongotaskedit.URLs{Collector: newEventAdapter(deps), Scheduler: newURLScheduler(deps)}
 }
 
 func newOrganizationRegistration(deps model.Dependencies) model.Registration {
@@ -247,7 +254,7 @@ func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
 			Metrics: metrics,
 		}
 		if deps.Mongo != nil {
-			repos := mongotasklifecycle.NewRepositories(deps.Mongo, clock.NowFunc(deps.Now))
+			repos := mongotasklifecycle.NewRepositories(deps.Mongo, deps.Config.AsyncDel.FileserverPrefixes(), clock.NowFunc(deps.Now))
 			d.Tasks, d.Queues, d.Models, d.Projects, d.URLs = repos.Tasks, repos.Queues, repos.Models, repos.Projects, repos.URLs
 		}
 		return tasklifecycle.RegisterWithDeps(registry, d)

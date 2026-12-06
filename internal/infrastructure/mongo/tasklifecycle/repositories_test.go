@@ -95,3 +95,25 @@ func TestURLStorageAndFolders(t *testing.T) {
 		t.Fatalf("folder = %q", got)
 	}
 }
+
+func TestURLStorageHonorsFileserverPrefixes(t *testing.T) {
+	cases := []struct {
+		name     string
+		prefixes []string
+		url      string
+		want     string
+	}{
+		{"configured prefix matches", []string{"http://files:8081"}, "http://files:8081/a/b.png", "fileserver"},
+		{"other host is not scheduled", []string{"http://files:8081"}, "http://other/a/b.png", ""},
+		{"empty list disables fileserver", []string{}, "http://files:8081/a/b.png", ""},
+		{"empty list keeps cloud storages", []string{}, "s3://b/k", "s3"},
+		{"nil selects http and https", nil, "https://any/a.png", "fileserver"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := NewURLScheduler(nil, c.prefixes, nil).storageType(c.url); got != c.want {
+				t.Fatalf("storageType(%s) = %q, want %q", c.url, got, c.want)
+			}
+		})
+	}
+}
