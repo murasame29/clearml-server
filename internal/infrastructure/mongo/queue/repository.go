@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/clearml/clearml-server/internal/application/queue/domain"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/clearml/clearml-server/internal/model"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -17,10 +17,11 @@ import (
 type QueueRepository struct {
 	queues *mongo.Collection
 	tasks  *mongo.Collection
+	now    clock.NowFunc
 }
 
-func NewQueueRepository(db *mongo.Database) *QueueRepository {
-	return &QueueRepository{queues: db.Collection(queueCollection), tasks: db.Collection(taskCollection)}
+func NewQueueRepository(db *mongo.Database, now clock.NowFunc) *QueueRepository {
+	return &QueueRepository{queues: db.Collection(queueCollection), tasks: db.Collection(taskCollection), now: now}
 }
 
 func wrapNotFound(err error) error {
@@ -31,6 +32,8 @@ func wrapNotFound(err error) error {
 }
 
 func (r *QueueRepository) Insert(ctx context.Context, q domain.Queue) error {
+	q.Created = r.now.Now()
+	q.LastUpdate = q.Created
 	_, err := r.queues.InsertOne(ctx, toDoc(q))
 	if mongo.IsDuplicateKeyError(err) {
 		return model.ErrDuplicate
@@ -196,11 +199,12 @@ func (r *QueueRepository) Delete(ctx context.Context, company, id string) error 
 	return nil
 }
 
-func (r *QueueRepository) PushEntry(ctx context.Context, company, id string, e domain.Entry) (bool, error) {
-	filter := append(idFilter(company, id), bson.E{Key: "entries.task", Value: bson.D{{Key: "$ne", Value: e.Task}}})
+func (r *QueueRepository) PushEntry(ctx context.Context, company, id, taskID string) (bool, error) {
+	added := r.now.Now()
+	filter := append(idFilter(company, id), bson.E{Key: "entries.task", Value: bson.D{{Key: "$ne", Value: taskID}}})
 	update := bson.D{
-		{Key: "$push", Value: bson.D{{Key: "entries", Value: entryDoc{Task: e.Task, Added: e.Added}}}},
-		{Key: "$set", Value: bson.D{{Key: "last_update", Value: e.Added}}},
+		{Key: "$push", Value: bson.D{{Key: "entries", Value: entryDoc{Task: taskID, Added: added}}}},
+		{Key: "$set", Value: bson.D{{Key: "last_update", Value: added}}},
 	}
 	res, err := r.queues.UpdateOne(ctx, filter, update)
 	if err != nil {
@@ -209,11 +213,11 @@ func (r *QueueRepository) PushEntry(ctx context.Context, company, id string, e d
 	return res.MatchedCount > 0, nil
 }
 
-func (r *QueueRepository) PullTask(ctx context.Context, company, id, taskID string, now time.Time) (bool, error) {
+func (r *QueueRepository) PullTask(ctx context.Context, company, id, taskID string) (bool, error) {
 	filter := append(idFilter(company, id), bson.E{Key: "entries.task", Value: taskID})
 	update := bson.D{
 		{Key: "$pull", Value: bson.D{{Key: "entries", Value: bson.D{{Key: "task", Value: taskID}}}}},
-		{Key: "$set", Value: bson.D{{Key: "last_update", Value: now}}},
+		{Key: "$set", Value: bson.D{{Key: "last_update", Value: r.now.Now()}}},
 	}
 	res, err := r.queues.UpdateOne(ctx, filter, update)
 	if err != nil {
@@ -222,7 +226,7 @@ func (r *QueueRepository) PullTask(ctx context.Context, company, id, taskID stri
 	return res.MatchedCount > 0, nil
 }
 
-func (r *QueueRepository) PopFirst(ctx context.Context, company, id, taskID string, _ time.Time) (*domain.Queue, error) {
+func (r *QueueRepository) PopFirst(ctx context.Context, company, id, taskID string) (*domain.Queue, error) {
 	filter := idFilter(company, id)
 	if taskID != "" {
 		filter = append(filter, bson.E{Key: "entries.0.task", Value: taskID})
@@ -249,8 +253,8 @@ func (r *QueueRepository) ClearEntries(ctx context.Context, company, id string) 
 	return nil
 }
 
-func (r *QueueRepository) TouchLastUpdate(ctx context.Context, company, id string, now time.Time) error {
-	_, err := r.queues.UpdateOne(ctx, idFilter(company, id), bson.D{{Key: "$set", Value: bson.D{{Key: "last_update", Value: now}}}})
+func (r *QueueRepository) TouchLastUpdate(ctx context.Context, company, id string) error {
+	_, err := r.queues.UpdateOne(ctx, idFilter(company, id), bson.D{{Key: "$set", Value: bson.D{{Key: "last_update", Value: r.now.Now()}}}})
 	if err != nil {
 		return fmt.Errorf("touch last update: update one: %w", err)
 	}

@@ -52,6 +52,7 @@ func (f *fakeQueues) Insert(_ context.Context, q domain.Queue) error {
 			return model.ErrDuplicate
 		}
 	}
+	q.Created, q.LastUpdate = fixedNow, fixedNow
 	f.queues[q.ID] = &q
 	return nil
 }
@@ -182,7 +183,7 @@ func (f *fakeQueues) Delete(_ context.Context, company, id string) error {
 	return nil
 }
 
-func (f *fakeQueues) PushEntry(_ context.Context, company, id string, e domain.Entry) (bool, error) {
+func (f *fakeQueues) PushEntry(_ context.Context, company, id, taskID string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	q := f.find(company, id)
@@ -190,16 +191,16 @@ func (f *fakeQueues) PushEntry(_ context.Context, company, id string, e domain.E
 		return false, nil
 	}
 	for _, x := range q.Entries {
-		if x.Task == e.Task {
+		if x.Task == taskID {
 			return false, nil
 		}
 	}
-	q.Entries = append(q.Entries, e)
-	q.LastUpdate = e.Added
+	q.Entries = append(q.Entries, domain.Entry{Task: taskID, Added: fixedNow})
+	q.LastUpdate = fixedNow
 	return true, nil
 }
 
-func (f *fakeQueues) PullTask(_ context.Context, company, id, taskID string, now time.Time) (bool, error) {
+func (f *fakeQueues) PullTask(_ context.Context, company, id, taskID string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	q := f.find(company, id)
@@ -213,11 +214,11 @@ func (f *fakeQueues) PullTask(_ context.Context, company, id, taskID string, now
 		}
 	}
 	found := len(kept) != len(q.Entries)
-	q.Entries, q.LastUpdate = kept, now
+	q.Entries, q.LastUpdate = kept, fixedNow
 	return found, nil
 }
 
-func (f *fakeQueues) PopFirst(_ context.Context, company, id, taskID string, _ time.Time) (*domain.Queue, error) {
+func (f *fakeQueues) PopFirst(_ context.Context, company, id, taskID string) (*domain.Queue, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	q := f.find(company, id)
@@ -243,11 +244,11 @@ func (f *fakeQueues) ClearEntries(_ context.Context, company, id string) error {
 	return nil
 }
 
-func (f *fakeQueues) TouchLastUpdate(_ context.Context, company, id string, now time.Time) error {
+func (f *fakeQueues) TouchLastUpdate(_ context.Context, company, id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if q := f.find(company, id); q != nil {
-		q.LastUpdate = now
+		q.LastUpdate = fixedNow
 	}
 	return nil
 }
@@ -354,7 +355,7 @@ func (f *fakeTasks) SetExecutionQueue(_ context.Context, taskID, queueID string)
 	return nil
 }
 
-func (f *fakeTasks) ResetFromQueue(_ context.Context, task domain.TaskRef, newStatus, _, _ string, _ time.Time) error {
+func (f *fakeTasks) ResetFromQueue(_ context.Context, task domain.TaskRef, newStatus, _, _ string) error {
 	f.tasks[task.ID].Status = newStatus
 	delete(f.execQueue, task.ID)
 	f.resets = append(f.resets, task.ID)

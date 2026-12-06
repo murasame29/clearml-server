@@ -17,6 +17,7 @@ import (
 	"github.com/clearml/clearml-server/internal/application/taskread/contract"
 	userapp "github.com/clearml/clearml-server/internal/application/user"
 	infraauth "github.com/clearml/clearml-server/internal/infrastructure/auth"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	eventmetricinfra "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventmetric"
 	queuemetrics "github.com/clearml/clearml-server/internal/infrastructure/elastic/queuemetrics"
 	eventadapter "github.com/clearml/clearml-server/internal/infrastructure/elastic/tasklifecycle"
@@ -200,8 +201,8 @@ func newQueueRegistration(deps model.Dependencies) model.Registration {
 		svc := queue.NewService(deps)
 		if deps.Mongo != nil {
 			db := deps.Mongo.Database(queue.DatabaseName(deps.Config.Mongo.BackendURI))
-			svc.Queues = mongoqueue.NewQueueRepository(db)
-			svc.Tasks = mongoqueue.NewTaskRepository(db)
+			svc.Queues = mongoqueue.NewQueueRepository(db, clock.NowFunc(deps.Now))
+			svc.Tasks = mongoqueue.NewTaskRepository(db, clock.NowFunc(deps.Now))
 		}
 		if deps.WorkersRedis != nil {
 			svc.Workers = redisqueue.NewWorkerRepository(deps.WorkersRedis)

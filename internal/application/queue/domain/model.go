@@ -100,6 +100,7 @@ type IDName struct {
 
 // QueueRepository persists queues. Lookups return model.ErrNotFound when missing.
 type QueueRepository interface {
+	// Insert stores the queue; the repository stamps created and last_update.
 	Insert(ctx context.Context, q Queue) error
 	Get(ctx context.Context, company, id string, opts GetOptions) (*Queue, error)
 	GetWithTask(ctx context.Context, company, id, taskID string) (*Queue, error)
@@ -114,14 +115,14 @@ type QueueRepository interface {
 	// Update applies a $set of already validated fields and returns the matched count.
 	Update(ctx context.Context, company, id string, fields map[string]any) (int, error)
 	Delete(ctx context.Context, company, id string) error
-	// PushEntry appends the entry unless the task is already queued.
-	PushEntry(ctx context.Context, company, id string, e Entry) (bool, error)
-	PullTask(ctx context.Context, company, id, taskID string, now time.Time) (bool, error)
+	// PushEntry appends the task unless it is already queued. The repository stamps entry added and queue last_update.
+	PushEntry(ctx context.Context, company, id, taskID string) (bool, error)
+	PullTask(ctx context.Context, company, id, taskID string) (bool, error)
 	// PopFirst atomically pops the first entry and returns the queue as it was before.
 	// When taskID is set the pop happens only if it is the first entry. Returns nil when nothing matched.
-	PopFirst(ctx context.Context, company, id, taskID string, now time.Time) (*Queue, error)
+	PopFirst(ctx context.Context, company, id, taskID string) (*Queue, error)
 	ClearEntries(ctx context.Context, company, id string) error
-	TouchLastUpdate(ctx context.Context, company, id string, now time.Time) error
+	TouchLastUpdate(ctx context.Context, company, id string) error
 	Reposition(ctx context.Context, company, id, taskID string, move Move) (bool, error)
 	SetMetadata(ctx context.Context, id string, items map[string]MetadataItem, replace bool) (int, error)
 	DeleteMetadata(ctx context.Context, id string, escapedKeys []string) (int, error)
@@ -135,7 +136,7 @@ type TaskRepository interface {
 	SetExecutionQueue(ctx context.Context, taskID, queueID string) error
 	// ResetFromQueue forces the task status and unsets execution.queue and enqueue_status.
 	// It returns ErrStatusChanged when the task status changed concurrently.
-	ResetFromQueue(ctx context.Context, task TaskRef, newStatus, reason, userID string, now time.Time) error
+	ResetFromQueue(ctx context.Context, task TaskRef, newStatus, reason, userID string) error
 	// MarkQueued sets the status to queued.
 	MarkQueued(ctx context.Context, taskID string) error
 }

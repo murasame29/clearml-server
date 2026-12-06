@@ -3,9 +3,9 @@ package mongoqueue
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/clearml/clearml-server/internal/application/queue/domain"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -15,10 +15,11 @@ import (
 type TaskRepository struct {
 	tasks    *mongo.Collection
 	projects *mongo.Collection
+	now      clock.NowFunc
 }
 
-func NewTaskRepository(db *mongo.Database) *TaskRepository {
-	return &TaskRepository{tasks: db.Collection(taskCollection), projects: db.Collection(projectCollection)}
+func NewTaskRepository(db *mongo.Database, now clock.NowFunc) *TaskRepository {
+	return &TaskRepository{tasks: db.Collection(taskCollection), projects: db.Collection(projectCollection), now: now}
 }
 
 type taskDoc struct {
@@ -63,7 +64,8 @@ func (r *TaskRepository) SetExecutionQueue(ctx context.Context, taskID, queueID 
 	return nil
 }
 
-func (r *TaskRepository) ResetFromQueue(ctx context.Context, task domain.TaskRef, newStatus, reason, userID string, now time.Time) error {
+func (r *TaskRepository) ResetFromQueue(ctx context.Context, task domain.TaskRef, newStatus, reason, userID string) error {
+	now := r.now.Now()
 	update := bson.D{
 		{Key: "$set", Value: bson.D{
 			{Key: "status", Value: newStatus},
