@@ -1,24 +1,28 @@
+import { Suspense } from 'react';
+import { lazyNamed } from './lib/lazy';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Loading } from './components/ui';
 import { useAuth } from './lib/auth';
 import { routes } from './lib/routes';
-import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { DatasetsRoutes } from './routes/DatasetsRoutes';
-import { EndpointsRoutes } from './routes/EndpointsRoutes';
-import { ProjectRoutes } from './routes/ProjectRoutes';
-import { PipelinesRoutes } from './routes/PipelinesRoutes';
-import { ReportsRoutes } from './routes/ReportsRoutes';
-import { WorkersQueuesRoutes } from './routes/WorkersQueuesRoutes';
+
+// Route modules load on first visit so the initial bundle only holds the shell.
+const DashboardPage = lazyNamed(async () => (await import('./pages/DashboardPage')).DashboardPage);
+const SettingsPage = lazyNamed(async () => (await import('./pages/SettingsPage')).SettingsPage);
+const DatasetsRoutes = lazyNamed(async () => (await import('./routes/DatasetsRoutes')).DatasetsRoutes);
+const EndpointsRoutes = lazyNamed(async () => (await import('./routes/EndpointsRoutes')).EndpointsRoutes);
+const ProjectRoutes = lazyNamed(async () => (await import('./routes/ProjectRoutes')).ProjectRoutes);
+const PipelinesRoutes = lazyNamed(async () => (await import('./routes/PipelinesRoutes')).PipelinesRoutes);
+const ReportsRoutes = lazyNamed(async () => (await import('./routes/ReportsRoutes')).ReportsRoutes);
+const WorkersQueuesRoutes = lazyNamed(async () => (await import('./routes/WorkersQueuesRoutes')).WorkersQueuesRoutes);
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) return <Loading label="Loading ClearML…" />;
   if (!user) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
-  return <Layout>{children}</Layout>;
+  return <Layout><Suspense fallback={<Loading />}>{children}</Suspense></Layout>;
 }
 
 function LegacyRedirect({ to }: { to: (id: string) => string }) {

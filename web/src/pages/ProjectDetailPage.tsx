@@ -1,14 +1,18 @@
+import { Suspense } from 'react';
+import { lazyNamed } from '../lib/lazy';
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ErrorBanner, Loading } from '../components/ui';
 import { api } from '../lib/api';
 import { useProjectDetail } from '../features/projects/api';
-import { MetricSnapshot } from '../features/projects/MetricSnapshot';
-import { MarkdownEditor } from '../features/reports/MarkdownEditor';
 import { ToastHost, toast } from '../features/projects/widgets';
 import { usePreferences } from '../lib/preferences';
 import '../features/projects/projects.css';
 import { errorMessage } from '../lib/json';
+
+// plotly and ace load with the overview, not with the project routes.
+const MetricSnapshot = lazyNamed(async () => (await import('../features/projects/MetricSnapshot')).MetricSnapshot);
+const MarkdownEditor = lazyNamed(async () => (await import('../features/reports/MarkdownEditor')).MarkdownEditor);
 
 // Official: webapp-common/project-info (Metric Snapshot panel + markdown description).
 /** Project overview page with the editable description. */
@@ -39,7 +43,8 @@ export function ProjectDetailPage() {
 
   return (
     <div className="pr-overview" data-id="projectOverview">
-      {id ? <MetricSnapshot projectId={id} /> : null}
+      {id ? <Suspense fallback={null}><MetricSnapshot projectId={id} /></Suspense> : null}
+      <Suspense fallback={<Loading />}>
       <MarkdownEditor
         data={current?.description ?? ''}
         readOnly={example}
@@ -53,6 +58,7 @@ export function ProjectDetailPage() {
           </div>
         )}
       />
+      </Suspense>
       <ToastHost />
     </div>
   );
