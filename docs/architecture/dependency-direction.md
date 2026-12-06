@@ -34,6 +34,8 @@ workload-knocker の `internal/workload/model` がインターフェースを定
   application は `Settings` 型だけを持つ。
 - DB に保存するタイムスタンプ（`created`、`last_update`、`last_change` など）はリポジトリが `clock.NowFunc` で生成する。
   application はリポジトリに現在時刻にするフィールド名を渡し、応答に必要な時刻はリポジトリの戻り値から受け取る。
+  例外として、application の計算にも使う時刻（イベントの `timestamp` の既定値、キューのメトリクスの計測時刻）と、
+  保存しない判定用の時刻（期限、集計範囲、キャッシュ判定）は application が作る。
 
 ## 確認方法
 
