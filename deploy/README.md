@@ -22,6 +22,10 @@ uid 10001 で作成した既存の名前付きボリュームやホストディ�
 既存データは Python stack（root）が作ったものである。Python と Go を交互に起動する場合は、
 Go の起動前に毎回 `chown -R 65532:65532` をやり直す。Python は root で動くため、書き込んだファイルの所有者が戻る。
 
+以前の Go ビルドで初期化した DB では、初回起動時に Python と定義が違うインデックスを作り直す。
+作り直しは初期化ロック（`apiserver.db_init_timout`、既定 120 秒）を持ったまま実行されるので、
+task コレクションが大きい場合はこの値を上げるか、最初の 1 台だけを起動してから台数を増やす。
+
 `webserver` サービスは `web/Dockerfile` の multi-stage build で Vite の成果物を作り、
 nginx が 8080 で配信する。Go サーバーイメージには Web UI の静的資産を含めない。
 `WEB_IMAGE` や upstream `clearml/server` の web assets への依存はない。
