@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	elasticsearch "github.com/elastic/go-elasticsearch/v8"
 )
@@ -31,7 +32,7 @@ func newTestStore(t *testing.T, handler func(w http.ResponseWriter, r *http.Requ
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewStore(client), &calls
+	return NewStore(client, func() time.Time { return time.Date(2024, 5, 6, 7, 8, 9, 123_000_000, time.UTC) }), &calls
 }
 
 func TestIndexExists(t *testing.T) {
@@ -68,7 +69,7 @@ func TestBulkIndex(t *testing.T) {
 		t.Errorf("call = %+v", c)
 	}
 	lines := strings.Split(strings.TrimSpace(c.body), "\n")
-	if len(lines) != 4 || lines[0] != `{"index":{"_id":"1","_index":"events-log-a"}}` || lines[1] != `{"msg":"x"}` {
+	if len(lines) != 4 || lines[0] != `{"index":{"_id":"1","_index":"events-log-a"}}` || lines[1] != `{"@timestamp":"2024-05-06T07:08:09.123Z","msg":"x"}` {
 		t.Errorf("body = %q", c.body)
 	}
 }

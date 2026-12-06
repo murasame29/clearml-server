@@ -140,13 +140,14 @@ func (r *Repository) Update(ctx context.Context, kind domain.Kind, cond domain.C
 	unset := bson.D{}
 	now := r.now.Now()
 	for _, k := range sortedKeys(upd.Set) {
-		if v := upd.Set[k]; k == "last_update" || k == "last_change" {
-			set = append(set, bson.E{Key: k, Value: now})
-		} else if v == nil {
+		if v := upd.Set[k]; v == nil {
 			unset = append(unset, bson.E{Key: k, Value: 1})
 		} else {
 			set = append(set, bson.E{Key: k, Value: array(v)})
 		}
+	}
+	for _, k := range upd.Now {
+		set = append(set, bson.E{Key: k, Value: now})
 	}
 	for _, k := range upd.Unset {
 		unset = append(unset, bson.E{Key: k, Value: 1})

@@ -112,7 +112,6 @@ func newUserRegistration(deps Dependencies) model.Registration {
 			Companies:       authmongo.NewCompanies(deps.Backend),
 			ServerVersion:   settings.ServerVersion,
 			MaxDownloadRows: settings.MaxDownloadItems,
-			Now:             deps.Now,
 		}
 		return userapp.RegisterWithService(registry, svc)
 	}}

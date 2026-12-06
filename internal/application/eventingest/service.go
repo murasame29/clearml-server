@@ -69,10 +69,6 @@ func indexName(companyID, eventType string) string {
 	return "events-" + eventType + "-" + strings.ToLower(companyID)
 }
 
-func esTimestampStr(t time.Time) string {
-	return t.UTC().Format("2006-01-02T15:04:05.000") + "Z"
-}
-
 func newDocID() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
@@ -304,14 +300,12 @@ func (s *Service) AddEvents(ctx context.Context, companyID string, identity *mod
 		}
 
 		event["type"] = eventType
-		now := s.now()
-		event["@timestamp"] = esTimestampStr(now)
 		if ts, ok := event["ts"]; ok {
 			delete(event, "ts")
 			event["timestamp"] = ts
 		}
 		if _, ok := event["timestamp"]; !ok {
-			event["timestamp"] = now.UnixMilli()
+			event["timestamp"] = s.now().UnixMilli()
 		}
 		if _, ok := event["worker"]; !ok {
 			event["worker"] = worker

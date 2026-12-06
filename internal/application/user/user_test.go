@@ -6,7 +6,6 @@ import (
 	contract "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"reflect"
 	"testing"
-	"time"
 
 	"github.com/clearml/clearml-server/internal/application/registry"
 	infra "github.com/clearml/clearml-server/internal/infrastructure/auth"
@@ -31,7 +30,7 @@ func newEnv(t *testing.T) *env {
 	mem.Backend["u3"] = &contract.BackendUser{ID: "u3", Company: "c2", Name: "Carol"}
 	svc := &Service{
 		Backend: mem.BackendStore(), Auth: mem, Companies: mem.CompanyStore(), ServerVersion: "9.9.9-test",
-		MaxDownloadRows: 123, Now: func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) },
+		MaxDownloadRows: 123,
 	}
 	reg := registry.New()
 	if err := registerWith(reg, svc); err != nil {

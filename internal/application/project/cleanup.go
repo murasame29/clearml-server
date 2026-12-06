@@ -299,15 +299,14 @@ func (s *Service) deleteTasks(ctx context.Context, company, user string, project
 		return 0, []string{}, []string{}, err
 	}
 	ids := uniqueStrings(idsOf(tasks))
-	now := utcMillis(s.now())
 	outside := domain.Field{Name: "project", Op: domain.OpNin, Value: toAny(projects)}
-	meta := map[string]any{"last_change": now, "last_changed_by": user}
+	meta := map[string]any{"last_changed_by": user}
 	if _, err := s.repo.Update(ctx, domain.KindTask, domain.AndOf(inCond("parent", ids), outside),
-		domain.Update{Set: meta, Unset: []string{"parent"}}); err != nil {
+		domain.Update{Set: meta, Unset: []string{"parent"}, Now: []string{"last_change"}}); err != nil {
 		return 0, nil, nil, err
 	}
 	if _, err := s.repo.Update(ctx, domain.KindModel, domain.AndOf(inCond("task", ids), outside),
-		domain.Update{Set: meta, Unset: []string{"task"}}); err != nil {
+		domain.Update{Set: meta, Unset: []string{"task"}, Now: []string{"last_change"}}); err != nil {
 		return 0, nil, nil, err
 	}
 	var urls []string

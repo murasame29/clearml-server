@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -14,14 +15,18 @@ import (
 	"github.com/elastic/go-elasticsearch/v8/esapi"
 
 	eventapp "github.com/clearml/clearml-server/internal/application/eventingest"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 )
 
 // Store is the Elasticsearch client adapter for event ingest.
 type Store struct {
 	client *elasticsearch.Client
+	now    clock.NowFunc
 }
 
-func NewStore(client *elasticsearch.Client) *Store { return &Store{client: client} }
+func NewStore(client *elasticsearch.Client, now clock.NowFunc) *Store {
+	return &Store{client: client, now: now}
+}
 
 func splitIndices(index string) []string { return strings.Split(index, ",") }
 
@@ -75,19 +80,23 @@ type bulkResponse struct {
 	} `json:"items"`
 }
 
-// BulkIndex writes actions with index semantics and refresh, returning counts of ok and failed items.
+// BulkIndex writes actions with index semantics and refresh, stamping @timestamp on each document.
 func (s *Store) BulkIndex(ctx context.Context, actions []eventapp.IndexAction) (int, int, error) {
 	if len(actions) == 0 {
 		return 0, 0, nil
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
+	stamp := s.now.Now().Format("2006-01-02T15:04:05.000") + "Z"
 	for _, a := range actions {
 		meta := map[string]any{"index": map[string]any{"_index": a.Index, "_id": a.ID}}
 		if err := enc.Encode(meta); err != nil {
 			return 0, 0, fmt.Errorf("bulk index: encode: %w", err)
 		}
-		if err := enc.Encode(a.Source); err != nil {
+		doc := make(map[string]any, len(a.Source)+1)
+		maps.Copy(doc, a.Source)
+		doc["@timestamp"] = stamp
+		if err := enc.Encode(doc); err != nil {
 			return 0, 0, fmt.Errorf("bulk index: encode: %w", err)
 		}
 	}

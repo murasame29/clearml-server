@@ -84,7 +84,7 @@ func TestAdd(t *testing.T) {
 		t.Errorf("id = %s", doc.ID)
 	}
 	src := doc.Source
-	if src["worker"] != "w1" || src["model_event"] != false || src["@timestamp"] != "2024-05-06T07:08:09.123Z" {
+	if src["worker"] != "w1" || src["model_event"] != false {
 		t.Errorf("source = %v", src)
 	}
 	if src["type"] != "training_stats_scalar" {
