@@ -19,7 +19,10 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { App } from './App';
 import { AuthProvider } from './lib/auth';
+import { preloadForPath } from './lib/preload';
 import './styles/app.css';
+
+preloadForPath(window.location.pathname);
 
 const queryClient = new QueryClient({
   defaultOptions: {
