@@ -104,8 +104,9 @@ export function TasksPage({ kind }: { kind: Kind }) {
   }, []);
 
   // Datasets auto-select the first version, like the official page.
+  const tableChosen = useRef(false);
   useEffect(() => {
-    if (kind === 'datasets' && !taskId && tasks.length > 0 && !archived && tasksQuery.isSuccess) {
+    if (kind === 'datasets' && !taskId && !tableChosen.current && tasks.length > 0 && !archived && tasksQuery.isSuccess) {
       navigate(kindRoutes.tasks(kind, projectId, tasks[0].id), { replace: true });
     }
   }, [kind, taskId, tasks, archived, tasksQuery.isSuccess, projectId, navigate]);
@@ -240,7 +241,10 @@ export function TasksPage({ kind }: { kind: Kind }) {
 
   const checkedTasks = tasks.filter((task) => checked.has(task.id));
   const toggleMode = (mode: 'table' | 'info' | 'compare') => {
-    if (mode === 'table') navigate(kindRoutes.tasks(kind, projectId));
+    if (mode === 'table') {
+      tableChosen.current = true;
+      navigate(kindRoutes.tasks(kind, projectId));
+    }
     else if (mode === 'info') navigate(kindRoutes.tasks(kind, projectId, taskId ?? checkedTasks[0]?.id ?? tasks[0]?.id));
     else {
       const ids = checkedTasks.length ? checkedTasks.map((task) => task.id) : taskId ? [taskId] : tasks.slice(0, 2).map((task) => task.id);
