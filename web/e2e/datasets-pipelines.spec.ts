@@ -274,7 +274,7 @@ test('dataset version menu publishes and dataset card renames then deletes', asy
   await card(page, datasetName).click();
   await page.getByText('e2e ver 2', { exact: true }).first().click();
   const published = page.waitForResponse((response) => response.url().includes('tasks.publish_many'));
-  await page.locator('.dp-task-card', { hasText: 'e2e ver 2' }).getByTitle('Card menu').click();
+  await page.locator('.dp-task-card', { hasText: 'e2e ver 2' }).click({ button: 'right' });
   await page.locator('[data-id="Publish Option"]').click();
   await page.getByRole('dialog').getByRole('button', { name: /publish/i }).click();
   expect((await published).status()).toBe(200);
