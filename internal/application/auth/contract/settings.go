@@ -10,13 +10,14 @@ import (
 
 // Settings holds the auth options that the shared config package does not cover.
 type Settings struct {
-	TokenSecret          string `env:"CLEARML__secure__auth__token_secret" envDefault:"Rq8FW84sSqVgq7WvBB_4EzNl9y8z8IGiDXX3C345_a5AZfcwZcwCIA"`
-	DefaultExpirationSec int64  `env:"CLEARML__apiserver__auth__default_expiration_sec" envDefault:"2592000"`
-	MaxExpirationSec     int64  `env:"CLEARML__apiserver__auth__max_expiration_sec" envDefault:"31536000"`
-	Environment          string `env:"CLEARML__env" envDefault:"<unknown>"`
-	ServerVersion        string `env:"CLEARML_SERVER_VERSION" envDefault:"2.4.0"`
-	ServerBuild          string `env:"CLEARML_SERVER_BUILD"`
-	MaxDownloadItems     int64  `env:"CLEARML__services__organization__download__max_download_items" envDefault:"50000"`
+	TokenSecret                   string `env:"CLEARML__secure__auth__token_secret" envDefault:"Rq8FW84sSqVgq7WvBB_4EzNl9y8z8IGiDXX3C345_a5AZfcwZcwCIA"`
+	DefaultExpirationSec          int64  `env:"CLEARML__apiserver__auth__default_expiration_sec" envDefault:"2592000"`
+	DeleteMissingAutocreatedUsers bool   `env:"CLEARML__apiserver__auth__delete_missing_autocreated_users" envDefault:"true"`
+	MaxExpirationSec              int64  `env:"CLEARML__apiserver__auth__max_expiration_sec" envDefault:"31536000"`
+	Environment                   string `env:"CLEARML__env" envDefault:"<unknown>"`
+	ServerVersion                 string `env:"CLEARML_SERVER_VERSION" envDefault:"2.4.0"`
+	ServerBuild                   string `env:"CLEARML_SERVER_BUILD"`
+	MaxDownloadItems              int64  `env:"CLEARML__services__organization__download__max_download_items" envDefault:"50000"`
 
 	CookieHTTPOnly bool   `env:"CLEARML__apiserver__auth__cookies__httponly" envDefault:"true"`
 	CookieSecure   bool   `env:"CLEARML__apiserver__auth__cookies__secure" envDefault:"false"`

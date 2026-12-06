@@ -2,9 +2,12 @@ package container
 
 import (
 	"context"
+	"crypto/md5"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -182,10 +185,7 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies
 	if deps.WorkersElastic, err = database.NewElastic(cfg.Elastic.WorkersURL); err != nil {
 		return model.Dependencies{}, fmt.Errorf("create workers elasticsearch client: %w", err)
 	}
-	if err := esbootstrap.Apply(ctx, cfg.Elastic.EventsURL, cfg.Elastic.WorkersURL); err != nil {
-		return model.Dependencies{}, fmt.Errorf("initialize elasticsearch: %w", err)
-	}
-	if err := bootstrapDatabase(deps, logger); err != nil {
+	if err := bootstrapDatabase(ctx, deps, logger); err != nil {
 		return model.Dependencies{}, err
 	}
 	if deps.Authenticator, err = newAuthenticator(deps); err != nil {
@@ -194,17 +194,41 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies
 	return deps, nil
 }
 
-func bootstrapDatabase(deps model.Dependencies, logger *slog.Logger) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
+// bootstrapDatabase initializes Elasticsearch and MongoDB under a Redis lock so that replicas starting together run once.
+func bootstrapDatabase(ctx context.Context, deps model.Dependencies, logger *slog.Logger) error {
+	cfg := deps.Config
+	hosts := []string{cfg.Mongo.BackendURI, cfg.Mongo.AuthURI}
+	sort.Strings(hosts)
+	sum := md5.Sum([]byte(strings.Join(hosts, ";")))
+	lockName := "db_init_" + hex.EncodeToString(sum[:])
+	ttl := time.Duration(cfg.APIServer.DBInitTimeoutSec) * time.Second
 
+	var empty bool
+	err := database.WithDistributedLock(ctx, deps.Redis, lockName, ttl, 0, func(ctx context.Context) error {
+		if err := esbootstrap.Apply(ctx, cfg.Elastic.EventsURL, cfg.Elastic.WorkersURL); err != nil {
+			return fmt.Errorf("initialize elasticsearch: %w", err)
+		}
+		var err error
+		empty, err = initDatabase(ctx, deps, logger)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if !empty || !cfg.APIServer.PrePopulate.Enabled {
+		return nil
+	}
+	return prePopulateDatabase(deps, logger)
+}
+
+func initDatabase(ctx context.Context, deps model.Dependencies, logger *slog.Logger) (bool, error) {
 	settings, err := infraauth.LoadSettings()
 	if err != nil {
-		return fmt.Errorf("load auth settings: %w", err)
+		return false, fmt.Errorf("load auth settings: %w", err)
 	}
 	fixedUsers, err := settings.FixedUsers()
 	if err != nil {
-		return fmt.Errorf("load fixed users: %w", err)
+		return false, fmt.Errorf("load fixed users: %w", err)
 	}
 	accounts := make([]migration.FixedAccount, 0, len(fixedUsers))
 	stepUsers := make([]migration.FixedUser, 0, len(fixedUsers))
@@ -230,11 +254,11 @@ func bootstrapDatabase(deps model.Dependencies, logger *slog.Logger) error {
 		Logger:                        logger,
 		DefaultCompany:                deps.Config.APIServer.DefaultCompany,
 		ServerVersion:                 settings.ServerVersion,
-		Credentials:                   migration.DefaultCredentials(),
+		Credentials:                   migration.CredentialsFromEnviron(os.Environ()),
 		FixedMode:                     settings.FixedUsersEnabled,
 		FixedUsers:                    accounts,
 		GuestCompany:                  settings.GuestCompany,
-		DeleteMissingAutocreatedUsers: true,
+		DeleteMissingAutocreatedUsers: settings.DeleteMissingAutocreatedUsers,
 		Now:                           now,
 	}
 	backend := deps.Mongo.Database("backend")
@@ -242,24 +266,41 @@ func bootstrapDatabase(deps model.Dependencies, logger *slog.Logger) error {
 	state := &migration.MongoState{Auth: auth, Backend: backend}
 	empty, err := state.IsEmpty(ctx)
 	if err != nil {
-		return fmt.Errorf("check database state: %w", err)
+		return false, fmt.Errorf("check database state: %w", err)
 	}
 	if err := migration.Apply(ctx, backend, auth, steps, init); err != nil {
-		return fmt.Errorf("initialize database: %w", err)
+		return false, fmt.Errorf("initialize database: %w", err)
 	}
+	return empty, nil
+}
+
+func prePopulateDatabase(deps model.Dependencies, logger *slog.Logger) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+
 	prePopulate := deps.Config.APIServer.PrePopulate
-	if empty && prePopulate.Enabled {
-		opts := prepopulate.Options{
-			ZipFiles:       strings.Split(prePopulate.ZipFiles, ","),
-			ArtifactsPath:  prePopulate.ArtifactsPath,
-			DefaultCompany: deps.Config.APIServer.DefaultCompany,
-			FailOnError:    prePopulate.FailOnError,
-			Logger:         logger,
-			Now:            now,
-		}
-		if err := prepopulate.Run(ctx, backend, auth, prePopulateEvents{service: newEventService(deps)}, opts); err != nil {
-			return fmt.Errorf("pre-populate database: %w", err)
-		}
+	featured := deps.Config.Featured
+	order, err := prepopulate.ParseFeaturedOrder(featured.Order)
+	if err != nil {
+		return err
+	}
+	now := deps.Now
+	if now == nil {
+		now = time.Now
+	}
+	opts := prepopulate.Options{
+		ZipFiles:              strings.Split(prePopulate.ZipFiles, ","),
+		ArtifactsPath:         prePopulate.ArtifactsPath,
+		DefaultCompany:        deps.Config.APIServer.DefaultCompany,
+		FailOnError:           prePopulate.FailOnError,
+		FeaturedOrder:         order,
+		FeaturedPublicDefault: featured.PublicDefault,
+		Logger:                logger,
+		Now:                   now,
+	}
+	backend, auth := deps.Mongo.Database("backend"), deps.AuthMongo.Database("auth")
+	if err := prepopulate.Run(ctx, backend, auth, prePopulateEvents{service: newEventService(deps)}, opts); err != nil {
+		return fmt.Errorf("pre-populate database: %w", err)
 	}
 	return nil
 }

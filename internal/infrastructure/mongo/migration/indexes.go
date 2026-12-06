@@ -20,6 +20,7 @@ func EnsureIndexes(ctx context.Context, backend, auth Database) error {
 		{collection: "project", indexes: projectIndexes()},
 		{collection: "queue", indexes: []mongo.IndexModel{uniqueIndex("name_1_company_1", "name", "company")}},
 		{collection: "storage_settings", indexes: []mongo.IndexModel{uniqueIndex("company_1", "company")}},
+		{collection: "url_to_delete", indexes: urlToDeleteIndexes()},
 		{collection: "versions", indexes: []mongo.IndexModel{index("created_-1_num_-1", bson.D{{Key: "created", Value: -1}, {Key: "num", Value: -1}})}},
 	} {
 		if err := createIndexes(ctx, backend, item.collection, item.indexes); err != nil {
@@ -61,6 +62,23 @@ func named(name string, fields ...string) mongo.IndexModel {
 	return index(name, key(fields...))
 }
 
+// numericCollated applies the en_US numeric collation of AttributedDocument._numeric_locale.
+func numericCollated(m mongo.IndexModel) mongo.IndexModel {
+	m.Options.SetCollation(&options.Collation{Locale: "en_US", NumericOrdering: true})
+	return m
+}
+
+func urlToDeleteIndexes() []mongo.IndexModel {
+	unique := uniqueIndex("url_1_company_1", "url", "company")
+	unique.Options.SetSparse(true)
+	return []mongo.IndexModel{
+		named("company_1_user_1_task_1", "company", "user", "task"),
+		named("company_1_storage_type_1_url_1", "company", "storage_type", "url"),
+		named("status_1_retry_count_1_storage_type_1", "status", "retry_count", "storage_type"),
+		unique,
+	}
+}
+
 func taskIndexes() []mongo.IndexModel {
 	return []mongo.IndexModel{
 		named("created_1", "created"),
@@ -78,7 +96,7 @@ func taskIndexes() []mongo.IndexModel {
 		named("company_1_type_1_system_tags_1_status_1", "company", "type", "system_tags", "status"),
 		named("company_1_project_1_type_1_system_tags_1_status_1", "company", "project", "type", "system_tags", "status"),
 		named("status_1_last_update_1", "status", "last_update"),
-		named("company_1_project_1", "company", "project"),
+		numericCollated(named("company_1_project_1", "company", "project")),
 		named("company_1_tags_1", "company", "tags"),
 		named("company_1_system_tags_1", "company", "system_tags"),
 		named("company_1_project_1_tags_1", "company", "project", "tags"),

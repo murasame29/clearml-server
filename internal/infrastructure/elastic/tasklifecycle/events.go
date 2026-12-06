@@ -2,12 +2,24 @@ package tasklifecycle
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 
 	"github.com/clearml/clearml-server/internal/infrastructure/elastic/eventmetric"
 	elasticsearch "github.com/elastic/go-elasticsearch/v8"
 )
+
+const (
+	urlPageSize = 1000
+	plotScroll  = "10m"
+)
+
+type eventSearcher interface {
+	Search(ctx context.Context, index string, body map[string]any, opts eventmetric.SearchOptions) (map[string]any, error)
+	Scroll(ctx context.Context, scrollID, keepAlive string) (map[string]any, error)
+	ClearScroll(ctx context.Context, scrollID string) error
+}
 
 type eventDeleter interface {
 	DeleteTaskEvents(ctx context.Context, companyID string, ids []string) (int64, error)
@@ -19,7 +31,7 @@ type urlScheduler interface {
 
 // EventService implements task lifecycle event cleanup on Elasticsearch.
 type EventService struct {
-	search    *eventmetric.Store
+	search    eventSearcher
 	deleter   eventDeleter
 	scheduler urlScheduler
 }
@@ -37,35 +49,71 @@ func (s *EventService) CollectURLs(ctx context.Context, company string, ids []st
 		return nil, nil
 	}
 	urls := map[string]struct{}{}
-	debugIndex := "events-training_debug_image-" + strings.ToLower(company)
-	debugBody := map[string]any{
-		"size": 0,
-		"query": map[string]any{"bool": map[string]any{"must": []any{
-			map[string]any{"terms": map[string]any{"task": ids}},
-			map[string]any{"exists": map[string]any{"field": "url"}},
-		}}},
-		"aggs": map[string]any{"urls": map[string]any{"terms": map[string]any{
-			"field": "url",
-			"size":  10000,
-		}}},
+	if err := s.collectDebugImageURLs(ctx, company, ids, urls); err != nil {
+		return nil, err
 	}
-	if result, err := s.search.Search(ctx, debugIndex, debugBody, eventmetric.SearchOptions{IgnoreMissing: true}); err == nil {
-		collectURLBuckets(urls, result)
+	if err := s.collectPlotURLs(ctx, company, ids, urls); err != nil {
+		return nil, err
 	}
+	return sortedURLs(urls), nil
+}
 
-	plotIndex := "events-plot-" + strings.ToLower(company)
-	plotBody := map[string]any{
-		"size":    10000,
+func (s *EventService) collectDebugImageURLs(ctx context.Context, company string, ids []string, urls map[string]struct{}) error {
+	index := "events-training_debug_image-" + strings.ToLower(company)
+	var after map[string]any
+	for {
+		composite := map[string]any{
+			"size":    urlPageSize,
+			"sources": []any{map[string]any{"url": map[string]any{"terms": map[string]any{"field": "url"}}}},
+		}
+		if after != nil {
+			composite["after"] = after
+		}
+		body := map[string]any{
+			"size": 0,
+			"aggs": map[string]any{"debug_images": map[string]any{"composite": composite}},
+			"query": map[string]any{"bool": map[string]any{"must": []any{
+				map[string]any{"terms": map[string]any{"task": ids}},
+				map[string]any{"exists": map[string]any{"field": "url"}},
+			}}},
+		}
+		result, err := s.search.Search(ctx, index, body, eventmetric.SearchOptions{IgnoreMissing: true})
+		if err != nil {
+			return fmt.Errorf("collect debug image urls from %s: %w", index, err)
+		}
+		if after = collectURLBuckets(urls, result); after == nil {
+			return nil
+		}
+	}
+}
+
+func (s *EventService) collectPlotURLs(ctx context.Context, company string, ids []string, urls map[string]struct{}) error {
+	index := "events-plot-" + strings.ToLower(company)
+	body := map[string]any{
+		"size":    urlPageSize,
 		"_source": []string{"source_urls"},
 		"query": map[string]any{"bool": map[string]any{"must": []any{
 			map[string]any{"terms": map[string]any{"task": ids}},
 			map[string]any{"exists": map[string]any{"field": "source_urls"}},
 		}}},
 	}
-	if result, err := s.search.Search(ctx, plotIndex, plotBody, eventmetric.SearchOptions{IgnoreMissing: true}); err == nil {
-		collectSourceURLs(urls, result)
+	result, err := s.search.Search(ctx, index, body, eventmetric.SearchOptions{IgnoreMissing: true, Scroll: plotScroll})
+	if err != nil {
+		return fmt.Errorf("collect plot urls from %s: %w", index, err)
 	}
-	return sortedURLs(urls), nil
+	scrollID, _ := result["_scroll_id"].(string)
+	if scrollID != "" {
+		defer func() { _ = s.search.ClearScroll(context.WithoutCancel(ctx), scrollID) }()
+	}
+	for collectSourceURLs(urls, result) > 0 && scrollID != "" {
+		if result, err = s.search.Scroll(ctx, scrollID, plotScroll); err != nil {
+			return fmt.Errorf("scroll plot urls from %s: %w", index, err)
+		}
+		if next, _ := result["_scroll_id"].(string); next != "" {
+			scrollID = next
+		}
+	}
+	return nil
 }
 
 func (s *EventService) DeleteEvents(ctx context.Context, company string, ids []string, _, _ bool) error {
@@ -98,10 +146,11 @@ func (s *EventService) ScheduleURLDelete(ctx context.Context, taskID, company, u
 	return s.scheduler.Schedule(ctx, company, user, taskID, urls, false)
 }
 
-func collectURLBuckets(target map[string]struct{}, result map[string]any) {
+// collectURLBuckets adds the composite buckets' urls to target and returns the after_key of the next page, if any.
+func collectURLBuckets(target map[string]struct{}, result map[string]any) map[string]any {
 	aggregations, _ := result["aggregations"].(map[string]any)
-	urls, _ := aggregations["urls"].(map[string]any)
-	buckets, _ := urls["buckets"].([]any)
+	agg, _ := aggregations["debug_images"].(map[string]any)
+	buckets, _ := agg["buckets"].([]any)
 	for _, raw := range buckets {
 		bucket, _ := raw.(map[string]any)
 		key, _ := bucket["key"].(map[string]any)
@@ -109,9 +158,15 @@ func collectURLBuckets(target map[string]struct{}, result map[string]any) {
 			target[url] = struct{}{}
 		}
 	}
+	if len(buckets) == 0 {
+		return nil
+	}
+	after, _ := agg["after_key"].(map[string]any)
+	return after
 }
 
-func collectSourceURLs(target map[string]struct{}, result map[string]any) {
+// collectSourceURLs adds the hits' source_urls to target and returns the number of hits.
+func collectSourceURLs(target map[string]struct{}, result map[string]any) int {
 	hits, _ := result["hits"].(map[string]any)
 	items, _ := hits["hits"].([]any)
 	for _, raw := range items {
@@ -130,6 +185,7 @@ func collectSourceURLs(target map[string]struct{}, result map[string]any) {
 			}
 		}
 	}
+	return len(items)
 }
 
 func sortedURLs(set map[string]struct{}) []string {
