@@ -637,8 +637,7 @@ func buildFilter(p ListParams, searchText string) (bson.D, error) {
 }
 
 func wrapQueryErr(err error, field string) error {
-	var apiErr *APIError
-	if errors.As(err, &apiErr) {
+	if _, ok := errors.AsType[*APIError](err); ok {
 		return err
 	}
 	return FieldsValueError("failed parsing query field", "error", err.Error(), "field", field)

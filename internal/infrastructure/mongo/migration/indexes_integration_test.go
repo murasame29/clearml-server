@@ -3,6 +3,7 @@ package migration
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"slices"
 	"testing"
@@ -53,9 +54,7 @@ func TestEnsureIndexesOnPythonDatabase(t *testing.T) {
 			db = auth
 		}
 		spec := bson.M{}
-		for k, v := range p.Index {
-			spec[k] = v
-		}
+		maps.Copy(spec, p.Index)
 		key := bson.D{}
 		for _, pair := range p.Index["key"].([]any) {
 			kv := pair.([]any)

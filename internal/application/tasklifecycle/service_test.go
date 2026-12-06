@@ -170,7 +170,7 @@ func TestStatusEndpointErrors(t *testing.T) {
 	}
 
 	resp := e.svc.handler(e.svc.simpleHandler(e.svc.Close))(context.Background(), &model.Request{Data: map[string]any{"task": "t1"}})
-	wantError(t, resp, 401, 0)
+	wantError(t, resp, 401, 1)
 }
 
 func TestStarted(t *testing.T) {

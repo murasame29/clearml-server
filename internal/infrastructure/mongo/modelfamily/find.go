@@ -442,8 +442,7 @@ func translateMongoErr(err error) error {
 	if err == nil {
 		return nil
 	}
-	var apiErr *APIError
-	if errors.As(err, &apiErr) {
+	if _, ok := errors.AsType[*APIError](err); ok {
 		return err
 	}
 	return InternalError("", "err", err.Error())
