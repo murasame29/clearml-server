@@ -47,3 +47,39 @@
 読み取り: FCP は全画面で 1 秒前後から 130〜170 ms になり、`baseline.md` の公式 Angular UI（500〜700 ms）より速い。グラフのある画面は plotly（gzip 1,285 KiB）を読むので転送量は大きく変わらないが、最初の描画が plotly の解析を待たなくなった。
 
 見た目: 18 画面中 16 画面は変更前と差分 0 ピクセル。残る 2 画面（split 表示、workers）の差分は、相対時刻（「n minutes ago」）とグラフの時刻軸ラベルの更新だけ。
+
+## 2. 事前圧縮（brotli / gzip）、キャッシュヘッダー、イメージからソースマップを除く
+
+変更:
+- ビルド時に `web/scripts/precompress.mjs` が、圧縮の効く各ファイル（JS、CSS、HTML、SVG、JSON、フォントなど 512 バイト以上）に `.br`（quality 11）と `.gz`（level 9）を作る。nginx は `brotli_static on` と `gzip_static on` でそれを返す。API の応答には従来どおりその場の gzip（level 6）を使う。
+- 公式 nginx イメージにも nginx.org のパッケージにも brotli モジュールはない（nginx.org の 1.31.8 用モジュールは acme、geoip、image-filter、njs、perl、xslt のみ）。そのため `web/Dockerfile` の中間ステージで、実行イメージと同じ nginx のソース（`$NGINX_VERSION`）に対し `google/ngx_brotli` の静的モジュール（`static/`、コミット `53e0fb5` に固定）だけを `--with-compat` でビルドする。静的モジュールは事前圧縮ファイルを返すだけで、brotli ライブラリにリンクしない。
+- Vite の出力先を `assetsDir: 'static'` にした。nginx は `/static/`（内容ハッシュ付きのビルド出力）だけを `public, max-age=31536000, immutable` にし、`/assets/`（`public/assets` のハッシュなしのロゴ、フォント、アイコン）と `index.html` は `no-cache`（ETag で再検証）にした。変更前は `/assets/` 全体が immutable で、ハッシュなしのファイルが更新後も古いまま残り得た。名前の正規表現でハッシュを判定する方法は、`theme-scr-dark.svg` や `infinity_anim--on_light.svg` が誤って一致したため採らなかった。
+- `/assets/` に `expires 1y` と `add_header Cache-Control` の両方があり `Cache-Control` が二重に出ていたのを直した。location に `add_header` があるとサーバー単位の `add_header` は継承されないため、静的ファイルと `index.html` にセキュリティヘッダー（`X-Content-Type-Options` など）が付いていなかった。各 location に同じヘッダーを書いた。
+- `gzip_vary on` を追加した（圧縮の有無で応答が変わることを中間キャッシュに伝える）。
+- `.map`（17 MiB）を webserver イメージに入れない。ソースマップはビルド出力（`dist`）には残る。
+
+確認（`curl -D -`）: `/static/index-*.js` は `Content-Encoding: br`、`Cache-Control: public, max-age=31536000, immutable`、`Vary: Accept-Encoding`。`Accept-Encoding: gzip` だけなら `gzip`、指定なしなら非圧縮。`/assets/logo.svg`、`/dashboard` は `no-cache`。
+
+webserver イメージ（`docker images` の展開サイズ）: 154 MB → 141 MB。
+
+画面を開いたときの転送量（KiB、スロットリングなし、1 の変更後との比較）:
+
+| 画面 | 合計 前 → 後 | うち JS 前 → 後 |
+|---|---:|---:|
+| ダッシュボード | 505 → 336 | 148 → 128 |
+| タスク一覧 | 514 → 361 | 215 → 184 |
+| タスク詳細 scalars | 1,891 → 1,386 | 1,519 → 1,136 |
+| 比較 scalars | 1,966 → 1,461 | 1,532 → 1,148 |
+
+時間への効果: スロットリングなしのローカル計測では、グラフのある画面の LCP と TBT は同じ条件の繰り返しでも ±300 ms 揺れ、差は読み取れなかった（7 回の中央値を 2 回ずつ交互に実行）。そこで `perf/pages.mjs` に `PERF_NET="下りkbps,上りkbps,遅延ms"`（CDP の `Network.emulateNetworkConditions`）を追加し、下り 20 Mbps、上り 5 Mbps、遅延 40 ms で 5 回の中央値を取った。
+
+| 画面 | FCP 変更前 / 1 の後 / 2 の後 ms | LCP 変更前 / 1 の後 / 2 の後 ms | TBT 変更前 / 1 の後 / 2 の後 ms |
+|---|---:|---:|---:|
+| ダッシュボード | 1,692 / 436 / 424 | 1,768 / 804 / 788 | 461 / 0 / 0 |
+| タスク一覧 | 1,700 / 444 / 440 | 1,784 / 816 / 828 | 471 / 0 / 0 |
+| タスク詳細 scalars | 1,680 / 448 / 432 | 1,816 / 1,916 / 1,748 | 486 / 346 / 349 |
+| 比較 scalars | 1,864 / 436 / 424 | 2,144 / 1,876 / 1,708 | 1,243 / 791 / 789 |
+
+読み取り: 回線を絞ると、1 の分割だけではタスク詳細 scalars の LCP が 100 ms 悪化していた。index → ルートのチャンク → SCALARS タブ → plotly と、読み込みが直列になるため。事前圧縮で plotly の転送が 1,285 → 934 KiB になり、変更前より速くなった。直列の待ちは 3 で扱う。
+
+見た目: 18 画面中 16 画面は差分 0 ピクセル。workers と queues の差分は時刻軸のラベルの更新だけ。

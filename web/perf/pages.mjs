@@ -1,12 +1,14 @@
 /* global window, document, requestAnimationFrame -- used inside page.evaluate / addInitScript callbacks */
 // Measures page load metrics in Chromium for the main screens (see docs/performance/baseline.md).
-// Env: PERF_WEB_URL (required), PERF_MANIFEST (perfctl seed manifest), PERF_OUT, PERF_REPS (default 3), PERF_LABEL.
+// Env: PERF_WEB_URL (required), PERF_MANIFEST (perfctl seed manifest), PERF_OUT, PERF_REPS (default 3), PERF_LABEL,
+// PERF_NET="downKbps,upKbps,latencyMs" to throttle the network (unset: no throttling).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const base = process.env.PERF_WEB_URL;
 const manifest = JSON.parse(readFileSync(process.env.PERF_MANIFEST ?? 'manifest.json', 'utf8'));
 const reps = Number(process.env.PERF_REPS ?? 3);
+const net = process.env.PERF_NET ? process.env.PERF_NET.split(',').map(Number) : null;
 const label = process.env.PERF_LABEL ?? 'web';
 if (!base) throw new Error('PERF_WEB_URL is required');
 
@@ -51,6 +53,7 @@ async function measure(browser, state, spec) {
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
+  if (net) await cdp.send('Network.emulateNetworkConditions', { offline: false, downloadThroughput: (net[0] * 1024) / 8, uploadThroughput: (net[1] * 1024) / 8, latency: net[2] });
   await cdp.send('Performance.enable');
   let bytes = 0;
   let jsBytes = 0;
