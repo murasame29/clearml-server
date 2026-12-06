@@ -139,7 +139,11 @@ func (s *Store) Count(ctx context.Context, index string, body map[string]any) (i
 	if !ok {
 		return 0, errors.New("count: unexpected response")
 	}
-	return number.Int64()
+	n, err := number.Int64()
+	if err != nil {
+		return 0, fmt.Errorf("count: parse number: %w", err)
+	}
+	return n, nil
 }
 
 func decodeResponse(res *esapi.Response, ignoreMissing bool) (map[string]any, error) {

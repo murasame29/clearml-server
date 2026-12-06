@@ -38,7 +38,7 @@ func WorkerKeyPattern(company string) string {
 func parseWorker(data []byte) (domain.Worker, error) {
 	var e workerEntry
 	if err := json.Unmarshal(data, &e); err != nil {
-		return domain.Worker{}, err
+		return domain.Worker{}, fmt.Errorf("parse worker: unmarshal: %w", err)
 	}
 	w := domain.Worker{ID: e.ID, IP: e.IP, Key: e.Key, Queues: e.Queues}
 	if e.Task != nil {
@@ -56,7 +56,7 @@ func (r *WorkerRepository) List(ctx context.Context, company string) ([]domain.W
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("list: bytes: %w", err)
 		}
 		w, err := parseWorker(data)
 		if err != nil {
@@ -67,5 +67,8 @@ func (r *WorkerRepository) List(ctx context.Context, company string) ([]domain.W
 		}
 		workers = append(workers, w)
 	}
-	return workers, iter.Err()
+	if err := iter.Err(); err != nil {
+		return workers, fmt.Errorf("list workers: scan: %w", err)
+	}
+	return workers, nil
 }

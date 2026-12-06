@@ -65,11 +65,11 @@ func (s *AzureStorage) NewClient(_ context.Context, base string, urls []app.URL)
 	}
 	credential, err := azblob.NewSharedKeyCredential(resolved.account, resolved.key)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("new client: new shared key credential: %w", err)
 	}
 	client, err := azblob.NewClientWithSharedKeyCredential(accountURL, credential, nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("new client: new client with shared key credential: %w", err)
 	}
 	return &azureClient{client: client, container: resolved.container}, nil
 }
@@ -131,7 +131,7 @@ func (c *azureClient) ChunkSize() int { return 256 }
 func (c *azureClient) Path(u app.URL) (string, error) {
 	parsed, err := url.Parse(u.URL)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("path: parse: %w", err)
 	}
 	segments := strings.Split(strings.Trim(parsed.Path, "/"), "/")
 	if len(segments) <= 1 {

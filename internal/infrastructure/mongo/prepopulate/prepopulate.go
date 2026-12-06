@@ -4,6 +4,7 @@ package prepopulate
 import (
 	"archive/zip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -298,7 +299,7 @@ func timeField(value any) time.Time {
 func extractArtifactsFile(zipPath, dest string) error {
 	path := strings.TrimSuffix(zipPath, filepath.Ext(zipPath)) + ".artifacts"
 	file, err := os.Open(path)
-	if os.IsNotExist(err) {
+	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {

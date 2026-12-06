@@ -70,7 +70,7 @@ func (s *GoogleStorage) NewClient(ctx context.Context, base string, urls []app.U
 	}
 	client, err := storage.NewClient(ctx, opts...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("new client: %w", err)
 	}
 	return &googleClient{bucket: client.Bucket(resolved.bucket)}, nil
 }
@@ -116,7 +116,7 @@ func (c *googleClient) ChunkSize() int { return 100 }
 func (c *googleClient) Path(u app.URL) (string, error) {
 	parsed, err := url.Parse(u.URL)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("path: parse: %w", err)
 	}
 	path := strings.TrimPrefix(parsed.Path, "/")
 	if path == "" {

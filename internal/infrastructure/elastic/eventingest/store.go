@@ -38,7 +38,7 @@ func decode(res *esapi.Response, out any) error {
 	defer res.Body.Close()
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
-		return err
+		return fmt.Errorf("decode: read all: %w", err)
 	}
 	if res.IsError() {
 		return fmt.Errorf("elasticsearch %s: %s", res.Status(), strings.TrimSpace(string(body)))
@@ -48,13 +48,16 @@ func decode(res *esapi.Response, out any) error {
 	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
-	return dec.Decode(out)
+	if err := dec.Decode(out); err != nil {
+		return fmt.Errorf("decode response: %w", err)
+	}
+	return nil
 }
 
 func jsonBody(v any) (io.Reader, error) {
 	b, err := json.Marshal(v)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("json body: marshal: %w", err)
 	}
 	return bytes.NewReader(b), nil
 }
@@ -62,7 +65,7 @@ func jsonBody(v any) (io.Reader, error) {
 func (s *Store) IndexExists(ctx context.Context, index string) (bool, error) {
 	res, err := s.client.Indices.Exists(splitIndices(index), s.client.Indices.Exists.WithContext(ctx))
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("index exists: %w", err)
 	}
 	defer res.Body.Close()
 	switch {
@@ -91,15 +94,15 @@ func (s *Store) BulkIndex(ctx context.Context, actions []IndexAction) (int, int,
 	for _, a := range actions {
 		meta := map[string]any{"index": map[string]any{"_index": a.Index, "_id": a.ID}}
 		if err := enc.Encode(meta); err != nil {
-			return 0, 0, err
+			return 0, 0, fmt.Errorf("bulk index: encode: %w", err)
 		}
 		if err := enc.Encode(a.Source); err != nil {
-			return 0, 0, err
+			return 0, 0, fmt.Errorf("bulk index: encode: %w", err)
 		}
 	}
 	res, err := s.client.Bulk(&buf, s.client.Bulk.WithContext(ctx), s.client.Bulk.WithRefresh("true"))
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, fmt.Errorf("bulk index: bulk: %w", err)
 	}
 	var out bulkResponse
 	if err := decode(res, &out); err != nil {
@@ -163,7 +166,7 @@ func (s *Store) Search(ctx context.Context, index string, body map[string]any, s
 	}
 	res, err := s.client.Search(opts...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("search: %w", err)
 	}
 	var out searchResponse
 	if err := decode(res, &out); err != nil {
@@ -179,7 +182,7 @@ func (s *Store) Scroll(ctx context.Context, scrollID, keepAlive string) (*Search
 		s.client.Scroll.WithScroll(parseKeepAlive(keepAlive)),
 	)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("scroll: %w", err)
 	}
 	var out searchResponse
 	if err := decode(res, &out); err != nil {
@@ -195,7 +198,7 @@ func (s *Store) ClearScroll(ctx context.Context, scrollID string) error {
 		s.client.ClearScroll.WithScrollID(scrollID),
 	)
 	if err != nil {
-		return err
+		return fmt.Errorf("clear scroll: %w", err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusBadRequest || !res.IsError() {
@@ -215,7 +218,7 @@ func (s *Store) DeleteByQuery(ctx context.Context, index string, body map[string
 		s.client.DeleteByQuery.WithRefresh(refresh),
 	)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("delete by query: %w", err)
 	}
 	var out struct {
 		Deleted int64 `json:"deleted"`

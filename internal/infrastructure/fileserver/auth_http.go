@@ -26,7 +26,7 @@ func (v *APIValidator) ValidateToken(ctx context.Context, token string) (app.Tok
 	body, _ := json.Marshal(map[string]string{"token": token})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, v.Host+"/auth.validate_token", bytes.NewReader(body))
 	if err != nil {
-		return app.TokenInfo{}, err
+		return app.TokenInfo{}, fmt.Errorf("validate token: new request with context: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.SetBasicAuth(v.UserKey, v.UserSecret)
@@ -36,7 +36,7 @@ func (v *APIValidator) ValidateToken(ctx context.Context, token string) (app.Tok
 	}
 	res, err := client.Do(req)
 	if err != nil {
-		return app.TokenInfo{}, err
+		return app.TokenInfo{}, fmt.Errorf("validate token: do: %w", err)
 	}
 	defer res.Body.Close()
 
@@ -56,7 +56,7 @@ func (v *APIValidator) ValidateToken(ctx context.Context, token string) (app.Tok
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&payload); err != nil {
-		return app.TokenInfo{}, err
+		return app.TokenInfo{}, fmt.Errorf("validate token: decode: %w", err)
 	}
 	if !payload.Data.Valid {
 		return app.TokenInfo{}, &app.AuthError{Status: http.StatusUnauthorized, Message: payload.Data.Msg}
@@ -79,11 +79,14 @@ func (c RedisCache) Get(ctx context.Context, key string) (string, bool, error) {
 		return "", false, nil
 	}
 	if err != nil {
-		return "", false, err
+		return "", false, fmt.Errorf("get: result: %w", err)
 	}
 	return v, true, nil
 }
 
 func (c RedisCache) Set(ctx context.Context, key, value string, ttl time.Duration) error {
-	return c.Client.Set(ctx, key, value, ttl).Err()
+	if err := c.Client.Set(ctx, key, value, ttl).Err(); err != nil {
+		return fmt.Errorf("set: redis set: %w", err)
+	}
+	return nil
 }

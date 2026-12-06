@@ -4,6 +4,7 @@ package bootstrap
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -61,10 +62,10 @@ func applyCluster(ctx context.Context, baseURL, dir string) error {
 func applyTemplates(ctx context.Context, baseURL, endpoint, dir string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
-		return err
+		return fmt.Errorf("apply templates: read dir: %w", err)
 	}
 	var names []string
 	for _, entry := range entries {
@@ -76,7 +77,7 @@ func applyTemplates(ctx context.Context, baseURL, endpoint, dir string) error {
 	for _, name := range names {
 		body, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
-			return err
+			return fmt.Errorf("apply templates: read file: %w", err)
 		}
 		template := strings.TrimSuffix(name, ".json")
 		if err := putTemplate(ctx, baseURL, endpoint, template, body); err != nil {
@@ -92,7 +93,7 @@ func putTemplate(ctx context.Context, baseURL, endpoint, name string, body []byt
 	for attempt := range 5 {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPut, url, bytes.NewReader(body))
 		if err != nil {
-			return err
+			return fmt.Errorf("put template: new request with context: %w", err)
 		}
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := http.DefaultClient.Do(req)
@@ -111,7 +112,7 @@ func putTemplate(ctx context.Context, baseURL, endpoint, name string, body []byt
 		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return fmt.Errorf("wait for elasticsearch: %w", ctx.Err())
 		case <-time.After(time.Duration(attempt+1) * time.Second):
 		}
 	}

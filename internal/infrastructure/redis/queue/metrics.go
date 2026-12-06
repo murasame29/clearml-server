@@ -3,6 +3,7 @@ package redisqueue
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -31,7 +32,10 @@ func MetricsKey(queue string) string { return "queue_metrics_" + queue }
 func (c *MetricsCache) Set(ctx context.Context, doc MetricsDoc) error {
 	data, err := json.Marshal(doc)
 	if err != nil {
-		return err
+		return fmt.Errorf("set: marshal: %w", err)
 	}
-	return c.client.Set(ctx, MetricsKey(doc.Queue), data, 0).Err()
+	if err := c.client.Set(ctx, MetricsKey(doc.Queue), data, 0).Err(); err != nil {
+		return fmt.Errorf("set: redis set: %w", err)
+	}
+	return nil
 }
