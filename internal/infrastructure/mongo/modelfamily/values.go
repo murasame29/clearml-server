@@ -77,8 +77,8 @@ func normalizeOut(v any) any {
 }
 
 // toDoc converts a raw document into an API doc: "_id" becomes "id", private keys are dropped.
-func toDoc(raw bson.M) Doc {
-	out := Doc{}
+func toDoc(raw bson.M) app.Doc {
+	out := app.Doc{}
 	for k, v := range raw {
 		if k == "_id" {
 			out["id"] = normalizeOut(v)
@@ -93,7 +93,7 @@ func toDoc(raw bson.M) Doc {
 }
 
 // toRaw converts an API doc into a document to store ("id" becomes "_id").
-func toRaw(doc Doc) bson.M {
+func toRaw(doc app.Doc) bson.M {
 	out := bson.M{}
 	for k, v := range doc {
 		if k == "id" {

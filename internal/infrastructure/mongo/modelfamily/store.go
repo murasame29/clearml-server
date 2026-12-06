@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	app "github.com/clearml/clearml-server/internal/application/modelfamily"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"strings"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -37,7 +39,7 @@ func onlyProjection(only []string) bson.D {
 	return proj
 }
 
-func (s *Store) findOne(ctx context.Context, collection string, filter bson.D, only []string) (Doc, error) {
+func (s *Store) findOne(ctx context.Context, collection string, filter bson.D, only []string) (app.Doc, error) {
 	opts := options.FindOne()
 	if proj := onlyProjection(only); proj != nil {
 		opts.SetProjection(proj)
@@ -45,7 +47,7 @@ func (s *Store) findOne(ctx context.Context, collection string, filter bson.D, o
 	var raw bson.M
 	err := s.coll(collection).FindOne(ctx, filter, opts).Decode(&raw)
 	if errors.Is(err, mongo.ErrNoDocuments) {
-		return nil, ErrNotFound
+		return nil, app.ErrNotFound
 	}
 	if err != nil {
 		return nil, translateMongoErr(err)
@@ -54,12 +56,12 @@ func (s *Store) findOne(ctx context.Context, collection string, filter bson.D, o
 }
 
 // Get returns a model owned by the company (get_company_model_by_id).
-func (s *Store) Get(ctx context.Context, company, id string, only []string) (Doc, error) {
+func (s *Store) Get(ctx context.Context, company, id string, only []string) (app.Doc, error) {
 	return s.findOne(ctx, "model", bson.D{{Key: "_id", Value: id}, {Key: "company", Value: company}}, only)
 }
 
 // Insert stores the model; created, last_update and last_change default to the current time.
-func (s *Store) Insert(ctx context.Context, doc Doc) error {
+func (s *Store) Insert(ctx context.Context, doc app.Doc) error {
 	now := s.now().UTC()
 	for _, key := range []string{"created", "last_update", "last_change"} {
 		if _, ok := doc[key]; !ok {
@@ -70,7 +72,7 @@ func (s *Store) Insert(ctx context.Context, doc Doc) error {
 	return translateMongoErr(err)
 }
 
-func updateFilterBSON(f UpdateFilter) bson.D {
+func updateFilterBSON(f app.UpdateFilter) bson.D {
 	filter := bson.D{}
 	if len(f.IDs) > 0 {
 		filter = append(filter, bson.E{Key: "_id", Value: bson.D{{Key: "$in", Value: f.IDs}}})
@@ -84,7 +86,7 @@ func updateFilterBSON(f UpdateFilter) bson.D {
 	return filter
 }
 
-func updateOpsBSON(o UpdateOps) bson.D {
+func updateOpsBSON(o app.UpdateOps) bson.D {
 	update := bson.D{}
 	add := func(op string, m map[string]any) {
 		if len(m) == 0 {
@@ -112,7 +114,7 @@ func updateOpsBSON(o UpdateOps) bson.D {
 }
 
 // Update applies the operators to all matching models and returns the matched count.
-func (s *Store) Update(ctx context.Context, f UpdateFilter, ops UpdateOps) (int64, error) {
+func (s *Store) Update(ctx context.Context, f app.UpdateFilter, ops app.UpdateOps) (int64, error) {
 	update := updateOpsBSON(ops)
 	if len(update) == 0 {
 		return 0, nil
@@ -124,7 +126,7 @@ func (s *Store) Update(ctx context.Context, f UpdateFilter, ops UpdateOps) (int6
 	return res.MatchedCount, nil
 }
 
-func (s *Store) FindIDs(ctx context.Context, f UpdateFilter) ([]string, error) {
+func (s *Store) FindIDs(ctx context.Context, f app.UpdateFilter) ([]string, error) {
 	res := s.coll("model").Distinct(ctx, "_id", updateFilterBSON(f))
 	var ids []string
 	if err := res.Decode(&ids); err != nil {
@@ -175,8 +177,8 @@ func (s *Store) Frameworks(ctx context.Context, company string, projectIDs []str
 }
 
 // Stats returns the labels_count of the given models keyed by model id.
-func (s *Store) Stats(ctx context.Context, company string, ids []string) (map[string]Doc, error) {
-	out := map[string]Doc{}
+func (s *Store) Stats(ctx context.Context, company string, ids []string) (map[string]app.Doc, error) {
+	out := map[string]app.Doc{}
 	if len(ids) == 0 {
 		return out, nil
 	}
@@ -258,12 +260,12 @@ func (s *Store) TouchProjects(ctx context.Context, ids []string) error {
 // FindOrCreateProject returns the id of the project with the given id or name, creating it by name when absent.
 func (s *Store) FindOrCreateProject(ctx context.Context, user, company, id, name string) (string, error) {
 	if id == "" && name == "" {
-		return "", ValidationError("project id or name required")
+		return "", app.ValidationError("project id or name required")
 	}
 	if id != "" {
 		if _, err := s.findOne(ctx, "project", bson.D{{Key: "_id", Value: id}, {Key: "company", Value: company}}, []string{"id"}); err != nil {
-			if errors.Is(err, ErrNotFound) {
-				return "", InvalidProjectID("", "id", id)
+			if errors.Is(err, app.ErrNotFound) {
+				return "", app.InvalidProjectID("", "id", id)
 			}
 			return "", err
 		}
@@ -271,7 +273,7 @@ func (s *Store) FindOrCreateProject(ctx context.Context, user, company, id, name
 	}
 	name = strings.Trim(strings.TrimSpace(name), "/")
 	if name == "" {
-		return "", NewAPIError(400, 407, "invalid project name", "")
+		return "", apierr.InvalidProjectName.New("")
 	}
 	id, _, err := s.ensureProject(ctx, user, company, name)
 	return id, err
@@ -289,7 +291,7 @@ func (s *Store) ensureProject(ctx context.Context, user, company, name string) (
 		}
 		return doc["id"].(string), parents, nil
 	}
-	if !errors.Is(err, ErrNotFound) {
+	if !errors.Is(err, app.ErrNotFound) {
 		return "", nil, err
 	}
 	var path []string

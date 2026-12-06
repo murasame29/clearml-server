@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	app "github.com/clearml/clearml-server/internal/application/modelfamily"
 	"maps"
 	"slices"
 	"sort"
@@ -55,13 +56,13 @@ func asStringList(v any, field string) ([]string, error) {
 		if s, isStr := v.(string); isStr {
 			return []string{s}, nil
 		}
-		return nil, FieldsValueError("invalid value type, list expected", "field", field)
+		return nil, app.FieldsValueError("invalid value type, list expected", "field", field)
 	}
 	out := make([]string, 0, len(list))
 	for _, item := range list {
 		s, ok := item.(string)
 		if !ok {
-			return nil, FieldsValueError("invalid value type, string expected", "field", field, "value", fmt.Sprint(item))
+			return nil, app.FieldsValueError("invalid value type, string expected", "field", field, "value", fmt.Sprint(item))
 		}
 		out = append(out, s)
 	}
@@ -112,7 +113,7 @@ func parseJoinProjection(fields []string) (projection, error) {
 		orig := field
 		field = strings.TrimSuffix(field, ".*")
 		if strings.TrimLeft(field, "-") == "" {
-			return p, InvalidFields("", "field", orig, "object", "Model")
+			return p, app.InvalidFields("", "field", orig, "object", "Model")
 		}
 		doc[field] = true
 	}
@@ -145,7 +146,7 @@ func parseJoinProjection(fields []string) (projection, error) {
 		}
 	}
 	if len(invalid) > 0 {
-		return p, InvalidFields("", "fields", invalid, "object", "Model")
+		return p, app.InvalidFields("", "fields", invalid, "object", "Model")
 	}
 	present := map[string]bool{}
 	for _, f := range list {
@@ -260,7 +261,7 @@ func intParam(params map[string]any, key string) (int64, bool, error) {
 			return n, true, nil
 		}
 	}
-	return 0, true, ValidationError(fmt.Sprintf("%s must be an integer", key), "field", key)
+	return 0, true, app.ValidationError(fmt.Sprintf("%s must be an integer", key), "field", key)
 }
 
 // paging ports GetMixin.validate_paging. It returns skip, limit and whether paging applies.
@@ -282,7 +283,7 @@ func paging(params map[string]any) (int64, int64, bool, error) {
 		hasPage = true
 	}
 	if page < 0 {
-		return 0, 0, false, ValidationError("page must be >=0", "field", "page")
+		return 0, 0, false, app.ValidationError("page must be >=0", "field", "page")
 	}
 	pageSize := int64(maxPageSize)
 	pageSizeSet := true
@@ -295,7 +296,7 @@ func paging(params map[string]any) (int64, int64, bool, error) {
 				return 0, 0, false, err
 			}
 			if n < 1 {
-				return 0, 0, false, ValidationError("page_size must be >0", "field", "page_size")
+				return 0, 0, false, app.ValidationError("page_size must be >0", "field", "page_size")
 			}
 			pageSize = n
 		}
@@ -306,13 +307,13 @@ func paging(params map[string]any) (int64, int64, bool, error) {
 		}
 		return page * pageSize, pageSize, true, nil
 	}
-	return 0, 0, false, MissingRequiredFields("page_size is required when page is requested", "field", "page_size")
+	return 0, 0, false, app.MissingRequiredFields("page_size is required when page is requested", "field", "page_size")
 }
 
 func scrollSize(params map[string]any) (int64, error) {
 	f, ok := params["size"].(float64)
 	if !ok || f < 1 {
-		return 0, ValidationError("Integer size parameter greater than 1 should be provided when working with scroll")
+		return 0, app.ValidationError("Integer size parameter greater than 1 should be provided when working with scroll")
 	}
 	return int64(f), nil
 }
@@ -334,7 +335,7 @@ func orderBy(params map[string]any) ([]string, error) {
 			f = textScoreField
 		}
 		if f == textScoreField && searchText == "" {
-			return nil, FieldsValueError("text score cannot be used in order_by when search text is not used")
+			return nil, app.FieldsValueError("text score cannot be used in order_by when search text is not used")
 		}
 		hasID = hasID || f == "id" || f == "-id"
 		out[i] = f
@@ -442,14 +443,14 @@ func translateMongoErr(err error) error {
 	if err == nil {
 		return nil
 	}
-	if _, ok := errors.AsType[*APIError](err); ok {
+	if _, ok := errors.AsType[*app.APIError](err); ok {
 		return err
 	}
-	return InternalError("", "err", err.Error())
+	return app.InternalError("", "err", err.Error())
 }
 
 // fetchModels ports GetMixin._get_many_override_none_ordering.
-func (s *Store) fetchModels(ctx context.Context, filter bson.D, params map[string]any, p projection) ([]Doc, error) {
+func (s *Store) fetchModels(ctx context.Context, filter bson.D, params map[string]any, p projection) ([]app.Doc, error) {
 	order, err := orderBy(params)
 	if err != nil {
 		return nil, err
@@ -516,7 +517,7 @@ func (s *Store) fetchModels(ctx context.Context, filter bson.D, params map[strin
 			break
 		}
 	}
-	docs := make([]Doc, 0, len(raws))
+	docs := make([]app.Doc, 0, len(raws))
 	for _, raw := range raws {
 		doc := toDoc(raw)
 		if len(p.include) == 0 {
@@ -534,15 +535,15 @@ func contains(list []string, v string) bool {
 }
 
 // applyDefaults fills the mongoengine field defaults missing from a fully loaded document.
-func applyDefaults(doc Doc) {
+func applyDefaults(doc app.Doc) {
 	defaults := map[string]func() any{
 		"tags":           func() any { return []any{} },
 		"system_tags":    func() any { return []any{} },
 		"uri":            func() any { return "" },
-		"design":         func() any { return Doc{} },
-		"labels":         func() any { return Doc{} },
-		"metadata":       func() any { return Doc{} },
-		"last_metrics":   func() any { return Doc{} },
+		"design":         func() any { return app.Doc{} },
+		"labels":         func() any { return app.Doc{} },
+		"metadata":       func() any { return app.Doc{} },
+		"last_metrics":   func() any { return app.Doc{} },
 		"last_iteration": func() any { return int64(0) },
 	}
 	for k, f := range defaults {
@@ -553,10 +554,10 @@ func applyDefaults(doc Doc) {
 }
 
 // List ports Model.get_many and Model.get_many_with_join including scroll support.
-func (s *Store) List(ctx context.Context, p ListParams) (ListResult, error) {
+func (s *Store) List(ctx context.Context, p app.ListParams) (app.ListResult, error) {
 	params := map[string]any{}
 	maps.Copy(params, p.Params)
-	var result ListResult
+	var result app.ListResult
 	var state *scrollState
 	if scrollID, ok := params["scroll_id"]; ok {
 		size, err := scrollSize(params)
@@ -601,7 +602,7 @@ func (s *Store) List(ctx context.Context, p ListParams) (ListResult, error) {
 		proj.exclude = nil
 	}
 	searchText, _ := ctrl["search_text"].(string)
-	filter, err := buildFilter(ListParams{Company: p.Company, AllowPublic: p.AllowPublic, Params: params, IDs: p.IDs}, searchText)
+	filter, err := buildFilter(app.ListParams{Company: p.Company, AllowPublic: p.AllowPublic, Params: params, IDs: p.IDs}, searchText)
 	if err != nil {
 		return result, err
 	}
@@ -667,8 +668,8 @@ func (s *Store) saveScroll(ctx context.Context, st *scrollState) error {
 }
 
 // joinReferences expands reference ids, joining referenced documents for projected sub-fields.
-func (s *Store) joinReferences(ctx context.Context, p ListParams, docs []Doc, proj projection) error {
-	joined := map[string]map[string]Doc{}
+func (s *Store) joinReferences(ctx context.Context, p app.ListParams, docs []app.Doc, proj projection) error {
+	joined := map[string]map[string]app.Doc{}
 	for ref, sub := range proj.refs {
 		coll := referenceFields[ref]
 		if coll == "company" {
@@ -714,7 +715,7 @@ func (s *Store) joinReferences(ctx context.Context, p ListParams, docs []Doc, pr
 		if err := cur.All(ctx, &raws); err != nil {
 			return translateMongoErr(err)
 		}
-		byID := map[string]Doc{}
+		byID := map[string]app.Doc{}
 		for _, raw := range raws {
 			d := toDoc(raw)
 			if id, ok := d["id"].(string); ok {
@@ -729,7 +730,7 @@ func (s *Store) joinReferences(ctx context.Context, p ListParams, docs []Doc, pr
 			if !ok {
 				continue
 			}
-			proxy := Doc{}
+			proxy := app.Doc{}
 			if value != "" {
 				proxy["id"] = value
 				if found, ok := joined[ref][value]; ok {
