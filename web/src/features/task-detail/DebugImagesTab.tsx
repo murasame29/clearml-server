@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { Icon } from './widgets';
+import { DebugSampleViewer } from '../graphs/DebugSampleViewer';
+import { DebugSnippet } from '../graphs/DebugSnippet';
+import { copyEmbedCode } from '../graphs/embed';
+import type { DebugSampleRef } from '../graphs/debugMedia';
 import type { TaskFull } from './api';
 
 type DebugEvent = { task: string; iter: number; metric: string; variant: string; url: string; timestamp: number; key?: string };
@@ -11,43 +15,12 @@ type Page = { metrics: { task: string; metric?: string; iterations: Iteration[] 
 const ALL = 'All metrics';
 const ITERS = 5;
 
-function Viewer({ items, index, onClose, onIndex }: { items: DebugEvent[]; index: number; onClose: () => void; onIndex: (index: number) => void }) {
-  const item = items[index];
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-      if (event.key === 'ArrowLeft' && index > 0) onIndex(index - 1);
-      if (event.key === 'ArrowRight' && index < items.length - 1) onIndex(index + 1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [index, items.length, onClose, onIndex]);
-  if (!item) return null;
-  return (
-    <div className="td-viewer" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <header className="td-viewer__header">
-        <div className="td-viewer__title">{item.metric} / {item.variant}</div>
-        <span>Iteration {item.iter}</span>
-        <a className="td-icon-btn" href={item.url} target="_blank" rel="noreferrer" title="Open in new tab"><Icon name="link-arrow" /></a>
-        <button type="button" className="td-icon-btn" onClick={onClose} aria-label="Close"><Icon name="dialog-x" /></button>
-      </header>
-      <div className="td-viewer__body">
-        <button type="button" className="td-icon-btn td-viewer__nav" disabled={index === 0} onClick={() => onIndex(index - 1)} aria-label="Previous"><Icon name="previous" /></button>
-        <img src={item.url} alt={`${item.metric} ${item.variant}`} />
-        <button type="button" className="td-icon-btn td-viewer__nav" disabled={index === items.length - 1} onClick={() => onIndex(index + 1)} aria-label="Next"><Icon name="next" /></button>
-      </div>
-      <footer className="td-viewer__footer">{index + 1} / {items.length}</footer>
-    </div>
-  );
-}
-
 export function DebugImagesTab({ task, refreshKey }: { task: TaskFull; refreshKey: number }) {
   const [metric, setMetric] = useState<string>('');
   const [scrollId, setScrollId] = useState<string | undefined>();
   const [direction, setDirection] = useState<'newest' | 'older' | 'newer'>('newest');
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [viewer, setViewer] = useState<number | null>(null);
-  const [broken, setBroken] = useState<Set<string>>(new Set());
 
   const metricsQuery = useQuery({
     queryKey: ['task-debug-metrics', task.id, refreshKey],
@@ -78,6 +51,7 @@ export function DebugImagesTab({ task, refreshKey }: { task: TaskFull; refreshKe
   const oldest = iterations[iterations.length - 1]?.iter;
   const nextScroll = query.data?.scroll_id;
 
+  const embed = (sample: DebugSampleRef) => { void copyEmbedCode({ type: 'sample', objects: [task.id], objectType: 'task', metrics: [sample.metric], variants: [sample.variant] }); };
   const go = (dir: 'newest' | 'older' | 'newer') => { setDirection(dir); if (dir === 'newest') setScrollId(undefined); else setScrollId(nextScroll); };
 
   if (metricsQuery.isLoading) return <div className="td-loading">Loading…</div>;
@@ -118,12 +92,13 @@ export function DebugImagesTab({ task, refreshKey }: { task: TaskFull; refreshKe
                   const index = flat.indexOf(event);
                   const label = selected === ALL ? `${event.metric} - ${event.variant}` : event.variant;
                   return (
-                    <button type="button" key={`${event.metric}/${event.variant}/${event.iter}`} className="td-debug__card" onClick={() => setViewer(index)} title={label}>
-                      {broken.has(event.url) ? <span className="td-debug__broken"><Icon name="broken-file" /></span> : (
-                        <img src={event.url} alt={label} loading="lazy" onError={() => setBroken((current) => new Set(current).add(event.url))} />
-                      )}
-                      <span className="td-debug__caption">{label}</span>
-                    </button>
+                    <DebugSnippet
+                      key={`${event.metric}/${event.variant}/${event.iter}`}
+                      sample={event as DebugSampleRef}
+                      label={label}
+                      onClick={() => setViewer(index)}
+                      onEmbed={embed}
+                    />
                   );
                 })}
               </div>
@@ -131,7 +106,7 @@ export function DebugImagesTab({ task, refreshKey }: { task: TaskFull; refreshKe
           </section>
         );
       })}
-      {viewer !== null ? <Viewer items={flat} index={viewer} onClose={() => setViewer(null)} onIndex={setViewer} /> : null}
+      {viewer !== null && flat[viewer] ? <DebugSampleViewer sample={flat[viewer] as DebugSampleRef} isAllMetrics={selected === ALL} onEmbed={embed} onClose={() => setViewer(null)} /> : null}
     </div>
   );
 }

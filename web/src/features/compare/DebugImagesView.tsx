@@ -3,7 +3,11 @@ import { api } from '../../lib/api';
 import { GeneralData } from './CardList';
 import { useCompare } from './context';
 import { LIMITED_VIEW_LIMIT, useMetricTasks, type DebugSample, type MetricTask } from './data';
-import { Dropdown, Icon, IconButton } from './parts';
+import { Dropdown, Icon } from './parts';
+import { DebugSampleViewer } from '../graphs/DebugSampleViewer';
+import { DebugSnippet } from '../graphs/DebugSnippet';
+import { copyEmbedCode } from '../graphs/embed';
+import type { DebugSampleRef } from '../graphs/debugMedia';
 
 const ALL_IMAGES = '-- All --';
 
@@ -17,77 +21,6 @@ type TaskState = {
   now: boolean;
   loaded: boolean;
 };
-
-const AUDIO = /\.(wav|mp3|ogg|flac|m4a|aac)(\?|$)/i;
-const VIDEO = /\.(mp4|webm|mov|avi|mkv)(\?|$)/i;
-const HTML = /\.(html?)(\?|$)/i;
-
-const mediaType = (sample: DebugSample): 'image' | 'audio' | 'video' | 'html' => {
-  const url = sample.url ?? '';
-  if (AUDIO.test(url)) return 'audio';
-  if (VIDEO.test(url)) return 'video';
-  if (HTML.test(url)) return 'html';
-  return 'image';
-};
-
-const fileName = (url: string) => decodeURIComponent(url.split('?')[0].split('/').pop() ?? url);
-
-function Snippet({ sample, onClick }: { sample: DebugSample; onClick: () => void }) {
-  const [error, setError] = useState(false);
-  const type = mediaType(sample);
-  return (
-    <div className={`item-snippet${error ? ' load-error' : ''}`} onClick={onClick}>
-      {error ? (
-        <div className="error-box">
-          <Icon name="alert-outline" className="xl" />
-          <div>Unable to load image</div>
-          <small className="ellipsis">{fileName(sample.url)}</small>
-        </div>
-      ) : type === 'image' ? (
-        <img src={sample.url} alt={sample.url} onError={() => setError(true)} data-id="sourceImage" />
-      ) : type === 'video' ? (
-        <video src={sample.url} preload="metadata" onError={() => setError(true)} />
-      ) : type === 'html' ? (
-        <iframe className="html-viewer" src={sample.url} width={400} height={400} sandbox="allow-scripts allow-popups" referrerPolicy="origin-when-cross-origin" title={sample.variant} />
-      ) : (
-        <div className="audio-box"><Icon name="audio" className="xxl" /></div>
-      )}
-      <div className="image-var" title={sample.variant}>{sample.variant}</div>
-    </div>
-  );
-}
-
-function Lightbox({ samples, index, onClose, onIndex }: { samples: DebugSample[]; index: number; onClose: () => void; onIndex: (index: number) => void }) {
-  const sample = samples[index];
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-      if (event.key === 'ArrowRight' && index < samples.length - 1) onIndex(index + 1);
-      if (event.key === 'ArrowLeft' && index > 0) onIndex(index - 1);
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [index, samples.length, onClose, onIndex]);
-  if (!sample) return null;
-  const type = mediaType(sample);
-  return (
-    <div className="cmp-lightbox" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="lightbox-header">
-        <div><b>{sample.metric}</b> / {sample.variant} <span className="muted">iteration {sample.iter}</span></div>
-        <div className="d-flex">
-          <a className="cmp-icon-button" href={sample.url} target="_blank" rel="noreferrer" title="Open in new tab"><Icon name="download" /></a>
-          <IconButton icon="dialog-x" onClick={onClose} />
-        </div>
-      </div>
-      <div className="lightbox-body">
-        <IconButton icon="previous" disabled={index === 0} onClick={() => onIndex(index - 1)} />
-        {type === 'video' ? <video src={sample.url} controls /> : type === 'audio' ? <audio src={sample.url} controls /> : type === 'html' ? <iframe src={sample.url} title={sample.variant} sandbox="allow-scripts" /> : <img src={sample.url} alt={sample.variant} />}
-        <IconButton icon="next" disabled={index === samples.length - 1} onClick={() => onIndex(index + 1)} />
-      </div>
-      <div className="lightbox-footer">{fileName(sample.url)}</div>
-    </div>
-  );
-}
 
 function TaskColumn({ taskId, task, multi, first, last, bound, onToggleBound, tick, registry }: { taskId: string; task?: MetricTask; multi: boolean; first: boolean; last: boolean; bound: boolean; onToggleBound: () => void; tick: number; registry: React.MutableRefObject<Record<string, (mode: 'refresh' | 'older' | 'newer') => Promise<void>>> }) {
   const [state, setState] = useState<TaskState>({ metrics: [], iterations: [], beginning: false, now: true, loaded: false });
@@ -145,6 +78,7 @@ function TaskColumn({ taskId, task, multi, first, last, bound, onToggleBound, ti
   registry.current[taskId] = (mode) => runGo(mode);
   useEffect(() => () => { delete registry.current[taskId]; }, [taskId, registry]);
 
+  const embed = (sample: DebugSampleRef) => { void copyEmbedCode({ type: 'sample', objects: [taskId], objectType: 'task', metrics: [sample.metric], variants: [sample.variant] }); };
   const flat = useMemo(() => state.iterations.flatMap((iteration) => iteration.events), [state.iterations]);
   const hasMetrics = state.metrics.length > 0;
   const iterLabels = state.iterations.length ? [state.iterations.at(-1)?.iter, state.iterations[0]?.iter] : [];
@@ -190,14 +124,14 @@ function TaskColumn({ taskId, task, multi, first, last, bound, onToggleBound, ti
             {expanded ? (
               <div className="grid">
                 {iteration.events.map((sample) => (
-                  <Snippet key={`${sample.key ?? sample.url}-${sample.variant}`} sample={sample} onClick={() => setViewer(flat.indexOf(sample))} />
+                  <DebugSnippet key={`${sample.key ?? sample.url}-${sample.variant}`} sample={{ ...sample, task: sample.task ?? taskId } as DebugSampleRef} onClick={() => setViewer(flat.indexOf(sample))} onEmbed={embed} />
                 ))}
               </div>
             ) : null}
           </div>
         );
       })}
-      {viewer !== null ? <Lightbox samples={flat} index={viewer} onIndex={setViewer} onClose={() => setViewer(null)} /> : null}
+      {viewer !== null && flat[viewer] ? <DebugSampleViewer sample={{ ...flat[viewer], task: flat[viewer].task ?? taskId } as DebugSampleRef} isAllMetrics={state.metric === ALL_IMAGES} onEmbed={embed} onClose={() => setViewer(null)} /> : null}
     </div>
   );
 }

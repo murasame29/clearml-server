@@ -3,8 +3,10 @@ import { useCompare } from './context';
 import { useMultiTaskMetrics, useScalarHistogram, useSingleValues } from './data';
 import { buildScalarPlots, baseLayout, scalarTraces, X_LABEL, type ScalarPlot } from './graphs';
 import { buildMetricsList, SelectableGroupedFilterList } from './MetricList';
-import { EmptyOutput, IconButton, showToast, Toggle } from './parts';
-import { PlotlyChart } from './PlotlyChart';
+import { EmptyOutput, IconButton, Toggle } from './parts';
+import { GraphChart } from '../graphs/GraphChart';
+import { GraphViewer, type ViewerSpec } from '../graphs/GraphViewer';
+import { copyEmbedCode } from '../graphs/embed';
 import { setCompareState, useCompareState, type ScalarSettings } from './store';
 import { SelectField, SliderField } from './fields';
 import type { Data } from 'plotly.js-dist-min';
@@ -68,6 +70,7 @@ export default function ScalarGraphs() {
   const metrics = useMemo(() => metricsQuery.data ?? [], [metricsQuery.data]);
   const list = useMemo(() => buildMetricsList(metrics), [metrics]);
   const [search, setSearch] = useState('');
+  const [viewer, setViewer] = useState<ViewerSpec | null>(null);
   const container = useRef<HTMLDivElement>(null);
 
   const defaults = useMemo(() => {
@@ -133,6 +136,35 @@ export default function ScalarGraphs() {
     element?.scrollIntoView({ block: 'center' });
   };
 
+  const chartData = useMemo(() => {
+    const result: Record<string, { data: Data[]; layout: ReturnType<typeof baseLayout> }> = {};
+    plots.forEach((plot) => { result[plot.id] = { data: scalarTraces(plot.series, settings, colors, plot.multiVariant), layout: baseLayout(plot.title, X_LABEL[settings.xAxisType]) }; });
+    return result;
+  }, [plots, settings, colors]);
+  const summaryLayout = useMemo(() => (title: string) => ({ ...baseLayout(title, ''), barmode: 'group' as const }), []);
+  const xaxis = settings.xAxisType;
+  const embedPlot = (plot: ScalarPlot) => {
+    void copyEmbedCode({ type: 'scalar', objects: ids, objectType: 'task', metrics: [plot.metric], variants: Array.from(new Set(plot.series.map((entry) => entry.variant))), xaxis });
+  };
+  const embedGroup = (group: { metric: string; plots: ScalarPlot[] }) => {
+    const variants = Array.from(new Set(group.plots.flatMap((plot) => plot.series.map((entry) => entry.variant))));
+    void copyEmbedCode({ type: 'scalar', objects: ids, objectType: 'task', metrics: [group.metric], variants, seriesName: variants.map(() => undefined), xaxis, group: true });
+  };
+  const embedSingle = () => { void copyEmbedCode({ type: 'single', objects: ids.length > 1 ? ids : [...ids, ''], objectType: 'task', xaxis }); };
+  const openViewer = (plot: ScalarPlot) => setViewer({
+    kind: 'scalar',
+    compare: true,
+    title: plot.metric !== plot.title ? `${plot.metric} - ${plot.title}` : plot.title,
+    exportName: plot.title,
+    initial: { xAxis: settings.xAxisType, smoothType: settings.smoothType, weight: settings.smoothWeight, sigma: settings.smoothSigma, showOriginals: settings.showOriginals },
+    onEmbed: () => embedPlot(plot),
+    render: (viewerSettings) => ({
+      data: scalarTraces(plot.series, { ...settings, smoothType: viewerSettings.smoothType, smoothWeight: viewerSettings.weight, smoothSigma: viewerSettings.sigma, showOriginals: viewerSettings.showOriginals }, colors, plot.multiVariant),
+      layout: baseLayout(plot.title, X_LABEL[settings.xAxisType]),
+    }),
+  });
+  const openSummaryViewer = (plot: { title: string; data: Data[] }) => setViewer({ kind: 'static', title: plot.title, data: plot.data, layout: { ...baseLayout(plot.title, ''), barmode: 'group' }, onEmbed: embedSingle });
+
   const empty = ids.length > 0 && metricsQuery.isSuccess && metrics.length === 0;
   const noneSelected = metrics.length > 0 && plots.length === 0 && summaryPlots.length === 0 && !histogram.isFetching;
 
@@ -148,26 +180,31 @@ export default function ScalarGraphs() {
         </div>
       </aside>
       <div className="cmp-graphs-container" ref={container}>
+        {viewer ? <GraphViewer spec={viewer} onClose={() => setViewer(null)} /> : null}
         {empty ? <EmptyOutput icon="no-data-graph" title="NO SCALAR DATA" /> : null}
         {noneSelected ? <EmptyOutput icon="no-data-graph" title="NO DATA TO SHOW"><div className="sub-title">Select metrics to show</div></EmptyOutput> : null}
         {groups.map((group) => (
-          <GraphGroup key={group.metric} title={group.metric} counter={settings.groupBy === 'none' ? ` (${group.plots.length} of ${totalFor(group.metric)} plots)` : undefined} onEmbed={() => showToast('Embed code copied to clipboard')}>
+          <GraphGroup key={group.metric} title={group.metric} counter={settings.groupBy === 'none' ? ` (${group.plots.length} of ${totalFor(group.metric)} plots)` : undefined} onEmbed={() => embedGroup(group)}>
             {group.plots.map((plot) => (
               <div key={plot.id} className="single-graph-container" data-graph-id={plot.id}>
-                <PlotlyChart
-                  data={scalarTraces(plot.series, settings, colors, plot.multiVariant)}
-                  layout={baseLayout(plot.title, X_LABEL[settings.xAxisType])}
+                <GraphChart
+                  data={chartData[plot.id].data}
+                  layout={chartData[plot.id].layout}
                   highlighted={highlighted}
+                  scalar
+                  exportName={plot.title}
+                  onEmbed={() => embedPlot(plot)}
+                  onMaximize={() => openViewer(plot)}
                 />
               </div>
             ))}
           </GraphGroup>
         ))}
         {summaryPlots.length ? (
-          <GraphGroup title=" Summary" counter={` (${summaryPlots.length} of ${summaryPlots.length} plots)`}>
+          <GraphGroup title=" Summary" counter={` (${summaryPlots.length} of ${summaryPlots.length} plots)`} onEmbed={embedSingle}>
             {summaryPlots.map((plot) => (
               <div key={plot.id} className="single-graph-container" data-graph-id={plot.id}>
-                <PlotlyChart data={plot.data} layout={{ ...baseLayout(plot.title, ''), barmode: 'group' }} highlighted={highlighted} />
+                <GraphChart data={plot.data} layout={summaryLayout(plot.title)} highlighted={highlighted} exportName={plot.title} onEmbed={embedSingle} onMaximize={() => openSummaryViewer(plot)} />
               </div>
             ))}
           </GraphGroup>

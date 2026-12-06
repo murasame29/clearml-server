@@ -12,6 +12,8 @@ export type CompareCtx = {
   highlighted: string | null;
   setHighlighted: (id: string | null) => void;
   setIds: (ids: string[]) => void;
+  previewColor: (id: string, hex: string | null) => void;
+  saveColor: (key: string, rgb: [number, number, number]) => Promise<void>;
   slots: { nextDiff: HTMLElement | null; searchDiff: HTMLElement | null };
 };
 

@@ -304,3 +304,4 @@ div.td-group__header { cursor: default; }
 .td-viewer__body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 0 16px; }
 .td-viewer__body img { max-width: calc(100% - 120px); max-height: 100%; object-fit: contain; }
 .td-viewer__footer { text-align: center; padding: 8px; }
+.td-metric-group__actions { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; }

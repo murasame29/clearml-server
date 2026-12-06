@@ -537,3 +537,22 @@
 .metric-group-container .header-text .counter { display: inline; width: auto; height: auto; margin: 0 0 0 4px; font: inherit; font-size: 14px; color: var(--color-on-surface-variant); }
 .cmp-crumb:not(.last) { flex: 0 1 auto; overflow: hidden; }
 .sm-header .cmp-crumb-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Edit Color picker (official color-picker-wrapper) */
+.cp-wrapper { position: fixed; z-index: 1001; }
+.cp-wrapper .color-picker { width: 260px; box-sizing: border-box; border-radius: 4px; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16); border: 1px solid var(--color-outline-variant, #c3c6cf); background: var(--color-surface-container-low, #f0f3fc); user-select: none; }
+.cp-wrapper .saturation-lightness { position: relative; width: 100%; height: 130px; border-radius: 3px 3px 0 0; cursor: crosshair; background-image: linear-gradient(to top, #000, rgba(0, 0, 0, 0)), linear-gradient(to right, #fff, rgba(255, 255, 255, 0)); }
+.cp-wrapper .cursor { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3); pointer-events: none; }
+.cp-wrapper .hue-alpha { display: flex; align-items: center; gap: 12px; padding: 16px; }
+.cp-wrapper .selected-color { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.15); flex: none; }
+.cp-wrapper .hue { position: relative; flex: 1; height: 16px; border-radius: 8px; cursor: pointer; background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%); }
+.cp-wrapper .hue .cursor { top: 50%; width: 18px; height: 18px; margin-top: -9px; background: transparent; }
+.cp-wrapper .preset-area { padding: 0 16px; }
+.cp-wrapper .preset-area hr { margin: 0 0 12px; border: 0; border-top: 1px solid var(--color-outline-variant, #c3c6cf); }
+.cp-wrapper .preset-colors { display: flex; flex-wrap: wrap; }
+.cp-wrapper .preset-color { width: 16px; height: 16px; margin: 4px; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 1px var(--color-outline-variant, #c3c6cf); border: 1px solid #fff; box-sizing: border-box; }
+.cp-wrapper .buttons { display: flex; gap: 16px; padding: 24px; }
+.cp-wrapper .cp-button { height: 36px; padding: 0 16px; border-radius: 18px; font: inherit; font-weight: 500; letter-spacing: 0.5px; cursor: pointer; }
+.cp-wrapper .cp-button.stroked { border: 1px solid var(--color-outline, #73777f); background: transparent; color: var(--color-primary, #0060a8); }
+.cp-wrapper .cp-button.flat { border: 0; background: var(--color-primary, #0060a8); color: var(--color-on-primary, #fff); }
+.legend-experiment .experiment-color { cursor: pointer; }

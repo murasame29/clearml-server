@@ -3,14 +3,16 @@ import { useQuery } from '@tanstack/react-query';
 import type Plotly from 'plotly.js-dist-min';
 import { api } from '../../lib/api';
 import { Icon } from './widgets';
-import { PlotlyChart, themedLayout } from './PlotlyChart';
+import { themedLayout } from './PlotlyChart';
+import { GraphChart } from '../graphs/GraphChart';
+import { GraphViewer, type PlotEvent, type ViewerSpec } from '../graphs/GraphViewer';
+import { copyEmbedCode } from '../graphs/embed';
 import type { TaskFull } from './api';
 import { useTaskDetailContext } from './context';
 
-type PlotEvent = { metric: string; variant: string; iter: number; plot_str: string; timestamp?: number };
 type Parsed = { id: string; metric: string; variant: string; iter: number; data: Plotly.Data[]; layout: Partial<Plotly.Layout>; title: string };
 
-function parsePlot(event: PlotEvent): Parsed | null {
+export function parsePlot(event: PlotEvent): Parsed | null {
   try {
     const json = JSON.parse(event.plot_str) as { data?: Plotly.Data[]; layout?: Partial<Plotly.Layout> };
     const layout = { ...(json.layout ?? {}) } as Record<string, unknown>;
@@ -35,6 +37,7 @@ export function PlotsTab({ task, refreshKey }: { task: TaskFull; refreshKey: num
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
+  const [viewer, setViewer] = useState<ViewerSpec | null>(null);
 
   const query = useQuery({
     queryKey: ['task-plots', task.id, refreshKey],
@@ -63,12 +66,33 @@ export function PlotsTab({ task, refreshKey }: { task: TaskFull; refreshKey: num
   }, [query.data]);
   const metrics = Object.keys(groups).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 
+  const themed = useMemo(() => {
+    const result: Record<string, Partial<Plotly.Layout>> = {};
+    Object.values(groups).flat().forEach((plot) => { result[plot.id] = themedLayout(plot.layout); });
+    return result;
+  }, [groups]);
+  const embed = (metric: string, variants: string[], group = false) => {
+    void copyEmbedCode({ type: 'plot', objects: [task.id], objectType: 'task', metrics: [metric], variants, ...(group ? { group: true, seriesName: variants.map(() => undefined) } : {}) });
+  };
+  const openViewer = (plot: Parsed) => setViewer({
+    kind: 'plot',
+    title: `${plot.metric} - ${plot.variant}`,
+    taskId: task.id,
+    metric: plot.metric,
+    variant: plot.variant,
+    iter: plot.iter,
+    initial: { id: plot.id, metric: plot.metric, variant: plot.variant, iter: plot.iter, data: plot.data, layout: plot.layout },
+    convert: parsePlot,
+    onEmbed: () => embed(plot.metric, [plot.variant]),
+  });
+
   if (query.isLoading) return <div className="td-loading">Loading…</div>;
   if (!metrics.length) return <div className="td-no-output"><Icon name="no-data-graph" className="td-xxl" /><h4>NO PLOT DATA</h4></div>;
   const wide = !minimized;
 
   return (
     <div className={`td-scalars ${wide ? 'td-scalars--max' : ''}`}>
+      {viewer ? <GraphViewer spec={viewer} onClose={() => setViewer(null)} /> : null}
       {wide || drawerOpen ? (
         <aside className={`td-scalars__drawer ${wide ? 'td-scalars__drawer--side' : ''}`}>
           <div className="td-find"><input placeholder="Find plots" value={search} onChange={(event) => setSearch(event.target.value)} /><Icon name="search" /></div>
@@ -99,13 +123,16 @@ export function PlotsTab({ task, refreshKey }: { task: TaskFull; refreshKey: num
               return next;
             })}>
               <span className="td-metric-group__title">{metric}</span>
-              <Icon name="ico-chevron-down" className={collapsed.has(metric) ? 'is-collapsed' : ''} />
+              <span className="td-metric-group__actions">
+                <span role="button" tabIndex={0} className="td-icon-btn" title="Copy group embed code" data-id="copyGroupEmbedCode" onClick={(event) => { event.stopPropagation(); embed(metric, groups[metric].map((plot) => plot.variant), true); }}><Icon name="code-square" /></span>
+                <Icon name="ico-chevron-down" className={collapsed.has(metric) ? 'is-collapsed' : ''} />
+              </span>
             </button>
             {!collapsed.has(metric) ? (
               <div className="td-plot-group__body">
                 {groups[metric].map((plot) => (
                   <div className="td-chart td-chart--plot" key={plot.id}>
-                    <PlotlyChart data={plot.data} layout={themedLayout(plot.layout)} height={plot.data[0] && (plot.data[0] as { type?: string }).type === 'table' ? 'auto' : 450} />
+                    <GraphChart data={plot.data} layout={themed[plot.id]} height={450} hoverMode="x unified" exportName={`${plot.metric} - ${plot.variant}`} onEmbed={() => embed(plot.metric, [plot.variant])} onMaximize={() => openViewer(plot)} />
                   </div>
                 ))}
               </div>

@@ -9,6 +9,8 @@ import { DetailsView, ParamsView } from './TreeViews';
 import { Dropdown, EmptyOutput, Icon, IconButton, Toggle, showToast, useClickOutside } from './parts';
 import { getCompareState, setCompareState, useCompareState } from './store';
 import { taskColor, taskColorKey } from './colors';
+import { ColorPicker } from './ColorPicker';
+import { hexToRgb, rgbaToHex, useColorPreferences } from './colorPrefs';
 import './compare.css';
 
 const ScalarValues = lazy(() => import('./ScalarValues'));
@@ -179,6 +181,7 @@ function Toolbar({ ctx, onAdd, autoRefresh, setAutoRefresh, onRefresh, onExport,
 function Legend({ ctx, onRemove }: { ctx: CompareCtx; onRemove: (id: string) => void }) {
   const state = useCompareState();
   const [menu, setMenu] = useState<{ task: LegendTask; x: number; y: number } | null>(null);
+  const [picker, setPicker] = useState<{ task: LegendTask; x: number; y: number } | null>(null);
   const ref = useClickOutside<HTMLDivElement>(Boolean(menu), () => setMenu(null));
   const duplicates = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -192,7 +195,7 @@ function Legend({ ctx, onRemove }: { ctx: CompareCtx; onRemove: (id: string) => 
           {ctx.legend.length === 0 ? <span className="d-flex align-items-center">No task selected</span> : null}
           {ctx.legend.map((task) => (
             <div key={task.id} className="legend-experiment" data-id="experimentLegend" onMouseEnter={() => ctx.setHighlighted(task.id)} onMouseLeave={() => ctx.setHighlighted(null)}>
-              <span className="experiment-color" style={{ backgroundColor: ctx.colors[task.id] }} data-id="experimentLegendColor" />
+              <span className="experiment-color" style={{ backgroundColor: ctx.colors[task.id] }} data-id="experimentLegendColor" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setPicker({ task, x: rect.left, y: rect.top }); }} />
               <span className="experiment-name">
                 <Link className="experiment-name-button ellipsis" to={`${routes.task(task.id, task.project?.id ?? '*')}${task.system_tags?.includes('archived') ? '?archive=true' : ''}`} title={duplicates[task.name] > 1 ? `${task.name} - ${task.id}` : 'View task'}>{task.name}</Link>
               </span>
@@ -202,8 +205,20 @@ function Legend({ ctx, onRemove }: { ctx: CompareCtx; onRemove: (id: string) => 
         </div>
         <IconButton icon="dialog-x" data-id="closeLegend" onClick={() => setCompareState({ showLegend: false })} />
       </div>
+      {picker ? (
+        <ColorPicker
+          key={picker.task.id}
+          top={picker.y}
+          left={picker.x}
+          color={ctx.colors[picker.task.id]}
+          onChange={(hex) => ctx.previewColor(picker.task.id, hex)}
+          onClose={() => { ctx.previewColor(picker.task.id, null); setPicker(null); }}
+          onApply={(hex) => { void ctx.saveColor(taskColorKey(picker.task), hexToRgb(hex)); ctx.previewColor(picker.task.id, null); setPicker(null); }}
+        />
+      ) : null}
       {menu ? (
         <div className="cmp-menu" style={{ left: menu.x, top: menu.y }} ref={ref}>
+          <button type="button" data-id="editColor" onClick={() => { setPicker({ task: menu.task, x: menu.x, y: menu.y }); setMenu(null); }}><Icon name="palette" />Edit Color</button>
           <button type="button" onClick={() => { window.open(`${routes.task(menu.task.id, menu.task.project?.id ?? '*')}`, '_blank'); setMenu(null); }}><Icon name="details" />View task in new tab</button>
           {ctx.legend.length > 1 ? (
             <>
@@ -234,6 +249,13 @@ export function ComparePage() {
   const projectId = parsed?.projectId ?? '*';
   const ids = useMemo(() => parsed?.ids ?? [], [parsed?.ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   const view = normalizeView(parsed?.view ?? '');
+  const { prefs, saveColor } = useColorPreferences();
+  const [preview, setPreview] = useState<Record<string, string>>({});
+  const previewColor = useCallback((id: string, hex: string | null) => setPreview((state) => {
+    const next = { ...state };
+    if (hex) next[id] = hex; else delete next[id];
+    return next;
+  }), []);
   const legendQuery = useLegendTasks(ids, tick);
   const legend = useMemo(() => legendQuery.data ?? [], [legendQuery.data]);
 
@@ -253,11 +275,11 @@ export function ComparePage() {
     const counts: Record<string, number> = {};
     legend.forEach((task) => { counts[task.name] = (counts[task.name] ?? 0) + 1; });
     legend.forEach((task) => {
-      colors[task.id] = taskColor(taskColorKey(task));
+      colors[task.id] = preview[task.id] ?? (prefs[taskColorKey(task)] ? rgbaToHex(prefs[taskColorKey(task)]) : taskColor(taskColorKey(task)));
       names[task.id] = counts[task.name] > 1 ? `${task.name}.${task.id.slice(0, 6)}` : task.name;
     });
-    return { projectId, ids, view: view ?? 'details', tick, legend, colors, names, highlighted, setHighlighted, setIds, slots };
-  }, [projectId, ids, view, tick, legend, highlighted, setIds, slots]);
+    return { projectId, ids, view: view ?? 'details', tick, legend, colors, names, highlighted, setHighlighted, setIds, slots, previewColor, saveColor };
+  }, [projectId, ids, view, tick, legend, highlighted, setIds, slots, prefs, preview, previewColor, saveColor]);
 
   if (!parsed) return <div className="empty-state"><h3>{location.pathname.includes('compare-models') ? 'Compare models' : 'Not found'}</h3></div>;
   if (ids.length === 0) return <Navigate to={routes.tasks(projectId)} replace />;

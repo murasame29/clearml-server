@@ -1,0 +1,110 @@
+/* Shared graph viewer, embed toast, debug sample viewer and color picker. */
+.gr-plot { width: 100%; }
+.gr-toast { position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 3000; background: #2f3033; color: #fff; padding: 12px 24px; border-radius: 4px; transition: opacity 0.2s, transform 0.2s; font-size: 14px; }
+.gr-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.gr-viewer-root .ellipsis, .gr-dialog .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Dialog shell: official "full-screen" dialog is the window minus 16px on each side. */
+.gr-dialog-backdrop { position: fixed; inset: 0; z-index: 1100; background: rgba(0, 0, 0, 0.32); display: flex; align-items: center; justify-content: center; }
+.gr-dialog { position: relative; width: calc(100vw - 32px); height: calc(100vh - 32px); background: #fff; border-radius: 4px; overflow: hidden; color: #43474e; font-family: Heebo, 'Open Sans', sans-serif; box-shadow: 0 11px 15px -7px rgba(0, 0, 0, 0.2), 0 24px 38px 3px rgba(0, 0, 0, 0.14), 0 9px 46px 8px rgba(0, 0, 0, 0.12); }
+.gr-viewer-header { position: relative; z-index: 1; height: 56px; display: flex; align-items: center; padding: 0 24px; border-bottom: 1px solid #e5e8f1; }
+.gr-viewer-title { width: 33%; font-size: 18px; color: #43474e; }
+.gr-viewer-iteration { position: absolute; left: 50%; transform: translateX(-50%); font-size: 18px; line-height: 1.5; color: #43474e; display: flex; align-items: center; }
+.gr-viewer-iteration .gr-number { color: #43474e; }
+.gr-viewer-actions { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.gr-icon-btn { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: #0060a8; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 18px; }
+.gr-icon-btn:hover { background: rgba(0, 96, 168, 0.08); }
+.gr-spinner { width: 36px; height: 36px; display: inline-block; position: relative; }
+.gr-spinner::after { content: ''; position: absolute; inset: 9px; border: 2px solid #c3c6cf; border-top-color: #0060a8; border-radius: 50%; animation: gr-spin 0.8s linear infinite; }
+@keyframes gr-spin { to { transform: rotate(360deg); } }
+.gr-iter-slider { width: 280px; margin-left: 24px; accent-color: #0060a8; }
+
+.gr-graph-container { position: relative; padding: 16px 64px 0; background: #fff; }
+.gr-graph-container .gr-plot { min-width: 0; }
+.gr-navigation .gr-nav { position: fixed; top: 50%; width: 40px; height: 40px; border: 0; border-radius: 20px; background: rgba(255, 255, 255, 0.85); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16); color: #0060a8; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.gr-navigation .gr-nav--next { right: 45px; }
+.gr-navigation .gr-nav--previous { left: 45px; }
+.gr-navigation .gr-nav.disabled { opacity: 0.5; cursor: default; }
+
+.gr-graph-controls { position: absolute; z-index: 1; top: 64px; left: 0; display: flex; align-items: center; padding: 8px 24px 8px 80px; }
+.gr-field { display: flex; align-items: center; }
+.gr-label { white-space: nowrap; padding-right: 12px; font-size: 14px; color: #43474e; }
+.gr-smooth-options { display: flex; align-items: center; margin-left: 24px; }
+.gr-smooth-options.separator { border-left: 1px solid #c3c6cf; padding-left: 12px; }
+.gr-smooth-options .gr-label { padding-right: 16px; }
+.gr-controls-gap { margin-left: 12px; }
+.gr-select { height: 36px; padding: 0 8px; border: 1px solid #73777f; border-radius: 4px; background: #fff; color: #1a1c1e; font: inherit; font-size: 14px; }
+.gr-select--axis { width: 142px; }
+.gr-select--smooth { width: 180px; margin-right: 12px; }
+.gr-slider { display: flex; align-items: center; }
+.gr-slider input { min-width: 50px; width: 120px; accent-color: #0060a8; }
+.gr-weight { display: inline-flex; width: 36px; margin-left: 12px; }
+.gr-field--toggle { margin-left: 12px; }
+.gr-toggle { position: relative; display: inline-block; width: 36px; height: 20px; }
+.gr-toggle input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
+.gr-toggle__track { position: absolute; inset: 0; border-radius: 10px; background: #73777f; transition: background 0.15s; }
+.gr-toggle__track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.gr-toggle input:checked + .gr-toggle__track { background: #0060a8; }
+.gr-toggle input:checked + .gr-toggle__track::after { transform: translateX(16px); }
+@media (max-width: 1740px) {
+  .gr-graph-container { padding-top: 24px; }
+  .gr-graph-controls { top: 64px; padding: 0 24px; }
+  .gr-graph-controls .gr-field:not(.gr-field--toggle) { flex-direction: column; align-items: flex-start; }
+  .gr-graph-controls .gr-label { font-size: 12px; }
+}
+
+/* Modebar buttons added by GraphChart */
+.gr-plot .modebar-btn[data-title='Copy embed code'] svg path, .gr-plot .modebar-btn[data-title='Maximize Graph'] svg path { fill: rgb(77, 102, 255); }
+
+/* Debug sample viewer */
+.gr-image-backdrop { z-index: 1100; }
+.gr-image-dialog { background: var(--color-surface-container-low, #f0f3fc); }
+.gr-image-header { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 0 24px; width: 100%; height: 58px; background: var(--color-surface-container-low, #f0f3fc); padding: 0 24px; border-bottom: 1px solid var(--color-outline-variant, #c3c6cf); box-sizing: border-box; }
+.gr-image-header .third { width: 33.3%; }
+.gr-image-title h1 { font-size: 16px; font-weight: 400; color: var(--color-secondary, #006b5a); margin: 0; padding: 0; }
+.gr-image-iteration { display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.gr-image-number { color: var(--color-secondary, #006b5a); }
+.gr-image-actions { display: flex; justify-content: flex-end; gap: 14px; }
+.gr-viewer-action { border: 0; background: transparent; padding: 0; color: var(--color-secondary, #006b5a); cursor: pointer; font-size: 20px; display: inline-flex; align-items: center; }
+.gr-image-container { position: relative; overflow: hidden; height: calc(100% - 58px); width: 100%; display: flex; justify-content: center; align-items: center; background-color: var(--color-surface-container-low, #f0f3fc); background-image: linear-gradient(45deg, var(--color-surface-container, #faf9fd) 25%, transparent 25%, transparent 75%, var(--color-surface-container, #faf9fd) 75%, var(--color-surface-container, #faf9fd)), linear-gradient(45deg, var(--color-surface-container, #faf9fd) 25%, transparent 25%, transparent 75%, var(--color-surface-container, #faf9fd) 75%, var(--color-surface-container, #faf9fd)); background-size: 24px 24px; background-position: 0 0, 12px 12px; }
+.gr-sizeable { position: absolute; transition: height 0.25s, width 0.25s, transform 0.25s; transition-timing-function: cubic-bezier(0.43, 0, 0.19, 0.93); }
+.gr-sizeable.wheeling { transition: none; }
+.gr-sizeable.dragging { transition: height 0.25s, width 0.25s; }
+.gr-sizeable img { display: block; box-sizing: border-box; box-shadow: 0 0 8px rgba(0, 0, 0, 0.2); border: 1px solid var(--color-surface-container-low, #f0f3fc); width: 100%; height: 100%; cursor: grab; }
+.gr-sizeable.dragging img { cursor: grabbing; }
+.gr-player { width: 100%; height: 100%; }
+.gr-html-frame { width: 100%; height: 100%; border: 0; background: #fff; }
+.gr-controllers .gr-controller, .gr-image-navigation .gr-controller { position: fixed; display: flex; flex-direction: column; justify-content: space-around; align-items: center; width: 38px; height: 38px; border: 0; padding: 0; border-radius: 30px; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16); background: rgba(255, 255, 255, 0.85); color: var(--color-secondary, #006b5a); cursor: pointer; transition: background-color 0.35s ease; }
+.gr-controllers .gr-controller:hover, .gr-image-navigation .gr-controller:hover { background: #fff; }
+.gr-controller.disabled, .gr-controller button.disabled { opacity: 0.5; }
+.gr-controllers .gr-zoom { height: 120px; right: 75px; bottom: 75px; }
+.gr-controllers .gr-fit { right: 75px; bottom: 206px; }
+.gr-controllers .gr-zoom button { border: 0; background: transparent; color: inherit; cursor: pointer; display: flex; padding: 0; }
+.gr-image-navigation .gr-controller { top: 50%; }
+.gr-image-navigation .gr-next { right: 75px; }
+.gr-image-navigation .gr-previous { left: 75px; }
+.gr-footer-info { position: fixed; display: flex; align-items: center; justify-content: space-between; height: 38px; bottom: 16px; left: 50%; transform: translate(-50%, 0); background: var(--color-surface-container-low, #f0f3fc); box-shadow: 0 -3px 3px rgba(0, 0, 0, 0.1); border-radius: 4px 4px 0 0; padding: 0 24px; white-space: nowrap; color: #43474e; font-size: 14px; z-index: 2; }
+.gr-params { display: flex; justify-content: center; margin: 0 12px; }
+.gr-params .single { min-width: 45px; margin: 0 6px; }
+.gr-params .double { width: 90px; margin: 0 6px; }
+.gr-params label { padding-right: 4px; margin-bottom: 0; }
+
+/* Debug sample tile */
+.gr-snippet.item-snippet { position: relative; width: 180px; height: 180px; border-radius: 4px; text-align: center; background: var(--color-surface-container-high, #e6e8f1); border: 2px solid transparent; overflow: hidden; cursor: pointer; box-sizing: border-box; }
+.gr-snippet.item-snippet.loading { background: var(--color-surface-container-lowest, #fff); }
+.gr-snippet.item-snippet:hover { border-color: var(--color-outline-variant, #c3c6cf); }
+.gr-snippet .image, .gr-snippet .player { height: 100%; }
+.gr-snippet img { position: relative; top: 50%; transform: translateY(-50%); max-width: 100%; max-height: 100%; border-radius: 4px; }
+.gr-snippet video { width: 100%; height: 100%; cursor: pointer; }
+.gr-snippet .html-snippet { border-radius: 4px; overflow: hidden; }
+.gr-snippet .html-wrap { width: 180px; height: 180px; padding: 0; overflow: hidden; }
+.gr-snippet .html-viewer { resize: none; overflow: auto; transform: scale(0.448); transform-origin: 0 0; border: 0; background: #fff; }
+.gr-snippet .image-var { width: calc(100% - 18px); height: 20px; position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); font-size: 12px; line-height: 20px; border-radius: 4px; padding: 0 12px; box-sizing: border-box; color: var(--color-on-surface-variant, #43474e); background: rgba(255, 255, 255, 0.8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-snippet .toolbar { display: flex; justify-content: center; gap: 6px 12px; position: absolute; z-index: 10; bottom: 32px; left: 10px; right: 10px; opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0.5s; }
+.gr-snippet .toolbar.top { bottom: unset; top: 10px; justify-content: flex-end; }
+.gr-snippet:hover .toolbar { opacity: 1; visibility: visible; }
+.gr-snippet .clickable-icon { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; background: var(--color-outline, #73777f); color: var(--color-surface-container-lowest, #fff); border-radius: 4px; cursor: pointer; }
+.gr-snippet .clickable-icon:hover { background: var(--color-on-surface-variant, #43474e); }
+.gr-snippet .error-box { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px; gap: 6px; color: var(--color-on-surface, #1a1c1e); font-size: 12px; box-sizing: border-box; }
+.gr-snippet .error-box small { max-width: 100%; }
+.gr-link { border: 0; background: transparent; color: var(--color-primary, #0060a8); cursor: pointer; font: inherit; text-decoration: underline; padding: 0; }
