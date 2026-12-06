@@ -5,6 +5,7 @@ import { useTheme, type ThemeChoice } from '../lib/theme';
 import { setShowOnlyUserWork, useShowOnlyUserWork } from '../lib/workScope';
 import { Modal } from './ui';
 import { GettingStartedDialog, ProTipsDialog } from './HelpDialogs';
+import { AppShell } from '../features/app/AppShell';
 import { GlobalSearchDialog } from './GlobalSearchDialog';
 import { hasProjectTabs, parseScope, ProjectBreadcrumbs, ProjectTabs } from './ProjectHeader';
 
@@ -247,6 +248,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {helpDialog === 'tips' ? <ProTipsDialog onClose={() => setHelpDialog(null)} /> : null}
       {appearanceOpen ? <AppearanceDialog onClose={() => setAppearanceOpen(false)} /> : null}
       {searchOpen ? <GlobalSearchDialog onClose={() => setSearchOpen(false)} /> : null}
+      <AppShell />
     </div>
   );
 }

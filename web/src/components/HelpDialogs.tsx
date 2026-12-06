@@ -1,46 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { Modal } from './ui';
+import '../features/app/app-shell.css';
 
-type Tip = { title: string; content: string; image: string };
-
-// Tips come from the official onboarding.json shipped under public/.
-export function ProTipsDialog({ onClose }: { onClose: () => void }) {
-  const [tips, setTips] = useState<Tip[]>([]);
-  const [index, setIndex] = useState(0);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    fetch('/onboarding.json')
-      .then((response) => response.json() as Promise<{ onboarding: Tip[] }>)
-      .then((data) => setTips(data.onboarding ?? []))
-      .catch((caught: unknown) => setError(String(caught)));
-  }, []);
-  const tip = tips[index];
-  const light = document.documentElement.dataset.theme === 'light';
-  const image = tip ? (light ? tip.image.replace(/\.png$/, '-light.png') : tip.image) : '';
-  return (
-    <Modal title={tip?.title ?? 'Pro Tips'} iconClass="al-ico-tips" onClose={onClose} width={710}>
-      {error ? <div className="error-banner" role="alert">{error}</div> : null}
-      {tip ? (
-        <div className="tips">
-          <div className="tips__content">
-            <img className="tips__image" src={image} alt="" onError={(event) => { event.currentTarget.src = tip.image; }} />
-            {/* Official tip content is trusted static HTML (only <br/> markup). */}
-            <div className="tips__text" dangerouslySetInnerHTML={{ __html: tip.content }} />
-          </div>
-          <div className="tips__footer">
-            <div className="tips__nav">
-              <button type="button" className="tips__arrow" aria-label="Previous tip" onClick={() => setIndex((index - 1 + tips.length) % tips.length)}><span className="al-icon al-ico-arrow-left" /></button>
-              <button type="button" className="tips__arrow" aria-label="Next tip" onClick={() => setIndex((index + 1) % tips.length)}><span className="al-icon al-ico-arrow-right" /></button>
-            </div>
-            <span className="tips__count">{`${index + 1} / ${tips.length}`}</span>
-          </div>
-        </div>
-      ) : null}
-    </Modal>
-  );
-}
+export { ProTipsDialog } from '../features/app/tips';
 
 type NewCredential = { access_key: string; secret_key: string };
 
@@ -58,7 +22,8 @@ function CodeStep({ code }: { code: string }) {
   );
 }
 
-export function GettingStartedDialog({ onClose }: { onClose: () => void }) {
+export function GettingStartedDialog({ onClose, initialStep = 2 }: { onClose: () => void; initialStep?: 1 | 2 }) {
+  const [step, setStep] = useState<1 | 2>(initialStep);
   const queryClient = useQueryClient();
   const [target, setTarget] = useState<'python' | 'jupyter'>('python');
   const [credential, setCredential] = useState<NewCredential | null>(null);
@@ -81,7 +46,29 @@ export function GettingStartedDialog({ onClose }: { onClose: () => void }) {
     : '';
 
   return (
-    <Modal title="Getting Started" iconClass="i-welcome-researcher" onClose={onClose} width={608}>
+    <Modal title={step === 1 ? 'Welcome to ClearML' : 'Getting Started'} iconClass="i-welcome-researcher" onClose={onClose} width={608}>
+      {step === 1 ? (
+        <div className="welcome-content">
+          <div className="welcome-content__body">
+            <div className="welcome-info">
+              <span className="welcome-info__icon"><span className="welcome-info__bg" /><span className="al-icon al-ico-card-example" /></span>
+              <div>See the pre-loaded examples to quickly get familiar with ClearML’s various capabilities.</div>
+            </div>
+            <div className="welcome-info">
+              <span className="welcome-info__icon"><span className="al-icon al-ico-help-outlined" /></span>
+              <div>Browse "Pro Tips" in the Help menu to jump start your work flow.</div>
+            </div>
+            <div className="welcome-info">
+              <span className="welcome-info__icon"><span className="al-icon al-ico-documentation" /></span>
+              <div>Check out the <a target="_blank" rel="noreferrer" href="https://clear.ml/docs">ClearML docs</a> for advanced information and in depth how-to’s.</div>
+            </div>
+          </div>
+          <div className="welcome-content__separator" />
+          <div className="welcome-content__actions">
+            <button type="button" className="btn btn--primary btn--flat" onClick={(event) => { event.preventDefault(); setStep(2); }}>GET STARTED</button>
+          </div>
+        </div>
+      ) : (
       <div className="getting-started">
         {error ? <div className="error-banner" role="alert">{error}</div> : null}
         <div className="getting-started__intro">Get started in a jiffy:</div>
@@ -110,6 +97,7 @@ export function GettingStartedDialog({ onClose }: { onClose: () => void }) {
         <div className="getting-started__note">Add ClearML to your code. For example:</div>
         <CodeStep code={integrateCode} />
       </div>
+      )}
     </Modal>
   );
 }
