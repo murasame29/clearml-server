@@ -42,6 +42,8 @@ type FindQuery struct {
 type Update struct {
 	Set   map[string]any
 	Unset []string
+	// Now lists fields the repository sets to the current time.
+	Now []string
 }
 
 // Scope selects the tasks or models a query runs on.

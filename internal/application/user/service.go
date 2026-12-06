@@ -9,7 +9,6 @@ import (
 	"reflect"
 	"sort"
 	"strings"
-	"time"
 
 	infra "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"github.com/clearml/clearml-server/internal/model"
@@ -22,14 +21,6 @@ type Service struct {
 	Companies       infra.CompanyStore
 	ServerVersion   string
 	MaxDownloadRows int64
-	Now             func() time.Time
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
 }
 
 func notFound(err error) bool { return errors.Is(err, model.ErrNotFound) }

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"maps"
 	"strings"
-	"time"
 
 	"github.com/clearml/clearml-server/internal/application/project/domain"
 )
@@ -66,7 +65,6 @@ func (s *Service) ensureProject(ctx context.Context, company, user, name string,
 	if err != nil || existing != nil {
 		return existing, err
 	}
-	now := utcMillis(s.now())
 	base, aerr := basenameOf(name)
 	if aerr != nil {
 		return nil, aerr
@@ -85,7 +83,7 @@ func (s *Service) ensureProject(ctx context.Context, company, user, name string,
 		return nil, err
 	}
 	if parent != nil {
-		if _, err := s.setLastUpdate(ctx, parent, now); err != nil {
+		if _, err := s.setLastUpdate(ctx, parent); err != nil {
 			return nil, err
 		}
 	}
@@ -106,9 +104,8 @@ func (s *Service) newProjectDoc(company, user, name, basename string) domain.Doc
 	}
 }
 
-func (s *Service) setLastUpdate(ctx context.Context, doc domain.Doc, now time.Time) (int64, error) {
-	doc["last_update"] = now
-	return s.updateProject(ctx, str(doc, "id"), domain.Update{Set: map[string]any{"last_update": now}})
+func (s *Service) setLastUpdate(ctx context.Context, doc domain.Doc) (int64, error) {
+	return s.updateProject(ctx, str(doc, "id"), domain.Update{Now: []string{"last_update"}})
 }
 
 func (s *Service) updateProject(ctx context.Context, id string, upd domain.Update) (int64, error) {
@@ -146,7 +143,7 @@ func (s *Service) saveUnderParent(ctx context.Context, doc, parent domain.Doc, i
 		}
 		return err
 	}
-	upd := domain.Update{Set: map[string]any{"name": name, "path": doc["path"], "last_update": doc["last_update"]}}
+	upd := domain.Update{Set: map[string]any{"name": name, "path": doc["path"]}, Now: []string{"last_update"}}
 	if parent == nil {
 		upd.Unset = []string{"parent"}
 	} else {
@@ -238,7 +235,6 @@ func uniqueStrings(items []string) []string {
 // updateSubprojectNames rewrites child names (and optionally paths) after the base project changed.
 func (s *Service) updateSubprojectNames(ctx context.Context, project domain.Doc, children []domain.Doc, oldName string, updatePath bool, oldPath []string) (int64, error) {
 	var updated int64
-	now := utcMillis(s.now())
 	oldParts := len(strings.Split(oldName, nameSeparator))
 	for _, child := range children {
 		parts := strings.Split(str(child, "name"), nameSeparator)
@@ -246,7 +242,7 @@ func (s *Service) updateSubprojectNames(ctx context.Context, project domain.Doc,
 		if len(parts) > oldParts {
 			suffix = strings.Join(parts[oldParts:], nameSeparator)
 		}
-		set := map[string]any{"name": str(project, "name") + nameSeparator + suffix, "last_update": now}
+		set := map[string]any{"name": str(project, "name") + nameSeparator + suffix}
 		if updatePath {
 			path := append([]string(nil), strs(project, "path")...)
 			childPath := strs(child, "path")
@@ -255,7 +251,7 @@ func (s *Service) updateSubprojectNames(ctx context.Context, project domain.Doc,
 			}
 			set["path"] = toAny(path)
 		}
-		n, err := s.updateProject(ctx, str(child, "id"), domain.Update{Set: set})
+		n, err := s.updateProject(ctx, str(child, "id"), domain.Update{Set: set, Now: []string{"last_update"}})
 		if err != nil {
 			return updated, err
 		}
@@ -279,7 +275,6 @@ func (s *Service) repositionProjectWithChildren(ctx context.Context, project dom
 	} else {
 		project["name"] = last
 	}
-	project["last_update"] = utcMillis(s.now())
 	if err := s.saveUnderParent(ctx, project, parent, false); err != nil {
 		return 0, err
 	}

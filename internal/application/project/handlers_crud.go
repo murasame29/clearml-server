@@ -101,7 +101,6 @@ func (s *Service) create(ctx context.Context, req *model.Request) (any, error) {
 	if existing != nil {
 		return nil, errExpectedUnique(company, name)
 	}
-	now := utcMillis(s.now())
 	base, aerr := basenameOf(name)
 	if aerr != nil {
 		return nil, aerr
@@ -128,7 +127,7 @@ func (s *Service) create(ctx context.Context, req *model.Request) (any, error) {
 		return nil, err
 	}
 	if parent != nil {
-		if _, err := s.setLastUpdate(ctx, parent, now); err != nil {
+		if _, err := s.setLastUpdate(ctx, parent); err != nil {
 			return nil, err
 		}
 	}
@@ -206,8 +205,7 @@ func (s *Service) update(ctx context.Context, req *model.Request) (any, error) {
 		}
 		set["name"], set["basename"] = newName, base
 	}
-	set["last_update"] = utcMillis(s.now())
-	updated, err := s.updateProject(ctx, projectID, domain.Update{Set: set, Unset: unset})
+	updated, err := s.updateProject(ctx, projectID, domain.Update{Set: set, Unset: unset, Now: []string{"last_update"}})
 	if err != nil {
 		return nil, err
 	}
@@ -289,13 +287,12 @@ func (s *Service) move(ctx context.Context, req *model.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	now := utcMillis(s.now())
 	affected := []string{}
 	for _, p := range []domain.Doc{oldParent, newParent} {
 		if p == nil {
 			continue
 		}
-		if _, err := s.setLastUpdate(ctx, p, now); err != nil {
+		if _, err := s.setLastUpdate(ctx, p); err != nil {
 			return nil, err
 		}
 		affected = append(affected, str(p, "id"))
@@ -387,7 +384,7 @@ func (s *Service) merge(ctx context.Context, req *model.Request) (any, error) {
 		return nil, err
 	}
 	if dest != nil {
-		if _, err := s.setLastUpdate(ctx, dest, utcMillis(s.now())); err != nil {
+		if _, err := s.setLastUpdate(ctx, dest); err != nil {
 			return nil, err
 		}
 		affected = append(affected, str(dest, "id"))

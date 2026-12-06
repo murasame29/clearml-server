@@ -83,7 +83,7 @@ func registrationProviders() []any {
 func newEventService(deps Dependencies) *eventingest.Service {
 	service := &eventingest.Service{Now: deps.Now, SkipIterationMetrics: metricSet(deps.Config.EventsIgnoreIterationMetrics)}
 	if deps.Elastic != nil {
-		service.Store = esevent.NewStore(deps.Elastic)
+		service.Store = esevent.NewStore(deps.Elastic, clock.NowFunc(deps.Now))
 	}
 	if deps.Mongo != nil {
 		service.Repo = eventmongo.NewRepository(deps.Backend, clock.NowFunc(deps.Now))

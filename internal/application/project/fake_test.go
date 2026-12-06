@@ -147,6 +147,9 @@ func (f *fakeRepo) Update(_ context.Context, kind domain.Kind, cond domain.Cond,
 				d[k] = v
 			}
 		}
+		for _, k := range upd.Now {
+			d[k] = repoNow
+		}
 		for _, k := range upd.Unset {
 			delete(d, k)
 		}
