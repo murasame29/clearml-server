@@ -86,8 +86,8 @@ func run(args []string) error {
 		MaxRetries:   maxRetries,
 		RetryTimeout: time.Duration(envInt(envPrefix+"retry_timeout_sec", 60)) * time.Second,
 		IdleSleep:    10 * time.Second,
-		Storages: map[string]func(string) asyncjob.Storage{
-			asyncjob.StorageFileserver: func(company string) asyncjob.Storage {
+		Storages: map[string]func(string) (asyncjob.Storage, error){
+			asyncjob.StorageFileserver: func(company string) (asyncjob.Storage, error) {
 				tokens := &mongoasync.TokenIssuer{
 					Auth: auth, Backend: backend, UserID: "__apiserver__", CompanyID: cfg.APIServer.DefaultCompany,
 					Secret:        envOr("CLEARML__secure__auth__token_secret", defaultTokenSecret),
@@ -96,19 +96,28 @@ func run(args []string) error {
 					ServerBuild:   os.Getenv("CLEARML_SERVER_BUILD"),
 					Env:           os.Getenv("CLEARML_ENV"),
 				}
-				return asyncjob.NewFileserverStorage(fsConfig, tokens)
+				return asyncjob.NewFileserverStorage(fsConfig, tokens), nil
 			},
-			asyncjob.StorageS3: func(company string) asyncjob.Storage {
-				settings := cloudstorage.LoadCompanySettings(ctx, settingsRepo, company)
-				return cloudstorage.NewS3Storage(settings.AWS)
+			asyncjob.StorageS3: func(company string) (asyncjob.Storage, error) {
+				settings, err := cloudstorage.LoadCompanySettings(ctx, settingsRepo, company)
+				if err != nil {
+					return nil, err
+				}
+				return cloudstorage.NewS3Storage(settings.AWS), nil
 			},
-			asyncjob.StorageAzure: func(company string) asyncjob.Storage {
-				settings := cloudstorage.LoadCompanySettings(ctx, settingsRepo, company)
-				return cloudstorage.NewAzureStorage(settings.Azure)
+			asyncjob.StorageAzure: func(company string) (asyncjob.Storage, error) {
+				settings, err := cloudstorage.LoadCompanySettings(ctx, settingsRepo, company)
+				if err != nil {
+					return nil, err
+				}
+				return cloudstorage.NewAzureStorage(settings.Azure), nil
 			},
-			asyncjob.StorageGS: func(company string) asyncjob.Storage {
-				settings := cloudstorage.LoadCompanySettings(ctx, settingsRepo, company)
-				return cloudstorage.NewGoogleStorage(settings.Google)
+			asyncjob.StorageGS: func(company string) (asyncjob.Storage, error) {
+				settings, err := cloudstorage.LoadCompanySettings(ctx, settingsRepo, company)
+				if err != nil {
+					return nil, err
+				}
+				return cloudstorage.NewGoogleStorage(settings.Google), nil
 			},
 		},
 	}

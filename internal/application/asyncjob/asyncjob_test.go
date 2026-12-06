@@ -265,9 +265,9 @@ func TestRunnerSkipsRecentFailuresAndStopsOnCancel(t *testing.T) {
 	)
 	r := &Runner{
 		Repo: repo, Logger: discardLogger(), MaxRetries: 3, RetryTimeout: time.Hour, IdleSleep: time.Millisecond,
-		Storages: map[string]func(string) Storage{
-			StorageFileserver: func(string) Storage {
-				return NewFileserverStorage(FileserverConfig{Host: srv.URL, HTTPClient: srv.Client()}, staticToken{})
+		Storages: map[string]func(string) (Storage, error){
+			StorageFileserver: func(string) (Storage, error) {
+				return NewFileserverStorage(FileserverConfig{Host: srv.URL, HTTPClient: srv.Client()}, staticToken{}), nil
 			},
 		},
 	}

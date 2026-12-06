@@ -3,6 +3,8 @@ package auth
 import (
 	"context"
 	"encoding/base64"
+	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -114,6 +116,9 @@ func (a *Authenticator) authorizeCredentials(ctx context.Context, data string, h
 	} else {
 		user, err = a.Users.FindByCredentials(ctx, accessKey, secret)
 	}
+	if err != nil && !errors.Is(err, model.ErrNotFound) {
+		return nil, fmt.Errorf("find user by credentials: %w", err)
+	}
 	if err != nil || user == nil {
 		return nil, InvalidCredentials("failed to locate provided credentials")
 	}
@@ -127,6 +132,9 @@ func (a *Authenticator) authorizeCredentials(ctx context.Context, data string, h
 		}
 	}
 	company, err := a.Companies.Get(ctx, user.Company)
+	if err != nil && !errors.Is(err, model.ErrNotFound) {
+		return nil, fmt.Errorf("get company %s: %w", user.Company, err)
+	}
 	if err != nil || company == nil {
 		return nil, InvalidCredentials("invalid user company")
 	}
@@ -176,10 +184,16 @@ func (a *Authenticator) impersonate(ctx context.Context, id *model.Identity, h h
 		company = ""
 	}
 	user, err := a.Users.Get(ctx, userID, company)
+	if err != nil && !errors.Is(err, model.ErrNotFound) {
+		return nil, fmt.Errorf("get impersonated user %s: %w", userID, err)
+	}
 	if err != nil || user == nil {
 		return nil, ImpersonationError("unknown user", "id", userID)
 	}
 	comp, err := a.Companies.Get(ctx, user.Company)
+	if err != nil && !errors.Is(err, model.ErrNotFound) {
+		return nil, fmt.Errorf("get company %s: %w", user.Company, err)
+	}
 	if err != nil || comp == nil {
 		return nil, ImpersonationError("unknown company for user", "id", userID, "company", user.Company)
 	}

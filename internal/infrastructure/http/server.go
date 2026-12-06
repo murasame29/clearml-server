@@ -224,7 +224,7 @@ func (s *Server) authenticate(r *http.Request, endpoint model.Endpoint, req *mod
 			code, subcode, message, data := coded.APICode()
 			return model.Error(code, subcode, message, data)
 		}
-		return model.Error(http.StatusUnauthorized, 0, err.Error(), nil)
+		return model.Error(http.StatusInternalServerError, 0, err.Error(), nil)
 	}
 	req.Identity = identity
 	if authorizer, ok := s.deps.Authenticator.(interface {
