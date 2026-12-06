@@ -16,19 +16,12 @@ import (
 	"github.com/clearml/clearml-server/internal/model"
 )
 
-func NewRegistration() model.Registration { return model.Registration{Register: Register} }
-
 // Service holds the login use cases.
 type Service struct {
 	Settings settings.Settings
 	Auth     model.Authenticator
 	Revoker  port.TokenRevoker
 	Now      func() time.Time
-}
-
-func Register(registry model.Registry, deps model.Dependencies) error {
-	svc := &Service{Settings: settings.Load(deps.Config, nil), Auth: deps.Authenticator, Now: deps.Now}
-	return svc.Register(registry)
 }
 
 // Register adds the login endpoints to the registry.

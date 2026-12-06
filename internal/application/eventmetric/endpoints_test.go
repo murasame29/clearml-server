@@ -1,7 +1,9 @@
 package eventmetric
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -11,9 +13,24 @@ import (
 	"github.com/clearml/clearml-server/internal/model"
 )
 
+// unavailableEntities stands for a repository whose database is not configured.
+type unavailableEntities struct{}
+
+func (unavailableEntities) Find(context.Context, string, []string, bool) ([]Entity, error) {
+	return nil, errors.New("mongo client is not configured")
+}
+
+func (unavailableEntities) XAxisLabels(context.Context, string, bool) (map[MetricKey]string, error) {
+	return nil, errors.New("mongo client is not configured")
+}
+
+func (unavailableEntities) MetricUpdateTimes(context.Context, []string, EventType) (map[string]map[string]int64, error) {
+	return nil, errors.New("mongo client is not configured")
+}
+
 func TestRegisterWithoutClients(t *testing.T) {
 	reg := registry.New()
-	if err := NewRegistration().Register(reg, model.Dependencies{}); err != nil {
+	if err := NewService(nil, unavailableEntities{}, nil, DefaultSettings(), nil).Register(reg); err != nil {
 		t.Fatalf("register: %v", err)
 	}
 	names := map[string][]model.Version{}

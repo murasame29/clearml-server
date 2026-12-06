@@ -4,16 +4,6 @@ import (
 	"github.com/clearml/clearml-server/internal/model"
 )
 
-// NewRegistration returns the organization.* registration.
-func NewRegistration() model.Registration {
-	return model.Registration{Register: Register}
-}
-
-// Register wires the organization.* endpoints; handlers need a Mongo client at call time.
-func Register(registry model.Registry, deps model.Dependencies) error {
-	return RegisterService(registry, NewService(nil, nil, DefaultConfig()))
-}
-
 func v(minor int) model.Version { return model.Version{Major: 2, Minor: minor} }
 
 // RegisterService registers every organization.* endpoint version using the given service.

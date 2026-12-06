@@ -10,14 +10,11 @@ import (
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
-	"github.com/clearml/clearml-server/internal/application/platformapi/elasticstats"
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/model"
 )
-
-func NewRegistration() model.Registration { return model.Registration{Register: Register} }
 
 // ResourceSampler reports the server resource usage since the previous call.
 type ResourceSampler interface {
@@ -33,14 +30,6 @@ type Service struct {
 	Now      func() time.Time
 
 	registry model.Registry
-}
-
-func Register(registry model.Registry, deps model.Dependencies) error {
-	svc := &Service{Settings: settings.Load(deps.Config, nil), Now: deps.Now, Sampler: NewProcSampler()}
-	if deps.WorkersElastic != nil {
-		svc.Agents = elasticstats.New(deps.WorkersElastic, elasticstats.Options{Now: deps.Now}).Agents()
-	}
-	return svc.Register(registry)
 }
 
 // Register adds the server endpoints to the registry.
@@ -311,7 +300,7 @@ func (s *Service) info212(ctx context.Context, req *model.Request) (any, error) 
 }
 
 func (s *Service) maxEndpointVersion() model.Version {
-	if configured, err := model.ParseVersion(s.Settings.Config.APIServer.MaxVersion); err == nil {
+	if configured, err := model.ParseVersion(s.Settings.APIServer.MaxVersion); err == nil {
 		return configured
 	}
 	var highest model.Version

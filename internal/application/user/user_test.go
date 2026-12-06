@@ -63,7 +63,7 @@ func asMap(t *testing.T, v any) map[string]any {
 
 func TestRegisterWithNilClients(t *testing.T) {
 	reg := registry.New()
-	if err := Register(reg, model.Dependencies{}); err != nil {
+	if err := RegisterWithService(reg, &Service{}); err != nil {
 		t.Fatal(err)
 	}
 	counts := map[string]int{}
@@ -76,9 +76,6 @@ func TestRegisterWithNilClients(t *testing.T) {
 	}
 	if !reflect.DeepEqual(counts, want) {
 		t.Fatalf("registered %v, want %v", counts, want)
-	}
-	if NewRegistration().Register == nil {
-		t.Fatal("registration has no Register func")
 	}
 }
 

@@ -481,7 +481,7 @@ func TestHandlerGuards(t *testing.T) {
 
 func TestRegistration(t *testing.T) {
 	reg := registry.New()
-	if err := NewRegistration().Register(reg, model.Dependencies{}); err != nil {
+	if err := RegisterService(reg, &Service{}); err != nil {
 		t.Fatal(err)
 	}
 	v := func(minor int) model.Version { return model.Version{Major: 2, Minor: minor} }
@@ -514,7 +514,7 @@ func TestRegistration(t *testing.T) {
 	wantErr(t, ep.Handler(context.Background(), &model.Request{Identity: &model.Identity{CompanyID: "co"}}), 500, 100, "database")
 
 	withEvents := registry.New()
-	if err := NewRegistrationWithEvents(&fakeEvents{}).Register(withEvents, model.Dependencies{}); err != nil {
+	if err := RegisterService(withEvents, &Service{Events: &fakeEvents{}}); err != nil {
 		t.Fatal(err)
 	}
 	if len(withEvents.List()) != len(reg.List()) {

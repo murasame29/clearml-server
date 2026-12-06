@@ -27,36 +27,6 @@ func NewService(store EventStore, entities EntityRepository, states StateStore, 
 	return &Service{store: store, entities: entities, states: states, settings: settings, logger: logger}
 }
 
-// NewRegistration returns the registration of the event metric endpoints.
-func NewRegistration() model.Registration {
-	return model.Registration{Register: Register}
-}
-
-// NewServiceFromDependencies builds the service from the shared clients. The optional
-// event store is supplied by the infrastructure wiring.
-func NewServiceFromDependencies(deps model.Dependencies, stores ...EventStore) *Service {
-	logger := deps.Logger
-	if logger == nil {
-		logger = slog.Default()
-	}
-	var store EventStore
-	if len(stores) > 0 {
-		store = stores[0]
-	}
-	return NewService(
-		store,
-		NewMongoEntities(deps.Mongo),
-		NewRedisStates(deps.Redis),
-		DefaultSettings(),
-		logger,
-	)
-}
-
-// Register registers the endpoints using the clients from the dependencies.
-func Register(registry model.Registry, deps model.Dependencies) error {
-	return NewServiceFromDependencies(deps).Register(registry)
-}
-
 type endpointFunc func(ctx context.Context, company string, r *reader) (any, error)
 
 func (s *Service) wrap(fn endpointFunc) model.Handler {

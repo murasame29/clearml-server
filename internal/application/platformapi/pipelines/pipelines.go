@@ -11,21 +11,6 @@ import (
 	"github.com/clearml/clearml-server/internal/model"
 )
 
-// NewRegistration registers the endpoints without task operations; they then report a not-implemented error.
-func NewRegistration() model.Registration { return NewRegistrationWith(nil) }
-
-// NewRegistrationWith registers the endpoints using the given task business logic.
-func NewRegistrationWith(tasks port.TaskOperations) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, deps model.Dependencies) error {
-		svc := &Service{Tasks: tasks}
-		return svc.Register(registry)
-	}}
-}
-
-func Register(registry model.Registry, deps model.Dependencies) error {
-	return NewRegistration().Register(registry, deps)
-}
-
 // Service holds the pipeline use cases.
 type Service struct {
 	Repo    port.PipelineRepository

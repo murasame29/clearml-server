@@ -4,28 +4,6 @@ import (
 	"github.com/clearml/clearml-server/internal/model"
 )
 
-// NewRegistration returns the reports.* registration without an events backend.
-func NewRegistration() model.Registration {
-	return model.Registration{Register: Register}
-}
-
-// NewRegistrationWithEvents returns a registration that serves get_task_data events from the provider.
-func NewRegistrationWithEvents(events EventsProvider) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, deps model.Dependencies) error {
-		return register(registry, deps, events)
-	}}
-}
-
-// Register wires the reports.* endpoints; handlers need a Mongo client at call time.
-func Register(registry model.Registry, deps model.Dependencies) error {
-	return register(registry, deps, nil)
-}
-
-func register(registry model.Registry, deps model.Dependencies, events EventsProvider) error {
-	s := &Service{Events: events, Now: deps.Now}
-	return RegisterService(registry, s)
-}
-
 func v(minor int) model.Version { return model.Version{Major: 2, Minor: minor} }
 
 // RegisterService registers every reports.* endpoint version using the given service.

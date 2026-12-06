@@ -31,6 +31,8 @@ import (
 	"go.uber.org/dig"
 )
 
+const backendDB = "backend"
+
 type Registrations struct {
 	dig.In
 
@@ -44,6 +46,7 @@ func BuildAPI() (*dig.Container, error) {
 		newLogger,
 		func() model.Registry { return registry.New() },
 		newDependencies,
+		newServerOptions,
 		httpapi.NewServer,
 	}
 	for _, provider := range providers {
@@ -79,13 +82,13 @@ func registrationProviders() []any {
 	}
 }
 
-func newEventService(deps model.Dependencies) *eventingest.Service {
+func newEventService(deps Dependencies) *eventingest.Service {
 	service := &eventingest.Service{Now: deps.Now, SkipIterationMetrics: metricSet(deps.Config.EventsIgnoreIterationMetrics)}
 	if deps.Elastic != nil {
 		service.Store = esevent.NewStore(deps.Elastic)
 	}
 	if deps.Mongo != nil {
-		service.Repo = eventmongo.NewRepository(deps.Mongo.Database("backend"), clock.NowFunc(deps.Now))
+		service.Repo = eventmongo.NewRepository(deps.Mongo.Database(backendDB), clock.NowFunc(deps.Now))
 	}
 	return service
 }
@@ -100,18 +103,21 @@ func metricSet(csv string) map[string]struct{} {
 	return set
 }
 
-func newEventRegistration(deps model.Dependencies) model.Registration {
-	return eventingest.NewRegistrationWithService(newEventService(deps))
+func newEventRegistration(deps Dependencies) model.Registration {
+	svc := newEventService(deps)
+	return model.Registration{Register: func(registry model.Registry) error {
+		return eventingest.RegisterService(registry, svc)
+	}}
 }
 
-func newURLScheduler(deps model.Dependencies) *tasklifecyclemongo.URLScheduler {
+func newURLScheduler(deps Dependencies) *tasklifecyclemongo.URLScheduler {
 	if deps.Mongo == nil {
 		return nil
 	}
 	return tasklifecyclemongo.NewRepositories(deps.Mongo, deps.Config.AsyncDel.FileserverPrefixes(), clock.NowFunc(deps.Now)).URLs
 }
 
-func newEventAdapter(deps model.Dependencies) *eventadapter.EventService {
+func newEventAdapter(deps Dependencies) *eventadapter.EventService {
 	scheduler := newURLScheduler(deps)
 	if deps.Elastic != nil {
 		return eventadapter.NewEventService(deps.Elastic, newEventService(deps), scheduler)
@@ -145,58 +151,62 @@ func (c projectEventCleaner) CollectURLs(ctx context.Context, company string, id
 	return c.events.CollectURLs(ctx, company, ids)
 }
 
-func newPlatformRegistration(registry model.Registry) model.Registration {
+func newPlatformRegistration(registry model.Registry, deps Dependencies) model.Registration {
 	tasks := taskops.New(registry)
-	return model.Registration{Register: func(reg model.Registry, deps model.Dependencies) error {
+	return model.Registration{Register: func(reg model.Registry) error {
 		return registerPlatformAPIs(reg, deps, tasks)
 	}}
 }
 
-func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies, error) {
+func newServerOptions(deps Dependencies) httpapi.Options {
+	return httpapi.Options{Config: deps.Config, Logger: deps.Logger, Authenticator: deps.Authenticator}
+}
+
+func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
-	deps := model.Dependencies{
+	deps := Dependencies{
 		Config: cfg,
 		Logger: logger,
 		Now:    time.Now,
 	}
 	var err error
 	if deps.Mongo, err = database.ConnectMongo(ctx, cfg.Mongo.BackendURI); err != nil {
-		return model.Dependencies{}, err
+		return Dependencies{}, err
 	}
 	if deps.AuthMongo, err = database.ConnectMongo(ctx, cfg.Mongo.AuthURI); err != nil {
 		_ = deps.Mongo.Disconnect(ctx)
-		return model.Dependencies{}, err
+		return Dependencies{}, err
 	}
 	if deps.Redis, err = database.ConnectRedis(ctx, cfg.Redis.Host, cfg.Redis.Port, cfg.Redis.APIServerDB); err != nil {
 		_ = deps.Mongo.Disconnect(ctx)
 		_ = deps.AuthMongo.Disconnect(ctx)
-		return model.Dependencies{}, err
+		return Dependencies{}, err
 	}
 	if deps.WorkersRedis, err = database.ConnectRedis(ctx, cfg.Redis.Host, cfg.Redis.Port, cfg.Redis.WorkersDB); err != nil {
 		_ = deps.Mongo.Disconnect(ctx)
 		_ = deps.AuthMongo.Disconnect(ctx)
 		_ = deps.Redis.Close()
-		return model.Dependencies{}, err
+		return Dependencies{}, err
 	}
 	if deps.Elastic, err = database.NewElastic(cfg.Elastic.EventsURL); err != nil {
-		return model.Dependencies{}, fmt.Errorf("create events elasticsearch client: %w", err)
+		return Dependencies{}, fmt.Errorf("create events elasticsearch client: %w", err)
 	}
 	if deps.WorkersElastic, err = database.NewElastic(cfg.Elastic.WorkersURL); err != nil {
-		return model.Dependencies{}, fmt.Errorf("create workers elasticsearch client: %w", err)
+		return Dependencies{}, fmt.Errorf("create workers elasticsearch client: %w", err)
 	}
 	if err := bootstrapDatabase(ctx, deps, logger); err != nil {
-		return model.Dependencies{}, err
+		return Dependencies{}, err
 	}
 	if deps.Authenticator, err = newAuthenticator(deps); err != nil {
-		return model.Dependencies{}, fmt.Errorf("create authenticator: %w", err)
+		return Dependencies{}, fmt.Errorf("create authenticator: %w", err)
 	}
 	return deps, nil
 }
 
 // bootstrapDatabase initializes Elasticsearch and MongoDB under a Redis lock so that replicas starting together run once.
-func bootstrapDatabase(ctx context.Context, deps model.Dependencies, logger *slog.Logger) error {
+func bootstrapDatabase(ctx context.Context, deps Dependencies, logger *slog.Logger) error {
 	cfg := deps.Config
 	lockName := dbInitLockName(cfg.Mongo.BackendURI, cfg.Mongo.AuthURI)
 	ttl := time.Duration(cfg.APIServer.DBInitTimeoutSec) * time.Second
@@ -226,7 +236,7 @@ func dbInitLockName(mongoURIs ...string) string {
 	return "db_init_" + hex.EncodeToString(sum[:])
 }
 
-func initDatabase(ctx context.Context, deps model.Dependencies, logger *slog.Logger) (bool, error) {
+func initDatabase(ctx context.Context, deps Dependencies, logger *slog.Logger) (bool, error) {
 	settings, err := infraauth.LoadSettings()
 	if err != nil {
 		return false, fmt.Errorf("load auth settings: %w", err)
@@ -266,7 +276,7 @@ func initDatabase(ctx context.Context, deps model.Dependencies, logger *slog.Log
 		DeleteMissingAutocreatedUsers: settings.DeleteMissingAutocreatedUsers,
 		Now:                           now,
 	}
-	backend := deps.Mongo.Database("backend")
+	backend := deps.Mongo.Database(backendDB)
 	auth := deps.AuthMongo.Database("auth")
 	state := &migration.MongoState{Auth: auth, Backend: backend}
 	empty, err := state.IsEmpty(ctx)
@@ -279,7 +289,7 @@ func initDatabase(ctx context.Context, deps model.Dependencies, logger *slog.Log
 	return empty, nil
 }
 
-func prePopulateDatabase(deps model.Dependencies, logger *slog.Logger) error {
+func prePopulateDatabase(deps Dependencies, logger *slog.Logger) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
@@ -303,7 +313,7 @@ func prePopulateDatabase(deps model.Dependencies, logger *slog.Logger) error {
 		Logger:                logger,
 		Now:                   now,
 	}
-	backend, auth := deps.Mongo.Database("backend"), deps.AuthMongo.Database("auth")
+	backend, auth := deps.Mongo.Database(backendDB), deps.AuthMongo.Database("auth")
 	if err := prepopulate.Run(ctx, backend, auth, prePopulateEvents{service: newEventService(deps)}, opts); err != nil {
 		return fmt.Errorf("pre-populate database: %w", err)
 	}

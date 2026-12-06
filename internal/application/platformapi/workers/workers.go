@@ -11,14 +11,11 @@ import (
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
-	"github.com/clearml/clearml-server/internal/application/platformapi/elasticstats"
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/model"
 )
-
-func NewRegistration() model.Registration { return model.Registration{Register: Register} }
 
 // Service holds the worker use cases.
 type Service struct {
@@ -28,16 +25,6 @@ type Service struct {
 	Stats    port.WorkerStatsStore
 	Logger   *slog.Logger
 	Now      func() time.Time
-}
-
-func Register(registry model.Registry, deps model.Dependencies) error {
-	svc := &Service{Settings: settings.Load(deps.Config, nil), Logger: deps.Logger, Now: deps.Now}
-	if deps.WorkersElastic != nil {
-		svc.Stats = elasticstats.New(deps.WorkersElastic, elasticstats.Options{
-			WorkersMinChartIntervalSec: svc.Settings.WorkersMinChartIntervalSec, Now: deps.Now,
-		}).Workers()
-	}
-	return svc.Register(registry)
 }
 
 // Register adds the workers endpoints to the registry.

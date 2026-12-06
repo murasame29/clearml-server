@@ -39,19 +39,8 @@ type service struct {
 	logger *slog.Logger
 }
 
-// NewRegistration returns the registration of the read-only task endpoints.
-func NewRegistration() model.Registration {
-	return model.Registration{Register: Register}
-}
-
-// Register wires the endpoints without a repository; callers that have storage use RegisterWithRepository.
-func Register(registry model.Registry, deps model.Dependencies) error {
-	return RegisterWithRepository(registry, deps, nil)
-}
-
 // RegisterWithRepository registers the endpoints on top of the given repository (nil is allowed).
-func RegisterWithRepository(registry model.Registry, deps model.Dependencies, repo contract.Repository) error {
-	logger := deps.Logger
+func RegisterWithRepository(registry model.Registry, logger *slog.Logger, repo contract.Repository) error {
 	if logger == nil {
 		logger = slog.Default()
 	}

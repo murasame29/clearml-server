@@ -14,29 +14,8 @@ import (
 
 const defaultWorker = "<unknown>"
 
-// NewRegistration returns the events ingest registration wired to deps.Elastic.
-// Repositories are supplied with NewRegistrationWithService when a Mongo adapter exists.
-func NewRegistration() model.Registration {
-	return model.Registration{Register: Register}
-}
-
-// NewRegistrationWithService registers the endpoints against a prebuilt service.
-func NewRegistrationWithService(svc *Service) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, deps model.Dependencies) error {
-		return registerService(registry, deps, svc)
-	}}
-}
-
-// Register registers the events ingest endpoints without a store.
-func Register(registry model.Registry, deps model.Dependencies) error {
-	svc := &Service{Now: deps.Now}
-	return registerService(registry, deps, svc)
-}
-
-func registerService(registry model.Registry, deps model.Dependencies, svc *Service) error {
-	if svc.Now == nil && deps.Now != nil {
-		svc.Now = deps.Now
-	}
+// RegisterService registers the events ingest endpoints against a prebuilt service.
+func RegisterService(registry model.Registry, svc *Service) error {
 	h := &handlers{svc: svc}
 	v := func(major, minor int) model.Version { return model.Version{Major: major, Minor: minor} }
 	endpoints := []model.Endpoint{

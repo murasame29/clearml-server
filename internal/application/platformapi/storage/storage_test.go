@@ -8,7 +8,6 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/application/platformapi/testutil"
-	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -37,7 +36,7 @@ func (f *fakeRepo) Reset(_ context.Context, _ string, keys []string) (int, error
 func newHarness(t *testing.T, repo *fakeRepo, env map[string]string) model.Registry {
 	t.Helper()
 	svc := &Service{
-		Settings: settings.Load(config.Config{}, func(k string) string { return env[k] }),
+		Settings: settings.Load(settings.APIServer{}, func(k string) string { return env[k] }),
 		Repo:     repo,
 		Getenv:   func(k string) string { return env[k] },
 	}
@@ -167,7 +166,9 @@ func TestResetSettings(t *testing.T) {
 }
 
 func TestEndpointsAreInternalAndAuthorized(t *testing.T) {
-	reg := testutil.NewRegistry(t, func(r model.Registry) error { return Register(r, model.Dependencies{}) })
+	reg := testutil.NewRegistry(t, func(r model.Registry) error {
+		return (&Service{Settings: settings.Defaults(settings.APIServer{})}).Register(r)
+	})
 	endpoints := reg.List()
 	if len(endpoints) != 3 {
 		t.Fatalf("registered %d endpoints", len(endpoints))

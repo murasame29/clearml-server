@@ -217,7 +217,7 @@ func TestStartPipelineValidation(t *testing.T) {
 }
 
 func TestWithoutTaskOperationsReportsNotImplemented(t *testing.T) {
-	reg := testutil.NewRegistry(t, func(r model.Registry) error { return Register(r, model.Dependencies{}) })
+	reg := testutil.NewRegistry(t, func(r model.Registry) error { return (&Service{}).Register(r) })
 	if len(reg.List()) != 2 {
 		t.Fatalf("registered %d endpoints", len(reg.List()))
 	}

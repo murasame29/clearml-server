@@ -47,28 +47,6 @@ func (s *Service) ready() bool {
 	return s.models != nil && s.tasks != nil && s.projects != nil && s.tags != nil && s.refs != nil
 }
 
-// NewRegistration returns the registration of the models.* endpoints.
-func NewRegistration() model.Registration {
-	return model.Registration{Register: Register}
-}
-
-// NewRegistrationWithEvents returns the registration with an external event cleaner.
-func NewRegistrationWithEvents(events EventCleaner) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, deps model.Dependencies) error {
-		return registerWithEvents(registry, deps, events)
-	}}
-}
-
-// Register registers the models.* endpoints. Handlers fail at call time when no database is configured.
-func Register(registry model.Registry, deps model.Dependencies) error {
-	return registerWithEvents(registry, deps, nil)
-}
-
-func registerWithEvents(registry model.Registry, deps model.Dependencies, events EventCleaner) error {
-	svc := NewService(Stores{Events: events}, nil, Options{Now: deps.Now})
-	return RegisterService(registry, svc)
-}
-
 // RegisterService registers the models.* endpoints of a prebuilt service.
 func RegisterService(registry model.Registry, svc *Service) error {
 	for _, endpoint := range svc.Endpoints() {

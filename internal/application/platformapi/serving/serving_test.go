@@ -11,7 +11,6 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/application/platformapi/testutil"
-	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -97,7 +96,7 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	store := &fakeStore{entries: map[string]*port.ServingContainer{}}
 	stats := &fakeStats{}
-	svc := &Service{Settings: settings.Defaults(config.Config{}), Store: store, Stats: stats, Now: func() time.Time { return fixedNow }}
+	svc := &Service{Settings: settings.Defaults(settings.APIServer{}), Store: store, Stats: stats, Now: func() time.Time { return fixedNow }}
 	return &harness{svc: svc, store: store, stats: stats, reg: testutil.NewRegistry(t, svc.Register)}
 }
 
@@ -334,7 +333,9 @@ func TestGetEndpointMetricsHistory(t *testing.T) {
 }
 
 func TestRegisterWithoutDependencies(t *testing.T) {
-	reg := testutil.NewRegistry(t, func(r model.Registry) error { return Register(r, model.Dependencies{}) })
+	reg := testutil.NewRegistry(t, func(r model.Registry) error {
+		return (&Service{Settings: settings.Defaults(settings.APIServer{})}).Register(r)
+	})
 	if len(reg.List()) != 7 {
 		t.Fatalf("registered %d endpoints, want 7", len(reg.List()))
 	}

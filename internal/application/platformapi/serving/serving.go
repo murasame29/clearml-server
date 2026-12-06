@@ -8,14 +8,11 @@ import (
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
-	"github.com/clearml/clearml-server/internal/application/platformapi/elasticstats"
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/model"
 )
-
-func NewRegistration() model.Registration { return model.Registration{Register: Register} }
 
 // Service holds the serving container use cases.
 type Service struct {
@@ -23,16 +20,6 @@ type Service struct {
 	Store    port.ServingStore
 	Stats    port.ServingStatsStore
 	Now      func() time.Time
-}
-
-func Register(registry model.Registry, deps model.Dependencies) error {
-	svc := &Service{Settings: settings.Load(deps.Config, nil), Now: deps.Now}
-	if deps.WorkersElastic != nil {
-		svc.Stats = elasticstats.New(deps.WorkersElastic, elasticstats.Options{
-			ServingMinChartIntervalSec: svc.Settings.ServingMinChartInterval, Now: deps.Now,
-		}).Serving()
-	}
-	return svc.Register(registry)
 }
 
 // Register adds the serving endpoints to the registry.

@@ -12,7 +12,7 @@ import (
 
 func TestRegisterEndpointsAndVersions(t *testing.T) {
 	reg := registry.New()
-	if err := Register(reg, model.Dependencies{}); err != nil {
+	if err := RegisterService(reg, &Service{}); err != nil {
 		t.Fatalf("register with nil clients: %v", err)
 	}
 	if got := len(reg.List()); got != 27 {

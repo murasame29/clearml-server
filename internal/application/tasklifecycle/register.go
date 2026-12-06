@@ -29,24 +29,6 @@ var endpointVersions = []struct {
 	{"tasks.ping", []string{"2.1"}},
 }
 
-// NewRegistration returns the registration of the task lifecycle endpoints.
-func NewRegistration() model.Registration {
-	return model.Registration{Register: Register}
-}
-
-// NewRegistrationWithServices builds the registration with external collaborators.
-func NewRegistrationWithServices(events EventService, workers WorkerService, metrics QueueMetrics) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, deps model.Dependencies) error {
-		d := Deps{Config: DefaultConfig(), Clock: deps.Now, Logger: deps.Logger, Events: events, Workers: workers, Metrics: metrics}
-		return RegisterWithDeps(registry, d)
-	}}
-}
-
-// Register registers the endpoints without repositories.
-func Register(registry model.Registry, deps model.Dependencies) error {
-	return RegisterWithDeps(registry, Deps{Config: DefaultConfig(), Clock: deps.Now, Logger: deps.Logger})
-}
-
 // RegisterWithDeps registers the endpoints on top of the given dependencies.
 func RegisterWithDeps(registry model.Registry, d Deps) error {
 	return NewService(d).register(registry)

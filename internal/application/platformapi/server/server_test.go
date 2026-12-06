@@ -9,7 +9,6 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/application/platformapi/testutil"
 	"github.com/clearml/clearml-server/internal/application/registry"
-	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -72,7 +71,7 @@ func newHarness(t *testing.T) (*Service, model.Registry, *fakeRepo, *fakeAgents)
 	t.Helper()
 	repo := &fakeRepo{uuid: "uuid-1", experiments: map[string]port.ExperimentStats{}}
 	agents := &fakeAgents{}
-	cfg := settings.Load(config.Config{}, func(k string) string {
+	cfg := settings.Load(settings.APIServer{}, func(k string) string {
 		return map[string]string{"CLEARML_SERVER_VERSION": "9.9.9-test", "CLEARML_SERVER_BUILD": "b1", "CLEARML_SERVER_COMMIT": "c1"}[k]
 	})
 	svc := &Service{Settings: cfg, Repo: repo, Agents: agents, Sampler: fakeSampler{}, Now: func() time.Time { return fixedNow }}
@@ -240,7 +239,7 @@ func TestEndpointsAreInternalWithRoles(t *testing.T) {
 
 func TestRegisterWithoutDependencies(t *testing.T) {
 	reg := registry.New()
-	if err := Register(reg, model.Dependencies{}); err != nil {
+	if err := (&Service{Settings: settings.Defaults(settings.APIServer{}), Sampler: NewProcSampler()}).Register(reg); err != nil {
 		t.Fatal(err)
 	}
 	resp := testutil.Call(t, reg, "server.get_stats", testutil.Latest, nil)

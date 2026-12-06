@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/clearml/clearml-server/internal/apicompat"
+	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/model"
 	"github.com/clearml/clearml-server/pkg/middleware"
 )
@@ -24,7 +25,7 @@ var endpointNamePattern = regexp.MustCompile(`^[a-zA-Z_]\w*\.[a-zA-Z_]\w*$`)
 
 type Server struct {
 	registry   model.Registry
-	deps       model.Dependencies
+	opts       Options
 	maxVersion model.Version
 	logger     *slog.Logger
 	mux        http.Handler
@@ -32,18 +33,25 @@ type Server struct {
 	handler    http.Handler
 }
 
-func NewServer(registry model.Registry, deps model.Dependencies) (*Server, error) {
-	maxVersion, err := model.ParseVersion(deps.Config.APIServer.MaxVersion)
+// Options are the settings and collaborators the API server needs.
+type Options struct {
+	Config        config.Config
+	Logger        *slog.Logger
+	Authenticator model.Authenticator
+}
+
+func NewServer(registry model.Registry, opts Options) (*Server, error) {
+	maxVersion, err := model.ParseVersion(opts.Config.APIServer.MaxVersion)
 	if err != nil {
 		return nil, fmt.Errorf("parse maximum API version: %w", err)
 	}
-	logger := deps.Logger
+	logger := opts.Logger
 	if logger == nil {
 		logger = slog.Default()
 	}
 	server := &Server{
 		registry:   registry,
-		deps:       deps,
+		opts:       opts,
 		maxVersion: maxVersion,
 		logger:     logger,
 	}
@@ -87,7 +95,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", s.deps.Config.APIServer.CORSOrigins)
+		w.Header().Set("Access-Control-Allow-Origin", s.opts.Config.APIServer.CORSOrigins)
 		w.Header().Set("Access-Control-Allow-Credentials", "true")
 		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Clearml-Trx, X-Clearml-Client, X-Clearml-Worker, X-Trains-Trx, X-Trains-Client, X-Trains-Worker")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
@@ -101,7 +109,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 
 func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
-	if prefix := s.deps.Config.APIServer.StripPrefix; prefix != "" && strings.HasPrefix(path, prefix) {
+	if prefix := s.opts.Config.APIServer.StripPrefix; prefix != "" && strings.HasPrefix(path, prefix) {
 		path = strings.TrimPrefix(path, prefix)
 	}
 
@@ -203,10 +211,10 @@ func (s *Server) authenticate(r *http.Request, endpoint model.Endpoint, req *mod
 	if !endpoint.Authorize {
 		return nil
 	}
-	if s.deps.Authenticator == nil {
+	if s.opts.Authenticator == nil {
 		return model.Error(http.StatusUnauthorized, 0, "authentication is not configured", nil)
 	}
-	cookie, _ := r.Cookie(s.deps.Config.APIServer.SessionCookieName)
+	cookie, _ := r.Cookie(s.opts.Config.APIServer.SessionCookieName)
 	headers := r.Header.Clone()
 	if headers.Get("X-Forwarded-For") == "" && headers.Get("X-Real-IP") == "" && r.RemoteAddr != "" {
 		host, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -215,7 +223,7 @@ func (s *Server) authenticate(r *http.Request, endpoint model.Endpoint, req *mod
 		}
 		headers.Set("X-Real-IP", host)
 	}
-	identity, err := s.deps.Authenticator.Authenticate(r.Context(), headers, cookie)
+	identity, err := s.opts.Authenticator.Authenticate(r.Context(), headers, cookie)
 	if err != nil {
 		var coded interface {
 			APICode() (int, int, string, map[string]any)
@@ -227,7 +235,7 @@ func (s *Server) authenticate(r *http.Request, endpoint model.Endpoint, req *mod
 		return model.Error(http.StatusInternalServerError, 0, err.Error(), nil)
 	}
 	req.Identity = identity
-	if authorizer, ok := s.deps.Authenticator.(interface {
+	if authorizer, ok := s.opts.Authenticator.(interface {
 		AllowEndpoint(*model.Identity, string) bool
 	}); ok && !authorizer.AllowEndpoint(identity, endpoint.Name) {
 		return model.Error(

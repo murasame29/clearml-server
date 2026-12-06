@@ -1,41 +1,34 @@
+// Package eventmetric reads the task and model documents used by the event metric queries.
 package eventmetric
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"time"
 
-	"github.com/redis/go-redis/v9"
+	eventapp "github.com/clearml/clearml-server/internal/application/eventmetric"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-const mongoBackendDB = "backend"
-
-var (
-	errNoMongo = errors.New("mongo client is not configured")
-	errNoRedis = errors.New("redis client is not configured")
-)
+var errNoMongo = errors.New("mongo client is not configured")
 
 // mongoEntities reads tasks and models from the backend database.
-type mongoEntities struct{ client *mongo.Client }
+type mongoEntities struct{ db *mongo.Database }
 
-// NewMongoEntities exposes the Mongo-backed entity repository for wiring.
-func NewMongoEntities(client *mongo.Client) EntityRepository { return mongoEntities{client: client} }
+// NewEntities returns the entity repository over the backend database (nil db fails at call time).
+func NewEntities(db *mongo.Database) eventapp.EntityRepository { return mongoEntities{db: db} }
 
 func (m mongoEntities) collection(modelEvents bool) (*mongo.Collection, error) {
-	if m.client == nil {
+	if m.db == nil {
 		return nil, errNoMongo
 	}
 	name := "task"
 	if modelEvents {
 		name = "model"
 	}
-	return m.client.Database(mongoBackendDB).Collection(name), nil
+	return m.db.Collection(name), nil
 }
 
 type entityDoc struct {
@@ -46,7 +39,7 @@ type entityDoc struct {
 	CompanyOrigin string `bson:"company_origin"`
 }
 
-func (m mongoEntities) Find(ctx context.Context, companyID string, ids []string, modelEvents bool) ([]Entity, error) {
+func (m mongoEntities) Find(ctx context.Context, companyID string, ids []string, modelEvents bool) ([]eventapp.Entity, error) {
 	coll, err := m.collection(modelEvents)
 	if err != nil {
 		return nil, err
@@ -61,11 +54,11 @@ func (m mongoEntities) Find(ctx context.Context, companyID string, ids []string,
 	if err := cursor.All(ctx, &docs); err != nil {
 		return nil, fmt.Errorf("decode entities: %w", err)
 	}
-	byID := make(map[string]Entity, len(docs))
+	byID := make(map[string]eventapp.Entity, len(docs))
 	for _, d := range docs {
-		byID[d.ID] = Entity{ID: d.ID, Name: d.Name, Status: d.Status, Company: d.Company, CompanyOrigin: d.CompanyOrigin}
+		byID[d.ID] = eventapp.Entity{ID: d.ID, Name: d.Name, Status: d.Status, Company: d.Company, CompanyOrigin: d.CompanyOrigin}
 	}
-	out := make([]Entity, 0, len(docs))
+	out := make([]eventapp.Entity, 0, len(docs))
 	for _, id := range ids {
 		if e, ok := byID[id]; ok {
 			out = append(out, e)
@@ -83,7 +76,7 @@ type lastMetricsDoc struct {
 	} `bson:"last_metrics"`
 }
 
-func (m mongoEntities) XAxisLabels(ctx context.Context, id string, modelEvents bool) (map[MetricKey]string, error) {
+func (m mongoEntities) XAxisLabels(ctx context.Context, id string, modelEvents bool) (map[eventapp.MetricKey]string, error) {
 	coll, err := m.collection(modelEvents)
 	if err != nil {
 		return nil, err
@@ -91,16 +84,16 @@ func (m mongoEntities) XAxisLabels(ctx context.Context, id string, modelEvents b
 	var doc lastMetricsDoc
 	err = coll.FindOne(ctx, bson.M{"_id": id}, options.FindOne().SetProjection(bson.M{"last_metrics": 1})).Decode(&doc)
 	if errors.Is(err, mongo.ErrNoDocuments) {
-		return map[MetricKey]string{}, nil
+		return map[eventapp.MetricKey]string{}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read last metrics: %w", err)
 	}
-	out := map[MetricKey]string{}
+	out := map[eventapp.MetricKey]string{}
 	for _, variants := range doc.LastMetrics {
 		for _, v := range variants {
 			if v.XAxisLabel != nil {
-				out[MetricKey{Metric: v.Metric, Variant: v.Variant}] = *v.XAxisLabel
+				out[eventapp.MetricKey{Metric: v.Metric, Variant: v.Variant}] = *v.XAxisLabel
 			}
 		}
 	}
@@ -117,7 +110,7 @@ type metricStatsDoc struct {
 	} `bson:"metric_stats"`
 }
 
-func (m mongoEntities) MetricUpdateTimes(ctx context.Context, taskIDs []string, eventType EventType) (map[string]map[string]int64, error) {
+func (m mongoEntities) MetricUpdateTimes(ctx context.Context, taskIDs []string, eventType eventapp.EventType) (map[string]map[string]int64, error) {
 	coll, err := m.collection(false)
 	if err != nil {
 		return nil, err
@@ -141,42 +134,4 @@ func (m mongoEntities) MetricUpdateTimes(ctx context.Context, taskIDs []string, 
 		out[d.ID] = times
 	}
 	return out, nil
-}
-
-// redisStates keeps iterator states in Redis.
-type redisStates struct{ client *redis.Client }
-
-// NewRedisStates exposes the Redis-backed iterator state store for wiring.
-func NewRedisStates(client *redis.Client) StateStore { return redisStates{client: client} }
-
-func (r redisStates) Get(ctx context.Context, key string) (string, bool, error) {
-	if r.client == nil {
-		return "", false, errNoRedis
-	}
-	value, err := r.client.Get(ctx, key).Result()
-	if errors.Is(err, redis.Nil) {
-		return "", false, nil
-	}
-	if err != nil {
-		return "", false, fmt.Errorf("get state: %w", err)
-	}
-	return value, true, nil
-}
-
-func (r redisStates) Set(ctx context.Context, key, value string, ttl time.Duration) error {
-	if r.client == nil {
-		return errNoRedis
-	}
-	if err := r.client.Set(ctx, key, value, ttl).Err(); err != nil {
-		return fmt.Errorf("set state: %w", err)
-	}
-	return nil
-}
-
-func newUUIDHex() string {
-	var b [16]byte
-	_, _ = rand.Read(b[:])
-	b[6] = (b[6] & 0x0f) | 0x40
-	b[8] = (b[8] & 0x3f) | 0x80
-	return hex.EncodeToString(b[:])
 }
