@@ -74,8 +74,9 @@ export function scalarTraces(series: Series[], settings: ScalarSettings, colors:
     const x = xValues(entry.x, settings.xAxisType);
     const name = multiVariant ? `${entry.variant} - ${entry.taskName}` : entry.taskName;
     const y = smoothing ? getSmoothedLine(entry.y, settings.smoothWeight, settings.smoothType, settings.smoothSigma) : entry.y;
+    // No mode, like the official traces: plotly adds markers only to series with fewer than 20 points.
     const main: ChartTrace = {
-      type: 'scatter', mode: entry.x.length > 1 ? 'lines+markers' : 'markers', x, y, name,
+      type: 'scatter', x, y, name,
       line: { color, width: settings.lineWidth, dash }, marker: { color, size: 5 }, meta: entry.task,
     };
     if (!(smoothing && settings.showOriginals)) return [main];
