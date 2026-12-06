@@ -5,6 +5,7 @@ import { fileName, isFileserverUrl, isVideoOrAudio, mediaKind, type DebugSampleR
 import './graphs.css';
 
 type SampleResponse = { event?: DebugSampleRef; min_iteration?: number; max_iteration?: number; scroll_id?: string };
+const VIEWER_AUTO_REFRESH_INTERVAL = 60 * 1000;
 type View = { scale: number; x: number; y: number };
 
 type Props = {
@@ -13,12 +14,14 @@ type Props = {
   isAllMetrics?: boolean;
   /** Without navigation the viewer only shows the given sample. */
   withoutNavigation?: boolean;
+  /** Reloads the current sample every 60 seconds while the tab is visible (default true). */
+  autoRefresh?: boolean;
   onEmbed?: (sample: DebugSampleRef) => void;
   onClose: () => void;
 };
 
 /** Full-screen debug sample viewer (official ImageViewerComponent). */
-export function DebugSampleViewer({ sample, isAllMetrics = false, withoutNavigation = false, onEmbed, onClose }: Props) {
+export function DebugSampleViewer({ sample, isAllMetrics = false, withoutNavigation = false, autoRefresh = true, onEmbed, onClose }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const [current, setCurrent] = useState<DebugSampleRef>(sample);
@@ -45,11 +48,11 @@ export function DebugSampleViewer({ sample, isAllMetrics = false, withoutNavigat
 
   const apply = useCallback((res: SampleResponse) => {
     if (!res.event) return false;
+    if (res.event.url !== currentRef.current.url) setLoaded(false);
     setCurrent(res.event);
     setIteration(res.event.iter);
     setRange({ min: res.min_iteration ?? 0, max: res.max_iteration ?? 0 });
     scrollId.current = res.scroll_id ?? null;
-    setLoaded(false);
     return true;
   }, []);
 
@@ -59,6 +62,19 @@ export function DebugSampleViewer({ sample, isAllMetrics = false, withoutNavigat
       .then((res) => { if (res.event) apply({ ...res, event: { ...res.event, task: res.event.task ?? sample.task } }); })
       .catch(() => undefined);
   }, [sample, isAllMetrics, withoutNavigation, apply]);
+
+  useEffect(() => {
+    if (withoutNavigation || !autoRefresh) return undefined;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      const item = currentRef.current;
+      setEnd(false);
+      void api<SampleResponse>('events.get_debug_image_sample', { task: item.task, metric: item.metric, variant: item.variant, iteration: item.iter, scroll_id: null, navigate_current_metric: !isAllMetrics })
+        .then((res) => { if (res.event) apply({ ...res, event: { ...res.event, task: res.event.task ?? item.task } }); })
+        .catch(() => undefined);
+    }, VIEWER_AUTO_REFRESH_INTERVAL);
+    return () => window.clearInterval(timer);
+  }, [withoutNavigation, autoRefresh, isAllMetrics, apply]);
 
   const navigate = useCallback(async (earlier: boolean, byIteration: boolean) => {
     if (withoutNavigation) return;

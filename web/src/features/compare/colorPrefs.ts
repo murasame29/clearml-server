@@ -16,7 +16,9 @@ export function hexToRgb(hex: string): [number, number, number] {
   return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];
 }
 
+const SAVE_DEBOUNCE_MS = 2000;
 let cache: Stored | null = null;
+let saveTimer = 0;
 const listeners = new Set<(prefs: Stored) => void>();
 
 async function load(): Promise<Stored> {
@@ -43,7 +45,10 @@ export function useColorPreferences() {
     const next: Stored = { ...current, [key]: [rgb[0], rgb[1], rgb[2], alpha] };
     cache = next;
     listeners.forEach((listener) => listener({ ...next }));
-    await api('users.set_preferences', { preferences: { colorsPreference: { colorPreferences: encode(next) } }, return_updated: false });
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => {
+      void api('users.set_preferences', { preferences: { colorsPreference: { colorPreferences: encode(cache ?? next) } }, return_updated: false }).catch(() => undefined);
+    }, SAVE_DEBOUNCE_MS);
   }, []);
 
   return { prefs, saveColor };

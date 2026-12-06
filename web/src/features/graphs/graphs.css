@@ -1,14 +1,19 @@
 /* Shared graph viewer, embed toast, debug sample viewer and color picker. */
 .gr-plot { width: 100%; }
+.gr-graph { position: relative; width: 100%; }
+.gr-graph-title { position: absolute; display: flex; gap: 12px; align-items: center; top: 36px; width: fit-content; max-width: 100%; left: 50%; transform: translateX(-50%); padding: 0 60px; pointer-events: none; z-index: 1; font-size: 16px; color: #43474e; box-sizing: border-box; }
+.gr-graph-title .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-title-color { display: inline-block; width: 10px; height: 10px; flex: 0 0 10px; margin-right: 6px; cursor: pointer; pointer-events: all; }
 .gr-toast { position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 3000; background: #2f3033; color: #fff; padding: 12px 24px; border-radius: 4px; transition: opacity 0.2s, transform 0.2s; font-size: 14px; }
 .gr-toast.show { opacity: 1; transform: translate(-50%, 0); }
 .gr-viewer-root .ellipsis, .gr-dialog .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Dialog shell: official "full-screen" dialog is the window minus 16px on each side. */
 .gr-dialog-backdrop { position: fixed; inset: 0; z-index: 1100; background: rgba(0, 0, 0, 0.32); display: flex; align-items: center; justify-content: center; }
-.gr-dialog { position: relative; width: calc(100vw - 32px); height: calc(100vh - 32px); background: #fff; border-radius: 4px; overflow: hidden; color: #43474e; font-family: Heebo, 'Open Sans', sans-serif; box-shadow: 0 11px 15px -7px rgba(0, 0, 0, 0.2), 0 24px 38px 3px rgba(0, 0, 0, 0.14), 0 9px 46px 8px rgba(0, 0, 0, 0.12); }
+.gr-dialog { position: relative; width: calc(100vw - 32px); height: calc(100vh - 32px); background: #fff; border-radius: 28px; overflow: hidden; color: #43474e; font-family: Heebo, 'Open Sans', sans-serif; box-shadow: 0 11px 15px -7px rgba(0, 0, 0, 0.2), 0 24px 38px 3px rgba(0, 0, 0, 0.14), 0 9px 46px 8px rgba(0, 0, 0, 0.12); }
 .gr-viewer-header { position: relative; z-index: 1; height: 56px; display: flex; align-items: center; padding: 0 24px; border-bottom: 1px solid #e5e8f1; }
-.gr-viewer-title { width: 33%; font-size: 18px; color: #43474e; }
+.gr-viewer-title { width: 33%; font-size: 18px; color: #43474e; display: flex; align-items: center; }
+.gr-viewer-title .gr-title-color { border: 1px solid #43474e; cursor: default; }
 .gr-viewer-iteration { position: absolute; left: 50%; transform: translateX(-50%); font-size: 18px; line-height: 1.5; color: #43474e; display: flex; align-items: center; }
 .gr-viewer-iteration .gr-number { color: #43474e; }
 .gr-viewer-actions { margin-left: auto; display: flex; align-items: center; gap: 12px; }
@@ -33,25 +38,43 @@
 .gr-smooth-options.separator { border-left: 1px solid #c3c6cf; padding-left: 12px; }
 .gr-smooth-options .gr-label { padding-right: 16px; }
 .gr-controls-gap { margin-left: 12px; }
-.gr-select { height: 36px; padding: 0 8px; border: 1px solid #73777f; border-radius: 4px; background: #fff; color: #1a1c1e; font: inherit; font-size: 14px; }
+.gr-select { height: 36px; padding: 0 32px 0 12px; border: 1px solid #73777f; border-radius: 4px; background: #fff url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 5'%3E%3Cpath d='M0 0l5 5 5-5z' fill='%2343474e'/%3E%3C/svg%3E") no-repeat right 12px center / 10px 5px; color: #1a1c1e; font: inherit; font-size: 14px; letter-spacing: 0.25px; appearance: none; cursor: pointer; }
 .gr-select--axis { width: 142px; }
 .gr-select--smooth { width: 180px; margin-right: 12px; }
 .gr-slider { display: flex; align-items: center; }
-.gr-slider input { min-width: 50px; width: 120px; accent-color: #0060a8; }
+.gr-slider input { min-width: 50px; width: 56px; accent-color: #0060a8; }
 .gr-weight { display: inline-flex; width: 36px; margin-left: 12px; }
 .gr-field--toggle { margin-left: 12px; }
-.gr-toggle { position: relative; display: inline-block; width: 36px; height: 20px; }
+.gr-toggle { position: relative; display: inline-block; width: 32px; height: 16px; }
 .gr-toggle input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
-.gr-toggle__track { position: absolute; inset: 0; border-radius: 10px; background: #73777f; transition: background 0.15s; }
-.gr-toggle__track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
-.gr-toggle input:checked + .gr-toggle__track { background: #0060a8; }
-.gr-toggle input:checked + .gr-toggle__track::after { transform: translateX(16px); }
+.gr-toggle__track { position: absolute; inset: 0; border-radius: 8px; background: #e1e2e8; border: 1px solid #73777f; box-sizing: border-box; transition: background 0.15s; }
+.gr-toggle__track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #73777f; transition: transform 0.15s; }
+.gr-toggle input:checked + .gr-toggle__track { background: #0060a8; border-color: #0060a8; }
+.gr-toggle input:checked + .gr-toggle__track::after { top: 1px; width: 12px; height: 12px; background: #fff; transform: translateX(16px); }
 @media (max-width: 1740px) {
   .gr-graph-container { padding-top: 24px; }
   .gr-graph-controls { top: 64px; padding: 0 24px; }
-  .gr-graph-controls .gr-field:not(.gr-field--toggle) { flex-direction: column; align-items: flex-start; }
+  .gr-graph-controls .gr-field { flex-direction: column; align-items: flex-start; }
+  .gr-graph-controls .gr-field--toggle .gr-toggle { margin-top: 8px; }
   .gr-graph-controls .gr-label { font-size: 12px; }
 }
+
+/* Legend swatches and modebar as in the official single-graph component. */
+.gr-plot g.layers .legendlines path, .gr-plot g.layers .legendpoints path { cursor: pointer; }
+.gr-plot g.layers .legendlines path { stroke-width: 12px !important; transform: scale(0.7) translate(16px, 2px); }
+.gr-plot g.layers .legendpoints path:not(.scatterpts) { d: path('M8,8H-8V-8H8Z') !important; transform: scale(0.7) translate(28px, 2px); }
+.gr-plot g.layers .legendpoints path.scatterpts { transform: scale(1.2) translate(18px, 1px); }
+.gr-plot .modebar-container { top: 24px !important; }
+.gr-plot .modebar-container svg.icon { height: 1em; width: 1em; font-size: 16px; }
+.gr-plot .modebar { display: flex; flex-wrap: wrap; justify-content: flex-end; top: 6px !important; padding-right: 12px; }
+.gr-plot .modebar-group { padding-left: 8px; padding-right: 0; margin-left: 8px; border-left: 1px solid #f0f3fc; background-color: transparent !important; }
+.gr-plot .modebar-btn { display: inline-flex; align-items: center; justify-content: center; }
+.gr-plot .modebar-group:last-child .modebar-btn:last-child { margin-left: 12px; padding-left: 12px; border-left: 1px solid #f0f3fc; }
+.gr-plot .modebar-group:last-child .modebar-btn:last-child:only-child { border-left: none; margin-left: 0; padding-left: 0; }
+.gr-plot .main-svg { background: transparent !important; }
+
+/* Viewer modebar sits on the controls row (official .modebar top: 24px inside the dialog). */
+.gr-dialog .gr-plot .modebar-container { top: -4px !important; }
 
 /* Modebar buttons added by GraphChart */
 .gr-plot .modebar-btn[data-title='Copy embed code'] svg path, .gr-plot .modebar-btn[data-title='Maximize Graph'] svg path { fill: rgb(77, 102, 255); }
@@ -61,11 +84,11 @@
 .gr-image-dialog { background: var(--color-surface-container-low, #f0f3fc); }
 .gr-image-header { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 0 24px; width: 100%; height: 58px; background: var(--color-surface-container-low, #f0f3fc); padding: 0 24px; border-bottom: 1px solid var(--color-outline-variant, #c3c6cf); box-sizing: border-box; }
 .gr-image-header .third { width: 33.3%; }
-.gr-image-title h1 { font-size: 16px; font-weight: 400; color: var(--color-secondary, #006b5a); margin: 0; padding: 0; }
+.gr-image-title h1 { font-size: 16px; font-weight: 400; color: #1b58c5; margin: 0; padding: 0; }
 .gr-image-iteration { display: flex; align-items: center; justify-content: center; font-size: 16px; }
-.gr-image-number { color: var(--color-secondary, #006b5a); }
+.gr-image-number { color: #1b58c5; }
 .gr-image-actions { display: flex; justify-content: flex-end; gap: 14px; }
-.gr-viewer-action { border: 0; background: transparent; padding: 0; color: var(--color-secondary, #006b5a); cursor: pointer; font-size: 20px; display: inline-flex; align-items: center; }
+.gr-viewer-action { border: 0; background: transparent; padding: 0; color: #1b58c5; cursor: pointer; font-size: 20px; display: inline-flex; align-items: center; }
 .gr-image-container { position: relative; overflow: hidden; height: calc(100% - 58px); width: 100%; display: flex; justify-content: center; align-items: center; background-color: var(--color-surface-container-low, #f0f3fc); background-image: linear-gradient(45deg, var(--color-surface-container, #faf9fd) 25%, transparent 25%, transparent 75%, var(--color-surface-container, #faf9fd) 75%, var(--color-surface-container, #faf9fd)), linear-gradient(45deg, var(--color-surface-container, #faf9fd) 25%, transparent 25%, transparent 75%, var(--color-surface-container, #faf9fd) 75%, var(--color-surface-container, #faf9fd)); background-size: 24px 24px; background-position: 0 0, 12px 12px; }
 .gr-sizeable { position: absolute; transition: height 0.25s, width 0.25s, transform 0.25s; transition-timing-function: cubic-bezier(0.43, 0, 0.19, 0.93); }
 .gr-sizeable.wheeling { transition: none; }
@@ -74,7 +97,7 @@
 .gr-sizeable.dragging img { cursor: grabbing; }
 .gr-player { width: 100%; height: 100%; }
 .gr-html-frame { width: 100%; height: 100%; border: 0; background: #fff; }
-.gr-controllers .gr-controller, .gr-image-navigation .gr-controller { position: fixed; display: flex; flex-direction: column; justify-content: space-around; align-items: center; width: 38px; height: 38px; border: 0; padding: 0; border-radius: 30px; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16); background: rgba(255, 255, 255, 0.85); color: var(--color-secondary, #006b5a); cursor: pointer; transition: background-color 0.35s ease; }
+.gr-controllers .gr-controller, .gr-image-navigation .gr-controller { position: fixed; display: flex; flex-direction: column; justify-content: space-around; align-items: center; width: 38px; height: 38px; border: 0; padding: 0; border-radius: 30px; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16); background: rgba(241, 240, 244, 0.85); color: #1b58c5; cursor: pointer; transition: background-color 0.35s ease; }
 .gr-controllers .gr-controller:hover, .gr-image-navigation .gr-controller:hover { background: #fff; }
 .gr-controller.disabled, .gr-controller button.disabled { opacity: 0.5; }
 .gr-controllers .gr-zoom { height: 120px; right: 75px; bottom: 75px; }
@@ -83,7 +106,7 @@
 .gr-image-navigation .gr-controller { top: 50%; }
 .gr-image-navigation .gr-next { right: 75px; }
 .gr-image-navigation .gr-previous { left: 75px; }
-.gr-footer-info { position: fixed; display: flex; align-items: center; justify-content: space-between; height: 38px; bottom: 16px; left: 50%; transform: translate(-50%, 0); background: var(--color-surface-container-low, #f0f3fc); box-shadow: 0 -3px 3px rgba(0, 0, 0, 0.1); border-radius: 4px 4px 0 0; padding: 0 24px; white-space: nowrap; color: #43474e; font-size: 14px; z-index: 2; }
+.gr-footer-info { position: fixed; display: flex; align-items: center; justify-content: space-between; height: 38px; bottom: 0; left: 50%; transform: translate(-50%, 0); background: var(--color-surface-container-low, #f0f3fc); box-shadow: 0 -3px 3px rgba(0, 0, 0, 0.1); border-radius: 4px 4px 0 0; padding: 0 24px; white-space: nowrap; color: #43474e; font-size: 14px; z-index: 2; }
 .gr-params { display: flex; justify-content: center; margin: 0 12px; }
 .gr-params .single { min-width: 45px; margin: 0 6px; }
 .gr-params .double { width: 90px; margin: 0 6px; }

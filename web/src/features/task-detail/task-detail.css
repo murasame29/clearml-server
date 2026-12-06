@@ -252,7 +252,8 @@ div.td-group__header { cursor: default; }
 .td-scalars { display: flex; height: 100%; min-height: 0; position: relative; }
 .td-scalars__drawer { width: 300px; flex: none; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--td-surface); z-index: 20; }
 .td-scalars:not(.td-scalars--max) .td-scalars__drawer { position: absolute; left: 0; top: 0; bottom: 0; box-shadow: 4px 0 12px rgba(0, 0, 0, 0.2); }
-.td-scalars__drawer--side { border-right: 1px solid var(--td-surface-high); width: 360px; }
+.td-scalars__drawer--side { border-right: 1px solid var(--td-surface-high); width: 360px; padding: 24px; box-sizing: border-box; }
+.td-scalars__drawer--side .td-find { margin-top: 27px; }
 .td-scalars__drawer-close { position: absolute; right: 8px; top: 8px; }
 .td-scalars__list { overflow: auto; flex: 1; }
 .td-check-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; min-height: 36px; }

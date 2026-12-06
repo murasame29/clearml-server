@@ -49,25 +49,51 @@ export function buildPlotCharts(plots: MultiPlots, ids: string[], names: Record<
           charts[`${key}-${taskId}`] = { id: `${key}-${taskId}`, metric, variant, tasks: [taskId], data: parsed.data as Data[], layout: { ...parsed.layout, title: { text: `${taskName}${iteration}` } } };
           return;
         }
+        // Split conditions of the official seperateMultiplotsVariants.
         const variantsSplit = new Set(parsed.data.map((trace) => trace.name)).size > 1;
+        const hasSubplots = Boolean(parsed.layout?.xaxis && parsed.layout?.xaxis2);
+        const domain = (id: string | undefined, axis: 'x' | 'y') => {
+          const layoutKey = !id || id === axis ? `${axis}axis` : `${axis}axis${id.replace(axis, '')}`;
+          return (parsed.layout?.[layoutKey]?.domain ?? []).join(',');
+        };
+        const seen = new Set<string>();
+        const sameDomain = hasSubplots && parsed.data.filter((trace) => Boolean(trace.xaxis)).some((trace) => {
+          const domainKey = `${domain(trace.xaxis, 'x')}|${domain(trace.yaxis, 'y')}`;
+          if (seen.has(domainKey)) return true;
+          seen.add(domainKey);
+          return false;
+        });
+        const allWithoutName = parsed.data.length > 1 && parsed.data.some((trace) => !trace.name);
         parsed.data.forEach((trace, index) => {
-          const seriesName: string | undefined = trace.name;
+          const originalName: string | undefined = trace.name;
+          let chartKey: string;
+          let seriesName: string | undefined;
+          let merged: Trace;
           if (!trace.type || MERGED_TYPES.includes(trace.type)) {
-            const chartKey = trace.name ? `${key} - ${trace.name}` : key;
-            const merged: Trace = { ...trace, name: `${taskName}${iteration}`, showlegend: true, meta: taskId, legendgroup: taskName, line: { ...(trace.line ?? {}), color: colors[taskId] }, marker: { ...(trace.marker ?? {}), color: trace.type === 'bar' || trace.type === 'box' || trace.type === 'histogram' ? colors[taskId] : (trace.marker?.color ?? colors[taskId]) } };
-            if (!charts[chartKey]) {
-              charts[chartKey] = { id: chartKey, metric, variant, tasks: [taskId], seriesName: variantsSplit ? seriesName : undefined, data: [merged as Data], layout: { ...parsed.layout, title: { text: seriesName ?? `${taskName}${iteration}` } }, config: parsed.config };
-            } else {
-              charts[chartKey].data.push(merged as Data);
-              if (!charts[chartKey].tasks.includes(taskId)) charts[chartKey].tasks.push(taskId);
-              (charts[chartKey].layout as Record<string, unknown>).title = { text: seriesName ?? '' };
-              (charts[chartKey].layout as Record<string, unknown>).barmode = 'group';
-            }
+            chartKey = (originalName && !hasSubplots) || (hasSubplots && sameDomain) ? `${key} - ${originalName}` : key;
+            if ((variantsSplit && !hasSubplots) || (hasSubplots && sameDomain)) seriesName = originalName;
+            const name = allWithoutName ? `${taskName} ${iteration.trim()}${index ? ` ${index}` : ''}` : `${taskName}${iteration}`;
+            merged = { ...trace, name, showlegend: true, meta: taskId, legendgroup: taskName, line: { ...(trace.line ?? {}), color: colors[taskId] }, marker: { ...(trace.marker ?? {}), color: trace.type === 'bar' || trace.type === 'box' || trace.type === 'histogram' ? colors[taskId] : (trace.marker?.color ?? colors[taskId]) } };
+          } else if (trace.type === 'table') {
+            chartKey = `${key} - ${taskName}`;
+            merged = { ...trace, name: taskName, meta: taskId };
           } else {
-            const chartKey = `${key} - ${taskName}-${index}`;
-            const title = layoutTitle(parsed.layout) || seriesName || taskName;
-            charts[chartKey] = { id: chartKey, metric, variant, tasks: [taskId], seriesName, data: [{ ...trace } as Data], layout: { ...parsed.layout, title: { text: taskIds.length > 1 ? `${title} - ${taskName}${iteration}` : title } }, config: parsed.config };
+            chartKey = `${key} - ${taskName}`;
+            seriesName = originalName;
+            merged = { ...trace, name: taskName, meta: taskId };
           }
+          const multiple = Boolean(charts[chartKey]);
+          if (!charts[chartKey]) {
+            charts[chartKey] = { id: chartKey, metric, variant, tasks: [taskId], seriesName, data: [merged as Data], layout: { ...parsed.layout }, config: parsed.config };
+          } else {
+            const chart = charts[chartKey];
+            chart.data.push(merged as Data);
+            chart.data.forEach((item, i) => { (item as Trace).showlegend = chart.data.findIndex((other) => (other as Trace).meta === (item as Trace).meta) === i; });
+            if (!chart.tasks.includes(taskId)) chart.tasks.push(taskId);
+            (chart.layout as Record<string, unknown>).barmode = 'group';
+          }
+          const titleText = hasSubplots && !sameDomain ? layoutTitle(parsed.layout) : seriesName || (multiple ? '' : (merged.name as string)) || '';
+          (charts[chartKey].layout as Record<string, unknown>).title = { text: titleText };
         });
       });
       if (Object.keys(charts).length) groups[key] = Object.values(charts);

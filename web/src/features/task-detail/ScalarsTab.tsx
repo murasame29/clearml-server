@@ -8,8 +8,11 @@ import { themedLayout } from './PlotlyChart';
 import type { TaskFull } from './api';
 import { useTaskDetailContext } from './context';
 import { GraphChart } from '../graphs/GraphChart';
-import { GraphViewer, type ViewerScalarSettings, type ViewerSpec } from '../graphs/GraphViewer';
+import { GraphViewer, viewerTitle, type ViewerScalarSettings, type ViewerSpec } from '../graphs/GraphViewer';
 import { copyEmbedCode, type EmbedConf } from '../graphs/embed';
+import { seriesColor, useTraceColors } from './traceColors';
+import { legendToTitle } from './plotGroups';
+import './scalars.css';
 
 type Histogram = Record<string, Record<string, { name: string; x: number[]; y: number[] }>>;
 type XAxis = 'iter' | 'timestamp' | 'iso_time';
@@ -41,25 +44,6 @@ function loadSettings(): Settings {
   } catch {
     return DEFAULTS;
   }
-}
-
-/** Same color derivation as the official string-to-color hash. */
-export function seriesColor(name: string): string {
-  const text = JSON.stringify(`${name.trim()}?`);
-  const seed = 16777215;
-  const factor = 49979693;
-  let b = 1;
-  let d = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    const c = text.charCodeAt(i);
-    if (c > d) d = c;
-    b = (b + c * Math.trunc(seed / d) * factor) % seed;
-  }
-  let hex = ((b * text.length) % seed).toString(16);
-  while (hex.length < 6) hex += hex;
-  let rgb = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  if ((rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 > 210) rgb = rgb.map((v) => Math.round(v * 0.88));
-  return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
 }
 
 function gaussian(data: number[], sigma: number, size: number): number[] {
@@ -98,7 +82,7 @@ function timeUnit(spanMs: number) {
 type Trace = { name: string; variant: string; x: number[]; y: number[] };
 type ChartSpec = { id: string; metric: string; title: string; traces: Trace[] };
 
-export function buildChart(spec: ChartSpec, settings: Settings, minimized: boolean): { data: Plotly.Data[]; layout: Partial<Plotly.Layout> } {
+export function buildChart(spec: ChartSpec, settings: Settings, minimized: boolean, colorFor: (name: string) => string = seriesColor): { data: Plotly.Data[]; layout: Partial<Plotly.Layout> } {
   let xTitle = 'Iterations';
   let allX = spec.traces.map((t) => t.x);
   if (settings.xAxis === 'timestamp') {
@@ -113,7 +97,7 @@ export function buildChart(spec: ChartSpec, settings: Settings, minimized: boole
   const smoothed = settings.smoothType !== 'any' && settings.weight > 0;
   const data: Plotly.Data[] = [];
   spec.traces.forEach((trace, index) => {
-    const color = seriesColor(trace.name);
+    const color = colorFor(trace.name);
     const x = allX[index];
     if (smoothed) {
       if (settings.showOriginals) {
@@ -124,7 +108,8 @@ export function buildChart(spec: ChartSpec, settings: Settings, minimized: boole
       }
       data.push({ x, y: smooth(trace.y, settings), name: trace.name, type: 'scatter', mode: 'lines', legendgroup: trace.name, line: { width: 1, color } });
     } else {
-      data.push({ x, y: trace.y, name: trace.name, type: 'scatter', mode: x.length <= 3 ? 'lines+markers' : 'lines', ...(x.length <= 3 ? { marker: { size: 6, color } } : {}), line: { width: 1, color } });
+      // No mode, like the official traces: Plotly then adds markers to series with fewer than 20 points.
+      data.push({ x, y: trace.y, name: trace.name, type: 'scatter', marker: { color }, line: { width: 1, color } });
     }
   });
   const layout = themedLayout({
@@ -162,57 +147,64 @@ async function loadFullScalars(task: string, metric: string, xAxis: XAxis): Prom
   return rows;
 }
 
-function SelectField<T extends string>({ value, options, onChange, testId }: { value: T; options: { value: T; label: string }[]; onChange: (value: T) => void; testId?: string }) {
+function SelectField<T extends string>({ value, options, onChange, testId, className = '' }: { value: T; options: { value: T; label: string }[]; onChange: (value: T) => void; testId?: string; className?: string }) {
   return (
-    <select className="td-select td-select--thin" value={value} onChange={(event) => onChange(event.target.value as T)} data-id={testId}>
+    <select className={`sc-select ${className}`} value={value} onChange={(event) => onChange(event.target.value as T)} data-id={testId}>
       {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
   );
 }
 
+/** Official graph-settings-bar (vertical layout in the side panel and the settings menu). */
 function SettingsBar({ settings, onChange, vertical }: { settings: Settings; onChange: (next: Partial<Settings>) => void; vertical?: boolean }) {
   const range = settings.smoothType === 'exponential' ? { min: 0, max: 0.999, step: 0.001, label: 'Alpha' }
     : settings.smoothType === 'runningAverage' ? { min: 3, max: 35, step: 2, label: 'Window size' }
       : { min: 3, max: 15, step: 2, label: 'Kernel' };
   return (
-    <div className={`td-graph-settings ${vertical ? 'td-graph-settings--vertical' : ''}`} data-id="scalarSettings">
-      <div className="td-graph-settings__field">
-        <span>Group by</span>
-        <SelectField value={settings.groupBy} onChange={(groupBy) => onChange({ groupBy })} options={[{ value: 'metric', label: 'Metric' }, { value: 'none', label: 'None' }]} />
+    <div className={`sc-settings ${vertical ? 'sc-settings--vertical' : ''}`} data-id="scalarSettings">
+      <div className="sc-field">
+        <span className="sc-label" data-id="GroupBytext">Group by</span>
+        <SelectField value={settings.groupBy} testId="GroupByField" onChange={(groupBy) => onChange({ groupBy })} options={[{ value: 'metric', label: 'Metric' }, { value: 'none', label: 'None' }]} />
       </div>
-      <div className="td-graph-settings__field">
-        <span>Horizontal Axis</span>
-        <SelectField value={settings.xAxis} onChange={(xAxis) => onChange({ xAxis })} options={(Object.keys(X_LABELS) as XAxis[]).map((value) => ({ value, label: X_LABELS[value] }))} />
+      <div className="sc-field">
+        <span className="sc-label" data-id="HorizontalAxisText">Horizontal Axis</span>
+        <SelectField value={settings.xAxis} testId="HorizontalAxisField" onChange={(xAxis) => onChange({ xAxis })} options={(Object.keys(X_LABELS) as XAxis[]).map((value) => ({ value, label: X_LABELS[value] }))} />
       </div>
-      <div className="td-graph-settings__field td-graph-settings__field--divider">
-        <span>Smoothing</span>
+      <div className="sc-field sc-divider">
+        <span className="sc-label" data-id="SmoothingText">Smoothing</span>
         <SelectField
           value={settings.smoothType}
+          testId="SmoothingInputField"
           onChange={(smoothType) => onChange({ smoothType, weight: defaultWeight(smoothType) })}
           options={(Object.keys(SMOOTH_LABELS) as SmoothType[]).map((value) => ({ value, label: SMOOTH_LABELS[value] }))}
         />
       </div>
       {settings.smoothType !== 'any' ? (
         <>
-          <div className="td-graph-settings__field">
-            <span>{range.label}</span>
-            <div className="td-slider">
+          <div className="sc-field">
+            <div className="sc-spacer" />
+            <span className="sc-label sc-smoothing-label">{range.label}</span>
+            <div className="sc-slider">
               <input type="range" min={range.min} max={range.max} step={range.step} value={settings.weight} onChange={(event) => onChange({ weight: Number(event.target.value) })} />
-              <b>{settings.weight}</b>
+              <div className="sc-weight">{settings.weight}</div>
             </div>
           </div>
           {settings.smoothType === 'gaussian' ? (
-            <div className="td-graph-settings__field">
-              <span>Sigma</span>
-              <div className="td-slider">
+            <div className="sc-field">
+              <div className="sc-spacer" />
+              <span className="sc-label sc-smoothing-label">Sigma</span>
+              <div className="sc-slider">
                 <input type="range" min={0.5} max={3} step={0.1} value={settings.sigma} onChange={(event) => onChange({ sigma: Number(event.target.value) })} />
-                <b>{settings.sigma}</b>
+                <div className="sc-weight">{settings.sigma}</div>
               </div>
             </div>
           ) : null}
-          <label className="td-graph-settings__toggle">
-            Show Originals
-            <input type="checkbox" checked={settings.showOriginals} onChange={(event) => onChange({ showOriginals: event.target.checked })} />
+          <label className="sc-toggle-field">
+            <span>Show Originals</span>
+            <span className="sc-toggle">
+              <input type="checkbox" checked={settings.showOriginals} onChange={(event) => onChange({ showOriginals: event.target.checked })} />
+              <span className="sc-toggle__track"><span className="sc-toggle__thumb"><i className="al-icon al-ico-success" /></span></span>
+            </span>
           </label>
         </>
       ) : null}
@@ -241,6 +233,7 @@ function MetricValuesTable({ task }: { task: TaskFull }) {
 export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: number }) {
   const { minimized, navExtra } = useTaskDetailContext();
   const [settings, setSettings] = useState<Settings>(loadSettings);
+  const { colorFor, openPicker, picker } = useTraceColors();
   const [tableView, setTableView] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -291,7 +284,7 @@ export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
     const toSettings = (viewerSettings: ViewerScalarSettings): Settings => ({ ...settings, smoothType: viewerSettings.smoothType, weight: viewerSettings.weight, sigma: viewerSettings.sigma, xAxis: viewerSettings.xAxis, showOriginals: viewerSettings.showOriginals });
     setViewer({
       kind: 'scalar',
-      title: spec.metric !== spec.title ? `${spec.metric} - ${spec.title}` : spec.title,
+      title: viewerTitle(spec.metric, spec.title, settings.groupBy === 'none' ? spec.traces[0]?.variant : undefined, spec.traces.map((trace) => trace.variant)),
       exportName: spec.title,
       initial: { xAxis: settings.xAxis, smoothType: settings.smoothType, weight: settings.weight, sigma: settings.sigma, showOriginals: settings.showOriginals },
       onEmbed: () => embed(spec.metric, spec.traces.map((trace) => trace.variant)),
@@ -305,9 +298,13 @@ export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
   };
   const built_ = useMemo(() => {
     const result: Record<string, ReturnType<typeof buildChart>> = {};
-    Object.values(charts).flat().forEach((spec) => { result[spec.id] = buildChart(spec, settings, minimized); });
+    Object.values(charts).flat().forEach((spec) => {
+      const built = buildChart(spec, settings, minimized, (name) => colorFor(name));
+      const toTitle = legendToTitle(built.data as never, { title: spec.title } as never);
+      result[spec.id] = toTitle ? { ...built, layout: { ...built.layout, showlegend: false } } : built;
+    });
     return result;
-  }, [charts, settings, minimized]);
+  }, [charts, settings, minimized, colorFor]);
   const visibleMetrics = metrics.filter((metric) => !hidden.has(metric));
   const toolbar = navExtra ? createPortal(
     <div className="td-scalar-buttons">
@@ -330,6 +327,7 @@ export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
   return (
     <div className={`td-scalars ${wide ? 'td-scalars--max' : ''}`}>
       {toolbar}
+      {picker}
       {viewer ? <GraphViewer spec={viewer} onClose={() => setViewer(null)} /> : null}
       {wide || drawerOpen ? (
         <aside className={`td-scalars__drawer ${wide ? 'td-scalars__drawer--side' : ''}`}>
@@ -389,6 +387,10 @@ export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
                             layout={built.layout}
                             height={450}
                             scalar
+                            title={spec.title}
+                            titleColor={built.layout.showlegend === false ? colorFor(spec.traces[0].name) : null}
+                            onTitleColor={(position) => openPicker(spec.traces[0].name, colorFor(spec.traces[0].name), position)}
+                            onLegendColor={(index, position) => { const trace = spec.traces[Math.min(index, spec.traces.length - 1)]; openPicker(trace.name, colorFor(trace.name), position); }}
                             exportName={spec.title}
                             onEmbed={() => embed(spec.metric, spec.traces.map((trace) => trace.variant))}
                             onMaximize={() => openViewer(spec)}
