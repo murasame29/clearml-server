@@ -3,6 +3,7 @@ package taskread
 import (
 	"context"
 	"encoding/json"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"sort"
 	"strings"
 
@@ -138,8 +139,7 @@ func (r *Repository) validatePaging(params map[string]any) (*int, *int, error) {
 		return &start, &size, nil
 	}
 	if page != nil {
-		return nil, nil, contract.NewError(400, 11, "missing required fields", "page_size is required when page is requested",
-			contract.KV{Key: "field", Value: "page_size"})
+		return nil, nil, apierr.MissingRequiredFields.New("page_size is required when page is requested", "field", "page_size")
 	}
 	return nil, nil, nil
 }
@@ -246,8 +246,8 @@ func excludeProjection(fields []string) bson.M {
 }
 
 func lookupError(field string) error {
-	return contract.NewError(400, 14, "Lookup error", "probably an invalid field name or unsupported nested field",
-		contract.KV{Key: "err", Value: "Cannot resolve field \"" + field + "\""})
+	return apierr.InvalidFields.WithMessage("Lookup error", "probably an invalid field name or unsupported nested field",
+		"err", "Cannot resolve field \""+field+"\"")
 }
 
 func validateProjectionFields(spec *classSpec, fields []string) error {

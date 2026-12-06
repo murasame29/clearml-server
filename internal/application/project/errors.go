@@ -3,13 +3,12 @@ package project
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"net/http"
 	"sort"
-	"strings"
 
 	"github.com/clearml/clearml-server/internal/application/project/domain"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 func mapRegexErr(err error) error {
@@ -31,40 +30,21 @@ type apiError struct {
 
 func (e *apiError) Error() string { return e.message() }
 
-func (e *apiError) message() string {
-	msg := e.defaultMsg
+func (e *apiError) build() *apierr.Error {
+	base := e.defaultMsg
 	if e.replacement != "" {
-		msg = e.replacement
+		base = e.replacement
 	}
-	if e.extra != "" {
-		msg += " (" + e.extra + ")"
+	pairs := make([]any, 0, 2*len(e.keys))
+	for _, k := range e.keys {
+		pairs = append(pairs, k, e.kwargs[k])
 	}
-	if len(e.keys) > 0 {
-		parts := make([]string, 0, len(e.keys))
-		for _, k := range e.keys {
-			parts = append(parts, k+"="+formatKwarg(e.kwargs[k]))
-		}
-		msg += ": " + strings.Join(parts, ", ")
-	}
-	return msg
+	return apierr.New(e.code, e.subcode, base, e.extra, pairs...)
 }
 
-func (e *apiError) response() *model.Response {
-	data := make(map[string]any, len(e.kwargs))
-	maps.Copy(data, e.kwargs)
-	return model.Error(e.code, e.subcode, e.message(), data)
-}
+func (e *apiError) message() string { return e.build().Msg }
 
-func formatKwarg(v any) string {
-	switch t := v.(type) {
-	case string:
-		return t
-	case []string:
-		return "(" + strings.Join(t, ", ") + ")"
-	default:
-		return fmt.Sprint(v)
-	}
-}
+func (e *apiError) response() *model.Response { return e.build().Response() }
 
 // kv builds ordered keyword arguments from alternating key/value pairs.
 func kv(pairs ...any) (map[string]any, []string) {

@@ -5,9 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"log/slog"
 	"maps"
-	"net/http"
 	"sort"
 
 	"github.com/clearml/clearml-server/internal/application/taskread/contract"
@@ -66,7 +66,7 @@ func RegisterWithRepository(registry model.Registry, logger *slog.Logger, repo c
 
 func (s *service) dispatch(ctx context.Context, req *model.Request, h handlerFunc, schema model.Version) *model.Response {
 	if s.repo == nil {
-		return toResponse(contract.NewError(http.StatusInternalServerError, 102, "database is temporarily unavailable", ""))
+		return toResponse(apierr.DatabaseUnavailable.New(""))
 	}
 	if req.Identity == nil {
 		return toResponse(contract.InternalError("missing identity"))

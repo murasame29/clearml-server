@@ -3,7 +3,6 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -18,6 +17,7 @@ import (
 	"github.com/clearml/clearml-server/internal/apicompat"
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"github.com/clearml/clearml-server/pkg/middleware"
 )
 
@@ -225,12 +225,8 @@ func (s *Server) authenticate(r *http.Request, endpoint model.Endpoint, req *mod
 	}
 	identity, err := s.opts.Authenticator.Authenticate(r.Context(), headers, cookie)
 	if err != nil {
-		var coded interface {
-			APICode() (int, int, string, map[string]any)
-		}
-		if errors.As(err, &coded) {
-			code, subcode, message, data := coded.APICode()
-			return model.Error(code, subcode, message, data)
+		if apiErr, ok := apierr.As(err); ok {
+			return apiErr.Response()
 		}
 		return model.Error(http.StatusInternalServerError, 0, err.Error(), nil)
 	}
