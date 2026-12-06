@@ -11,7 +11,8 @@ type ModelStore interface {
 	// Get returns a company-owned model and store.ErrNotFound when missing.
 	Get(ctx context.Context, company, id string, only []string) (Doc, error)
 	Insert(ctx context.Context, doc Doc) error
-	Update(ctx context.Context, f UpdateFilter, ops UpdateOps) (int64, error)
+	// Update returns the matched count and the time the repository stamped into ops.Now.
+	Update(ctx context.Context, f UpdateFilter, ops UpdateOps) (int64, time.Time, error)
 	FindIDs(ctx context.Context, f UpdateFilter) ([]string, error)
 	DistinctProjects(ctx context.Context, company string, ids []string) ([]string, error)
 	Delete(ctx context.Context, company, id string) (int64, error)
@@ -77,7 +78,6 @@ func (nopEvents) ScheduleURLDelete(context.Context, string, string, string, []st
 
 // Options tunes the Service; zero values select the ClearML defaults.
 type Options struct {
-	Now   func() time.Time
 	NewID func() string
 	// AsyncURLsDelete mirrors services.async_urls_delete.enabled.
 	DisableURLsDelete bool

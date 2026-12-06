@@ -440,7 +440,7 @@ func TestUpdateOpsAndFilterBSON(t *testing.T) {
 	if len(updateFilterBSON(app.UpdateFilter{})) != 0 {
 		t.Fatal("empty filter must match everything")
 	}
-	ops := updateOpsBSON(app.UpdateOps{Set: map[string]any{"a": float64(1)}, Unset: []string{"b"}, AddToSet: map[string]any{"t": "x"}})
+	ops := updateOpsBSON(app.UpdateOps{Set: map[string]any{"a": float64(1)}, Unset: []string{"b"}, AddToSet: map[string]any{"t": "x"}}, time.Time{})
 	keys := []string{}
 	for _, e := range ops {
 		keys = append(keys, e.Key)
@@ -448,8 +448,12 @@ func TestUpdateOpsAndFilterBSON(t *testing.T) {
 	if !reflect.DeepEqual(keys, []string{"$set", "$unset", "$addToSet"}) {
 		t.Fatalf("operators = %v", keys)
 	}
-	if len(updateOpsBSON(app.UpdateOps{})) != 0 {
+	if len(updateOpsBSON(app.UpdateOps{}, time.Time{})) != 0 {
 		t.Fatal("empty ops must produce no update")
+	}
+	stamped := updateOpsBSON(app.UpdateOps{Now: []string{"last_change"}}, time.UnixMilli(5))
+	if len(stamped) != 1 || stamped[0].Key != "$set" {
+		t.Fatalf("now-only ops = %v", stamped)
 	}
 }
 

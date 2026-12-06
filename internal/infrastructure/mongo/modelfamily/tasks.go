@@ -52,6 +52,7 @@ func (s *Store) UpdateTaskStats(ctx context.Context, u app.TaskStatsUpdate) erro
 	}
 	if u.OutputModel != nil {
 		item := toRaw(u.OutputModel)
+		item["updated"] = now
 		set = append(set, bson.E{Key: "models.output", Value: bson.A{item}})
 	}
 	update := bson.D{{Key: "$set", Value: set}}

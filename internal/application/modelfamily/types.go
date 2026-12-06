@@ -40,6 +40,8 @@ type UpdateOps struct {
 	PullAll  map[string]any
 	Pull     map[string]any
 	Max      map[string]any
+	// Now lists the fields the repository sets to the current time.
+	Now []string
 }
 
 // TaskStatsUpdate mirrors TaskBLL.update_statistics for the fields models.* needs.

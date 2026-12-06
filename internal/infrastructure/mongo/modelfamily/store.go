@@ -8,7 +8,9 @@ import (
 	"fmt"
 	app "github.com/clearml/clearml-server/internal/application/modelfamily"
 	"github.com/clearml/clearml-server/internal/model/apierr"
+	"maps"
 	"strings"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -86,7 +88,7 @@ func updateFilterBSON(f app.UpdateFilter) bson.D {
 	return filter
 }
 
-func updateOpsBSON(o app.UpdateOps) bson.D {
+func updateOpsBSON(o app.UpdateOps, now time.Time) bson.D {
 	update := bson.D{}
 	add := func(op string, m map[string]any) {
 		if len(m) == 0 {
@@ -98,7 +100,12 @@ func updateOpsBSON(o app.UpdateOps) bson.D {
 		}
 		update = append(update, bson.E{Key: op, Value: d})
 	}
-	add("$set", o.Set)
+	set := make(map[string]any, len(o.Set)+len(o.Now))
+	maps.Copy(set, o.Set)
+	for _, k := range o.Now {
+		set[k] = now
+	}
+	add("$set", set)
 	if len(o.Unset) > 0 {
 		d := bson.D{}
 		for _, k := range o.Unset {
@@ -113,17 +120,18 @@ func updateOpsBSON(o app.UpdateOps) bson.D {
 	return update
 }
 
-// Update applies the operators to all matching models and returns the matched count.
-func (s *Store) Update(ctx context.Context, f app.UpdateFilter, ops app.UpdateOps) (int64, error) {
-	update := updateOpsBSON(ops)
+// Update applies the operators to all matching models and returns the matched count and the time stamped into ops.Now.
+func (s *Store) Update(ctx context.Context, f app.UpdateFilter, ops app.UpdateOps) (int64, time.Time, error) {
+	now := s.now().UTC()
+	update := updateOpsBSON(ops, now)
 	if len(update) == 0 {
-		return 0, nil
+		return 0, now, nil
 	}
 	res, err := s.coll("model").UpdateMany(ctx, updateFilterBSON(f), update)
 	if err != nil {
-		return 0, translateMongoErr(err)
+		return 0, now, translateMongoErr(err)
 	}
-	return res.MatchedCount, nil
+	return res.MatchedCount, now, nil
 }
 
 func (s *Store) FindIDs(ctx context.Context, f app.UpdateFilter) ([]string, error) {

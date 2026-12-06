@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"time"
 
 	"github.com/clearml/clearml-server/internal/model"
 )
@@ -22,7 +21,6 @@ type Service struct {
 	tags     TagsCache
 	events   EventCleaner
 	refs     RefChecker
-	now      func() time.Time
 	newID    func() string
 	urlsGC   bool
 }
@@ -30,12 +28,9 @@ type Service struct {
 // NewService builds a Service. Stores.Events defaults to a no-op cleaner.
 func NewService(s Stores, refs RefChecker, opts Options) *Service {
 	svc := &Service{models: s.Models, tasks: s.Tasks, projects: s.Projects, tags: s.Tags, events: s.Events,
-		refs: refs, now: opts.Now, newID: opts.NewID, urlsGC: !opts.DisableURLsDelete}
+		refs: refs, newID: opts.NewID, urlsGC: !opts.DisableURLsDelete}
 	if svc.events == nil {
 		svc.events = nopEvents{}
-	}
-	if svc.now == nil {
-		svc.now = time.Now
 	}
 	if svc.newID == nil {
 		svc.newID = NewID

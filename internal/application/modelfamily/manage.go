@@ -149,13 +149,13 @@ func (s *Service) setArchived(c *call, id string, archived bool) (bool, error) {
 		return false, err
 	}
 	company := c.company
-	ops := UpdateOps{Set: map[string]any{"last_change": s.now().UTC(), "last_changed_by": c.user}}
+	ops := UpdateOps{Set: map[string]any{"last_changed_by": c.user}, Now: []string{"last_change"}}
 	if archived {
 		ops.AddToSet = map[string]any{"system_tags": "archived"}
 	} else {
 		ops.Pull = map[string]any{"system_tags": "archived"}
 	}
-	n, err := s.models.Update(c.ctx, UpdateFilter{Company: &company, IDs: []string{id}}, ops)
+	n, _, err := s.models.Update(c.ctx, UpdateFilter{Company: &company, IDs: []string{id}}, ops)
 	return n > 0, err
 }
 
@@ -196,7 +196,7 @@ func (s *Service) setPublic(c *call, enabled bool) (any, error) {
 	company := c.company
 	empty := ""
 	filter := UpdateFilter{Company: &company, IDs: ids}
-	ops := UpdateOps{}
+	ops := UpdateOps{Now: []string{"last_change"}}
 	if enabled {
 		ops.Set = map[string]any{"company_origin": company, "company": ""}
 	} else {
@@ -221,9 +221,8 @@ func (s *Service) setPublic(c *call, enabled bool) (any, error) {
 		}
 		return nil, InvalidModelID("", "ids", sortedSet(missing))
 	}
-	ops.Set["last_change"] = s.now().UTC()
 	ops.Set["last_changed_by"] = c.user
-	updated, err := s.models.Update(c.ctx, UpdateFilter{IDs: ids}, ops)
+	updated, _, err := s.models.Update(c.ctx, UpdateFilter{IDs: ids}, ops)
 	if err != nil {
 		return nil, err
 	}
@@ -252,13 +251,13 @@ func (s *Service) move(c *call) (any, error) {
 		result = project
 	}
 	company := c.company
-	ops := UpdateOps{Set: map[string]any{"last_change": s.now().UTC(), "last_changed_by": c.user}}
+	ops := UpdateOps{Set: map[string]any{"last_changed_by": c.user}, Now: []string{"last_change"}}
 	if result == nil {
 		ops.Unset = []string{"project"}
 	} else {
 		ops.Set["project"] = project
 	}
-	if _, err := s.models.Update(c.ctx, UpdateFilter{Company: &company, IDs: ids}, ops); err != nil {
+	if _, _, err := s.models.Update(c.ctx, UpdateFilter{Company: &company, IDs: ids}, ops); err != nil {
 		return nil, err
 	}
 	return map[string]any{"project_id": result}, nil
@@ -277,18 +276,18 @@ func (s *Service) updateTags(c *call) (any, error) {
 	}
 	company := c.company
 	filter := UpdateFilter{Company: &company, IDs: ids}
-	now := s.now().UTC()
-	changed := map[string]any{"last_change": now, "last_changed_by": c.user}
+	changed := map[string]any{"last_changed_by": c.user}
+	stamp := []string{"last_change"}
 	var updated int64
 	if len(add) > 0 {
-		n, err := s.models.Update(c.ctx, filter, UpdateOps{Set: changed, AddToSet: map[string]any{"tags": map[string]any{"$each": anyList(add)}}})
+		n, _, err := s.models.Update(c.ctx, filter, UpdateOps{Set: changed, Now: stamp, AddToSet: map[string]any{"tags": map[string]any{"$each": anyList(add)}}})
 		if err != nil {
 			return nil, err
 		}
 		updated += n
 	}
 	if len(remove) > 0 {
-		n, err := s.models.Update(c.ctx, filter, UpdateOps{Set: changed, PullAll: map[string]any{"tags": anyList(remove)}})
+		n, _, err := s.models.Update(c.ctx, filter, UpdateOps{Set: changed, Now: stamp, PullAll: map[string]any{"tags": anyList(remove)}})
 		if err != nil {
 			return nil, err
 		}
@@ -340,8 +339,7 @@ func (s *Service) addOrUpdateMetadata(c *call) (any, error) {
 		}
 		metadata[key] = item
 	}
-	now := s.now().UTC()
-	set := map[string]any{"last_update": now, "last_change": now, "last_changed_by": c.user}
+	set := map[string]any{"last_changed_by": c.user}
 	if replace {
 		set["metadata"] = metadata
 	} else {
@@ -349,7 +347,7 @@ func (s *Service) addOrUpdateMetadata(c *call) (any, error) {
 			set["metadata."+k] = val
 		}
 	}
-	updated, err := s.models.Update(c.ctx, UpdateFilter{IDs: []string{id}}, UpdateOps{Set: set})
+	updated, _, err := s.models.Update(c.ctx, UpdateFilter{IDs: []string{id}}, UpdateOps{Set: set, Now: []string{"last_update", "last_change"}})
 	if err != nil {
 		return nil, err
 	}
@@ -379,9 +377,8 @@ func (s *Service) deleteMetadata(c *call) (any, error) {
 		}
 	}
 	sort.Strings(unset)
-	now := s.now().UTC()
-	set := map[string]any{"last_update": now, "last_change": now, "last_changed_by": c.user}
-	updated, err := s.models.Update(c.ctx, UpdateFilter{IDs: []string{id}}, UpdateOps{Set: set, Unset: unset})
+	set := map[string]any{"last_changed_by": c.user}
+	updated, _, err := s.models.Update(c.ctx, UpdateFilter{IDs: []string{id}}, UpdateOps{Set: set, Now: []string{"last_update", "last_change"}, Unset: unset})
 	if err != nil {
 		return nil, err
 	}

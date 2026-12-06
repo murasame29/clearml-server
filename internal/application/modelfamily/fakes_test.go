@@ -107,11 +107,14 @@ func (f *fakeStore) matching(flt UpdateFilter) []string {
 	return ids
 }
 
-func (f *fakeStore) Update(_ context.Context, flt UpdateFilter, ops UpdateOps) (int64, error) {
+func (f *fakeStore) Update(_ context.Context, flt UpdateFilter, ops UpdateOps) (int64, time.Time, error) {
 	ids := f.matching(flt)
 	for _, id := range ids {
 		m := f.models[id]
 		maps.Copy(m, ops.Set)
+		for _, k := range ops.Now {
+			m[k] = fixedNow
+		}
 		for _, k := range ops.Unset {
 			delete(m, k)
 		}
@@ -143,7 +146,7 @@ func (f *fakeStore) Update(_ context.Context, flt UpdateFilter, ops UpdateOps) (
 			m[k] = anyList(keep)
 		}
 	}
-	return int64(len(ids)), nil
+	return int64(len(ids)), fixedNow, nil
 }
 
 func (f *fakeStore) FindIDs(_ context.Context, flt UpdateFilter) ([]string, error) {
@@ -309,7 +312,6 @@ func newHarness(t *testing.T) *harness {
 	f := newFake()
 	h := &harness{t: t, f: f}
 	h.svc = NewService(Stores{Models: f, Tasks: f, Projects: f, Tags: f, Events: f}, f, Options{
-		Now:   func() time.Time { return fixedNow },
 		NewID: func() string { h.ids++; return fmt.Sprintf("new%d", h.ids) },
 	})
 	return h

@@ -237,15 +237,17 @@ func (s *Service) edit(c *call) (any, error) {
 	if len(fields) == 0 {
 		return map[string]any{"updated": 0}, nil
 	}
-	now := s.now().UTC()
-	fields["last_change"] = now
 	fields["last_changed_by"] = c.user
+	stamp := []string{"last_change"}
 	if hasAny(fields, lastUpdateFields) {
-		fields["last_update"] = now
+		stamp = append(stamp, "last_update")
 	}
-	updated, err := s.models.Update(c.ctx, UpdateFilter{IDs: []string{id}}, UpdateOps{Set: fields})
+	updated, now, err := s.models.Update(c.ctx, UpdateFilter{IDs: []string{id}}, UpdateOps{Set: fields, Now: stamp})
 	if err != nil {
 		return nil, err
+	}
+	for _, f := range stamp {
+		fields[f] = now
 	}
 	if updated > 0 {
 		if err := s.afterModelUpdate(c, model, fields); err != nil {
@@ -258,7 +260,7 @@ func (s *Service) edit(c *call) (any, error) {
 }
 
 // safeUpdate ports Model.safe_update restricted to the user-settable fields.
-func (s *Service) safeUpdate(c *call, id string, data map[string]any, now time.Time) (int64, map[string]any, error) {
+func (s *Service) safeUpdate(c *call, id string, data map[string]any) (int64, map[string]any, error) {
 	set := map[string]any{}
 	var unset []string
 	for _, f := range userSetAllowed {
@@ -286,10 +288,14 @@ func (s *Service) safeUpdate(c *call, id string, data map[string]any, now time.T
 	if len(set) == 0 && len(unset) == 0 {
 		return 0, map[string]any{}, nil
 	}
-	set["last_change"] = now
 	set["last_changed_by"] = c.user
+	stamp := []string{"last_change"}
+	if hasAny(set, lastUpdateFields) {
+		stamp = append(stamp, "last_update")
+	}
 	company := c.company
-	updated, err := s.models.Update(c.ctx, UpdateFilter{Company: &company, IDs: []string{id}}, UpdateOps{Set: set, Unset: unset})
+	updated, now, err := s.models.Update(c.ctx, UpdateFilter{Company: &company, IDs: []string{id}}, UpdateOps{Set: set, Unset: unset, Now: stamp})
+	set["last_change"] = now
 	return updated, set, err
 }
 
@@ -311,17 +317,11 @@ func (s *Service) updateModel(c *call, id string) (map[string]any, error) {
 	if err := s.updateIteration(c, taskID, iteration); err != nil {
 		return nil, err
 	}
-	now := s.now().UTC()
-	updated, fields, err := s.safeUpdate(c, id, data, now)
+	updated, fields, err := s.safeUpdate(c, id, data)
 	if err != nil {
 		return nil, err
 	}
 	if updated > 0 {
-		if hasAny(fields, lastUpdateFields) {
-			if _, err := s.models.Update(c.ctx, UpdateFilter{IDs: []string{id}}, UpdateOps{Set: map[string]any{"last_update": now}}); err != nil {
-				return nil, err
-			}
-		}
 		if err := s.afterModelUpdate(c, model, fields); err != nil {
 			return nil, err
 		}
@@ -540,7 +540,7 @@ func (s *Service) updateForTask(c *call) (any, error) {
 			return nil, err
 		}
 	}
-	item := Doc{"model": modelID, "name": outputModelName, "updated": s.now().UTC()}
+	item := Doc{"model": modelID, "name": outputModelName}
 	err = s.tasks.UpdateTaskStats(c.ctx, TaskStatsUpdate{TaskID: taskID, Company: c.company, User: c.user, LastIterationMax: iteration, OutputModel: item})
 	if err != nil {
 		return nil, err
@@ -609,9 +609,8 @@ func (s *Service) publishModel(c *call, id string, forceTask, publishTask bool) 
 			published = publishedTask(taskID, result)
 		}
 	}
-	now := s.now().UTC()
-	updated, err := s.models.Update(c.ctx, UpdateFilter{IDs: []string{id}}, UpdateOps{Set: map[string]any{
-		"ready": true, "last_update": now, "last_change": now, "last_changed_by": c.user}})
+	updated, _, err := s.models.Update(c.ctx, UpdateFilter{IDs: []string{id}}, UpdateOps{
+		Set: map[string]any{"ready": true, "last_changed_by": c.user}, Now: []string{"last_update", "last_change"}})
 	return updated, published, err
 }
 
