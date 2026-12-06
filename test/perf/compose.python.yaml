@@ -1,0 +1,81 @@
+# Python reference stack (clearml/server:2.4.0) with the same data stores and settings as compose.go.yaml.
+#   docker compose -p perfbasepy -f test/perf/compose.python.yaml up -d
+name: perfbasepy
+
+x-backend-env: &backend-env
+  CLEARML_ELASTIC_SERVICE_HOST: elasticsearch
+  CLEARML_ELASTIC_SERVICE_PORT: 9200
+  CLEARML_MONGODB_SERVICE_HOST: mongo
+  CLEARML_MONGODB_SERVICE_PORT: 27017
+  CLEARML_REDIS_SERVICE_HOST: redis
+  CLEARML_REDIS_SERVICE_PORT: 6379
+  CLEARML_SERVER_DEPLOYMENT_TYPE: linux
+
+services:
+  apiserver:
+    image: clearml/server:2.4.0
+    command: [apiserver]
+    environment:
+      <<: *backend-env
+      CLEARML__apiserver__pre_populate__enabled: "true"
+      CLEARML__apiserver__pre_populate__zip_files: "/opt/clearml/db-pre-populate"
+      CLEARML__apiserver__pre_populate__artifacts_path: "/mnt/fileserver"
+      CLEARML__services__async_urls_delete__enabled: "false"
+      CLEARML__secure__credentials__webserver__user_key: EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP
+      CLEARML__secure__credentials__webserver__user_secret: XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes
+    volumes: [fileserver:/mnt/fileserver]
+    ports: ["38018:8008"]
+    depends_on: [mongo, elasticsearch, redis, fileserver]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:8008/debug.ping || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  fileserver:
+    image: clearml/server:2.4.0
+    command: [fileserver]
+    volumes: [fileserver:/mnt/fileserver]
+    ports: ["38091:8081"]
+
+  webserver:
+    image: clearml/server:2.4.0
+    command: [webserver]
+    depends_on: [apiserver]
+    ports: ["38090:80"]
+
+  elasticsearch:
+    image: elasticsearch:8.19.9
+    environment:
+      ES_JAVA_OPTS: -Xms2g -Xmx2g
+      cluster.name: clearml
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      cluster.routing.allocation.disk.watermark.low: 500mb
+      cluster.routing.allocation.disk.watermark.high: 500mb
+      cluster.routing.allocation.disk.watermark.flood_stage: 500mb
+    ulimits: {nofile: {soft: 65536, hard: 65536}}
+    volumes: [elastic:/usr/share/elasticsearch/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:9200/_cluster/health || exit 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 60
+
+  mongo:
+    image: mongo:8.0.15
+    command: --setParameter internalQueryMaxBlockingSortMemoryUsageBytes=196100200
+    volumes: [mongo:/data/db]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok' | grep -c 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  redis:
+    image: redis:8.2.3
+
+volumes:
+  fileserver:
+  elastic:
+  mongo:

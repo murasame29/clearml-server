@@ -1,0 +1,3 @@
+apiserver clearml/server:2.4.0 content=373516150 disk=1.46GB
+fileserver clearml/server:2.4.0 content=373516150 disk=1.46GB
+webserver clearml/server:2.4.0 content=373516150 disk=1.46GB

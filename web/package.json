@@ -15,7 +15,9 @@
     "typecheck": "node ./node_modules/typescript7/bin/tsc -b --pretty false",
     "lint": "eslint .",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "perf:bundle": "node perf/bundle-size.mjs dist",
+    "perf:pages": "node perf/pages.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",

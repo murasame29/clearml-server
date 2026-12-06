@@ -34,6 +34,7 @@ type APIServer struct {
 	CORSOrigins       string      `env:"CLEARML_API_CORS_ORIGINS" envDefault:"*"`
 	ReturnStack       bool        `env:"CLEARML_API_RETURN_STACK" envDefault:"false"`
 	DBInitTimeoutSec  int         `env:"CLEARML__apiserver__db_init_timout" envDefault:"120"`
+	PprofListen       string      `env:"CLEARML_API_PPROF_LISTEN"`
 	PrePopulate       PrePopulate `envPrefix:"CLEARML__apiserver__pre_populate__"`
 }
 
