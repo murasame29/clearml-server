@@ -28,3 +28,13 @@ jobs:
         run: make test
       - name: build
         run: make build
+
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: build apiserver image
+        run: docker build -f docker/Dockerfile.server --target apiserver -t clearml-go/apiserver:ci .
+      - name: startup and upgrade checks
+        run: GO_IMAGE=clearml-go/apiserver:ci test/upgrade/run.sh

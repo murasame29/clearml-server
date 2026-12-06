@@ -48,3 +48,12 @@ func TestRegistrations_DoNotConflict(t *testing.T) {
 		t.Fatalf("registered endpoints = %d, want at least 100", got)
 	}
 }
+
+func TestDBInitLockName_MatchesPython(t *testing.T) {
+	// Value produced by AppSequence._get_db_instance_key for these hosts in clearml/server:2.4.0.
+	const want = "db_init_208be9f3173c709e24d801df704fe258"
+	got := dbInitLockName("mongodb://s2-mongo-go2:27017/backend", "mongodb://s2-mongo-go2:27017/auth")
+	if got != want {
+		t.Fatalf("lock name = %s, want %s", got, want)
+	}
+}
