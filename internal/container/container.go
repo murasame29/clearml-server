@@ -191,10 +191,10 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, erro
 		_ = deps.Redis.Close()
 		return Dependencies{}, err
 	}
-	if deps.Elastic, err = database.NewElastic(cfg.Elastic.EventsURL); err != nil {
+	if deps.Elastic, err = database.NewElastic(elasticAuth(cfg), cfg.Elastic.EventsURL); err != nil {
 		return Dependencies{}, fmt.Errorf("create events elasticsearch client: %w", err)
 	}
-	if deps.WorkersElastic, err = database.NewElastic(cfg.Elastic.WorkersURL); err != nil {
+	if deps.WorkersElastic, err = database.NewElastic(elasticAuth(cfg), cfg.Elastic.WorkersURL); err != nil {
 		return Dependencies{}, fmt.Errorf("create workers elasticsearch client: %w", err)
 	}
 	if err := bootstrapDatabase(ctx, deps, logger); err != nil {
@@ -214,10 +214,13 @@ func bootstrapDatabase(ctx context.Context, deps Dependencies, logger *slog.Logg
 
 	var empty bool
 	err := database.WithDistributedLock(ctx, deps.Redis, lockName, ttl, 0, func(ctx context.Context) error {
-		if err := esbootstrap.Apply(ctx, cfg.Elastic.EventsURL, cfg.Elastic.WorkersURL); err != nil {
+		httpClient, err := database.NewElasticHTTPClient(ctx, elasticAuth(cfg), cfg.Elastic.EventsURL, cfg.Elastic.WorkersURL)
+		if err != nil {
+			return fmt.Errorf("create elasticsearch http client: %w", err)
+		}
+		if err := esbootstrap.Apply(ctx, httpClient, cfg.Elastic.EventsURL, cfg.Elastic.WorkersURL); err != nil {
 			return fmt.Errorf("initialize elasticsearch: %w", err)
 		}
-		var err error
 		empty, err = initDatabase(ctx, deps, logger)
 		return err
 	})
@@ -323,4 +326,9 @@ func prePopulateDatabase(deps Dependencies, logger *slog.Logger) error {
 
 func newLogger() *slog.Logger {
 	return slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+}
+
+func elasticAuth(cfg config.Config) database.ElasticAuth {
+	e := cfg.Elastic
+	return database.ElasticAuth{Mode: e.AuthMode, Username: e.Username, Password: e.Password, Region: e.AWSRegion, Service: e.AWSService}
 }

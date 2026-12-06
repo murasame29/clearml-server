@@ -129,6 +129,12 @@ type Elastic struct {
 	Port       int    `env:"CLEARML_ELASTIC_SERVICE_PORT" envDefault:"9200"`
 	EventsURL  string `env:"CLEARML_ELASTIC_EVENTS_URL"`
 	WorkersURL string `env:"CLEARML_ELASTIC_WORKERS_URL"`
+	// AuthMode is none, basic or sigv4. See docs/aws/opensearch.md.
+	AuthMode   string `env:"CLEARML_ELASTIC_AUTH_MODE" envDefault:"none"`
+	Username   string `env:"CLEARML_ELASTIC_USERNAME"`
+	Password   string `env:"CLEARML_ELASTIC_PASSWORD"`
+	AWSRegion  string `env:"CLEARML_ELASTIC_AWS_REGION"`
+	AWSService string `env:"CLEARML_ELASTIC_AWS_SERVICE" envDefault:"es"`
 }
 
 func Load() (Config, error) {
