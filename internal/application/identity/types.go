@@ -77,6 +77,16 @@ type Store interface {
 	Update(ctx context.Context, ident *Identity, invalidate bool) error
 }
 
+// RevocationTime is the NotBefore for a revocation at now. Token iat has second precision, so it rounds up
+// to make tokens issued earlier in the same second invalid too (docs/auth/sso-scim.md §4.6).
+func RevocationTime(now time.Time) time.Time {
+	nb := now.Truncate(time.Second)
+	if nb.Before(now) {
+		nb = nb.Add(time.Second)
+	}
+	return nb
+}
+
 // GroupStore keeps SCIM groups.
 type GroupStore interface {
 	Get(ctx context.Context, id string) (*Group, error)

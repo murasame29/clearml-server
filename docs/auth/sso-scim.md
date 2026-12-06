@@ -317,7 +317,9 @@ IdP が送る `Accept` が `application/json` でも応答は `application/scim+
 
 `active=false`（PUT、PATCH、POST のいずれでも）の効果:
 
-1. `identity.active=false`、`identity.not_before` を現在時刻にする。
+1. `identity.active=false`、`identity.not_before` を現在時刻にする。トークンの `iat` は秒単位なので、`not_before` は
+   次の秒に切り上げる（`identity.RevocationTime`）。切り捨てると、同じ秒に発行されたトークンが再有効化後に通ってしまう。
+   代わりに、失効の直後 1 秒未満に発行したトークンも拒否される（役割の変更直後の取り直しが 1 回失敗しうる）。
 2. 認証の入口（`Authenticator`）が、トークン（Bearer と cookie）と `Basic`（API キー）のどちらでも、ユーザーが無効なら
    401 `invalid credentials: user is deactivated` を返す。`auth.login` を含む全エンドポイントが対象で、`X-Clearml-Act-As` /
    `Impersonate-As` の対象ユーザーが無効の場合も拒否する。

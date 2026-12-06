@@ -128,7 +128,7 @@ func (s *Store) Update(_ context.Context, i *identity.Identity, invalidate bool)
 	}
 	now := s.now()
 	if invalidate {
-		i.NotBefore = now.Truncate(time.Second)
+		i.NotBefore = identity.RevocationTime(now)
 	}
 	if i.Deleted && i.DeletedAt.IsZero() {
 		i.DeletedAt = now

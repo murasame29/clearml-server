@@ -205,7 +205,11 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, erro
 		return Dependencies{}, err
 	}
 	if deps.Identity != nil {
-		if err := identitymongo.EnsureIndexes(ctx, deps.Auth); err != nil {
+		// Own deadline: pre-populate in bootstrapDatabase can use up most of ctx on a fresh database.
+		idxCtx, idxCancel := context.WithTimeout(context.Background(), 20*time.Second)
+		err := identitymongo.EnsureIndexes(idxCtx, deps.Auth)
+		idxCancel()
+		if err != nil {
 			return Dependencies{}, err
 		}
 	}

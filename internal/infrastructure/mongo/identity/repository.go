@@ -147,7 +147,7 @@ func (s *Identities) Insert(ctx context.Context, i *identity.Identity) error {
 func (s *Identities) Update(ctx context.Context, i *identity.Identity, invalidate bool) error {
 	now := s.now.Now()
 	if invalidate {
-		i.NotBefore = now.Truncate(time.Second)
+		i.NotBefore = identity.RevocationTime(now)
 	}
 	if i.Deleted && i.DeletedAt.IsZero() {
 		i.DeletedAt = now
