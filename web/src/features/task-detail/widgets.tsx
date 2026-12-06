@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Modal } from '../../components/ui';
+import { useUnsavedChangesGuard } from '../app/leaveGuard';
 
 export function Icon({ name, className = '' }: { name: string; className?: string }) {
   return <i className={`al-icon al-ico-${name} ${className}`} aria-hidden="true" />;
@@ -67,6 +68,7 @@ type EditableProps = {
 
 /** Mirrors sm-editable-section: hover EDIT button, dashed edit mode with CANCEL / SAVE. */
 export function EditableSection({ editable = true, editing, onEdit, onCancel, onSave, saving, disableSave, hideEditButton, extraButtons, className = '', children }: EditableProps) {
+  useUnsavedChangesGuard(editing, onCancel);
   return (
     <div
       className={`td-editable ${editing ? 'td-editable--edit' : ''} ${className}`}

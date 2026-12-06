@@ -135,6 +135,14 @@ test('scalar graph viewer opens from the compare graphs', async ({ page }) => {
 });
 
 test('legend color can be edited and is saved to the user preferences', async ({ page }) => {
+  // Restore the shared user's color preferences so the seed tasks keep their colors.
+  const prefs = (body: Record<string, unknown>, endpoint: string) => page.evaluate(async ([ep, payload]) => {
+    const token = localStorage.getItem('clearml-react-token');
+    const response = await fetch(`/api/${ep}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
+    return (await response.json()).data as { preferences?: { colorsPreference?: unknown } };
+  }, [endpoint, body] as const);
+  const saved = (await prefs({}, 'users.get_preferences')).preferences?.colorsPreference ?? { colorPreferences: {} };
+  try {
   await page.goto(url(project, [idOf(MNIST), idOf(TENSORBOARD)], 'details'));
   const dot = page.locator('[data-id="experimentLegendColor"]').first();
   await dot.waitFor({ state: 'attached' });
@@ -144,10 +152,18 @@ test('legend color can be edited and is saved to the user preferences', async ({
   await page.waitForTimeout(600);
   const before = await dot.evaluate((el) => getComputedStyle(el).backgroundColor);
   await dot.click();
-  await page.locator('[data-id="colorPreset"]').nth(3).click();
+  // Pick a preset that differs from the current color so the change is observable.
+  const presets = page.locator('[data-id="colorPreset"]');
+  const colors = await presets.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
+  const index = colors.findIndex((color) => color !== before);
+  const chosen = colors[index];
+  await presets.nth(index).click();
   await page.locator('[data-id="colorPickerApply"]').click();
   await expect(page.locator('[data-id="colorPicker"]')).toHaveCount(0);
   await expect.poll(() => dot.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(before);
   await page.reload();
-  await expect.poll(() => page.locator('[data-id="experimentLegendColor"]').first().evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(214, 39, 40)');
+  await expect.poll(() => page.locator('[data-id="experimentLegendColor"]').first().evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(chosen);
+  } finally {
+    await prefs({ preferences: { colorsPreference: saved }, return_updated: false }, 'users.set_preferences');
+  }
 });

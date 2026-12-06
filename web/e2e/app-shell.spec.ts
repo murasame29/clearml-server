@@ -30,15 +30,12 @@ async function setReactPrefs(page: Page, value: Record<string, unknown>) {
   await call(page, 'users.set_preferences', { preferences: { react_web: value }, return_updated: false });
 }
 
-test('SigV4 presign matches the AWS documentation example', async ({ page }) => {
-  await signIn(page);
-  const url = await page.evaluate(async () => {
-    const modulePath = '/src/features/app/s3.ts';
-    const mod = await import(/* @vite-ignore */ modulePath) as typeof import('../src/features/app/s3');
-    return mod.presignGet({
-      host: 'examplebucket.s3.amazonaws.com', protocol: 'https:', path: '/test.txt', region: 'us-east-1',
-      accessKey: 'AKIAIOSFODNN7EXAMPLE', secret: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', expiresIn: 86400, now: new Date('2013-05-24T00:00:00Z'),
-    });
+test('SigV4 presign matches the AWS documentation example', async () => {
+  // Runs in Node: the deployed build does not serve source modules.
+  const { presignGet } = await import('../src/features/app/sigv4');
+  const url = await presignGet({
+    host: 'examplebucket.s3.amazonaws.com', protocol: 'https:', path: '/test.txt', region: 'us-east-1',
+    accessKey: 'AKIAIOSFODNN7EXAMPLE', secret: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', expiresIn: 86400, now: new Date('2013-05-24T00:00:00Z'),
   });
   expect(url).toContain('X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404');
 });

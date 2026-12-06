@@ -1,4 +1,7 @@
 import { loadPreferences, savePreferences, type S3Credential } from '../../lib/preferences';
+import { presignGet, rfc3986 } from './sigv4';
+
+export { presignGet, type PresignInput } from './sigv4';
 
 // Port of webapp-common settings/admin/base-admin(-utils): bucket parsing, URL signing and the credential popup queue.
 export type Provider = 's3' | 'gcs' | 'azure';
@@ -74,45 +77,7 @@ const stripScheme = (endpoint?: string | null) => (endpoint ?? '').replace(HTTP_
 const findCredential = (ref: BucketRef) =>
   credentials.find((row) => row?.Bucket === ref.Bucket && stripScheme(row.Endpoint) === stripScheme(ref.Endpoint));
 
-// --- SigV4 query presign for GET object (replaces @aws-sdk/s3-request-presigner)
 const s3Cache = new Map<string, true>();
-const encoder = new TextEncoder();
-const hex = (buffer: ArrayBuffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
-const rfc3986 = (value: string) => encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-
-async function sha256Hex(text: string) {
-  return hex(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
-}
-
-async function hmac(key: ArrayBuffer | string, data: string): Promise<ArrayBuffer> {
-  const raw = typeof key === 'string' ? encoder.encode(key) : key;
-  const imported = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return crypto.subtle.sign('HMAC', imported, encoder.encode(data));
-}
-
-export type PresignInput = { host: string; protocol: string; path: string; region: string; accessKey: string; secret: string; token?: string; expiresIn: number; now?: Date };
-
-export async function presignGet(input: PresignInput): Promise<string> {
-  const iso = (input.now ?? new Date()).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const day = iso.slice(0, 8);
-  const scope = `${day}/${input.region}/s3/aws4_request`;
-  const query: Record<string, string> = {
-    'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
-    'X-Amz-Credential': `${input.accessKey}/${scope}`,
-    'X-Amz-Date': iso,
-    'X-Amz-Expires': String(input.expiresIn),
-    'X-Amz-SignedHeaders': 'host',
-    ...(input.token ? { 'X-Amz-Security-Token': input.token } : {}),
-  };
-  const canonicalQuery = Object.keys(query).sort().map((k) => `${rfc3986(k)}=${rfc3986(query[k])}`).join('&');
-  const canonicalRequest = ['GET', input.path, canonicalQuery, `host:${input.host}\n`, 'host', 'UNSIGNED-PAYLOAD'].join('\n');
-  const toSign = ['AWS4-HMAC-SHA256', iso, scope, await sha256Hex(canonicalRequest)].join('\n');
-  let key = await hmac(`AWS4${input.secret}`, day);
-  for (const part of [input.region, 's3', 'aws4_request']) key = await hmac(key, part);
-  const signature = hex(await hmac(key, toSign));
-  return `${input.protocol}//${input.host}${input.path}?${canonicalQuery}&X-Amz-Signature=${signature}`;
-}
-
 const encodePath = (key: string) => key.split('/').map(rfc3986).join('/');
 
 async function signS3(ref: BucketRef, set: S3Credential): Promise<string> {

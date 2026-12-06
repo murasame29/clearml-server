@@ -7,6 +7,7 @@ import { Button, Modal } from '../../components/ui';
 import { companyId, editModel, formatModelDate, fetchModelInfo, isArchived, isLocalFile, updateModel, type ModelRow } from './api';
 import { availability, isReadOnly, ModelMenu, TagsPopup, type ModelActions } from './actions';
 import { PlotsView, ScalarsView } from './ModelCharts';
+import { useUnsavedChangesGuard } from '../app/leaveGuard';
 import { ConfirmDialog, CopyButton, IdBadge, Icon, InlineEdit, Spinner, TagList, toast } from './widgets';
 
 export const INFO_TABS = [
@@ -24,6 +25,7 @@ type Change = { ids: string[]; changes?: Partial<ModelRow>; removed?: boolean; m
 function EditableSection({ title, canEdit, editing, saving, disableSave, hideEdit, onEdit, onSave, onCancel, children, extra }: {
   title: string; canEdit: boolean; editing: boolean; saving?: boolean; disableSave?: boolean; hideEdit?: boolean; onEdit: () => void; onSave: () => void; onCancel: () => void; children: ReactNode; extra?: ReactNode;
 }) {
+  useUnsavedChangesGuard(editing, onCancel);
   return (
     <section className={`mdl-section${editing ? ' in-edit' : ''}`}>
       <header className="mdl-section__header">
