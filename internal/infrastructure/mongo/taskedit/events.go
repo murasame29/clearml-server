@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	elasticsearch "github.com/elastic/go-elasticsearch/v8"
 	"github.com/elastic/go-elasticsearch/v8/esapi"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -30,6 +31,7 @@ var storagePrefixes = []struct{ prefix, kind string }{
 type events struct {
 	es   *elasticsearch.Client
 	urls *mongo.Collection
+	now  clock.NowFunc
 }
 
 func eventsIndex(company, eventType string) string {
@@ -205,7 +207,8 @@ func storageType(url string) string {
 }
 
 // ScheduleForDelete queues the urls of supported storages in the url_to_delete collection.
-func (e *events) ScheduleForDelete(ctx context.Context, company, user, taskID string, urls []string, now time.Time) error {
+func (e *events) ScheduleForDelete(ctx context.Context, company, user, taskID string, urls []string) error {
+	now := e.now.Now()
 	scheduled := map[string]bool{}
 	for _, url := range urls {
 		kind := storageType(url)

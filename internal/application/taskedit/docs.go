@@ -285,7 +285,8 @@ func validateTaskDoc(doc map[string]any) error {
 	for _, f := range []string{"status_reason", "status_message", "comment", "report", "parent", "project", "last_worker", "last_changed_by", "enqueue_status"} {
 		checkString(v, f, doc[f], false, 0, nil)
 	}
-	checkTime(v, "created", doc["created"], true)
+	// created is stamped by the repository on insert, so it is not required here.
+	checkTime(v, "created", doc["created"], false)
 	checkStringList(v, "tags", doc["tags"])
 	checkStringList(v, "system_tags", doc["system_tags"])
 

@@ -236,8 +236,7 @@ func (s *Service) cloneTask(ctx context.Context, c *call) (any, error) {
 	tags := pick(toAnyList(req.tags), src["tags"])
 	systemTags := pick(toAnyList(req.systemTags), toAnyList(cleanSystemTags(strList(src["system_tags"]))))
 	newTask := domain.Doc{
-		"_id": s.newID(), "user": c.user, "company": c.company, "created": now,
-		"last_update": now, "last_change": now, "last_changed_by": c.user,
+		"_id": s.newID(), "user": c.user, "company": c.company, "last_changed_by": c.user,
 		"name":          pick(req.name, src["name"]),
 		"comment":       pick(req.comment, src["comment"]),
 		"parent":        pick(req.parent, parentTask),

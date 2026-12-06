@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -13,6 +14,7 @@ import (
 type tasks struct {
 	coll  *mongo.Collection
 	trash string
+	now   clock.NowFunc
 }
 
 func (r *tasks) Find(ctx context.Context, f domain.Filter) ([]domain.Doc, error) {
@@ -20,6 +22,8 @@ func (r *tasks) Find(ctx context.Context, f domain.Filter) ([]domain.Doc, error)
 }
 
 func (r *tasks) Insert(ctx context.Context, doc domain.Doc) error {
+	now := r.now.Now()
+	doc["created"], doc["last_update"], doc["last_change"] = now, now, now
 	_, err := r.coll.InsertOne(ctx, orderedTaskDoc(doc))
 	if err != nil {
 		return fmt.Errorf("insert: insert one: %w", err)

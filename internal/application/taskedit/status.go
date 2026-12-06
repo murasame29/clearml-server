@@ -128,7 +128,7 @@ func (s *Service) dequeue(ctx context.Context, company, user string, task domain
 		}
 		return nil, domain.MissingRequiredFields("task has no queue value", domain.A("field", "execution.queue"))
 	}
-	removed, err := s.Queues.RemoveTask(ctx, company, queue, docString(task, "_id"), s.now())
+	removed, err := s.Queues.RemoveTask(ctx, company, queue, docString(task, "_id"))
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +141,7 @@ func (s *Service) dequeueAndChangeStatus(ctx context.Context, company, user stri
 		return nil, err
 	}
 	if removeFromAll {
-		if _, err := s.Queues.RemoveTaskFromAll(ctx, company, docString(task, "_id"), "", s.now()); err != nil {
+		if _, err := s.Queues.RemoveTaskFromAll(ctx, company, docString(task, "_id"), ""); err != nil {
 			return nil, err
 		}
 	}

@@ -22,11 +22,7 @@ func parseCreateRequest(data map[string]any) error {
 
 // buildTask creates the in-memory task of the request (task_bll.create).
 func (s *Service) buildTask(c *call, fields map[string]any) (domain.Doc, error) {
-	now := s.now()
-	doc := domain.Doc{
-		"_id": s.newID(), "user": c.user, "company": c.company, "created": now,
-		"last_update": now, "last_change": now, "last_changed_by": c.user,
-	}
+	doc := domain.Doc{"_id": s.newID(), "user": c.user, "company": c.company, "last_changed_by": c.user}
 	maps.Copy(doc, fields)
 	if err := checkStrict(doc); err != nil {
 		return nil, err

@@ -5,17 +5,20 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
-type queues struct{ coll *mongo.Collection }
+type queues struct {
+	coll *mongo.Collection
+	now  clock.NowFunc
+}
 
-func (r *queues) RemoveTask(ctx context.Context, company, queueID, taskID string, now time.Time) (int, error) {
+func (r *queues) RemoveTask(ctx context.Context, company, queueID, taskID string) (int, error) {
 	var queue struct {
 		Entries []bson.M `bson:"entries"`
 	}
@@ -35,7 +38,7 @@ func (r *queues) RemoveTask(ctx context.Context, company, queueID, taskID string
 	}
 	res, err := r.coll.UpdateOne(ctx,
 		bson.M{"_id": queueID, "company": company, "entries.task": taskID},
-		bson.M{"$pull": bson.M{"entries": bson.M{"task": taskID}}, "$set": bson.M{"last_update": now}})
+		bson.M{"$pull": bson.M{"entries": bson.M{"task": taskID}}, "$set": bson.M{"last_update": r.now.Now()}})
 	if err != nil {
 		return 0, fmt.Errorf("remove task: update one: %w", err)
 	}
@@ -45,13 +48,13 @@ func (r *queues) RemoveTask(ctx context.Context, company, queueID, taskID string
 	return removed, nil
 }
 
-func (r *queues) RemoveTaskFromAll(ctx context.Context, company, taskID, exclude string, now time.Time) (int64, error) {
+func (r *queues) RemoveTaskFromAll(ctx context.Context, company, taskID, exclude string) (int64, error) {
 	filter := bson.M{"company": company, "entries.task": taskID}
 	if exclude != "" {
 		filter["_id"] = bson.M{"$ne": exclude}
 	}
 	res, err := r.coll.UpdateMany(ctx, filter,
-		bson.M{"$pull": bson.M{"entries": bson.M{"task": taskID}}, "$set": bson.M{"last_update": now}})
+		bson.M{"$pull": bson.M{"entries": bson.M{"task": taskID}}, "$set": bson.M{"last_update": r.now.Now()}})
 	if err != nil {
 		return 0, fmt.Errorf("remove task from all: update many: %w", err)
 	}

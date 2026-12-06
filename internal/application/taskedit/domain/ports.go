@@ -2,7 +2,6 @@ package domain
 
 import (
 	"context"
-	"time"
 )
 
 // Doc is a stored document with plain Go values (maps, slices, time.Time).
@@ -40,6 +39,7 @@ type SetOp struct {
 // TaskRepository stores task documents.
 type TaskRepository interface {
 	Find(ctx context.Context, f Filter) ([]Doc, error)
+	// Insert stores the task; the repository stamps created, last_update and last_change.
 	Insert(ctx context.Context, doc Doc) error
 	Update(ctx context.Context, f Filter, u Update) (int64, error)
 	// UpdateModelItem replaces the models.<kind> item named name; returns matched count.
@@ -61,7 +61,7 @@ type ModelRepository interface {
 // ProjectRepository stores project documents.
 type ProjectRepository interface {
 	Find(ctx context.Context, f Filter) ([]Doc, error)
-	Touch(ctx context.Context, ids []string, now time.Time) error
+	Touch(ctx context.Context, ids []string) error
 	// FindOrCreate returns the id of the project with projectID or name, creating it by name.
 	FindOrCreate(ctx context.Context, user, company, projectID, name string) (string, error)
 }
@@ -69,8 +69,8 @@ type ProjectRepository interface {
 // QueueRepository changes queue entries.
 type QueueRepository interface {
 	// RemoveTask removes the task from the queue; fails with InvalidQueueOrTaskNotQueued.
-	RemoveTask(ctx context.Context, company, queueID, taskID string, now time.Time) (int, error)
-	RemoveTaskFromAll(ctx context.Context, company, taskID, exclude string, now time.Time) (int64, error)
+	RemoveTask(ctx context.Context, company, queueID, taskID string) (int, error)
+	RemoveTaskFromAll(ctx context.Context, company, taskID, exclude string) (int64, error)
 }
 
 // TagsCache invalidates the cached tags of projects.
@@ -83,5 +83,5 @@ type TagsCache interface {
 type EventStore interface {
 	DeleteEvents(ctx context.Context, company string, ids []string, model, wait bool) error
 	DeleteEventsAndCollectURLs(ctx context.Context, company string, ids []string, model, wait bool) ([]string, error)
-	ScheduleForDelete(ctx context.Context, company, user, taskID string, urls []string, now time.Time) error
+	ScheduleForDelete(ctx context.Context, company, user, taskID string, urls []string) error
 }

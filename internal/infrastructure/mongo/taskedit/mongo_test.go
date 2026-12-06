@@ -10,7 +10,7 @@ import (
 )
 
 func TestNewWithoutMongoReturnsNil(t *testing.T) {
-	if New(nil, nil, nil) != nil {
+	if New(nil, nil, nil, nil) != nil {
 		t.Fatal("expected nil repositories without a mongo client")
 	}
 }
