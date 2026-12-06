@@ -6,6 +6,7 @@ import { api } from '../../../lib/api';
 import { routes } from '../../../lib/routes';
 import { CodeBlock, ToggleGroup, Duration } from './ui';
 import type { DagItem } from './dag';
+import { parseJson } from '../../../lib/json';
 
 export type TaskInfo = {
   id: string;
@@ -286,7 +287,7 @@ function PlotItem({ plot }: { plot: { metric?: string; variant?: string; plot_st
     if (!ref.current || !plot.plot_str) return undefined;
     const element = ref.current;
     try {
-      const figure = JSON.parse(plot.plot_str) as { data?: Plotly.Data[]; layout?: Partial<Plotly.Layout> };
+      const figure = parseJson<{ data?: Plotly.Data[]; layout?: Partial<Plotly.Layout> }>(plot.plot_str);
       void Plotly.newPlot(element, figure.data ?? [], { ...(figure.layout ?? {}), autosize: true, height: 360, title: undefined }, { displaylogo: false, responsive: true });
     } catch {
       element.textContent = 'Unable to render plot';

@@ -3,6 +3,7 @@ import { copyText } from './embed';
 import { fileName, mediaKind, type DebugSampleRef } from './debugMedia';
 import { toast } from './toast';
 import './graphs.css';
+import { fireAndForget } from '../../lib/async';
 
 type Props = { sample: DebugSampleRef; label?: string; onClick: () => void; onEmbed?: (sample: DebugSampleRef) => void };
 
@@ -47,7 +48,7 @@ export function DebugSnippet({ sample, label, onClick, onEmbed }: Props) {
           </div>
           <div className="toolbar">
             {embedButton}
-            <div className="clickable-icon" title="Copy URL" data-id="CopyURLButton" onClick={(event) => { event.stopPropagation(); void copyText(sample.url).then(() => toast('Path copied to clipboard')); }}><i className="al-icon al-ico-copy-to-clipboard sm" /></div>
+            <div className="clickable-icon" title="Copy URL" data-id="CopyURLButton" onClick={(event) => { event.stopPropagation(); fireAndForget(async () => { await copyText(sample.url); toast('Path copied to clipboard'); }); }}><i className="al-icon al-ico-copy-to-clipboard sm" /></div>
             <div className="clickable-icon" title="Open URL in a new Tab" data-id="openURLInNewTab" onClick={(event) => { event.stopPropagation(); window.open(sample.url, '_blank'); }}><i className="al-icon al-ico-export sm" /></div>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { targetElement } from '../../../lib/dom';
+import { fireAndForget } from '../../../lib/async';
 
 export type MenuItem = {
   label?: string;
@@ -192,7 +193,7 @@ export function tagColors(caption: string): { background: string; color: string 
 export function Tag({ caption, sys, onRemove, title }: { caption: string; sys?: boolean; onRemove?: () => void; title?: string }) {
   const colors = sys ? { background: '#8a5a00', color: '#fff' } : tagColors(caption);
   return (
-    <span className={`dp-tag${sys ? ' dp-tag--sys' : ''}`} style={{ ['--tag-bg' as string]: colors.background, ['--tag-fg' as string]: colors.color }} title={title ?? caption} data-id="tagName">
+    <span className={`dp-tag${sys ? ' dp-tag--sys' : ''}`} style={{ '--tag-bg': colors.background, '--tag-fg': colors.color }} title={title ?? caption} data-id="tagName">
       <span className="dp-tag__text">{caption}</span>
       {onRemove ? (
         <button
@@ -319,7 +320,8 @@ export function CodeBlock({ code, mode = 'python', height }: { code: string; mod
         title="Copy to clipboard"
         aria-label="Copy code"
         onClick={() => {
-          void navigator.clipboard?.writeText(code).then(() => {
+          fireAndForget(async () => {
+            await navigator.clipboard?.writeText(code);
             setCopied(true);
             window.setTimeout(() => setCopied(false), 2000);
           });

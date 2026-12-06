@@ -3,6 +3,7 @@ import type Plotly from 'plotly.js-dist-min';
 import { ColorPicker } from '../compare/ColorPicker';
 import { hexToRgb, rgbaToHex, useColorPreferences } from '../compare/colorPrefs';
 import { COLOR_NAMES } from './colorNames';
+import { fireAndForget } from '../../lib/async';
 
 /** Same color derivation as the official string-to-color hash. */
 const NAMED = new Map(COLOR_NAMES.split(',').map((entry) => {
@@ -83,7 +84,7 @@ export function useTraceColors() {
       color={open.color}
       onChange={(hex) => setPreview({ [open.key]: rgbString(hexToRgb(hex)) })}
       onClose={() => { setPreview({}); setOpen(null); }}
-      onApply={(hex) => { void saveColor(open.key, hexToRgb(hex)).then(() => setPreview({})); setOpen(null); }}
+      onApply={(hex) => { fireAndForget(async () => { await saveColor(open.key, hexToRgb(hex)); setPreview({}); }); setOpen(null); }}
     />
   ) : null), [open, saveColor]);
 

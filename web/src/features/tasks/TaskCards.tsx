@@ -44,7 +44,7 @@ function SortedBy({ cols, sort, onSort }: Pick<Props, 'cols' | 'sort' | 'onSort'
             return (
               <button type="button" key={col.id} className="tk-menu__item" onClick={() => { onSort(col.id, false); setAnchor(null); }}>
                 <span className="tk-menu__text">{col.header}</span>
-                {current ? <span className={`al-icon ${SORT_ICON[String(current.order) as '1' | '-1']} sm tk-cards__sort-icon`} /> : null}
+                {current ? <span className={`al-icon ${SORT_ICON[current.order === 1 ? 1 : '-1']} sm tk-cards__sort-icon`} /> : null}
               </button>
             );
           })}
@@ -97,6 +97,7 @@ function Card({ task, props }: { task: TaskRow; props: Props }) {
   );
 }
 
+/** Tasks shown as cards next to the detail panel. */
 export function TaskCards(props: Props) {
   const { rows, cols, loading, hasMore, checked, collapsed, sort, onLoadMore, onChecked, onToggleCollapsed, onSort, empty, filterSlot } = props;
   const containerRef = useRef<HTMLDivElement>(null);

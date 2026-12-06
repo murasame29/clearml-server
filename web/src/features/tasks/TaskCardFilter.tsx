@@ -14,6 +14,7 @@ type Props = {
 };
 
 // Official sm-table-card-filter: a filter button whose menu lists the showInCardFilters columns, each opening its option list.
+/** Filter menu of the task cards view. */
 export function TaskCardFilter({ cols, filters, projectId, archived, onFilter, onClearAll }: Props) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const [active, setActive] = useState<{ col: TaskCol; top: number } | null>(null);

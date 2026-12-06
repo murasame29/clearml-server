@@ -8,6 +8,7 @@ import { LeaveGuardHost } from './leaveGuard';
 import { S3AccessHost } from './S3AccessHost';
 import { loadTips, markTipsShown, ProTipsDialog, tipsDue, tipsEnabled } from './tips';
 import './app-shell.css';
+import { fireAndForget } from '../../lib/async';
 
 const FIRST_LOGIN_KEY = 'firstLogin';
 const UI_UPDATE_INTERVAL = 3 * 60 * 1000;
@@ -60,7 +61,8 @@ function PeriodicTips({ userId }: { userId?: string }) {
     if (!userId || previous.current === last) return undefined;
     const timer = window.setTimeout(() => {
       if (firstLogin || anyDialogOpen() || !tipsDue()) return;
-      void Promise.all([tipsEnabled(), loadTips()]).then(([enabled, tips]) => {
+      fireAndForget(async () => {
+        const [enabled, tips] = await Promise.all([tipsEnabled(), loadTips()]);
         if (!enabled || !tips.length || anyDialogOpen() || firstLogin) return;
         previous.current = last;
         markTipsShown();

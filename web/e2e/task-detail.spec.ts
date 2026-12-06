@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { api } from './api';
 import type { Seed } from './global-setup';
+import { parseJson } from '../src/lib/json';
 
 const USERNAME = process.env.E2E_USERNAME ?? 'demo';
 const PASSWORD = process.env.E2E_PASSWORD ?? 'demo1234';
@@ -25,7 +26,7 @@ async function signIn(page: Page): Promise<void> {
 
 
 test.beforeAll(async () => {
-  seed = JSON.parse(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8')) as Seed;
+  seed = parseJson<Seed>(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8'));
 });
 
 test('task detail: edit a draft task end to end', async ({ page }) => {

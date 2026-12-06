@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FilterState, SortMeta } from './api';
+import { parseJson } from '../../lib/json';
 
 export type ColDef = {
   id: string;
@@ -52,7 +53,7 @@ const key = (projectId: string) => `clearml-react-models-view:${projectId || '*'
 function load(projectId: string): ViewState {
   try {
     const raw = localStorage.getItem(key(projectId));
-    if (raw) return { ...DEFAULT, ...(JSON.parse(raw) as Partial<ViewState>) };
+    if (raw) return { ...DEFAULT, ...(parseJson<Partial<ViewState>>(raw)) };
   } catch {
     // ignore corrupt prefs
   }

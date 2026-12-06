@@ -5,6 +5,7 @@ import { allArchived, allReadOnly, commonTags, computeAvailabilities, hasReadOnl
 import { TagsPanel } from './TaskMenu';
 import { useTaskActions, type TaskDoneInfo } from './useTaskActions';
 import { containsTarget } from '../../lib/dom';
+import { fireAndForget } from '../../lib/async';
 
 const COMPARE_LIMIT = 100;
 
@@ -21,6 +22,7 @@ function FooterButton({ icon, title, description, disabled, onClick, testId, str
   );
 }
 
+/** Bulk action bar shown when several tasks are selected. */
 export function TasksFooter({ tasks, projectId, visible, showAllActive, onToggleShowAll, onDone }: {
   tasks: TaskRow[];
   projectId?: string | null;
@@ -41,8 +43,8 @@ export function TasksFooter({ tasks, projectId, visible, showAllActive, onToggle
 
   useEffect(() => {
     if (!tagsAnchor) return;
-    void fetchTaskTags(projectId ?? undefined).then(setProjectTags).catch(() => setProjectTags([]));
-    if (companyTags === null) void fetchCompanyTags().then(setCompanyTags);
+    fireAndForget(async () => { setProjectTags(await fetchTaskTags(projectId ?? undefined)); }, () => setProjectTags([]));
+    if (companyTags === null) fireAndForget(async () => { setCompanyTags(await fetchCompanyTags()); });
   }, [tagsAnchor, projectId, companyTags]);
 
   const text = (count: number, name: string) => menuText(count, name, true);
@@ -65,7 +67,7 @@ export function TasksFooter({ tasks, projectId, visible, showAllActive, onToggle
               testId="compare"
               description={tasks.length > COMPARE_LIMIT ? `${COMPARE_LIMIT} or fewer tasks can be compared` : 'COMPARE'}
               disabled={tasks.length > COMPARE_LIMIT || tasks.length < 2}
-              onClick={() => actions.compare(tasks)}
+              onClick={() => { actions.compare(tasks); }}
             />
             <div className="tk-footer__divider" />
             <FooterButton

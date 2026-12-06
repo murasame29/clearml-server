@@ -9,6 +9,7 @@ import { PlotlyChart } from './ModelCharts';
 import { CommonSearch, RefreshButton } from './ModelsHeader';
 import { Checkbox, IdBadge, Icon, MenuItem, Popup, Spinner, TagList, ToastHost } from './widgets';
 import './models.css';
+import { fireAndForget } from '../../lib/async';
 
 const COLORS = ['#5aa3d6', '#e68a3c', '#5cb85c', '#c4547e', '#8c6bc8', '#c9b13b', '#2f9e9e', '#d9534f', '#7a8b99', '#9c7f5b'];
 const TABS = [{ id: 'details', label: 'DETAILS' }, { id: 'network', label: 'NETWORK' }, { id: 'scalars', label: 'SCALARS' }, { id: 'plots', label: 'PLOTS' }];
@@ -47,7 +48,7 @@ function SelectModelsDialog({ selected, onClose, onApply }: { selected: string[]
   const [models, setModels] = useState<ModelRow[]>([]);
   const [chosen, setChosen] = useState<Set<string>>(new Set(selected));
   useEffect(() => {
-    void fetchModels({ projectId: '*', archived: false, search: debounced, sort: [{ field: 'last_update', order: -1 }], filters: {}, metadataKeys: [] }, null, 50).then((r) => setModels(r.models));
+    fireAndForget(async () => { const r = await fetchModels({ projectId: '*', archived: false, search: debounced, sort: [{ field: 'last_update', order: -1 }], filters: {}, metadataKeys: [] }, null, 50); setModels(r.models); });
   }, [debounced]);
   const toggle = (id: string) => setChosen((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (

@@ -5,6 +5,7 @@ import Plotly from 'plotly.js-dist-min';
 import { Button, Modal } from '../../components/ui';
 import { api } from '../../lib/api';
 import { routes } from '../../lib/routes';
+import { parseJson } from '../../lib/json';
 
 export type MetricValueType = 'value' | 'min_value' | 'max_value';
 
@@ -22,7 +23,7 @@ const storageKey = (projectId: string) => `clearml-react-project-overview-metric
 
 export function loadMetricSelection(projectId: string): MetricSelection[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(storageKey(projectId)) ?? 'null') as MetricSelection[] | MetricSelection | null;
+    const raw = parseJson<MetricSelection[] | MetricSelection | null>(localStorage.getItem(storageKey(projectId)) ?? 'null');
     if (!raw) return [];
     return Array.isArray(raw) ? raw : [raw];
   } catch {

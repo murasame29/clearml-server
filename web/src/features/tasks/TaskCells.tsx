@@ -1,8 +1,11 @@
 import { formatDistanceToNowStrict, parseISO } from 'date-fns';
 import { STATUS_ICONS, STATUS_LABELS, TYPE_LABELS, type TaskRow } from './model';
+import { displayValue } from '../../lib/format';
+import { fieldOf } from '../../lib/json';
 
+/** Checkbox with an indeterminate state, operable by mouse and keyboard. */
 export function Checkbox({ checked, indeterminate, onChange, disabled, title, testId }: {
-  checked: boolean; indeterminate?: boolean; onChange?: (checked: boolean, event: React.MouseEvent) => void; disabled?: boolean; title?: string; testId?: string;
+  checked: boolean; indeterminate?: boolean; onChange?: (checked: boolean, event: React.MouseEvent | React.KeyboardEvent) => void; disabled?: boolean; title?: string; testId?: string;
 }) {
   return (
     <span
@@ -14,7 +17,7 @@ export function Checkbox({ checked, indeterminate, onChange, disabled, title, te
       data-id={testId}
       className={`tk-checkbox-box${checked || indeterminate ? ' checked' : ''}${indeterminate ? ' mixed' : ''}${disabled ? ' disabled' : ''}`}
       onClick={(event) => { event.stopPropagation(); if (!disabled) onChange?.(!checked, event); }}
-      onKeyDown={(event) => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); if (!disabled) onChange?.(!checked, event as unknown as React.MouseEvent); } }}
+      onKeyDown={(event) => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); if (!disabled) onChange?.(!checked, event); } }}
     >
       {indeterminate ? <span className="tk-checkbox-box__mixed" /> : checked ? (
         <svg viewBox="0 0 24 24" focusable="false"><path fill="none" stroke="currentColor" strokeWidth="3.12" d="M1.73,12.91 8.1,19.28 22.79,4.59" /></svg>
@@ -25,11 +28,11 @@ export function Checkbox({ checked, indeterminate, onChange, disabled, title, te
 
 const PALETTE = ['#023f5c', '#34506d', '#4a3c6e', '#6b3a4a', '#7a4b1e', '#2e5e4e', '#5b5b1f', '#3e4a89', '#6a2c5a', '#8c5a00', '#2f5f7a', '#51543b'];
 const hashColor = (value: string) => {
-  let hash = 0;
-  for (let index = 0; index < value.length; index += 1) hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
+  const hash = Array.from({ length: value.length }, (_, index) => value.charCodeAt(index)).reduce((acc, code) => (acc * 31 + code) >>> 0, 0);
   return PALETTE[hash % PALETTE.length];
 };
 
+/** System and user tags of a task. */
 export function TagList({ tags, systemTags }: { tags?: string[]; systemTags?: string[] }) {
   const sys = (systemTags ?? []).filter((tag) => !['archived', 'development', 'pipeline', 'dataset'].includes(tag));
   return (
@@ -41,7 +44,7 @@ export function TagList({ tags, systemTags }: { tags?: string[]; systemTags?: st
         </span>
       ))}
       {(tags ?? []).map((tag) => (
-        <span className="tk-user-tag" key={tag} style={{ ['--tag-color' as string]: hashColor(tag) }} title={tag}>
+        <span className="tk-user-tag" key={tag} style={{ '--tag-color': hashColor(tag) }} title={tag}>
           <span className="tk-user-tag__content">{tag}</span>
           <span className="tk-user-tag__arrow" />
         </span>
@@ -50,6 +53,7 @@ export function TagList({ tags, systemTags }: { tags?: string[]; systemTags?: st
   );
 }
 
+/** Task status with its icon and an optional progress value. */
 export function StatusLabel({ status, progress, showLabel = true }: { status?: string; progress?: number; showLabel?: boolean }) {
   const key = status ?? 'unknown';
   return (
@@ -61,6 +65,7 @@ export function StatusLabel({ status, progress, showLabel = true }: { status?: s
   );
 }
 
+/** Task type with its icon. */
 export function TypeLabel({ type }: { type?: string }) {
   const key = (type ?? 'training').replace(/_/g, '-');
   return (
@@ -71,6 +76,7 @@ export function TypeLabel({ type }: { type?: string }) {
   );
 }
 
+/** "x minutes ago" text of a timestamp. */
 export const timeAgo = (value?: string) => {
   if (!value) return '';
   const date = parseISO(value);
@@ -78,12 +84,14 @@ export const timeAgo = (value?: string) => {
   return `${formatDistanceToNowStrict(date)} ago`;
 };
 
+/** Full local date and time of a timestamp. */
 export const fullDate = (value?: string) => {
   if (!value) return undefined;
   const date = parseISO(value);
   return Number.isNaN(date.getTime()) ? undefined : date.toLocaleString();
 };
 
+/** Run time of a task in the official table format. */
 export const formatRunTime = (seconds?: number) => {
   if (!seconds || seconds < 0) return '';
   const days = Math.floor(seconds / 86400);
@@ -94,10 +102,11 @@ export const formatRunTime = (seconds?: number) => {
   return parts.join(' ');
 };
 
+/** Plain text of a table cell, used for CSV export. */
 export function cellText(task: TaskRow, id: string): string {
   switch (id) {
     case 'users': return task.user?.name ?? 'Unknown User';
     case 'project.name': return task.project?.name ?? '';
-    default: return String((task as unknown as Record<string, unknown>)[id] ?? '');
+    default: return displayValue(fieldOf(task, id));
   }
 }

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import type { Seed } from './global-setup';
+import { parseJson } from '../src/lib/json';
 
 const USERNAME = process.env.E2E_USERNAME ?? 'demo';
 const PASSWORD = process.env.E2E_PASSWORD ?? 'demo1234';
@@ -34,7 +35,7 @@ async function navigate(page: Page, label: string): Promise<void> {
 }
 
 test.beforeAll(async () => {
-  seed = JSON.parse(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8')) as Seed;
+  seed = parseJson<Seed>(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8'));
 });
 
 test('login and logout', async ({ page }) => {

@@ -8,6 +8,7 @@ import { QueueStats } from './QueueStats';
 import { fetchQueue, fetchQueues, type QueueEntry, type QueueRow } from './model';
 import { errorMessage, showToast } from './toast';
 import { nextSort, projectIdOf, sortRows, timeAgo, SORT_ASC, type SortField } from './utils';
+import { fireAndForget } from '../../lib/async';
 
 const REFRESH_INTERVAL = 30000;
 
@@ -229,8 +230,8 @@ function CopyMenuButton({ queue }: { queue: QueueRow }) {
           position={pos}
           onClose={() => setPos(null)}
           items={[
-            { label: 'ID', icon: 'al-ico-copy-to-clipboard', onClick: () => void navigator.clipboard?.writeText(queue.id).then(() => showToast('success', 'Queue ID copied to clipboard')) },
-            { label: 'Name', icon: 'al-ico-copy-to-clipboard', onClick: () => void navigator.clipboard?.writeText(queue.name).then(() => showToast('success', 'Queue name copied to clipboard')) },
+            { label: 'ID', icon: 'al-ico-copy-to-clipboard', onClick: () => fireAndForget(async () => { await navigator.clipboard?.writeText(queue.id); showToast('success', 'Queue ID copied to clipboard'); }) },
+            { label: 'Name', icon: 'al-ico-copy-to-clipboard', onClick: () => fireAndForget(async () => { await navigator.clipboard?.writeText(queue.name); showToast('success', 'Queue name copied to clipboard'); }) },
           ]}
         />
       ) : null}

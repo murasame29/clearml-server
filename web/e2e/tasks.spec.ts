@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { api, expectDeleted } from './api';
 import { signIn } from './auth';
 import type { Seed } from './global-setup';
+import { parseJson } from '../src/lib/json';
 
 let seed: Seed;
 const stamp = Date.now();
@@ -16,7 +17,7 @@ const targetProject = `tk-e2e-target-${stamp}`;
 const row = (page: Page, name: string) => page.locator('tbody tr', { hasText: name }).first();
 
 test.beforeAll(async () => {
-  seed = JSON.parse(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8')) as Seed;
+  seed = parseJson<Seed>(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8'));
 });
 
 test('tasks table shows the seeded task and opens details on row click', async ({ page }) => {

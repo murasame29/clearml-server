@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Modal } from '../../components/ui';
 import { loadPreferences, savePreferences } from '../../lib/preferences';
 import './app-shell.css';
+import { fireAndForget } from '../../lib/async';
 
 export type Tip = { title: string; image: string; content: string; context?: string; feature?: string };
 
@@ -55,7 +56,8 @@ export function ProTipsDialog({ onClose, hideDontShow = true, automatic = false 
   const [rawStart] = useState(() => parseInt(window.localStorage.getItem(VISITED_KEY) ?? '', 10) || 0);
   const [visited, setVisited] = useState(0);
   useEffect(() => {
-    void loadTips().then((all) => {
+    fireAndForget(async () => {
+      const all = await loadTips();
       if (!all.length) { setError('No tips available'); return; }
       const start = rawStart % all.length;
       setTips(all);

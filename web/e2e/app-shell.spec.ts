@@ -4,12 +4,13 @@ import { expect, test } from '@playwright/test';
 import { api } from './api';
 import { signIn } from './auth';
 import type { Seed } from './global-setup';
+import { parseJson } from '../src/lib/json';
 
 const PROTO = { cookies: [], origins: [] };
 let seed: Seed;
 
 test.beforeAll(async () => {
-  seed = JSON.parse(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8')) as Seed;
+  seed = parseJson<Seed>(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8'));
 });
 
 

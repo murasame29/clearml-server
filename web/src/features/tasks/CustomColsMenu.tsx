@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Checkbox } from './TaskCells';
 import { createMetricCol, createParamCol, fetchHyperParams, fetchMetricVariants, type HyperParam, type MetricVariant } from './customCols';
 import type { MetricValueType, TaskCol } from './model';
+import { fireAndForget } from '../../lib/async';
 
 type Mode = 'standard' | 'metrics' | 'params';
 const ENTRIES_LIMIT = 300;
@@ -21,9 +22,10 @@ function MetricsPicker({ cols, variants, onBack, onAdd, onRemove }: { cols: Task
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() => Object.fromEntries(cols.filter((col) => col.custom === 'metric').map((col) => [col.metricHash ?? '', true])));
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const selected = useMemo(() => {
-    const map: Record<string, MetricValueType[]> = {};
-    cols.filter((col) => col.custom === 'metric').forEach((col) => { (map[`${col.metricHash}${col.variantHash}`] ??= []).push(col.valueType ?? 'value'); });
-    return map;
+    return cols.filter((col) => col.custom === 'metric').reduce<Record<string, MetricValueType[]>>((map, col) => {
+      const key = `${col.metricHash}${col.variantHash}`;
+      return { ...map, [key]: [...(map[key] ?? []), col.valueType ?? 'value'] };
+    }, {});
   }, [cols]);
   const tree = useMemo(() => {
     const needle = search.toLowerCase();
@@ -136,6 +138,7 @@ function ParamsPicker({ cols, params, onBack, onAdd, onRemove, onClear }: { cols
   );
 }
 
+/** Menu to show, hide and add metric or hyper-parameter columns. */
 export function CustomColsMenu({ cols, projectId, onToggle, onRemove, onAdd, onClearParams }: Props) {
   const [mode, setMode] = useState<Mode>('standard');
   const [variants, setVariants] = useState<MetricVariant[] | null>(null);
@@ -143,8 +146,8 @@ export function CustomColsMenu({ cols, projectId, onToggle, onRemove, onAdd, onC
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const scope = { cancelled: false };
-    void fetchMetricVariants(projectId).then((items) => { if (!scope.cancelled) setVariants(items); }).catch(() => { if (!scope.cancelled) { setVariants([]); setFailed(true); } });
-    void fetchHyperParams(projectId).then((items) => { if (!scope.cancelled) setParams(items); }).catch(() => { if (!scope.cancelled) setParams([]); });
+    fireAndForget(async () => { const items = await fetchMetricVariants(projectId); if (!scope.cancelled) setVariants(items); }, () => { if (!scope.cancelled) { setVariants([]); setFailed(true); } });
+    fireAndForget(async () => { const items = await fetchHyperParams(projectId); if (!scope.cancelled) setParams(items); }, () => { if (!scope.cancelled) setParams([]); });
     return () => { scope.cancelled = true; };
   }, [projectId]);
 

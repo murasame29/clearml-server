@@ -9,3 +9,12 @@ export function fireAndForget(task: () => Promise<unknown>, onError?: (error: un
   };
   void run();
 }
+
+/** Awaits a promise and returns `fallback` if it rejects. */
+export async function withFallback<T>(promise: Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await promise;
+  } catch {
+    return fallback;
+  }
+}

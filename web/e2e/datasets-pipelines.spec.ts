@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { api, expectDeleted } from './api';
 import type { Seed } from './global-setup';
+import { parseJson } from '../src/lib/json';
 
 const SIMPLE_USER = process.env.E2E_SIMPLE_USER ?? 'Default User';
 const USERNAME = process.env.E2E_USERNAME ?? 'demo';
@@ -104,7 +105,7 @@ async function openRowMenu(page: Page, name: string): Promise<void> {
 }
 
 test.beforeAll(async () => {
-  seed = JSON.parse(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8')) as Seed;
+  seed = parseJson<Seed>(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8'));
   await seedPipeline();
   await seedDataset();
   created.queue = (await api<{ id: string }>('queues.create', { name: queueName })).id;

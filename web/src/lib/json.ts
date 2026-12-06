@@ -25,3 +25,8 @@ export function errorMessage(error: unknown): string {
 export function fieldOf(value: object | null | undefined, key: string): unknown {
   return value && key in value ? Reflect.get(value, key) : undefined;
 }
+
+/** Returns `value` when it is one of `options`, otherwise `fallback`; narrows form input to a union type. */
+export function optionOf<T extends string>(options: readonly T[], value: string, fallback: T): T {
+  return options.find((option) => option === value) ?? fallback;
+}

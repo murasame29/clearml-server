@@ -15,7 +15,8 @@ import { Checkbox, ContextMenu, MenuButton, ToggleGroup, tagColors, timeAgo, typ
 import { TagPicker } from './CardsPage';
 import { EMPTY_CLIENT_FILTERS, TaskTags, StatusLabel, columnsFor, hasClientFilters, matchesClient, TasksTable, type ClientFilters, type ColumnId } from './TasksTable';
 import { fetchTasks, isArchived, isReadOnly, type TaskFilters, type TaskRow } from './tasksApi';
-import { errorMessage } from '../../../lib/json';
+import { errorMessage, parseJson } from '../../../lib/json';
+import { fireAndForget } from '../../../lib/async';
 
 
 const PAGE = 50;
@@ -25,7 +26,7 @@ const colKey = (kind: Kind) => `clearml-react-${kind}-columns`;
 
 function loadHidden(kind: Kind): Record<string, boolean> {
   try {
-    return JSON.parse(localStorage.getItem(colKey(kind)) ?? '{}') as Record<string, boolean>;
+    return parseJson<Record<string, boolean>>(localStorage.getItem(colKey(kind)) ?? '{}');
   } catch {
     return {};
   }
@@ -134,7 +135,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
     if (taskId && list.some((item) => item.id === taskId)) navigate(kindRoutes.tasks(kind, projectId));
     showToast(`${ok} ${info.itemName}${ok > 1 ? 's' : ''} archived`, {
       label: 'Undo',
-      run: () => { void unarchiveMany(list.map((item) => item.id)).then(refresh); },
+      run: () => { fireAndForget(async () => { await unarchiveMany(list.map((item) => item.id)); refresh(); }); },
     });
   });
   const doRestore = (items: TaskRow[]) => wrap(async () => {
@@ -395,7 +396,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
                   <div className="dp-task-card__right">
                     {cardsCollapsed && tags.length > 0 ? (
                       <div className="dp-task-card__mini-tags">
-                        {tags.slice(0, 10).map((tag) => <span key={tag} className="dp-task-card__mini-tag" title={tag} style={{ ['--tag-bg' as string]: tagColors(tag).background }} />)}
+                        {tags.slice(0, 10).map((tag) => <span key={tag} className="dp-task-card__mini-tag" title={tag} style={{ '--tag-bg': tagColors(tag).background }} />)}
                         {tags.length > 10 ? <span>+{tags.length - 10}</span> : null}
                       </div>
                     ) : null}

@@ -14,6 +14,7 @@ import { seriesColor, useTraceColors } from './traceColors';
 import { legendToTitle } from './plotGroups';
 import './scalars.css';
 import { containsTarget } from '../../lib/dom';
+import { parseJson } from '../../lib/json';
 
 type Histogram = Record<string, Record<string, { name: string; x: number[]; y: number[] }>>;
 type XAxis = 'iter' | 'timestamp' | 'iso_time';
@@ -41,7 +42,7 @@ const X_LABELS: Record<XAxis, string> = { iter: 'Iterations', timestamp: 'Time f
 
 function loadSettings(): Settings {
   try {
-    return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<Settings>) };
+    return { ...DEFAULTS, ...(parseJson<Partial<Settings>>(localStorage.getItem(SETTINGS_KEY) ?? '{}')) };
   } catch {
     return DEFAULTS;
   }

@@ -4,6 +4,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { Button, Modal } from '../../components/ui';
 import { SORT_ASC, type SortField } from './utils';
 import { containsTarget } from '../../lib/dom';
+import { fireAndForget } from '../../lib/async';
 
 export function HeaderTabs({ tabs }: { tabs: { to: string; label: string }[] }) {
   const [host, setHost] = useState<Element | null>(null);
@@ -225,7 +226,8 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
       aria-label={label}
       onClick={(event) => {
         event.stopPropagation();
-        void navigator.clipboard?.writeText(text).then(() => {
+        fireAndForget(async () => {
+          await navigator.clipboard?.writeText(text);
           setCopied(true);
           window.setTimeout(() => setCopied(false), 1200);
         });
@@ -269,7 +271,7 @@ export function ConfirmDialog({
         </div>
       )}
     >
-      <div className="orch-dialog-body" style={iconColor ? { ['--dialog-icon-color' as string]: iconColor } : undefined}>{children}</div>
+      <div className="orch-dialog-body" style={iconColor ? { '--dialog-icon-color': iconColor } : undefined}>{children}</div>
     </Modal>
   );
 }

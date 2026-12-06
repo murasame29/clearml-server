@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import { OUTPUT_DEST_PATTERN, locationOf, shortName, useInvalidateProjects, type ProjectRow } from './api';
 import { PROJECTS_ROOT } from './ProjectDialogs';
 import { OutlinedField, toast } from './widgets';
-import { errorMessage } from '../../lib/json';
+import { errorMessage, parseJson } from '../../lib/json';
 
 export type ScalarSettings = {
   groupBy: 'metric' | 'none';
@@ -33,7 +33,7 @@ const STORAGE_KEY = 'clearml-react-project-scalar-settings';
 
 export function loadScalarSettings(projectId: string): ScalarSettings {
   try {
-    const all = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, Partial<ScalarSettings>>;
+    const all = parseJson<Record<string, Partial<ScalarSettings>>>(localStorage.getItem(STORAGE_KEY) ?? '{}');
     return { ...DEFAULT_SETTINGS, ...(all[projectId] ?? {}) };
   } catch {
     return DEFAULT_SETTINGS;
@@ -42,7 +42,7 @@ export function loadScalarSettings(projectId: string): ScalarSettings {
 
 function saveScalarSettings(projectId: string, settings: ScalarSettings) {
   let all: Record<string, ScalarSettings> = {};
-  try { all = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, ScalarSettings>; } catch { all = {}; }
+  try { all = parseJson<Record<string, ScalarSettings>>(localStorage.getItem(STORAGE_KEY) ?? '{}'); } catch { all = {}; }
   all[projectId] = settings;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
 }

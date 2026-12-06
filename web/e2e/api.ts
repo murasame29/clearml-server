@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect } from '@playwright/test';
+import { parseJson } from '../src/lib/json';
 
 export const API_URL = process.env.E2E_API_URL ?? 'http://127.0.0.1:28008';
 const ACCESS_KEY = process.env.E2E_ACCESS_KEY ?? 'EGRTCO8JMSIGI6S39GTP43NFWXDQOW';
@@ -51,7 +52,7 @@ export async function apiChecked<T>(endpoint: string, body: Record<string, unkno
 
 /** Reads the login mode that global-setup stored for this run. */
 export function seededLoginMode(): LoginMode {
-  const seed = JSON.parse(readFileSync(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8')) as { loginMode: LoginMode };
+  const seed = parseJson<{ loginMode: LoginMode }>(readFileSync(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8'));
   return seed.loginMode;
 }
 

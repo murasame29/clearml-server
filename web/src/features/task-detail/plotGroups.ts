@@ -1,5 +1,6 @@
 import type Plotly from 'plotly.js-dist-min';
 import type { PlotEvent } from '../graphs/GraphViewer';
+import { parseJson } from '../../lib/json';
 
 /** Same trace types the official app can merge into one chart (tasks.utils allowedMergedTypes). */
 export const ALLOWED_MERGED_TYPES = ['scatter', 'scattergl', 'bar', 'scatter3d', 'box', 'histogram', 'scatterpolar'];
@@ -22,7 +23,7 @@ export type PlotChart = {
 
 const tryParse = (text: string): Parsed => {
   try {
-    const parsed = JSON.parse(text) as Partial<Parsed>;
+    const parsed = parseJson<Partial<Parsed>>(text);
     return { data: parsed.data ?? [], layout: parsed.layout ?? {}, ...(parsed.config ? { config: parsed.config } : {}) };
   } catch {
     return { data: [], layout: { title: 'Unknown data' } };

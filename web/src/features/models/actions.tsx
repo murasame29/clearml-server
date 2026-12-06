@@ -5,6 +5,7 @@ import {
   companyId,
 } from './api';
 import { ConfirmDialog, Icon, MenuItem, Popup, toast } from './widgets';
+import { fireAndForget } from '../../lib/async';
 
 export const isReadOnly = (m?: ModelRow | null) => !m || !companyId(m);
 const selectable = (models: ModelRow[]) => models.filter((m) => !isReadOnly(m));
@@ -46,7 +47,7 @@ export function useModelActions({ onChanged }: { onChanged: (info: { ids: string
     const ids = models.map((m) => m.id);
     try {
       const res = await archiveModels(ids);
-      notify(res, ids.length, 'archive', skipUndo ? undefined : () => { void unarchiveModels(ids).then((r) => { notify(r, ids.length, 'restore'); onChanged({ ids, removed: true }); }); });
+      notify(res, ids.length, 'archive', skipUndo ? undefined : () => { fireAndForget(async () => { const r = await unarchiveModels(ids); notify(r, ids.length, 'restore'); onChanged({ ids, removed: true }); }); });
       const failed = new Set((res.failed ?? []).map((f) => f.id));
       onChanged({ ids: ids.filter((id) => !failed.has(id)), removed: true });
     } catch (error) {
@@ -58,7 +59,7 @@ export function useModelActions({ onChanged }: { onChanged: (info: { ids: string
     const ids = models.map((m) => m.id);
     try {
       const res = await unarchiveModels(ids);
-      notify(res, ids.length, 'restore', skipUndo ? undefined : () => { void archiveModels(ids).then((r) => { notify(r, ids.length, 'archive'); onChanged({ ids, removed: true }); }); });
+      notify(res, ids.length, 'restore', skipUndo ? undefined : () => { fireAndForget(async () => { const r = await archiveModels(ids); notify(r, ids.length, 'archive'); onChanged({ ids, removed: true }); }); });
       const failed = new Set((res.failed ?? []).map((f) => f.id));
       onChanged({ ids: ids.filter((id) => !failed.has(id)), removed: true });
     } catch (error) {
@@ -174,7 +175,7 @@ function MoveDialog({ models, onClose }: { models: ModelRow[]; onClose: (project
   const [touched, setTouched] = useState(false);
   const debouncedText = useDebouncedValue(text, 200);
   useEffect(() => {
-    void getProjectsList(debouncedText.trim() || undefined).then(setProjects).catch(() => setProjects([]));
+    fireAndForget(async () => { setProjects(await getProjectsList(debouncedText.trim() || undefined)); }, () => setProjects([]));
   }, [debouncedText]);
   const currentIds = Array.from(new Set(models.map((m) => m.project?.id).filter(Boolean)));
   const current = projects.find((p) => p.id === currentIds[0]);
@@ -215,8 +216,8 @@ export function TagsPopup({ anchor, onClose, selectedTags, projectId, onSelect }
   useEffect(() => {
     if (!anchor) return;
     setText('');
-    void getModelTags(projectId).then(setProjectTags).catch(() => setProjectTags([]));
-    void getCompanyTags().then(setCompanyTags).catch(() => setCompanyTags([]));
+    fireAndForget(async () => { setProjectTags(await getModelTags(projectId)); }, () => setProjectTags([]));
+    fireAndForget(async () => { setCompanyTags(await getCompanyTags()); }, () => setCompanyTags([]));
   }, [anchor, projectId]);
   const all = useMemo(() => {
     const src = byProject && projectId !== '*' ? projectTags : Array.from(new Set([...projectTags, ...companyTags]));

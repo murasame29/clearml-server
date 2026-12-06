@@ -93,7 +93,7 @@ function TagList({ task, editable }: { task: TaskFull; editable: boolean }) {
         <span className="td-sys-tag"><svg width="8" height="16" viewBox="0 0 8 16" aria-hidden="true"><path d="M1 3l5 5-5 5" fill="none" stroke="#0060a7" strokeWidth="1.5" /></svg>example</span>
       ) : null}
       {tags.map((tag) => (
-        <span key={tag} className="td-user-tag" style={{ ['--tag-color' as string]: tagColor(tag) }}>
+        <span key={tag} className="td-user-tag" style={{ '--tag-color': tagColor(tag) }}>
           <span className="td-user-tag__content" title={tag}>{tag}</span>
           <span className="td-user-tag__arrow" />
           {editable ? <button type="button" className="td-user-tag__remove" aria-label={`Remove ${tag}`} onClick={() => mutation.mutate(tags.filter((t) => t !== tag))}><Icon name="dialog-x" /></button> : null}
@@ -221,7 +221,7 @@ export function TaskDetailPanel({ taskId, projectId = '*', minimized = true, men
   return (
     <TaskDetailContext.Provider value={{ minimized, navExtra, basePath }}>
       <div className={`td-panel ${minimized ? 'td-panel--min' : 'td-panel--max'} ${tab === 'scalars' || tab === 'plots' ? 'td-tabs-wide' : ''}`} data-id="taskDetailPanel">
-        <div className="td-status-line" style={{ ['--status-color' as string]: statusColor }}>
+        <div className="td-status-line" style={{ '--status-color': statusColor }}>
           <span className="td-status-line__notch"><span className="td-status-line__label">{(STATUS_LABELS[status] ?? '').toUpperCase()}</span></span>
         </div>
         <header className="td-header">

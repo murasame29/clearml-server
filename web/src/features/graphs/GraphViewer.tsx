@@ -4,6 +4,7 @@ import type { Data, Layout } from 'plotly.js-dist-min';
 import { api } from '../../lib/api';
 import { GraphChart } from './GraphChart';
 import './graphs.css';
+import { fireAndForget } from '../../lib/async';
 
 export type XAxis = 'iter' | 'timestamp' | 'iso_time';
 export type SmoothType = 'exponential' | 'runningAverage' | 'gaussian' | 'any';
@@ -237,9 +238,7 @@ function PlotViewer({ spec, onClose }: { spec: PlotViewerSpec; onClose: () => vo
 
   useEffect(() => {
     const scope = { cancelled: false };
-    void api<SampleResponse>('events.get_plot_sample', { task: taskId, iteration: spec.iter, metric: spec.metric, scroll_id: null, navigate_current_metric: false })
-      .then((res) => { if (!scope.cancelled && !apply(res)) setLoaded(true); })
-      .catch(() => { if (!scope.cancelled) setLoaded(true); });
+    fireAndForget(async () => { const res = await api<SampleResponse>('events.get_plot_sample', { task: taskId, iteration: spec.iter, metric: spec.metric, scroll_id: null, navigate_current_metric: false }); if (!scope.cancelled && !apply(res)) setLoaded(true); }, () => { if (!scope.cancelled) setLoaded(true); });
     return () => { scope.cancelled = true; };
   }, [taskId, spec.iter, spec.metric, apply]);
 
@@ -295,9 +294,7 @@ function PlotViewer({ spec, onClose }: { spec: PlotViewerSpec; onClose: () => vo
     debounce.current = window.setTimeout(() => {
       const snapshot = stateRef.current;
       const chart = snapshot.charts[snapshot.index];
-      void api<SampleResponse>('events.get_plot_sample', { task: taskId, iteration: value, metric: chart.metric, scroll_id: snapshot.scrollId, navigate_current_metric: false })
-        .then((res) => { forward.current = true; apply(res, { metric: chart.metric, variant: chart.variant }); setBeginning(false); setEnd(false); })
-        .catch(() => undefined);
+      fireAndForget(async () => { const res = await api<SampleResponse>('events.get_plot_sample', { task: taskId, iteration: value, metric: chart.metric, scroll_id: snapshot.scrollId, navigate_current_metric: false }); forward.current = true; apply(res, { metric: chart.metric, variant: chart.variant }); setBeginning(false); setEnd(false); }, () => undefined);
     }, 100);
   };
 

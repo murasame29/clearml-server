@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { apiChecked, apiRaw, basicAuthFor, NOT_FOUND_SUBCODES } from './api';
 import type { Seed } from './global-setup';
+import { parseJson } from '../src/lib/json';
 
 type Removal = { remove: string; removeBody: Record<string, unknown>; get?: string; getBody?: Record<string, unknown> };
 
@@ -38,7 +39,7 @@ export default async function globalTeardown(): Promise<void> {
 
 async function readSeed(): Promise<Seed | undefined> {
   try {
-    return JSON.parse(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8')) as Seed;
+    return parseJson<Seed>(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8'));
   } catch {
     return undefined;
   }

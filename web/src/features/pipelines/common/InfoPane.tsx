@@ -8,7 +8,7 @@ import type { Kind } from './kinds';
 import {
   CodeView, ConsoleView, ContentView, PreviewView, ResultsPanel, RunInfoPanel, VersionPanel, useTaskInfo, type ResultsMode, type TaskInfo,
 } from './Panels';
-import { errorMessage } from '../../../lib/json';
+import { errorMessage, parseJson } from '../../../lib/json';
 
 function EditDescriptionDialog({ entity, onClose, onSaved }: { entity: TaskInfo; onClose: () => void; onSaved: () => void }) {
   const [text, setText] = useState(entity.comment ?? '');
@@ -46,7 +46,7 @@ function stepDiff(entity: TaskInfo | null | undefined, step: DagItem | null): st
   if (!entity || !step) return null;
   try {
     const raw = entity.configuration?.[step.data?.job_code_section || step.id]?.value;
-    return (JSON.parse(raw ?? '') as { script?: { diff?: string } })?.script?.diff ?? null;
+    return (parseJson<{ script?: { diff?: string } }>(raw ?? ''))?.script?.diff ?? null;
   } catch {
     return null;
   }

@@ -4,7 +4,7 @@ export type TaskRow = Task & {
   parent?: { id?: string; name?: string; project?: { id?: string; name?: string } };
   runtime?: { progress?: number } & Record<string, unknown>;
   execution?: { queue?: { id?: string; name?: string; display_name?: string } } & Record<string, unknown>;
-  script?: Record<string, unknown>;
+  script?: { diff?: string; repository?: string; entry_point?: string; requirements?: { pip?: string; org_pip?: string; conda?: string; org_conda?: string } } & Record<string, unknown>;
   last_worker?: string;
 };
 
@@ -124,12 +124,15 @@ export const ICONS = {
   compare: 'al-ico-compare',
 };
 
+/** True for example entities, which have no company. */
 export const isReadOnly = (item?: { id?: string; company?: unknown; readOnly?: boolean } | null): boolean => {
   if (item?.id === '*') return false;
-  const company = item?.company as { id?: string } | string | undefined;
-  const companyId = typeof company === 'string' ? company : company?.id;
+  const company = item?.company;
+  const companyId = typeof company === 'string' ? company : typeof company === 'object' && company !== null && 'id' in company && typeof company.id === 'string' ? company.id : undefined;
   return !companyId || Boolean(item?.readOnly);
 };
 
+/** True when a task is archived. */
 export const isArchived = (task?: Task | null) => Boolean(task?.system_tags?.includes('archived'));
+/** True for development tasks. */
 export const isDevelopment = (task?: Task | null) => Boolean(task?.system_tags?.includes('development'));

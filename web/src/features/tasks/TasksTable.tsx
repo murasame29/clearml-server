@@ -8,6 +8,7 @@ import { Checkbox, TagList, StatusLabel, TypeLabel, cellText, formatRunTime, ful
 import { STATUS_FILTER_OPTIONS, STATUS_LABELS, TYPE_LABELS, isDevelopment, type FilterValue, type SortField, type TableFilters, type TaskCol, type TaskRow } from './model';
 import { routes } from '../../lib/routes';
 import {  } from '../../lib/dom';
+import { fireAndForget } from '../../lib/async';
 
 type Props = {
   rows: TaskRow[];
@@ -34,6 +35,7 @@ type Props = {
 
 const ICON_SORT = { 1: 'al-ico-sort-on-up', '-1': 'al-ico-sort-on-down' } as const;
 
+/** Loads the options of a column filter, paging hyper-parameter values. */
 export function useFilterOptions(col: TaskCol | undefined, projectId: string | undefined, archived: boolean, search: string) {
   const [options, setOptions] = useState<FilterOption[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -48,23 +50,24 @@ export function useFilterOptions(col: TaskCol | undefined, projectId: string | u
     const set = (items: FilterOption[]) => { if (!scope.cancelled) { setOptions(items); setLoading(false); } };
     const fail = () => set([]);
     if (col.custom === 'param') {
-      void fetchHyperParamValues(col, projectId ?? '*', search, page).then((values) => {
+      fireAndForget(async () => {
+        const values = await fetchHyperParamValues(col, projectId ?? '*', search, page);
         if (scope.cancelled) return;
         setNoMore(values.length < 50);
         const items = values.map((value) => ({ value, label: value }));
         setOptions((current) => (page > 0 && current ? [...current, ...items] : [{ value: null, label: '(No Value)' }, ...items]));
         setLoading(false);
-      }).catch(fail);
+      }, fail);
       return () => { scope.cancelled = true; };
     }
     setNoMore(true);
     switch (col.id) {
-      case 'type': void fetchTaskTypes(projectId).then((types) => set(types.map((type) => ({ value: type, label: TYPE_LABELS[type] ?? type })))).catch(fail); break;
+      case 'type': fireAndForget(async () => { const types = await fetchTaskTypes(projectId); set(types.map((type) => ({ value: type, label: TYPE_LABELS[type] ?? type }))); }, fail); break;
       case 'status': set(STATUS_FILTER_OPTIONS.map((status) => ({ value: status, label: STATUS_LABELS[status] ?? status }))); break;
-      case 'tags': void fetchTaskTags(projectId).then((tags) => set([{ value: null, label: 'No tags' }, ...tags.map((tag) => ({ value: tag, label: tag }))])).catch(fail); break;
-      case 'users': void fetchUsers().then((users) => set(users.map((user) => ({ value: user.id, label: user.name })))).catch(fail); break;
-      case 'project.name': void fetchProjectOptions(search).then((projects) => set(projects.map((project) => ({ value: project.id, label: project.name })))).catch(fail); break;
-      case 'parent.name': void fetchParents(projectId, archived, search).then((parents) => set(parents.map((parent) => ({ value: parent.id, label: parent.project?.name ? `${parent.project.name} / ${parent.name}` : parent.name })))).catch(fail); break;
+      case 'tags': fireAndForget(async () => { const tags = await fetchTaskTags(projectId); set([{ value: null, label: 'No tags' }, ...tags.map((tag) => ({ value: tag, label: tag }))]); }, fail); break;
+      case 'users': fireAndForget(async () => { const users = await fetchUsers(); set(users.map((user) => ({ value: user.id, label: user.name }))); }, fail); break;
+      case 'project.name': fireAndForget(async () => { const projects = await fetchProjectOptions(search); set(projects.map((project) => ({ value: project.id, label: project.name }))); }, fail); break;
+      case 'parent.name': fireAndForget(async () => { const parents = await fetchParents(projectId, archived, search); set(parents.map((parent) => ({ value: parent.id, label: parent.project?.name ? `${parent.project.name} / ${parent.name}` : parent.name }))); }, fail); break;
       default: set([]);
     }
     return () => { scope.cancelled = true; };
@@ -99,7 +102,7 @@ function HeaderCell({ col, index, sort, filters, projectId, archived, onSort, on
       <div className="tk-filter-sort">
         {col.sortable ? (
           <button type="button" className="tk-sort-button" data-id="sortTableColumn" onClick={(event) => onSort(col.id, event.shiftKey)}>
-            <span className={`al-icon ${sorted ? ICON_SORT[String(sorted.order) as '1' | '-1'] : 'al-ico-sort-off'} sm`} />
+            <span className={`al-icon ${sorted ? ICON_SORT[sorted.order === 1 ? 1 : '-1'] : 'al-ico-sort-off'} sm`} />
           </button>
         ) : null}
         <div
@@ -162,6 +165,7 @@ function SelectionHeader({ rows, checked, onChecked, onSelectAllMatching }: { ro
   );
 }
 
+/** Tasks table with sorting, filtering, resizing and column reordering. */
 export function TasksTable(props: Props) {
   const { rows, cols, loading, hasMore, projectId, archived, sort, filters, checked, activeRowId, onLoadMore, onColsChange, onColsReordered, onSort, onFilter, onChecked, onSelectAllMatching, onRowClick, onRowContextMenu, empty } = props;
   const visible = useMemo(() => cols.filter((col) => !col.hidden), [cols]);
@@ -179,12 +183,10 @@ export function TasksTable(props: Props) {
   const resize = (id: string, width: number) => onColsChange(cols.map((col) => (col.id === id ? { ...col, width } : col)));
   const move = (from: string, to: string) => {
     if (from === to) return;
-    const next = [...cols];
-    const fromIndex = next.findIndex((col) => col.id === from);
-    const toIndex = next.findIndex((col) => col.id === to);
-    if (fromIndex < 0 || toIndex < 0 || next[toIndex].fixed) return;
-    const [item] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, item);
+    const fromIndex = cols.findIndex((col) => col.id === from);
+    const toIndex = cols.findIndex((col) => col.id === to);
+    if (fromIndex < 0 || toIndex < 0 || cols[toIndex].fixed) return;
+    const next = cols.toSpliced(fromIndex, 1).toSpliced(toIndex, 0, cols[fromIndex]);
     onColsChange(next);
     onColsReordered?.(next.filter((col) => !col.hidden).map((col) => col.id));
   };
