@@ -19,6 +19,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -289,14 +290,15 @@ func (s *Server) verify(ctx context.Context, authorization, date, token string, 
 	var out struct {
 		Arn string `xml:"GetCallerIdentityResult>Arn"`
 	}
-	if err := xml.Unmarshal(raw, &out); err != nil || out.Arn == "" {
-		return "", fmt.Errorf("parse sts response: %v", err)
+	if err := xml.Unmarshal(raw, &out); err != nil {
+		return "", fmt.Errorf("parse sts response: %w", err)
+	}
+	if out.Arn == "" {
+		return "", errors.New("sts response has no Arn")
 	}
 	principal := principalARN(out.Arn)
-	for _, allowed := range s.AllowedRoleARNs {
-		if allowed == principal {
-			return principal, nil
-		}
+	if slices.Contains(s.AllowedRoleARNs, principal) {
+		return principal, nil
 	}
 	return "", fmt.Errorf("principal %s is not allowed", principal)
 }

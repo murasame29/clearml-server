@@ -33,6 +33,17 @@ x-go-env: &go-env
   CLEARML_ELASTIC_SERVICE_HOST: es-go
   CLEARML_ELASTIC_SERVICE_PORT: 9200
   CLEARML_SERVER_DEPLOYMENT_TYPE: linux
+  CLEARML_SERVER_VERSION: 2.4.0
+  CLEARML_SERVER_BUILD: "722"
+
+x-seed-env: &seed-env
+  CLEARML__apiserver__pre_populate__enabled: "true"
+  CLEARML__apiserver__pre_populate__zip_files: /opt/clearml/db-pre-populate
+  CLEARML__apiserver__pre_populate__artifacts_path: /mnt/fileserver
+  CLEARML__secure__credentials__services_agent__user_key: ""
+  CLEARML__secure__credentials__services_agent__user_secret: ""
+  CLEARML__secure__credentials__webserver__user_key: EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP
+  CLEARML__secure__credentials__webserver__user_secret: XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes
 
 services:
   init:
@@ -123,8 +134,7 @@ services:
     image: awsiam/apiserver:dev
     networks: [mock]
     environment:
-      <<: *go-env
-      CLEARML__apiserver__pre_populate__enabled: "false"
+      <<: [*go-env, *seed-env]
     volumes: [ca:/ca:ro]
     ports: ["127.0.0.1:41040:8008"]
     depends_on:
@@ -166,6 +176,7 @@ services:
     command: [apiserver]
     networks: [mock]
     environment:
+      <<: *seed-env
       CLEARML_ELASTIC_SERVICE_HOST: es-ref
       CLEARML_ELASTIC_SERVICE_PORT: 9200
       CLEARML_MONGODB_SERVICE_HOST: mongo-ref
@@ -173,12 +184,38 @@ services:
       CLEARML_REDIS_SERVICE_HOST: redis-ref
       CLEARML_REDIS_SERVICE_PORT: 6379
       CLEARML_SERVER_DEPLOYMENT_TYPE: linux
-      CLEARML__apiserver__pre_populate__enabled: "false"
     ports: ["127.0.0.1:41041:8008"]
     depends_on:
       es-ref: {condition: service_healthy}
       mongo-ref: {condition: service_started}
       redis-ref: {condition: service_started}
+
+  # ---- profile baseline: the same Go image on plain backends, to tell IAM effects from other differences ----
+  mongo-plain:
+    profiles: [baseline]
+    image: mongo:8.0.15
+    networks: [mock]
+
+  redis-plain:
+    profiles: [baseline]
+    image: redis:8.2.3
+    networks: [mock]
+
+  apiserver-plain:
+    profiles: [baseline]
+    image: awsiam/apiserver:dev
+    networks: [mock]
+    environment:
+      <<: *seed-env
+      CLEARML_ELASTIC_SERVICE_HOST: es-go
+      CLEARML_ELASTIC_SERVICE_PORT: 9200
+      CLEARML_MONGODB_SERVICE_HOST: mongo-plain
+      CLEARML_REDIS_SERVICE_HOST: redis-plain
+      CLEARML_SERVER_DEPLOYMENT_TYPE: linux
+      CLEARML_SERVER_VERSION: 2.4.0
+      CLEARML_SERVER_BUILD: "722"
+    ports: ["127.0.0.1:41042:8008"]
+    depends_on: [mongo-plain, redis-plain]
 
 networks:
   mock:
