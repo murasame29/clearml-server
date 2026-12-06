@@ -10,9 +10,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "node ./node_modules/typescript7/bin/tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b --pretty false",
+    "typecheck": "node ./node_modules/typescript7/bin/tsc -b --pretty false",
     "lint": "eslint .",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui"
@@ -46,6 +46,7 @@
     "globals": "17.15.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
+    "typescript7": "npm:typescript@7.0.2",
     "vite": "8.4.1"
   }
 }
