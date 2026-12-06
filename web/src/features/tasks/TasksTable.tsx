@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link } from 'react-router-dom';
 import { fetchParents, fetchProjectOptions, fetchTaskTags, fetchTaskTypes, fetchUsers } from './api';
 import { ColumnFilter, Popover, type FilterOption } from './ColumnFilter';
-import { customCellValue } from './customCols';
+import { customCellValue, fetchHyperParamValues } from './customCols';
 import { Checkbox, TagList, StatusLabel, TypeLabel, cellText, formatRunTime, fullDate, timeAgo } from './TaskCells';
 import { STATUS_FILTER_OPTIONS, STATUS_LABELS, TYPE_LABELS, isDevelopment, type FilterValue, type SortField, type TableFilters, type TaskCol, type TaskRow } from './model';
 import { routes } from '../../lib/routes';
@@ -20,6 +20,7 @@ type Props = {
   activeRowId?: string | null;
   onLoadMore: () => void;
   onColsChange: (cols: TaskCol[]) => void;
+  onColsReordered?: (ids: string[]) => void;
   onSort: (field: string, shift: boolean) => void;
   onFilter: (colId: string, value: FilterValue, matchMode?: 'AND' | 'OR') => void;
   onChecked: (ids: string[]) => void;
@@ -31,15 +32,30 @@ type Props = {
 
 const ICON_SORT = { 1: 'al-ico-sort-on-up', '-1': 'al-ico-sort-on-down' } as const;
 
-function useFilterOptions(col: TaskCol | undefined, projectId: string | undefined, archived: boolean, search: string) {
+export function useFilterOptions(col: TaskCol | undefined, projectId: string | undefined, archived: boolean, search: string) {
   const [options, setOptions] = useState<FilterOption[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [pageState, setPageState] = useState({ key: '', page: 0 });
+  const [noMore, setNoMore] = useState(true);
+  const key = `${col?.id}|${projectId}|${search}`;
+  const page = pageState.key === key ? pageState.page : 0;
   useEffect(() => {
     if (!col) return undefined;
     let cancelled = false;
     setLoading(true);
     const set = (items: FilterOption[]) => { if (!cancelled) { setOptions(items); setLoading(false); } };
     const fail = () => set([]);
+    if (col.custom === 'param') {
+      void fetchHyperParamValues(col, projectId ?? '*', search, page).then((values) => {
+        if (cancelled) return;
+        setNoMore(values.length < 50);
+        const items = values.map((value) => ({ value, label: value }));
+        setOptions((current) => (page > 0 && current ? [...current, ...items] : [{ value: null, label: '(No Value)' }, ...items]));
+        setLoading(false);
+      }).catch(fail);
+      return () => { cancelled = true; };
+    }
+    setNoMore(true);
     switch (col.id) {
       case 'type': void fetchTaskTypes(projectId).then((types) => set(types.map((type) => ({ value: type, label: TYPE_LABELS[type] ?? type })))).catch(fail); break;
       case 'status': set(STATUS_FILTER_OPTIONS.map((status) => ({ value: status, label: STATUS_LABELS[status] ?? status }))); break;
@@ -50,8 +66,8 @@ function useFilterOptions(col: TaskCol | undefined, projectId: string | undefine
       default: set([]);
     }
     return () => { cancelled = true; };
-  }, [col, projectId, archived, search]);
-  return { options, loading };
+  }, [col, projectId, archived, search, page]);
+  return { options, loading, noMore, loadMore: () => setPageState({ key, page: page + 1 }) };
 }
 
 function HeaderCell({ col, index, sort, filters, projectId, archived, onSort, onFilter, onResize, dragProps }: {
@@ -62,7 +78,7 @@ function HeaderCell({ col, index, sort, filters, projectId, archived, onSort, on
   const [open, setOpen] = useState<DOMRect | null>(null);
   const [search, setSearch] = useState('');
   const debounced = useDebounce(search);
-  const { options, loading } = useFilterOptions(open ? col : undefined, projectId, archived, debounced);
+  const { options, loading, noMore, loadMore } = useFilterOptions(open ? col : undefined, projectId, archived, debounced);
   const sorted = sort.find((item) => item.field === col.id);
   const value = filters[col.id]?.value ?? [];
   const filtered = value.length > 0;
@@ -112,7 +128,8 @@ function HeaderCell({ col, index, sort, filters, projectId, archived, onSort, on
             matchMode={filters[col.id]?.matchMode}
             onMatchMode={(mode) => onFilter(col.id, value, mode)}
             onChange={(next) => onFilter(col.id, next, filters[col.id]?.matchMode)}
-            noMore
+            noMore={noMore}
+            onLoadMore={loadMore}
           />
         </Popover>
       ) : null}
@@ -121,7 +138,7 @@ function HeaderCell({ col, index, sort, filters, projectId, archived, onSort, on
   );
 }
 
-function useDebounce<T>(value: T, delay = 250) {
+export function useDebounce<T>(value: T, delay = 250) {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => { const timer = window.setTimeout(() => setDebounced(value), delay); return () => window.clearTimeout(timer); }, [value, delay]);
   return debounced;
@@ -150,7 +167,7 @@ function SelectionHeader({ rows, checked, onChecked, onSelectAllMatching }: { ro
 }
 
 export function TasksTable(props: Props) {
-  const { rows, cols, loading, hasMore, projectId, archived, sort, filters, checked, activeRowId, onLoadMore, onColsChange, onSort, onFilter, onChecked, onSelectAllMatching, onRowClick, onRowContextMenu, empty } = props;
+  const { rows, cols, loading, hasMore, projectId, archived, sort, filters, checked, activeRowId, onLoadMore, onColsChange, onColsReordered, onSort, onFilter, onChecked, onSelectAllMatching, onRowClick, onRowContextMenu, empty } = props;
   const visible = useMemo(() => cols.filter((col) => !col.hidden), [cols]);
   const containerRef = useRef<HTMLDivElement>(null);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -173,6 +190,7 @@ export function TasksTable(props: Props) {
     const [item] = next.splice(fromIndex, 1);
     next.splice(toIndex, 0, item);
     onColsChange(next);
+    onColsReordered?.(next.filter((col) => !col.hidden).map((col) => col.id));
   };
 
   const toggleRow = (task: TaskRow, value: boolean) => onChecked(value ? [...checked, task.id] : checked.filter((id) => id !== task.id));

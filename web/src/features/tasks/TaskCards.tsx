@@ -20,6 +20,7 @@ type Props = {
   onToggleCollapsed: () => void;
   onSort: (field: string, shift: boolean) => void;
   empty: ReactNode;
+  filterSlot?: ReactNode;
 };
 
 const SORT_ICON = { 1: 'al-ico-sort-on-up', '-1': 'al-ico-sort-on-down' } as const;
@@ -97,7 +98,7 @@ function Card({ task, props }: { task: TaskRow; props: Props }) {
 }
 
 export function TaskCards(props: Props) {
-  const { rows, cols, loading, hasMore, checked, collapsed, sort, onLoadMore, onChecked, onToggleCollapsed, onSort, empty } = props;
+  const { rows, cols, loading, hasMore, checked, collapsed, sort, onLoadMore, onChecked, onToggleCollapsed, onSort, empty, filterSlot } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const maybeLoadMore = useCallback(() => {
     const el = containerRef.current;
@@ -115,7 +116,7 @@ export function TaskCards(props: Props) {
         <Checkbox checked={all} indeterminate={some} testId="Select All Loaded Tasks" onChange={() => onChecked(all || some ? [] : selectable.map((row) => row.id))} />
         <div className="tk-cards__title tk-ellipsis" data-id="tableHeader">TASKS LIST</div>
         <span className={`tk-cards__collapse al-icon al-ico-compact-view sm-md${collapsed ? ' active' : ''}`} data-id="collapseButton" onClick={onToggleCollapsed} />
-        <div className="tk-cards__actions"><SortedBy cols={cols} sort={sort} onSort={onSort} /></div>
+        <div className="tk-cards__actions"><SortedBy cols={cols} sort={sort} onSort={onSort} />{filterSlot}</div>
       </div>
       <div className="tk-cards__list" ref={containerRef} onScroll={maybeLoadMore}>
         {rows.map((task) => <Card key={task.id} task={task} props={props} />)}

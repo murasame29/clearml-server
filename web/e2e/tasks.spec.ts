@@ -295,3 +295,108 @@ test('new task custom code uses the Ace editor', async ({ page }) => {
   await expect(page.locator('.tk-ace .ace_scroller').locator('.ace_identifier, .ace_support, .ace_string, .ace_paren').first()).toBeVisible();
   await page.getByRole('button', { name: 'CANCEL' }).click();
 });
+
+async function addLearningRateColumn(page: Page) {
+  await page.locator('[data-id="CustomizeColumn"]').click();
+  await page.locator('[data-id="Hyperparameters Button"]').click();
+  await page.locator('[data-id="expansionPanelHeader"]', { hasText: 'General' }).click();
+  await page.getByText('learning_rate', { exact: true }).click();
+  await page.locator('[data-id="Back Button"]').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('columnheader', { name: /General\.learning_rate/ })).toBeVisible();
+}
+
+const headerNames = (page: Page) => page.locator('thead th[data-col]').evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-col')));
+
+test('custom column order survives a reload', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/projects/${seed.projectId}/tasks`);
+  await expect(row(page, seed.taskName)).toBeVisible();
+  await addLearningRateColumn(page);
+  const param = 'hyperparams.General.learning_rate';
+  await page.locator(`thead th[data-col="${param}"]`).dragTo(page.locator('thead th[data-col="status"]'));
+  const before = await headerNames(page);
+  expect(before.indexOf(param)).toBeLessThan(before.indexOf('status'));
+  await page.reload();
+  await expect(page.getByRole('columnheader', { name: /General\.learning_rate/ })).toBeVisible();
+  expect(await headerNames(page)).toEqual(before);
+  await page.locator('[data-id="CustomizeColumn"]').click();
+  while (await page.locator('[data-id="removeColumn"]').count() > 0) await page.locator('[data-id="removeColumn"]').first().click();
+});
+
+test('custom columns filter by hyper-parameter value and metric range', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/projects/${seed.projectId}/tasks`);
+  await expect(row(page, seed.taskName)).toBeVisible();
+  await addLearningRateColumn(page);
+  const header = page.locator('thead th[data-col="hyperparams.General.learning_rate"]');
+  await header.locator('[data-id="OpenMenu"]').click();
+  await expect(page.locator('.tk-filter-popover').getByText('(No Value)')).toBeVisible();
+  const listed = page.waitForRequest((request) => request.url().includes('tasks.get_all_ex') && (request.postData() ?? '').includes('"hyperparams.General.learning_rate.value":["0.001"]'));
+  await page.locator('.tk-filter-popover .tk-filter-option', { hasText: '0.001' }).click();
+  await listed;
+  await expect(row(page, seed.taskName)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // A different value hides the task.
+  await header.locator('[data-id="OpenMenu"]').click();
+  await page.locator('.tk-filter-popover .tk-filter-option', { hasText: '0.001' }).click();
+  await page.locator('.tk-filter-popover .tk-filter-option', { hasText: '(No Value)' }).click();
+  await expect(row(page, seed.taskName)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.locator('[data-id="Clear All Filter"]').click();
+  await expect(row(page, seed.taskName)).toBeVisible();
+
+  // Metric column: numeric range filter.
+  await page.locator('[data-id="CustomizeColumn"]').click();
+  await page.locator('[data-id="Metric Button"]').click();
+  await page.locator('[data-id="metricType"]', { hasText: 'accuracy' }).click();
+  await page.locator('[data-id="selectMetricCheckbox"]').first().click();
+  await page.locator('[data-id="selectLastMetricCheckbox"]').click();
+  await page.locator('[data-id="Back button"]').click();
+  await page.keyboard.press('Escape');
+  const metric = page.locator('thead th[data-col^="last_metrics."]').first();
+  await metric.locator('[data-id="OpenMenu"]').click();
+  await page.locator('.tk-filter-popover [data-id="Equals Or GreaterThan"]').fill('1000000');
+  await expect(row(page, seed.taskName)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.locator('[data-id="Clear All Filter"]').click();
+  await expect(row(page, seed.taskName)).toBeVisible();
+  await page.locator('[data-id="CustomizeColumn"]').click();
+  while (await page.locator('[data-id="removeColumn"]').count() > 0) await page.locator('[data-id="removeColumn"]').first().click();
+});
+
+test('card view filter menu filters by status', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/projects/${seed.projectId}/tasks/${seed.taskId}/execution`);
+  const card = page.locator('[data-id="cardPanel"]', { hasText: seed.taskName });
+  await expect(card).toBeVisible();
+  await page.locator('[data-id="filterIcon"]').click();
+  await expect(page.locator('[data-id="filterButton"]')).toHaveCount(6);
+  await page.locator('[data-id="filterButton"]', { hasText: 'STATUS' }).click();
+  await page.locator('.tk-card-filter__sub .tk-filter-option', { hasText: 'Published' }).click();
+  await expect(card).toHaveCount(0);
+  await page.locator('[data-id="clearAllButton"]').click();
+  await expect(card).toBeVisible();
+});
+
+test('returning from the full-screen details keeps the list without reloading', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/projects/${seed.projectId}/tasks`);
+  await expect(row(page, seed.taskName)).toBeVisible();
+  await row(page, seed.taskName).locator('[data-id="Select Task"]').click();
+  await row(page, seed.taskName).locator('td').nth(4).click();
+  await expect(page.locator('[data-id="taskDetailPanel"]')).toBeVisible();
+  await page.locator('[data-id="fullscreenIcon"]').click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${seed.taskId}/output/`));
+  const listRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('tasks.get_all_ex') && (request.postData() ?? '').includes('"order_by"')) listRequests.push(request.postData() ?? '');
+  });
+  await page.locator('[data-id="tasksDetailsView"]').click();
+  const card = page.locator('[data-id="cardPanel"]', { hasText: seed.taskName });
+  await expect(card).toBeVisible();
+  await expect(card).toHaveClass(/checked/);
+  await page.waitForTimeout(1000);
+  expect(listRequests).toHaveLength(0);
+});

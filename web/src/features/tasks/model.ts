@@ -21,6 +21,8 @@ export type TaskCol = {
   filterable?: boolean;
   filterType?: FilterType;
   searchableFilter?: boolean;
+  asyncFilter?: boolean;
+  showInCardFilters?: boolean;
   andFilter?: boolean;
   excludeFilter?: boolean;
   filterKey?: string;
@@ -45,18 +47,18 @@ export const EXCLUDED_KEY = '__$not';
 export const DEFAULT_COLS: TaskCol[] = [
   { id: 'selected', header: '', width: 70, fixed: true },
   { id: 'id', header: 'ID', width: 100, hidden: true },
-  { id: 'type', header: 'TYPE', width: 115, sortable: true, filterable: true },
+  { id: 'type', header: 'TYPE', width: 115, sortable: true, filterable: true, showInCardFilters: true },
   { id: 'name', header: 'NAME', width: 400, sortable: true },
-  { id: 'tags', header: 'TAGS', width: 300, filterable: true, searchableFilter: true, andFilter: true, excludeFilter: true },
-  { id: 'status', header: 'STATUS', width: 130, filterable: true },
-  { id: 'project.name', header: 'PROJECT', width: 150, filterable: true, searchableFilter: true },
-  { id: 'users', header: 'USER', width: 115, filterable: true, searchableFilter: true, filterKey: 'user' },
+  { id: 'tags', header: 'TAGS', width: 300, filterable: true, searchableFilter: true, andFilter: true, excludeFilter: true, showInCardFilters: true },
+  { id: 'status', header: 'STATUS', width: 130, filterable: true, showInCardFilters: true },
+  { id: 'project.name', header: 'PROJECT', width: 150, filterable: true, searchableFilter: true, showInCardFilters: true },
+  { id: 'users', header: 'USER', width: 115, filterable: true, searchableFilter: true, filterKey: 'user', showInCardFilters: true },
   { id: 'started', header: 'STARTED', width: 150, sortable: true, filterable: true, filterType: 'duration-date' },
   { id: 'last_update', header: 'UPDATED', width: 150, sortable: true, filterable: true, filterType: 'duration-date' },
   { id: 'last_iteration', header: 'ITERATION', width: 115, sortable: true, filterable: true, filterType: 'duration-numeric' },
   { id: 'comment', header: 'DESCRIPTION', width: 300, sortable: true, hidden: true },
   { id: 'active_duration', header: 'RUN TIME', width: 150, sortable: true, filterable: true, filterType: 'duration', hidden: true },
-  { id: 'parent.name', header: 'PARENT TASK', width: 200, filterable: true, searchableFilter: true, filterKey: 'parent', hidden: true },
+  { id: 'parent.name', header: 'PARENT TASK', width: 200, filterable: true, searchableFilter: true, filterKey: 'parent', hidden: true, showInCardFilters: true },
 ];
 
 export const TYPE_LABELS: Record<string, string> = {

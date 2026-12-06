@@ -149,7 +149,8 @@ export function ColumnFilter({ col, value, options, loading, search, onSearch, o
     else onChange(stripped);
   };
   const selectedFirst = [...(options ?? [])].sort((a, b) => Number(stateOf(b) !== 'off') - Number(stateOf(a) !== 'off'));
-  const visible = col.searchableFilter ? selectedFirst : selectedFirst.filter((option) => !search || option.label.toLowerCase().includes(search.toLowerCase()));
+  const serverSide = col.asyncFilter || col.id === 'project.name' || col.id === 'parent.name';
+  const visible = serverSide ? selectedFirst : selectedFirst.filter((option) => !search || option.label.toLowerCase().includes(search.toLowerCase()));
   return (
     <div className="tk-filter-list">
       {col.searchableFilter ? (

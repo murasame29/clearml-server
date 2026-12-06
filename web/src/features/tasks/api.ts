@@ -42,7 +42,7 @@ export function buildListQuery(params: ListParams): Record<string, unknown> {
   ];
   const extra: Record<string, unknown> = {};
   for (const col of cols) {
-    if (col.filterType && value(col.id)?.length) extra[col.filterKey ?? col.id] = value(col.id);
+    if ((col.filterType || col.custom === 'param') && value(col.id)?.length) extra[col.filterKey ?? col.getter ?? col.id] = value(col.id);
   }
   const projectFilter = value('project.name') as string[] | undefined;
   const tagsFilter = value('tags') as (string | null)[] | undefined;
