@@ -22,6 +22,8 @@ jobs:
         run: make fix-check
       - name: go vet
         run: make vet
+      - name: golangci-lint
+        run: make golangci-lint
       - name: go test
         run: make test
       - name: build

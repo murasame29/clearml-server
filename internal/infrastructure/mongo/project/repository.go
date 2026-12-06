@@ -58,7 +58,7 @@ func mapErr(err error) error {
 		return domain.ErrDuplicate
 	}
 	if strings.Contains(strings.ToLower(err.Error()), "regular expression") {
-		return fmt.Errorf("%w: %v", domain.ErrInvalidRegex, err)
+		return fmt.Errorf("%w: %w", domain.ErrInvalidRegex, err)
 	}
 	return err
 }
