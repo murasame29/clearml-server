@@ -49,7 +49,7 @@ func newModelRegistration(deps Dependencies) model.Registration {
 			stores.Models, stores.Tasks, stores.Projects, stores.Tags = st, st, st, st
 			refs = st
 		}
-		svc := modelfamily.NewService(stores, refs, modelfamily.Options{Now: deps.Now, DisableURLsDelete: !deps.Config.AsyncDel.Enabled})
+		svc := modelfamily.NewService(stores, refs, modelfamily.Options{DisableURLsDelete: !deps.Config.AsyncDel.Enabled})
 		return modelfamily.RegisterService(registry, svc)
 	}}
 }
