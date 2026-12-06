@@ -2,6 +2,8 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { api } from '../../lib/api';
 import type { Project } from '../../lib/types';
 
+const FIRST_PAGE: string | null = null;
+
 export const PROJECTS_PAGE_SIZE = 16;
 
 export type SubProject = { id: string; name?: string };
@@ -56,7 +58,7 @@ export function useProjectsPage(query: ProjectsQuery) {
   return useInfiniteQuery({
     queryKey: ['projects-page', { parent, search, orderBy, desc, userIds, tags, tagsAll, showHidden }],
     enabled,
-    initialPageParam: null as string | null,
+    initialPageParam: FIRST_PAGE,
     queryFn: async ({ pageParam }) => {
       const statsFilter = showHidden ? undefined : { system_tags: ['-pipeline', '-dataset', '-Annotation', '-report'] };
       const filterTags = tags.length > 0;
@@ -124,7 +126,7 @@ export function useProjectOptions(search: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: ['project-options', search],
     enabled,
-    initialPageParam: null as string | null,
+    initialPageParam: FIRST_PAGE,
     queryFn: async ({ pageParam }) => {
       const data = await api<{ projects: Array<{ id: string; name: string; company?: { id?: string } }>; scroll_id?: string }>('projects.get_all_ex', {
         order_by: ['name'],

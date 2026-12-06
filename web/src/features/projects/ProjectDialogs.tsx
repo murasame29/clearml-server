@@ -17,6 +17,7 @@ import {
 import { EntitySelector, type EntityOption } from './EntitySelector';
 import { ConfirmDialog, OutlinedField, toast } from './widgets';
 import { errorMessage } from '../../lib/json';
+import { fireAndForget } from '../../lib/async';
 
 export const PROJECTS_ROOT = 'Projects root';
 
@@ -81,15 +82,14 @@ export function NewProjectDialog({
   useEffect(() => {
     const scope = { cancelled: false };
     if (!debouncedFull.trim() || name.includes('/')) { setExists(false); return undefined; }
-    projectExists(debouncedFull).then((value) => { if (!scope.cancelled) setExists(value); }).catch(() => undefined);
+    fireAndForget(async () => { const value = await projectExists(debouncedFull); if (!scope.cancelled) setExists(value); });
     return () => { scope.cancelled = true; };
   }, [debouncedFull, name]);
 
-  let nameError: string | null = null;
-  if (name.includes('/')) nameError = "Project name can't contain slash (/)";
-  else if (name && !trimmed) nameError = "Name can't contain only spaces.";
-  else if (exists) nameError = 'Project name in this path already exists.';
-  else if (touched && !name) nameError = 'Please add name.';
+  const nameError = name.includes('/') ? "Project name can't contain slash (/)"
+    : name && !trimmed ? "Name can't contain only spaces."
+      : exists ? 'Project name in this path already exists.'
+        : touched && !name ? 'Please add name.' : null;
   const parentError = !parent.trim() ? 'Please add name.' : null;
   const destError = destination && !OUTPUT_DEST_PATTERN.test(destination) ? 'Illegal output destination (e.g. s3://bucket. gs://bucket)' : null;
   const invalid = !trimmed || Boolean(nameError) || Boolean(parentError) || Boolean(destError);
@@ -162,16 +162,15 @@ export function MoveProjectDialog({ project, onClose }: { project: ProjectRow; o
   useEffect(() => {
     const scope = { cancelled: false };
     if (!debounced.trim()) { setConflict(false); return undefined; }
-    projectExists(`${debounced}/${base}`).then((value) => { if (!scope.cancelled) setConflict(value); }).catch(() => undefined);
+    fireAndForget(async () => { const value = await projectExists(`${debounced}/${base}`); if (!scope.cancelled) setConflict(value); });
     return () => { scope.cancelled = true; };
   }, [debounced, base]);
 
-  let error: string | null = null;
-  if (touched && !destination.trim()) error = 'Please provide a Project';
-  else if (destination && destination === from) error = "Can't move a project to its current location";
-  else if (target === project.name || target.startsWith(`${project.name}/`)) error = "Can't move a project to its nested projects";
-  else if (conflict) error = `${destination} already contains a project named ${base}`;
-  else if (destination && !destination.trim()) error = "Project name can't contain only spaces.";
+  const error = touched && !destination.trim() ? 'Please provide a Project'
+    : destination && destination === from ? "Can't move a project to its current location"
+      : target === project.name || target.startsWith(`${project.name}/`) ? "Can't move a project to its nested projects"
+        : conflict ? `${destination} already contains a project named ${base}`
+          : destination && !destination.trim() ? "Project name can't contain only spaces." : null;
   const disabled = !destination.trim() || Boolean(error) || saving;
 
   const move = () => startSaving(async () => {
@@ -229,9 +228,10 @@ export function DeleteProjectFlow({ project, onClose }: { project: ProjectRow; o
 
   useEffect(() => {
     const scope = { cancelled: false };
-    validateProjectDelete(project.id)
-      .then((value) => { if (!scope.cancelled) setStats(value); })
-      .catch((error) => { if (!scope.cancelled) setFailure(errorText(error)); });
+    fireAndForget(async () => {
+      const value = await validateProjectDelete(project.id);
+      if (!scope.cancelled) setStats(value);
+    }, (error) => { if (!scope.cancelled) setFailure(errorText(error)); });
     return () => { scope.cancelled = true; };
   }, [project.id]);
 
@@ -261,11 +261,20 @@ export function DeleteProjectFlow({ project, onClose }: { project: ProjectRow; o
   return <DeleteProjectDialog project={project} stats={stats} onClose={onClose} />;
 }
 
+async function deleteFile(url: string): Promise<boolean> {
+  try {
+    const response = await fetch(url, { method: 'DELETE', credentials: 'include' });
+    return response.ok || response.status === 404;
+  } catch {
+    return false;
+  }
+}
+
 function DeleteProjectDialog({ project, stats, onClose }: { project: ProjectRow; stats: DeleteStats; onClose: (deleted: boolean) => void }) {
   const invalidate = useInvalidateProjects();
   const [deleteArtifacts, setDeleteArtifacts] = useState(true);
   const [progress, setProgress] = useState<{ total: number; done: number } | null>(null);
-  const [inProgress, setInProgress] = useState(false);
+  const [inProgress, startDelete] = useTransition();
   const [failedFiles, setFailedFiles] = useState<string[]>([]);
   const [filesOpen, setFilesOpen] = useState(false);
   const [finished, setFinished] = useState(false);
@@ -273,8 +282,7 @@ function DeleteProjectDialog({ project, stats, onClose }: { project: ProjectRow;
   const breakdown = deleteStatsBreakdown(stats, 'total', 'task');
   const message = breakdown.trim().length > 0 ? `${breakdown} will be deleted, including their artifacts. This may take a few minutes.` : '';
 
-  const remove = async () => {
-    setInProgress(true);
+  const remove = () => startDelete(async () => {
     try {
       const res = await api<ProjectDeleteResult>('projects.delete', {
         project: project.id,
@@ -286,26 +294,20 @@ function DeleteProjectDialog({ project, stats, onClose }: { project: ProjectRow;
       const urls = deleteArtifacts ? [...(res.urls?.model_urls ?? []), ...(res.urls?.artifact_urls ?? []), ...(res.urls?.event_urls ?? [])] : [];
       if (urls.length === 0) { onClose(true); return; }
       setProgress({ total: urls.length, done: 0 });
-      const failed: string[] = [];
-      let done = 0;
-      for (const url of urls) {
-        try {
-          const response = await fetch(url, { method: 'DELETE', credentials: 'include' });
-          if (!response.ok && response.status !== 404) failed.push(url);
-        } catch {
-          failed.push(url);
-        }
-        done += 1;
-        setProgress({ total: urls.length, done });
-      }
+      // Files are deleted one by one so the progress bar can advance.
+      const failed = await urls.reduce<Promise<string[]>>(async (previous, url, index) => {
+        const failures = await previous;
+        const deleted = await deleteFile(url);
+        setProgress({ total: urls.length, done: index + 1 });
+        return deleted ? failures : [...failures, url];
+      }, Promise.resolve([]));
       setFailedFiles(failed);
       if (failed.length === 0) onClose(true);
       else { setFilesOpen(true); setFinished(true); }
     } catch (e) {
       setError(errorText(e));
-      setInProgress(false);
     }
-  };
+  });
 
   const percent = progress ? Math.round((progress.done / progress.total) * 100) : 0;
   return (

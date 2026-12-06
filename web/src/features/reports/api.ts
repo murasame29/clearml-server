@@ -2,9 +2,11 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { api } from '../../lib/api';
 import { EXCLUDED_KEY, escapeRegex, tagFilters, type ProjectRow } from '../projects/api';
 
+const FIRST_PAGE: string | null = null;
+
 export const REPORTS_PAGE_SIZE = 12;
 
-export type ReportStatus = 'created' | 'published' | string;
+export type ReportStatus = string;
 
 export type IReport = {
   id: string;
@@ -43,7 +45,7 @@ export function useReportsPage(query: ReportsQuery) {
   return useInfiniteQuery({
     queryKey: ['reports-page', { archive, orderBy, desc, search, projectId, userIds, status, tags, tagsAll, hideExamples }],
     enabled,
-    initialPageParam: null as string | null,
+    initialPageParam: FIRST_PAGE,
     queryFn: async ({ pageParam }) => {
       const data = await api<{ tasks: IReport[]; scroll_id?: string }>('reports.get_all_ex', {
         only_fields: ['name', 'comment', 'company', 'tags', 'report', 'project.name', 'user.name', 'status', 'last_update', 'system_tags'],
@@ -129,7 +131,7 @@ export function useReportProjectsPage(params: { parent?: string; search: string;
   const hasParent = Boolean(parent && parent !== '*');
   return useInfiniteQuery({
     queryKey: ['reports-projects', { parent, search, orderBy, desc, userIds, tags, tagsAll }],
-    initialPageParam: null as string | null,
+    initialPageParam: FIRST_PAGE,
     queryFn: async ({ pageParam }) => {
       const data = await api<{ projects: ProjectRow[]; scroll_id?: string }>('projects.get_all_ex', {
         ...(tags.length ? { children_tags_filter: tagFilters(tags, tagsAll) } : {}),

@@ -3,6 +3,7 @@ import { Modal } from '../../components/ui';
 import { loadPreferences, savePreferences } from '../../lib/preferences';
 import './app-shell.css';
 import { fireAndForget } from '../../lib/async';
+import { readJson } from '../../lib/json';
 
 export type Tip = { title: string; image: string; content: string; context?: string; feature?: string };
 
@@ -10,14 +11,21 @@ const COOLDOWN_MS = 1000 * 60 * 60 * 24 * 3;
 const NEXT_KEY = 'nextTimeToShowTips';
 const VISITED_KEY = 'tipVisitedIndex';
 
-let cachedTips: Promise<Tip[]> | null = null;
+const tipsCache: { tips: Promise<Tip[]> | null } = { tips: null };
+
+async function fetchTips(): Promise<Tip[]> {
+  try {
+    const data = await readJson<{ onboarding?: Tip[] }>(await fetch('/onboarding.json'));
+    return data.onboarding ?? [];
+  } catch {
+    return [];
+  }
+}
+
 /** Loads the pro tips once. */
 export function loadTips(): Promise<Tip[]> {
-  cachedTips ??= fetch('/onboarding.json')
-    .then((response) => response.json() as Promise<{ onboarding?: Tip[] }>)
-    .then((data) => data.onboarding ?? [])
-    .catch(() => []);
-  return cachedTips;
+  tipsCache.tips ??= fetchTips();
+  return tipsCache.tips;
 }
 
 /** True when the next pro tip may be shown. */

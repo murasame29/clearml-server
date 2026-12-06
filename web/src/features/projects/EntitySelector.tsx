@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { OutlinedField } from './widgets';
+import { containsTarget } from '../../lib/dom';
 
 export type EntityOption = { id: string | null; name: string };
 
@@ -45,8 +46,7 @@ export function EntitySelector({
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (input.current?.parentElement?.contains(target) || list.current?.contains(target)) return;
+      if (containsTarget(input.current?.parentElement, event.target) || containsTarget(list.current, event.target)) return;
       setOpen(false);
     };
     window.addEventListener('mousedown', onDown);

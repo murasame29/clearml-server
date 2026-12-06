@@ -22,8 +22,7 @@ const periods = [
 const palette = ['#5a9bd5', '#ed7d31', '#a5a5a5', '#ffc000', '#4472c4', '#70ad47', '#9e480e', '#636363', '#997300', '#264478'];
 
 function colorFor(name: string): string {
-  let hash = 0;
-  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  const hash = [...name].reduce((acc, char) => (acc * 31 + char.charCodeAt(0)) | 0, 0);
   return palette[Math.abs(hash) % palette.length];
 }
 

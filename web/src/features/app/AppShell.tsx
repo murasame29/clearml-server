@@ -9,23 +9,25 @@ import { S3AccessHost } from './S3AccessHost';
 import { loadTips, markTipsShown, ProTipsDialog, tipsDue, tipsEnabled } from './tips';
 import './app-shell.css';
 import { fireAndForget } from '../../lib/async';
+import { readJson } from '../../lib/json';
 
 const FIRST_LOGIN_KEY = 'firstLogin';
 const UI_UPDATE_INTERVAL = 3 * 60 * 1000;
-let baseline: string | undefined | null = null;
+const uiVersion: { baseline: string | undefined | null } = { baseline: null };
 const anyDialogOpen = () => document.querySelector('.modal-backdrop') !== null;
 
 // In-memory `firstLogin` flag of the official view reducer.
-let firstLogin = false;
+const firstLoginState = { value: false };
 const firstLoginListeners = new Set<() => void>();
-const setFirstLogin = (value: boolean) => { firstLogin = value; firstLoginListeners.forEach((listener) => listener()); };
-const useFirstLogin = () => useSyncExternalStore((listener) => { firstLoginListeners.add(listener); return () => { firstLoginListeners.delete(listener); }; }, () => firstLogin);
+const setFirstLogin = (value: boolean) => { firstLoginState.value = value; firstLoginListeners.forEach((listener) => listener()); };
+const useFirstLogin = () => useSyncExternalStore((listener) => { firstLoginListeners.add(listener); return () => { firstLoginListeners.delete(listener); }; }, () => firstLoginState.value);
 
 // user-preferences.ts: a user whose server preferences have no `version` yet is on their first login.
 function useFirstLoginInit(userId?: string) {
   useEffect(() => {
     if (!userId) return;
-    void api<{ preferences: Record<string, unknown> }>('users.get_preferences', {}).then((data) => {
+    fireAndForget(async () => {
+      const data = await api<{ preferences: Record<string, unknown> }>('users.get_preferences', {});
       if (!data.preferences?.version) {
         localStorage.setItem(FIRST_LOGIN_KEY, '0');
         void api('users.set_preferences', { preferences: { version: 1, firstLogin: true }, return_updated: false });
@@ -36,7 +38,7 @@ function useFirstLoginInit(userId?: string) {
         setFirstLogin(true);
         localStorage.setItem(FIRST_LOGIN_KEY, `${Date.now()}`);
       }
-    }).catch(() => undefined);
+    });
   }, [userId]);
 }
 
@@ -55,15 +57,15 @@ function WelcomeOnDashboard() {
 function PeriodicTips({ userId }: { userId?: string }) {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
-  const last = pathname.split('/').filter(Boolean).pop() ?? '';
+  const last = pathname.split('/').filter(Boolean).at(-1) ?? '';
   const previous = useRef<string | null>(null);
   useEffect(() => {
     if (!userId || previous.current === last) return undefined;
     const timer = window.setTimeout(() => {
-      if (firstLogin || anyDialogOpen() || !tipsDue()) return;
+      if (firstLoginState.value || anyDialogOpen() || !tipsDue()) return;
       fireAndForget(async () => {
         const [enabled, tips] = await Promise.all([tipsEnabled(), loadTips()]);
-        if (!enabled || !tips.length || anyDialogOpen() || firstLogin) return;
+        if (!enabled || !tips.length || anyDialogOpen() || firstLoginState.value) return;
         previous.current = last;
         markTipsShown();
         setOpen(true);
@@ -79,15 +81,13 @@ function UiUpdateNotice() {
   const [show, setShow] = useState(false);
   useEffect(() => {
     const check = () => {
-      fetch('/version.json', { cache: 'no-store' })
-        .then((response) => (response.ok ? response.json() as Promise<Record<string, string>> : null))
-        .then((online) => {
-          if (!online) return;
-          const image = online['docker-image'];
-          if (baseline === null) { baseline = image; return; }
-          if (image !== baseline && !anyDialogOpen()) setShow(true);
-        })
-        .catch(() => undefined);
+      fireAndForget(async () => {
+        const response = await fetch('/version.json', { cache: 'no-store' });
+        if (!response.ok) return;
+        const image = (await readJson<Record<string, string | undefined>>(response))['docker-image'];
+        if (uiVersion.baseline === null) { uiVersion.baseline = image; return; }
+        if (image !== uiVersion.baseline && !anyDialogOpen()) setShow(true);
+      });
     };
     check();
     const timer = window.setInterval(check, UI_UPDATE_INTERVAL);

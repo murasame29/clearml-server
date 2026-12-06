@@ -82,9 +82,9 @@ function useMediaSigner() {
       if (alreadySigned && !isGoogleCloudUrl(original)) return;
       const apply = () => {
         fireAndForget(async () => {
-          const result = await signUrl(original as string, { previousSigned: alreadySigned ? el.dataset.signed : undefined });
+          const result = await signUrl(original, { previousSigned: alreadySigned ? el.dataset.signed : undefined });
           if (result.type === 'sign') {
-            el.dataset.signSrc = original as string;
+            el.dataset.signSrc = original;
             el.dataset.signed = result.signed;
             el.setAttribute('src', result.signed);
           } else {

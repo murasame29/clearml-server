@@ -7,8 +7,8 @@ import './app-shell.css';
 type Entry = { dirty: boolean; onLeaveConfirmed?: () => void };
 const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
-let snapshot = 0;
-const emit = () => { snapshot += 1; listeners.forEach((listener) => listener()); };
+const version = { snapshot: 0 };
+const emit = () => { version.snapshot += 1; listeners.forEach((listener) => listener()); };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const hasDirty = () => [...entries.values()].some((entry) => entry.dirty);
 
@@ -26,7 +26,7 @@ export function useUnsavedChangesGuard(dirty: boolean, onLeaveConfirmed?: () => 
 
 /** Shows the "leave without saving" dialog for guarded routes. */
 export function LeaveGuardHost() {
-  useSyncExternalStore(subscribe, () => snapshot);
+  useSyncExternalStore(subscribe, () => version.snapshot);
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
     if (!hasDirty()) return false;
     if (new URLSearchParams(nextLocation.search).get('unGuard') === 'true') return false;

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom';
 import { Button, Modal } from '../../components/ui';
 import './projects.css';
+import { containsTarget, targetElement } from '../../lib/dom';
 
 /* ---------- Menu (mat-menu look: panel #faf9fd, 40px items, 20px icons) ---------- */
 
@@ -37,19 +38,16 @@ export function Menu({
     if (!open || !anchor.current || !panel.current) return;
     const a = anchor.current.getBoundingClientRect();
     const p = panel.current.getBoundingClientRect();
-    let left = a.left;
-    let top = a.bottom;
-    if (left + p.width > window.innerWidth - 8) left = Math.max(8, a.right - p.width);
-    if (top + p.height > window.innerHeight - 8) top = Math.max(8, a.top - p.height);
+    const left = a.left + p.width > window.innerWidth - 8 ? Math.max(8, a.right - p.width) : a.left;
+    const top = a.bottom + p.height > window.innerHeight - 8 ? Math.max(8, a.top - p.height) : a.bottom;
     setPos({ left, top });
   }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (panel.current?.contains(target) || anchor.current?.contains(target)) return;
-      if ((target as HTMLElement).closest?.('.pr-menu-panel')) return;
+      if (containsTarget(panel.current, event.target) || containsTarget(anchor.current, event.target)) return;
+      if (targetElement(event.target)?.closest('.pr-menu-panel')) return;
       set(false);
     };
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') set(false); };
@@ -135,12 +133,12 @@ export function useMenuClose() {
 
 type Toast = { id: number; message: string; severity: 'success' | 'error' | 'warn'; action?: { label: string; run: () => void } };
 const toastListeners = new Set<(toast: Toast) => void>();
-let toastId = 0;
+const toastCounter = { last: 0 };
 
 /** Shows a toast with an optional undo action. */
 export function toast(message: string, severity: Toast['severity'] = 'success', action?: Toast['action']) {
-  toastId += 1;
-  const item = { id: toastId, message, severity, action };
+  toastCounter.last += 1;
+  const item = { id: toastCounter.last, message, severity, action };
   toastListeners.forEach((listener) => listener(item));
 }
 

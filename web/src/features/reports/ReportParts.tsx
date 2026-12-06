@@ -198,8 +198,9 @@ function TagSubMenu({ report, allTags, onAddTag }: { report: IReport; allTags: s
 /* ---------- Dialogs ---------- */
 
 type ProjectTarget = { id: string | null; name: string; isNew?: boolean };
+const projectRef = (target: ProjectTarget): { id: string | undefined; name: string | undefined } => ({ id: target.id ?? undefined, name: target.name });
 
-async function resolveProject(text: string, optionsList: Array<{ id: string | null; name: string }>): Promise<ProjectTarget> {
+function resolveProject(text: string, optionsList: Array<{ id: string | null; name: string }>): ProjectTarget {
   const found = optionsList.find((option) => option.name === text);
   if (found) return { id: found.id, name: found.name };
   return { id: null, name: text, isNew: true };
@@ -222,11 +223,8 @@ export function NewReportDialog({ defaultProjectId, defaultProjectName, onClose 
   const create = () => startSaving(async () => {
     setServerError(null);
     try {
-      const target = await resolveProject(project, options.options);
-      let projectId: string | undefined = target.id ?? undefined;
-      if (target.isNew) {
-        projectId = (await api<{ id: string }>('projects.create', { name: target.name })).id;
-      }
+      const target = resolveProject(project, options.options);
+      const projectId = target.isNew ? (await api<{ id: string }>('projects.create', { name: target.name })).id : target.id ?? undefined;
       const created = await api<{ id: string; project_id: string }>('reports.create', {
         name: name.trim(),
         ...(description ? { comment: description } : {}),
@@ -284,7 +282,7 @@ export function MoveReportDialog({ report, onClose }: { report: IReport; onClose
 
   const move = () => startSaving(async () => {
     try {
-      const target = project === PROJECTS_ROOT ? { id: undefined, name: undefined } : await resolveProject(project, options.options).then((t) => ({ id: t.id ?? undefined, name: t.name }));
+      const target = project === PROJECTS_ROOT ? { id: undefined, name: undefined } : projectRef(resolveProject(project, options.options));
       const res = await api<{ project_id: string }>('reports.move', {
         task: report.id,
         ...(target.id ? { project: target.id } : {}),
