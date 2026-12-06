@@ -8,6 +8,10 @@ function card(page: Page, name: string) {
   return page.locator('.project-card', { has: page.locator('.project-name', { hasText: new RegExp(`^${name}$`) }) });
 }
 
+async function setMarkdown(page: Page, text: string) {
+  await page.locator('.ace_editor').evaluate((el, value) => { (el as unknown as { env: { editor: { setValue: (v: string, c: number) => void } } }).env.editor.setValue(value, -1); }, text);
+}
+
 test('projects: create, sub project, move, delete', async ({ page }) => {
   const parent = `pr-parent-${stamp}`;
   const child = `pr-child-${stamp}`;
@@ -59,7 +63,7 @@ test('project overview: edit markdown description', async ({ page }) => {
   const id = page.url().match(/projects\/([0-9a-f]+)\//)?.[1];
   await page.goto(`/projects/${id}/overview`);
   await page.getByRole('button', { name: 'ADD PROJECT OVERVIEW' }).click();
-  await page.getByLabel('Markdown content').fill('# Hello overview');
+  await setMarkdown(page, '# Hello overview');
   await page.getByRole('button', { name: 'SAVE' }).click();
   await expect(page.getByRole('heading', { name: 'Hello overview' })).toBeVisible();
   await page.goto('/projects');
@@ -85,7 +89,7 @@ test('reports: create, edit, publish, rename, archive, delete', async ({ page })
   await expect(page).toHaveURL(/\/reports\/[^/]+\/[0-9a-f]+$/);
 
   await page.getByRole('button', { name: 'START EDITING THE REPORT' }).click();
-  await page.getByLabel('Markdown content').fill('# Report title\n\nBody text');
+  await setMarkdown(page, '# Report title\n\nBody text');
   await page.getByRole('button', { name: 'SAVE' }).click();
   await expect(page.getByRole('heading', { name: 'Report title' })).toBeVisible();
 

@@ -89,7 +89,7 @@ function Lightbox({ samples, index, onClose, onIndex }: { samples: DebugSample[]
   );
 }
 
-function TaskColumn({ taskId, task, first, last, bound, onToggleBound, tick, registry }: { taskId: string; task?: MetricTask; first: boolean; last: boolean; bound: boolean; onToggleBound: () => void; tick: number; registry: React.MutableRefObject<Record<string, (mode: 'refresh' | 'older' | 'newer') => Promise<void>>> }) {
+function TaskColumn({ taskId, task, multi, first, last, bound, onToggleBound, tick, registry }: { taskId: string; task?: MetricTask; multi: boolean; first: boolean; last: boolean; bound: boolean; onToggleBound: () => void; tick: number; registry: React.MutableRefObject<Record<string, (mode: 'refresh' | 'older' | 'newer') => Promise<void>>> }) {
   const [state, setState] = useState<TaskState>({ metrics: [], iterations: [], beginning: false, now: true, loaded: false });
   const [open, setOpen] = useState<Record<number, boolean>>({});
   const [viewer, setViewer] = useState<number | null>(null);
@@ -151,7 +151,7 @@ function TaskColumn({ taskId, task, first, last, bound, onToggleBound, tick, reg
 
   return (
     <div className={`single-debug-images-container${last ? '' : ' separator'}`}>
-      <header>{task ? <GeneralData task={task} /> : null}</header>
+      {multi ? <header>{task ? <GeneralData task={task} /> : null}</header> : null}
       <div className={`navigator-container${bound ? ' active' : ''}${first ? ' first' : ''}${last ? ' last' : ''}`}>
         <div className={`connector-icon-container pointer${bound ? ' active' : ''}${last ? ' hidden' : ''}`} title="Sync browsing" onClick={onToggleBound} data-id="syncBrowsing">
           <Icon name={bound ? 'connect' : 'disconnect'} />
@@ -212,7 +212,7 @@ export default function DebugImagesView() {
     <div className="cmp-debug-images">
       <div className="images-container">
         {shown.map((id, index) => (
-          <TaskColumn key={id} taskId={id} task={tasks.data?.find((item) => item.id === id)} registry={registry} first={index === 0} last={index === shown.length - 1} bound={bound} onToggleBound={() => setBound((state) => !state)} tick={tick} />
+          <TaskColumn key={id} taskId={id} task={tasks.data?.find((item) => item.id === id)} registry={registry} multi={shown.length > 1} first={index === 0} last={index === shown.length - 1} bound={bound} onToggleBound={() => setBound((state) => !state)} tick={tick} />
         ))}
         {ids.length > LIMITED_VIEW_LIMIT ? (
           <div className="limit-message-container"><div className="limit-message"><Icon name="info-circle" className="mb-2" />Only the first {LIMITED_VIEW_LIMIT} tasks are available for this view...</div></div>

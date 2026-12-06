@@ -447,17 +447,16 @@
 .cmp-debug-images .images-container { display: flex; min-height: 100%; }
 .cmp-debug-images .single-debug-images-container { flex: 1 1 0; min-width: 0; position: relative; padding: 0 0 24px; }
 .cmp-debug-images .single-debug-images-container.separator { border-right: 1px solid var(--color-outline-variant); }
-.cmp-debug-images header { margin: 24px 24px 26px; padding: 0; }
-.cmp-debug-images header .cmp-general-data .project { width: auto; }
+.cmp-debug-images .single-debug-images-container > header { margin: 24px; padding: 0 24px; }
 .cmp-debug-images .navigator-container { height: 60px; padding: 8px 24px; display: flex; align-items: center; position: relative; }
 .cmp-debug-images .navigator-container.active { background: var(--color-surface-container-low); margin: 0; padding: 8px 24px; }
 .cmp-debug-images .connector-icon-container { width: 32px; height: 32px; background: var(--color-surface-container-low); border-radius: 32px; position: absolute; right: -16px; top: 14px; z-index: 1; display: flex; align-items: center; justify-content: center; color: var(--color-on-surface-variant); }
 .cmp-debug-images .connector-icon-container.active { background: var(--color-surface); }
 .cmp-debug-images .connector-icon-container.hidden { display: none; }
 .cmp-debug-images .metric-bar { display: inline-grid; grid-gap: 12px; grid-template-columns: auto 200px auto auto auto auto auto auto auto; align-items: center; }
-.cmp-debug-images .metric-bar .al-icon { cursor: pointer; color: var(--color-primary); font-size: 24px; }
+.cmp-debug-images .metric-bar .al-icon { cursor: pointer; color: var(--color-on-surface-variant); font-size: 20px; }
 .cmp-debug-images .metric-bar .al-icon.disabled { pointer-events: none; opacity: 0.38; }
-.cmp-debug-images .metric-bar b { color: var(--color-on-surface); }
+.cmp-debug-images .metric-bar b { color: inherit; }
 .cmp-native-select { height: 36px; padding: 0 12px; border: 1px solid var(--cmp-field-border); border-radius: 4px; background: transparent; color: var(--color-on-surface); font: inherit; }
 .cmp-debug-images .images-section { margin-top: 4px; }
 .cmp-debug-images .debug-header { padding-left: 20px; display: flex; align-items: center; gap: 8px; height: 48px; cursor: pointer; color: var(--color-on-surface); font-weight: 500; }

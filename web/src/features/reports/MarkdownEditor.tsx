@@ -1,76 +1,33 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import ReactMarkdown, { type Components } from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import DOMPurify from 'dompurify';
+import { marked } from 'marked';
+import ace from 'ace-builds';
+import 'ace-builds/src-noconflict/mode-markdown';
+import 'ace-builds/src-noconflict/theme-github_dark';
+import 'ace-builds/src-noconflict/theme-github_light_default';
 import { Button, Modal } from '../../components/ui';
 import '../projects/projects.css';
 import './reports.css';
 
 const WIDGET_ORIGIN = `${window.location.origin}/widgets/`;
 
-function parseAttrs(raw: string): Record<string, string> {
-  const attrs: Record<string, string> = {};
-  const re = /([a-zA-Z-]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/g;
-  let match = re.exec(raw);
-  while (match) {
-    attrs[match[1].toLowerCase()] = match[3] ?? match[4] ?? match[5] ?? '';
-    match = re.exec(raw);
-  }
-  return attrs;
-}
+DOMPurify.addHook('uponSanitizeElement', (node, data) => {
+  const frame = node as HTMLIFrameElement;
+  if (data.tagName === 'iframe' && !frame.src.startsWith(WIDGET_ORIGIN)) frame.src = '';
+  return node;
+});
 
-const MARKER = /\u0001FRAME(\d+)\u0001/g;
-
-function extractFrames(markdown: string): { text: string; frames: Array<Record<string, string>> } {
-  const frames: Array<Record<string, string>> = [];
-  const text = markdown.replace(/<iframe\b([^>]*)>\s*<\/iframe>/gi, (_all, attrs: string) => {
-    frames.push(parseAttrs(attrs));
-    return `\u0001FRAME${frames.length - 1}\u0001`;
+export function renderMarkdown(markdown: string): string {
+  const html = marked.parse(markdown, { async: false }) as string;
+  return DOMPurify.sanitize(html, {
+    ADD_TAGS: ['iframe'],
+    ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'scrolling'],
+    FORBID_ATTR: ['action'],
   });
-  return { text, frames };
-}
-
-function Frame({ attrs }: { attrs: Record<string, string> }) {
-  const { src = '', name, width, height, title } = attrs;
-  if (!src.startsWith(WIDGET_ORIGIN)) return <span className="pr-md__iframe-blocked" />;
-  return (
-    <iframe
-      className="pr-md__iframe"
-      src={src}
-      name={name}
-      title={title ?? name ?? 'embedded widget'}
-      width={width}
-      height={height}
-      sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-downloads"
-    />
-  );
-}
-
-function withFrames(children: ReactNode, frames: Array<Record<string, string>>): ReactNode {
-  if (typeof children === 'string') {
-    if (!children.includes('\u0001')) return children;
-    const parts: ReactNode[] = [];
-    let last = 0;
-    children.replace(MARKER, (match, index: string, offset: number) => {
-      if (offset > last) parts.push(children.slice(last, offset));
-      parts.push(<Frame key={`${offset}-${index}`} attrs={frames[Number(index)] ?? {}} />);
-      last = offset + match.length;
-      return match;
-    });
-    if (last < children.length) parts.push(children.slice(last));
-    return parts;
-  }
-  if (Array.isArray(children)) return children.map((child, index) => <span key={index} style={{ display: 'contents' }}>{withFrames(child as ReactNode, frames)}</span>);
-  return children;
 }
 
 export function MarkdownPreview({ markdown, blockUserScripts }: { markdown: string; blockUserScripts?: boolean }) {
-  const { text, frames } = useMemo(() => extractFrames(markdown), [markdown]);
-  const components = useMemo(() => {
-    const wrap = (Tag: 'p' | 'td' | 'th' | 'li') => function Wrapped({ children, node: _node, ...props }: { children?: ReactNode; node?: unknown } & Record<string, unknown>) {
-      return <Tag {...(props as object)}>{withFrames(children, frames)}</Tag>;
-    };
-    return { p: wrap('p'), td: wrap('td'), th: wrap('th'), li: wrap('li') } as unknown as Components;
-  }, [frames]);
+  const html = useMemo(() => (blockUserScripts ? '' : renderMarkdown(markdown)), [markdown, blockUserScripts]);
   if (blockUserScripts) {
     return (
       <div className="pr-md__blocked">
@@ -79,11 +36,42 @@ export function MarkdownPreview({ markdown, blockUserScripts }: { markdown: stri
       </div>
     );
   }
-  return (
-    <div className="pr-md__preview-panel">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{text}</ReactMarkdown>
-    </div>
-  );
+  return <div className="pr-md__preview-panel" dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+type AceApi = ReturnType<typeof ace.edit>;
+
+function AceEditor({ value, onChange, onReady }: { value: string; onChange: (value: string) => void; onReady: (editor: AceApi) => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const editor = useRef<AceApi | null>(null);
+  const change = useRef(onChange);
+  change.current = onChange;
+  useEffect(() => {
+    if (!host.current) return undefined;
+    const instance = ace.edit(host.current);
+    const dark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+    const applyTheme = () => instance.setTheme(dark() ? 'ace/theme/github_dark' : 'ace/theme/github_light_default');
+    instance.session.setMode('ace/mode/markdown');
+    instance.session.setUseWorker(false);
+    instance.session.setUseWrapMode(true);
+    instance.setShowPrintMargin(false);
+    instance.container.style.lineHeight = '1.8em';
+    instance.setValue(value, -1);
+    applyTheme();
+    instance.textInput.getElement().setAttribute('aria-label', 'Markdown content');
+    instance.on('change', () => change.current(instance.getValue()));
+    const observer = new MutationObserver(applyTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    editor.current = instance;
+    onReady(instance);
+    instance.focus();
+    return () => { observer.disconnect(); instance.destroy(); editor.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (editor.current && editor.current.getValue() !== value) editor.current.setValue(value, -1);
+  }, [value]);
+  return <div ref={host} className="pr-md__editor" />;
 }
 
 const CHEAT_SHEET: Array<[string, string]> = [
@@ -172,7 +160,7 @@ export function MarkdownEditor({
   const [showEditor, setShowEditor] = useState(true);
   const [cheat, setCheat] = useState(false);
   const [imageMenu, setImageMenu] = useState(false);
-  const textarea = useRef<HTMLTextAreaElement>(null);
+  const aceRef = useRef<AceApi | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [narrow, setNarrow] = useState(window.innerWidth <= 990);
 
@@ -212,19 +200,13 @@ export function MarkdownEditor({
   useEffect(() => { if (forceEdit && !editing && !readOnly) startEditing(); /* eslint-disable-next-line */ }, [forceEdit]);
 
   const insertText = (insert: Insert) => {
-    const el = textarea.current;
+    const el = aceRef.current;
     if (!el) return;
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    const selected = value.slice(start, end) || insert.placeholder || '';
-    const prefix = insert.block && start > 0 && value[start - 1] !== '\n' ? '\n' : '';
-    const next = `${value.slice(0, start)}${prefix}${insert.before}${selected}${insert.after ?? ''}${value.slice(end)}`;
-    setValue(next);
-    window.setTimeout(() => {
-      el.focus();
-      const pos = start + prefix.length + insert.before.length;
-      el.setSelectionRange(pos, pos + selected.length);
-    }, 0);
+    const selected = el.getSelectedText() || insert.placeholder || '';
+    const cursor = el.getCursorPosition();
+    const prefix = insert.block && cursor.column > 0 ? '\n' : '';
+    el.insert(`${prefix}${insert.before}${selected}${insert.after ?? ''}`);
+    el.focus();
   };
 
   const insertImage = (url: string) => insertText({ before: `![image](${url})`, placeholder: '' });
@@ -303,14 +285,7 @@ export function MarkdownEditor({
                   </>
                 ) : null}
               </div>
-              <textarea
-                ref={textarea}
-                className="pr-md__editor"
-                value={value}
-                aria-label="Markdown content"
-                spellCheck={false}
-                onChange={(event) => setValue(event.target.value)}
-              />
+              <AceEditor value={value} onChange={setValue} onReady={(instance) => { aceRef.current = instance; }} />
             </div>
             <div className="pr-md__pane pr-md__pane--preview" style={{ display: previewHidden ? 'none' : undefined }}>
               {narrow ? <span className="pr-md__preview-header">PREVIEW</span> : null}
