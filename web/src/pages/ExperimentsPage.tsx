@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -6,7 +6,8 @@ import { routes } from '../lib/routes';
 import { fetchTasks } from '../features/tasks/api';
 import { Popover } from '../features/tasks/ColumnFilter';
 import { CustomColsMenu } from '../features/tasks/CustomColsMenu';
-import { customCellValue, loadCustomCols, saveCustomCols } from '../features/tasks/customCols';
+import { applyColsOrder, customCellValue, loadColsOrder, loadCustomCols, saveColsOrder, saveCustomCols } from '../features/tasks/customCols';
+import { TaskCardFilter } from '../features/tasks/TaskCardFilter';
 import { TaskCards } from '../features/tasks/TaskCards';
 import { TaskDetailPanel } from '../features/task-detail/TaskDetailPanel';
 import { DEFAULT_COLS, PAGE_SIZE, type FilterValue, type SortField, type TableFilters, type TaskCol, type TaskRow } from '../features/tasks/model';
@@ -28,6 +29,11 @@ const COLLAPSED_KEY = 'clearml-react-tasks-cards-collapsed';
 const DEFAULT_SPLIT = 70;
 const DEFAULT_SORT: SortField[] = [{ field: 'last_update', order: -1 }];
 const MAX_DOWNLOAD = 1000;
+
+// Official keeps the list in the store, so returning from the full-screen details does not reload it.
+type ListSnapshot = { sig: string; rows: TaskRow[]; scrollId: string | null; hasMore: boolean; checked: string[]; scrollTop: number };
+const listSnapshots = new Map<string, ListSnapshot>();
+const SCROLLERS = '.tk-table-container, .tk-cards__list';
 
 function loadCols(): TaskCol[] {
   try {
@@ -105,7 +111,7 @@ function ExperimentsView({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient();
   const archived = searchParams.get('archive') === 'true';
 
-  const [cols, setCols] = useState<TaskCol[]>(() => [...loadCols(), ...loadCustomCols(projectId)]);
+  const [cols, setCols] = useState<TaskCol[]>(() => applyColsOrder([...loadCols(), ...loadCustomCols(projectId)], loadColsOrder(projectId)));
   const [splitSize, setSplitSize] = useState(loadSplit);
   const [dragging, setDragging] = useState(false);
   const [cardsCollapsed, setCardsCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === 'true');
@@ -113,12 +119,13 @@ function ExperimentsView({ projectId }: { projectId: string }) {
   const [{ sort, filters }, setView] = useState(() => loadView(projectId));
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
   const [searchOpen, setSearchOpen] = useState(Boolean(searchParams.get('search')));
-  const [rows, setRows] = useState<TaskRow[]>([]);
-  const [scrollId, setScrollId] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const restored = useRef(listSnapshots.get(projectId));
+  const [rows, setRows] = useState<TaskRow[]>(() => restored.current?.rows ?? []);
+  const [scrollId, setScrollId] = useState<string | null>(() => restored.current?.scrollId ?? null);
+  const [hasMore, setHasMore] = useState(() => restored.current?.hasMore ?? true);
+  const [loading, setLoading] = useState(() => !restored.current);
   const [error, setError] = useState<string | null>(null);
-  const [checked, setChecked] = useState<string[]>([]);
+  const [checked, setChecked] = useState<string[]>(() => restored.current?.checked ?? []);
   const [showAllSelected, setShowAllSelected] = useState(false);
   const [menu, setMenu] = useState<{ task: TaskRow; x: number; y: number } | null>(null);
   const [creating, setCreating] = useState(false);
@@ -126,12 +133,18 @@ function ExperimentsView({ projectId }: { projectId: string }) {
   const [csvMenu, setCsvMenu] = useState<DOMRect | null>(null);
   const [refreshMenu, setRefreshMenu] = useState<DOMRect | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
-  const cache = useRef(new Map<string, TaskRow>());
+  const cache = useRef(new Map<string, TaskRow>(restored.current?.rows.map((row) => [row.id, row]) ?? []));
+  const scrollTop = useRef(restored.current?.scrollTop ?? 0);
   const generation = useRef(0);
   const debouncedSearch = useDebounced(search);
   const selectedIds = showAllSelected ? checked : undefined;
 
-  useEffect(() => { setView(loadView(projectId)); setChecked([]); setShowAllSelected(false); }, [projectId]);
+  const viewProject = useRef(projectId);
+  useEffect(() => {
+    if (viewProject.current === projectId) return;
+    viewProject.current = projectId;
+    setView(loadView(projectId)); setChecked([]); setShowAllSelected(false);
+  }, [projectId]);
   useEffect(() => { localStorage.setItem(COLLAPSED_KEY, String(cardsCollapsed)); }, [cardsCollapsed]);
   useEffect(() => { saveView(projectId, sort, filters); }, [projectId, sort, filters]);
   useEffect(() => {
@@ -185,7 +198,26 @@ function ExperimentsView({ projectId }: { projectId: string }) {
     }
   }, [hasMore, loading, scrollId]);
 
-  useEffect(() => { void loadFirst(); }, [params, loadFirst]);
+  const sig = JSON.stringify({ ...params, cols: params.cols.map((col) => [col.id, Boolean(col.hidden)]) });
+  const loadedSig = useRef(restored.current?.sig ?? null);
+  useEffect(() => {
+    if (loadedSig.current === sig) return;
+    loadedSig.current = sig;
+    void loadFirst();
+  }, [sig, loadFirst]);
+
+  const snapshot = useRef<ListSnapshot | null>(null);
+  snapshot.current = { sig, rows, scrollId, hasMore, checked, scrollTop: scrollTop.current };
+  useEffect(() => () => {
+    if (snapshot.current && snapshot.current.rows.length > 0) listSnapshots.set(projectId, { ...snapshot.current, scrollTop: scrollTop.current });
+    else listSnapshots.delete(projectId);
+  }, [projectId]);
+  useLayoutEffect(() => {
+    if (!restored.current) return;
+    const el = bodyRef.current?.querySelector<HTMLElement>(SCROLLERS);
+    if (el) el.scrollTop = restored.current.scrollTop;
+    restored.current = undefined;
+  }, []);
 
   useEffect(() => {
     if (!autoRefresh) return undefined;
@@ -316,6 +348,7 @@ function ExperimentsView({ projectId }: { projectId: string }) {
   const toggleHidden = (id: string) => setCols((current) => current.map((col) => (col.id === id ? { ...col, hidden: !col.hidden } : col)));
   const addCol = (col: TaskCol) => setCols((current) => (current.some((item) => item.id === col.id) ? current : [...current, col]));
   const removeCol = (id: string) => {
+    saveColsOrder(projectId, loadColsOrder(projectId)?.filter((colId) => colId !== id));
     setCols((current) => current.filter((col) => col.id !== id));
     if (sort.some((item) => item.field === id)) {
       const rest = sort.filter((item) => item.field !== id);
@@ -426,7 +459,11 @@ function ExperimentsView({ projectId }: { projectId: string }) {
           </button>
         </div>
       </div>
-      <div className={`tk-body tk-split${minimized ? ' tk-split--open' : ''}${dragging ? ' tk-split--dragging' : ''}`} ref={bodyRef}>
+      <div
+        className={`tk-body tk-split${minimized ? ' tk-split--open' : ''}${dragging ? ' tk-split--dragging' : ''}`}
+        ref={bodyRef}
+        onScrollCapture={(event) => { if ((event.target as HTMLElement).matches?.(SCROLLERS)) scrollTop.current = (event.target as HTMLElement).scrollTop; }}
+      >
         {error ? <div className="error-banner" role="alert">{error}</div> : null}
         <div className="tk-split__list" style={minimized ? { width: `${100 - splitSize}%` } : undefined}>
           {minimized ? (
@@ -446,6 +483,7 @@ function ExperimentsView({ projectId }: { projectId: string }) {
               onCardContextMenu={(task, event) => setMenu({ task, x: event.clientX, y: event.clientY })}
               onToggleCollapsed={() => setCardsCollapsed((value) => !value)}
               onSort={onSort}
+              filterSlot={<TaskCardFilter cols={cols} filters={filters} projectId={projectId} archived={archived} onFilter={onFilter} onClearAll={clearFilters} />}
               empty={hasFilters || search ? (
                 <span>No matching results. <button type="button" className="tk-link" data-id="clearFiltersButton" onClick={() => { clearFilters(); onSearch(''); }}>Clear filters</button></span>
               ) : <span>No data to show</span>}
@@ -464,6 +502,7 @@ function ExperimentsView({ projectId }: { projectId: string }) {
               activeRowId={menu?.task.id}
               onLoadMore={() => void loadMore()}
               onColsChange={setCols}
+              onColsReordered={(ids) => saveColsOrder(projectId, ids)}
               onSort={onSort}
               onFilter={onFilter}
               onChecked={setChecked}
