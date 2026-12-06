@@ -15,7 +15,7 @@ import (
 func TestNormalizeDoc(t *testing.T) {
 	when := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	got := normalizeDoc(bson.M{"_id": "u1", "name": "Bob", "created": bson.NewDateTimeFromTime(when)})
-	want := map[string]any{"id": "u1", "name": "Bob", "created": "2026-01-02T03:04:05.000Z"}
+	want := map[string]any{"id": "u1", "name": "Bob", "created": "2026-01-02T03:04:05+00:00"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v, want %#v", got, want)
 	}

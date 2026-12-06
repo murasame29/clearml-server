@@ -12,9 +12,9 @@ func TestTimeMarshal(t *testing.T) {
 		in   time.Time
 		want string
 	}{
-		{"whole seconds", time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC), `"2024-01-02T03:04:05Z"`},
-		{"microseconds", time.Date(2024, 1, 2, 3, 4, 5, 123456000, time.UTC), `"2024-01-02T03:04:05.123456Z"`},
-		{"converted to utc", time.Date(2024, 1, 2, 12, 0, 0, 0, time.FixedZone("x", 9*3600)), `"2024-01-02T03:00:00Z"`},
+		{"whole seconds", time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC), `"2024-01-02T03:04:05+00:00"`},
+		{"microseconds", time.Date(2024, 1, 2, 3, 4, 5, 123456000, time.UTC), `"2024-01-02T03:04:05.123456+00:00"`},
+		{"converted to utc", time.Date(2024, 1, 2, 12, 0, 0, 0, time.FixedZone("x", 9*3600)), `"2024-01-02T03:00:00+00:00"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -60,7 +60,11 @@ func timeString(t *time.Time) any {
 	if t == nil {
 		return nil
 	}
-	return t.UTC().Format("2006-01-02T15:04:05.000Z")
+	u := t.UTC()
+	if u.Nanosecond()/1000 != 0 {
+		return u.Format("2006-01-02T15:04:05.000000")
+	}
+	return u.Format("2006-01-02T15:04:05")
 }
 
 func (h *handlers) expiration(data map[string]any) (int64, error) {

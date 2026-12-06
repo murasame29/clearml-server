@@ -110,7 +110,7 @@ func TestGetSettingsFromDatabase(t *testing.T) {
 	if container["container_name"] != nil || container["use_default_credential"] != false {
 		t.Fatalf("container %v", container)
 	}
-	if settings["last_update"] != "2024-01-02T03:04:05Z" {
+	if settings["last_update"] != "2024-01-02T03:04:05+00:00" {
 		t.Fatalf("last_update %v", settings["last_update"])
 	}
 }

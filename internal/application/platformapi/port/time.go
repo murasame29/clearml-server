@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/clearml/clearml-server/internal/model"
 )
 
 // Time marshals as ISO 8601 UTC like the Python rapidjson encoder and parses both zone-aware and naive values.
@@ -20,12 +22,7 @@ var timeLayouts = []string{
 }
 
 func (t Time) MarshalJSON() ([]byte, error) {
-	u := t.UTC()
-	layout := "2006-01-02T15:04:05Z"
-	if u.Nanosecond()/1000 != 0 {
-		layout = "2006-01-02T15:04:05.000000Z"
-	}
-	return json.Marshal(u.Format(layout))
+	return json.Marshal(model.FormatTime(t.Time))
 }
 
 func (t *Time) UnmarshalJSON(data []byte) error {

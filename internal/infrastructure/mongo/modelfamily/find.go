@@ -250,11 +250,15 @@ func intParam(params map[string]any, key string) (int64, bool, error) {
 	if v == nil {
 		return 0, true, nil
 	}
-	f, ok := v.(float64)
-	if !ok {
-		return 0, true, ValidationError(fmt.Sprintf("%s must be an integer", key), "field", key)
+	switch t := v.(type) {
+	case float64:
+		return int64(t), true, nil
+	case json.Number:
+		if n, err := t.Int64(); err == nil {
+			return n, true, nil
+		}
 	}
-	return int64(f), true, nil
+	return 0, true, ValidationError(fmt.Sprintf("%s must be an integer", key), "field", key)
 }
 
 // paging ports GetMixin.validate_paging. It returns skip, limit and whether paging applies.

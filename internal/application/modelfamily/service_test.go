@@ -393,6 +393,9 @@ func TestSetReadyAndPublishMany(t *testing.T) {
 	if _, ok := out["published_task"]; ok || len(h.f.published) != 1 {
 		t.Fatalf("task must not be published: %v", out)
 	}
+	if f, ok := out["fields"].(map[string]any); !ok || len(f) != 0 {
+		t.Fatalf("Python always returns an empty fields object, got %v", out["fields"])
+	}
 
 	many := h.ok("models.publish_many", "2.20", map[string]any{"ids": []any{"m3", "m2", "none"}})
 	succeeded := many["succeeded"].([]any)

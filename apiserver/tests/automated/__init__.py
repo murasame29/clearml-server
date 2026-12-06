@@ -73,11 +73,7 @@ class TestService(TestCase, TestServiceInterface):
         )
 
     def setUp(self, version="999.0"):
-        base = os.environ.get("SM_API_URL")
-        if base:
-            self._api = APIClient(base_url=f"{base.rstrip('/')}/v{version}")
-        else:
-            self._api = APIClient(base_url=f"http://localhost:8008/v{version}")
+        self._api = APIClient(base_url=api_base_url(version))
         self._deferred = []
         self._version = parse(version)
         header(self.id())
@@ -95,6 +91,12 @@ class TestService(TestCase, TestServiceInterface):
     def assertEqualNoOrder(self, first: Iterable, second: Iterable):
         """Compares 2 sequences regardless of their items order"""
         self.assertEqual(set(first), set(second))
+
+
+def api_base_url(version: str) -> str:
+    """Versioned API URL; honors SM_API_URL so tests can target any server."""
+    base = os.environ.get("SM_API_URL") or "http://localhost:8008"
+    return f"{base.rstrip('/')}/v{version}"
 
 
 def header(info, title="=" * 20):
