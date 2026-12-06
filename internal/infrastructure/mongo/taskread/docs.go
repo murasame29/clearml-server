@@ -1,29 +1,25 @@
 package taskread
 
 import (
+	"context"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/taskread/contract"
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
-// normalize turns BSON values into plain JSON-friendly Go values.
+// normalize turns BSON values into plain JSON-friendly Go values. Maps and slices are converted in place,
+// so callers must own v (freshly decoded documents).
 func normalize(v any) any {
 	switch t := v.(type) {
 	case bson.M:
-		out := make(map[string]any, len(t))
-		for k, val := range t {
-			out[k] = normalize(val)
-		}
-		return out
+		return normalizeMap(t)
 	case map[string]any:
-		out := make(map[string]any, len(t))
-		for k, val := range t {
-			out[k] = normalize(val)
-		}
-		return out
+		return normalizeMap(t)
 	case bson.D:
 		out := make(map[string]any, len(t))
 		for _, e := range t {
@@ -31,17 +27,9 @@ func normalize(v any) any {
 		}
 		return out
 	case bson.A:
-		out := make([]any, len(t))
-		for i, val := range t {
-			out[i] = normalize(val)
-		}
-		return out
+		return normalizeSlice(t)
 	case []any:
-		out := make([]any, len(t))
-		for i, val := range t {
-			out[i] = normalize(val)
-		}
-		return out
+		return normalizeSlice(t)
 	case bson.DateTime:
 		return contract.JSONTime(t.Time())
 	case time.Time:
@@ -54,6 +42,39 @@ func normalize(v any) any {
 		return nil
 	}
 	return v
+}
+
+func normalizeMap(m map[string]any) map[string]any {
+	for k, val := range m {
+		m[k] = normalize(val)
+	}
+	return m
+}
+
+func normalizeSlice(s []any) []any {
+	for i, val := range s {
+		s[i] = normalize(val)
+	}
+	return s
+}
+
+// decodeAll reads every document of the cursor. bson.Unmarshal reuses pooled readers, while Cursor.All
+// allocates a 4 KiB bufio.Reader per document.
+func decodeAll(ctx context.Context, cur *mongo.Cursor) ([]bson.M, error) {
+	defer cur.Close(context.WithoutCancel(ctx))
+	out := make([]bson.M, 0, cur.RemainingBatchLength())
+	for cur.Next(ctx) {
+		var doc bson.M
+		if err := bson.Unmarshal(cur.Current, &doc); err != nil {
+			return nil, fmt.Errorf("%w", err)
+		}
+		out = append(out, doc)
+	}
+	if err := cur.Err(); err != nil {
+		// Same message as Cursor.All, which ends up in the error response.
+		return nil, fmt.Errorf("%w", err)
+	}
+	return out, nil
 }
 
 // projectDict ports utilities.dicts.project_dict.

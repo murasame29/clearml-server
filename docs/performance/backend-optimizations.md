@@ -77,6 +77,35 @@ mongosh で単体の集計を 30 回ずつ: 元の形 45〜50 ms、新しい形 
 - 同じ seed 済みデータに変更前と変更後の apiserver を並べ、同じ読み取りリクエスト 238 件（`tasks.get_all_ex`、`projects.get_all_ex` の stats 各種、histogram、ログなど）の応答を `meta.id` / `meta.trx` 以外で比べ、数値リテラルを含めて全件一致した。
 - `test/compat` 598 件一致、Web E2E 58 件通過。
 
+## 3. `tasks.get_all_ex` の apiserver 側の割り当て
+
+### 調べたこと
+
+- `only_fields` は Mongo の `projection` として渡っている（Mongo のプロファイラで確認。`find` に `last_metrics`、`name` などの投影がある）。
+- status 絞り込みのクエリは Python 版と同じ形（`sort: {last_update: -1, _id: 1}`、Python も `id` を末尾に足す）。`{status, last_update}` 索引で完了タスク 3,334 件をすべて読み、メモリ上で並べ替えて skip する。`{status, last_update: -1, _id}` などの索引を試したが、先頭ページは 22 ms → 6 ms になる一方、skip 2,000 では 21 ms → 30〜53 ms に悪化したので入れていない。rps は Mongo（同時接続 16 で 8〜10 コア）で頭打ちで、apiserver の変更では変わらない。
+- apiserver の割り当ては、`bufio.NewReaderSize` が約 24%（mongo-driver の `Cursor.All` が文書ごとに 4 KiB の `bufio.Reader` を作る）、`setDefault` が約 12%、`normalize` が約 9%。
+
+### 変更
+
+- `taskread` の Mongo 読み出しを `Cursor.All` から `cursor.Next` + `bson.Unmarshal`（ドライバー内部でプールした reader を使う）に変えた。デコード結果が `Cursor.All` と同じになることを単体テストで確認する。
+- `normalize` は、デコード直後で呼び出し側が所有する map / slice をコピーせずにその場で変換する。
+- `include` の投影があるときは、投影の先頭セグメントのフィールドにだけ mongoengine の既定値を入れる。既定値はフィールドごとに独立しているので、投影後の文書は変わらない（全クラス・複数の投影で、全フィールドに既定値を入れてから投影した結果と一致することを単体テストで確認）。
+
+### 結果（同時接続 16、apiserver の CPU）
+
+| シナリオ | 版 | rps | p50 ms | apiserver CPU コア | apiserver CPU ms/req |
+|---|---|---:|---:|---:|---:|
+| status 絞り込み | 変更前 | 154.6 | 102.7 | 1.28 | 7.1 |
+| status 絞り込み | 変更後 | 149.5 | 106.6 | 0.88 | 4.9 |
+| 名前検索 | 変更前 | 38.5 | 414.7 | 0.32 | 6.7 |
+| 名前検索 | 変更後 | 38.8 | 410.6 | 0.23 | 4.6 |
+
+rps と応答時間は誤差の範囲（Mongo 律速）。apiserver の 1 リクエスト当たり CPU は約 3 割減。
+
+### 名前の部分一致検索（未対応）
+
+`_any_` の部分一致は、Python と同じく `name` と `_id` への大文字小文字を無視した正規表現の `$or` になる。正規表現は索引の範囲で絞れず、`{company, name}` と `_id` の索引キー約 2 万件を走査し、2,000 文書を読む。単独では約 24 ms だが、同時接続 16 では Mongo の 1 クエリ当たり CPU が 75〜94 ms（スロークエリログの `cpuNanos`）に増え、38 rps で頭打ちになる。結果を変えずに索引で絞る方法（n-gram の補助フィールドなど）はスキーマと書き込み側の変更が要り、Python 版が書いたデータとの互換も崩れるため、この作業では入れていない。
+
 ## 残っている課題
 
 - ES クライアントの接続プール: `database.NewElastic` は `elasticsearch.Config` に Transport を渡しておらず、ホスト当たりのアイドル接続が 2 本しか再利用されない。高負荷で接続の作成と TIME_WAIT が増え、上記のポート枯渇が起きる。`http.Transport` の `MaxIdleConnsPerHost` を同時実行数に見合う値（例: 64〜256）にするのが妥当。このファイルは OpenSearch 対応の作業と競合するため、この変更には含めていない。
