@@ -110,3 +110,26 @@ test('task detail: charts and logs render for a task with data', async ({ page }
   await page.goto(`/projects/*/tasks/${id}/output/log`);
   await expect(page.locator('[data-id="logLine"]').first()).toBeVisible();
 });
+
+test('task detail: scalar graph viewer opens and embed code is copied', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await signIn(page);
+  const list = await call<{ tasks: { id: string }[] }>(page, 'tasks.get_all_ex', { page_size: 1, name: 'Keras HP optimization base', only_fields: ['name'] });
+  test.skip(!list.tasks?.length, 'example task not seeded');
+  const id = list.tasks[0].id;
+  await page.goto(`/projects/*/tasks/${id}/scalars`);
+  const chart = page.locator('.js-plotly-plot').first();
+  await chart.waitFor();
+  await chart.hover();
+  await page.locator('.modebar-btn[data-title="Copy embed code"]').first().click();
+  const code = await page.evaluate(() => navigator.clipboard.readText());
+  expect(code).toMatch(/^<iframe src="[^"]*\/widgets\/\?type=scalar&objectType=task&xaxis=iter&objects=[0-9a-f]+&metrics=[^"]+" name="[^"]+" width="100%" height="400"><\/iframe>$/);
+  await chart.hover();
+  await page.locator('.modebar-btn[data-title="Maximize Graph"]').first().click();
+  const viewer = page.locator('[data-id="graphViewer"]');
+  await expect(viewer.locator('.js-plotly-plot')).toBeVisible();
+  await expect(viewer.getByText('Horizontal Axis')).toBeVisible();
+  await expect(viewer.getByText('Smoothing', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
+});

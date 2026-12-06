@@ -4,9 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import type Plotly from 'plotly.js-dist-min';
 import { api } from '../../lib/api';
 import { Icon, IconButton } from './widgets';
-import { PlotlyChart, themedLayout } from './PlotlyChart';
+import { themedLayout } from './PlotlyChart';
 import type { TaskFull } from './api';
 import { useTaskDetailContext } from './context';
+import { GraphChart } from '../graphs/GraphChart';
+import { GraphViewer, type ViewerScalarSettings, type ViewerSpec } from '../graphs/GraphViewer';
+import { copyEmbedCode, type EmbedConf } from '../graphs/embed';
 
 type Histogram = Record<string, Record<string, { name: string; x: number[]; y: number[] }>>;
 type XAxis = 'iter' | 'timestamp' | 'iso_time';
@@ -92,9 +95,10 @@ function timeUnit(spanMs: number) {
   return { time: 1000, str: 'Seconds' };
 }
 
-type ChartSpec = { id: string; metric: string; title: string; traces: { name: string; x: number[]; y: number[] }[] };
+type Trace = { name: string; variant: string; x: number[]; y: number[] };
+type ChartSpec = { id: string; metric: string; title: string; traces: Trace[] };
 
-function buildChart(spec: ChartSpec, settings: Settings, minimized: boolean): { data: Plotly.Data[]; layout: Partial<Plotly.Layout> } {
+export function buildChart(spec: ChartSpec, settings: Settings, minimized: boolean): { data: Plotly.Data[]; layout: Partial<Plotly.Layout> } {
   let xTitle = 'Iterations';
   let allX = spec.traces.map((t) => t.x);
   if (settings.xAxis === 'timestamp') {
@@ -134,6 +138,28 @@ function buildChart(spec: ChartSpec, settings: Settings, minimized: boolean): { 
     uirevision: minimized ? 'min' : 'max',
   });
   return { data, layout };
+}
+
+type RawScalars = { variants?: Record<string, Record<string, number[]>>; total?: number; returned?: number; scroll_id?: string };
+
+/** Full resolution points for the scalar viewer (events.scalar_metrics_iter_raw, paged). */
+async function loadFullScalars(task: string, metric: string, xAxis: XAxis): Promise<Record<string, { x: number[]; y: number[] }>> {
+  const key = xAxis === 'iter' ? 'iter' : 'timestamp';
+  const rows: Record<string, { x: number[]; y: number[] }> = {};
+  let scrollId: string | undefined;
+  let received = 0;
+  for (let page = 0; page < 50; page += 1) {
+    const res = await api<RawScalars>('events.scalar_metrics_iter_raw', { task, metric: { metric }, key, count_total: true, batch_size: 200000, ...(scrollId ? { scroll_id: scrollId } : {}) });
+    Object.entries(res.variants ?? {}).forEach(([variant, values]) => {
+      const row = rows[variant] ?? (rows[variant] = { x: [], y: [] });
+      row.x.push(...(values[key] ?? []));
+      row.y.push(...(values.y ?? []));
+    });
+    received += res.returned ?? 0;
+    scrollId = res.scroll_id;
+    if (!res.returned || received >= (res.total ?? 0)) break;
+  }
+  return rows;
 }
 
 function SelectField<T extends string>({ value, options, onChange, testId }: { value: T; options: { value: T; label: string }[]; onChange: (value: T) => void; testId?: string }) {
@@ -222,6 +248,7 @@ export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
   const [search, setSearch] = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const menuRef = useRef<HTMLDivElement>(null);
+  const [viewer, setViewer] = useState<ViewerSpec | null>(null);
   const update = (next: Partial<Settings>) => setSettings((current) => {
     const merged = { ...current, ...next };
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged));
@@ -247,14 +274,40 @@ export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
     for (const metric of metrics) {
       const variants = Object.entries(query.data?.[metric] ?? {}).sort((a, b) => (a[0] > b[0] ? 1 : -1));
       if (settings.groupBy === 'none') {
-        result[metric] = variants.map(([variant, trace]) => ({ id: `${metric}/${variant}`, metric, title: variant, traces: [{ name: trace.name || variant, x: trace.x, y: trace.y }] }));
+        result[metric] = variants.map(([variant, trace]) => ({ id: `${metric}/${variant}`, metric, title: variant, traces: [{ name: trace.name || variant, variant, x: trace.x, y: trace.y }] }));
       } else {
-        result[metric] = [{ id: metric, metric, title: metric, traces: variants.map(([variant, trace]) => ({ name: trace.name || variant, x: trace.x, y: trace.y })) }];
+        result[metric] = [{ id: metric, metric, title: metric, traces: variants.map(([variant, trace]) => ({ name: trace.name || variant, variant, x: trace.x, y: trace.y })) }];
       }
     }
     return result;
   }, [metrics, query.data, settings.groupBy]);
 
+
+  const embed = (metric: string, variants: string[], group = false) => {
+    const conf: EmbedConf = { type: 'scalar', objects: [task.id], objectType: 'task', metrics: [metric], variants, xaxis: settings.xAxis, ...(group ? { group: true, seriesName: variants.map(() => undefined) } : {}) };
+    void copyEmbedCode(conf);
+  };
+  const openViewer = (spec: ChartSpec) => {
+    const toSettings = (viewerSettings: ViewerScalarSettings): Settings => ({ ...settings, smoothType: viewerSettings.smoothType, weight: viewerSettings.weight, sigma: viewerSettings.sigma, xAxis: viewerSettings.xAxis, showOriginals: viewerSettings.showOriginals });
+    setViewer({
+      kind: 'scalar',
+      title: spec.metric !== spec.title ? `${spec.metric} - ${spec.title}` : spec.title,
+      exportName: spec.title,
+      initial: { xAxis: settings.xAxis, smoothType: settings.smoothType, weight: settings.weight, sigma: settings.sigma, showOriginals: settings.showOriginals },
+      onEmbed: () => embed(spec.metric, spec.traces.map((trace) => trace.variant)),
+      loadFull: (xAxis) => loadFullScalars(task.id, spec.metric, xAxis),
+      render: (viewerSettings, full) => {
+        const rows = full as Record<string, { x: number[]; y: number[] }> | null;
+        const traces = spec.traces.map((trace) => (rows?.[trace.variant] ? { ...trace, x: rows[trace.variant].x, y: rows[trace.variant].y } : trace));
+        return buildChart({ ...spec, traces }, toSettings(viewerSettings), false);
+      },
+    });
+  };
+  const built_ = useMemo(() => {
+    const result: Record<string, ReturnType<typeof buildChart>> = {};
+    Object.values(charts).flat().forEach((spec) => { result[spec.id] = buildChart(spec, settings, minimized); });
+    return result;
+  }, [charts, settings, minimized]);
   const visibleMetrics = metrics.filter((metric) => !hidden.has(metric));
   const toolbar = navExtra ? createPortal(
     <div className="td-scalar-buttons">
@@ -277,6 +330,7 @@ export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
   return (
     <div className={`td-scalars ${wide ? 'td-scalars--max' : ''}`}>
       {toolbar}
+      {viewer ? <GraphViewer spec={viewer} onClose={() => setViewer(null)} /> : null}
       {wide || drawerOpen ? (
         <aside className={`td-scalars__drawer ${wide ? 'td-scalars__drawer--side' : ''}`}>
           {wide ? <SettingsBar settings={settings} onChange={update} vertical /> : null}
@@ -318,14 +372,29 @@ export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
                     return next;
                   })}>
                     <span className="td-metric-group__title">{metric}</span>
-                    <Icon name="ico-chevron-down" className={collapsed.has(metric) ? 'is-collapsed' : ''} />
+                    <span className="td-metric-group__actions">
+                      <span role="button" tabIndex={0} className="td-icon-btn" title="Copy group embed code" data-id="copyGroupEmbedCode" onClick={(event) => { event.stopPropagation(); embed(metric, (charts[metric] ?? []).flatMap((spec) => spec.traces.map((trace) => trace.variant)), true); }}><Icon name="code-square" /></span>
+                      <Icon name="ico-chevron-down" className={collapsed.has(metric) ? 'is-collapsed' : ''} />
+                    </span>
                   </button>
                 ) : null}
                 {!collapsed.has(metric) ? (
                   <div className={settings.groupBy === 'none' ? 'td-chart-grid' : 'td-chart-single'}>
                     {charts[metric]?.map((spec) => {
-                      const built = buildChart(spec, settings, minimized);
-                      return <div className="td-chart" key={spec.id}><PlotlyChart data={built.data} layout={built.layout} height={450} /></div>;
+                      const built = built_[spec.id];
+                      return (
+                        <div className="td-chart" key={spec.id} data-id="scalarChart">
+                          <GraphChart
+                            data={built.data}
+                            layout={built.layout}
+                            height={450}
+                            scalar
+                            exportName={spec.title}
+                            onEmbed={() => embed(spec.metric, spec.traces.map((trace) => trace.variant))}
+                            onMaximize={() => openViewer(spec)}
+                          />
+                        </div>
+                      );
                     })}
                   </div>
                 ) : null}

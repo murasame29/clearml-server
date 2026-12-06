@@ -120,3 +120,34 @@ test('selecting tasks in the list and pressing COMPARE opens the compare page', 
   await expect(page).toHaveURL(new RegExp(`compare-tasks;ids=.*(${idOf(MNIST)}|${idOf(TENSORBOARD)})`));
   await expect(page.locator('[data-id="experimentLegend"]')).toHaveCount(2);
 });
+
+test('scalar graph viewer opens from the compare graphs', async ({ page }) => {
+  await page.goto(url(project, [idOf(MNIST), idOf(TENSORBOARD)], 'scalars/graph'));
+  const chart = page.locator('.cmp-graphs-container .js-plotly-plot').first();
+  await chart.waitFor();
+  await chart.hover();
+  await page.locator('.modebar-btn[data-title="Maximize Graph"]').first().click();
+  const viewer = page.locator('[data-id="graphViewer"]');
+  await expect(viewer.locator('.js-plotly-plot')).toBeVisible();
+  await expect(viewer.getByText('Horizontal Axis')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
+});
+
+test('legend color can be edited and is saved to the user preferences', async ({ page }) => {
+  await page.goto(url(project, [idOf(MNIST), idOf(TENSORBOARD)], 'details'));
+  const dot = page.locator('[data-id="experimentLegendColor"]').first();
+  await dot.waitFor({ state: 'attached' });
+  const legend = page.locator('[data-id="globalLegendContainer"]');
+  if (!(await legend.evaluate((el) => el.classList.contains('show')))) await page.locator('[data-id="entity"]').click();
+  await expect(legend).toHaveClass(/show/);
+  await page.waitForTimeout(600);
+  const before = await dot.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await dot.click();
+  await page.locator('[data-id="colorPreset"]').nth(3).click();
+  await page.locator('[data-id="colorPickerApply"]').click();
+  await expect(page.locator('[data-id="colorPicker"]')).toHaveCount(0);
+  await expect.poll(() => dot.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(before);
+  await page.reload();
+  await expect.poll(() => page.locator('[data-id="experimentLegendColor"]').first().evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(214, 39, 40)');
+});
