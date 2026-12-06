@@ -8,6 +8,7 @@ import { timeFrameOptions, waitTimeFormatter } from './utils';
 type QueueMetrics = { dates: number[]; avg_waiting_times: number[]; queue_lengths: number[] };
 type Stats = { wait: Topic[] | null; length: Topic[] | null };
 
+/** Queue wait time and length charts. */
 export function QueueStats({ queueId, caption, refreshKey }: { queueId: string | null; caption?: string; refreshKey?: number }) {
   const [timeFrame, setTimeFrame] = useState(String(3 * 3600));
   const [stats, setStats] = useState<Stats>({ wait: null, length: null });
@@ -24,21 +25,15 @@ export function QueueStats({ queueId, caption, refreshKey }: { queueId: string |
         from_date: now - range, to_date: now, queue_ids: queueId ? [queueId] : undefined, interval: granularity,
       });
       if (signal.cancelled) return;
-      let next: Stats = { wait: null, length: null };
-      if (res?.queues) {
-        const current: Stats = structuredClone(statsRef.current);
-        if (Array.isArray(current.wait) && current.wait.some((topic) => topic.dates.length > 1)) removeFullRangeMarkers(current.wait);
-        if (Array.isArray(current.length) && current.length.some((topic) => topic.dates.length > 1)) removeFullRangeMarkers(current.length);
-        const metrics = res.queues[0] ?? { dates: [], avg_waiting_times: [], queue_lengths: [] };
-        const waitData = [{ wait: '', metrics: [{ metric: 'queueAvgWait', dates: metrics.dates ?? [], stats: [{ aggregation: 'duration', values: metrics.avg_waiting_times ?? [] }] }] }] as StatsEntity[];
-        const lenData = [{ length: '', metrics: [{ metric: 'queueLen', dates: metrics.dates ?? [], stats: [{ aggregation: 'count', values: metrics.queue_lengths ?? [] }] }] }] as StatsEntity[];
-        next = {
-          wait: addStats(current.wait, waitData, maxPoints, [{ key: 'queueAvgWait' }], 'wait', { queueAvgWait: { title: 'Queue Average Wait Time', multiply: 1 } }),
-          length: addStats(current.length, lenData, maxPoints, [{ key: 'queueLen' }], 'length', { queueLen: { title: 'Queues Average Length', multiply: 1 } }),
-        };
-        if (next.wait?.some((topic) => topic.dates.length > 0)) addFullRangeMarkers(next.wait as Topic[], now - range, now);
-        if (next.length?.some((topic) => topic.dates.length > 0)) addFullRangeMarkers(next.length as Topic[], now - range, now);
-      }
+      const unmark = (topics: Topic[] | null) => (topics?.some((topic) => topic.dates.length > 1) ? removeFullRangeMarkers(topics) : topics);
+      const mark = (topics: Topic[]) => (topics.some((topic) => topic.dates.length > 0) ? addFullRangeMarkers(topics, now - range, now) : topics);
+      const metrics = res?.queues?.[0] ?? { dates: [], avg_waiting_times: [], queue_lengths: [] };
+      const waitData: StatsEntity[] = [{ wait: '', metrics: [{ metric: 'queueAvgWait', dates: metrics.dates ?? [], stats: [{ aggregation: 'duration', values: metrics.avg_waiting_times ?? [] }] }] }];
+      const lenData: StatsEntity[] = [{ length: '', metrics: [{ metric: 'queueLen', dates: metrics.dates ?? [], stats: [{ aggregation: 'count', values: metrics.queue_lengths ?? [] }] }] }];
+      const next: Stats = res?.queues ? {
+        wait: mark(addStats(unmark(statsRef.current.wait), waitData, maxPoints, [{ key: 'queueAvgWait' }], 'wait', { queueAvgWait: { title: 'Queue Average Wait Time', multiply: 1 } })),
+        length: mark(addStats(unmark(statsRef.current.length), lenData, maxPoints, [{ key: 'queueLen' }], 'length', { queueLen: { title: 'Queues Average Length', multiply: 1 } })),
+      } : { wait: null, length: null };
       statsRef.current = next;
       setStats(next);
       setError(false);

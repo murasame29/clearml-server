@@ -1,10 +1,13 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { AceEditor } from './AceEditor';
 import { Modal } from '../../components/ui';
+import { useRowKeys } from '../../lib/uid';
 import { fetchQueues, type CreateTaskData, type QueueRef } from './api';
 import type { ReactNode } from 'react';
 import { Autocomplete, DialogButtons, FlatButton, StrokedButton } from './dialogs';
 import { TASK_TYPES, TYPE_LABELS } from './model';
+import { fireAndForget } from '../../lib/async';
+import { optionOf } from '../../lib/json';
 
 function OutlineField({ label, children, error }: { label: string; children: ReactNode; error?: string | null; focused?: boolean }) {
   return (
@@ -19,6 +22,8 @@ function OutlineField({ label, children, error }: { label: string; children: Rea
 type KeyValue = { key: string; value: string };
 type Action = 'save' | 'run';
 
+const GIT_TYPES = ['branch', 'commit', 'tag'] as const;
+const SCRIPT_TYPES = ['script', 'module', 'custom_code'] as const;
 const STEPS = ['Code', 'Arguments', 'Environment', 'Container', 'Run'] as const;
 const SHELL_BINARY = /(^|\/)(ba|z|k|da|a|c|tc|fi)?sh$/;
 
@@ -28,18 +33,19 @@ const createDiff = (script: string, file: string) => {
 };
 
 function ListEditor({ items, onChange, keyLabel, addLabel }: { items: KeyValue[]; onChange: (items: KeyValue[]) => void; keyLabel: string; addLabel: string }) {
+  const rowKeys = useRowKeys(items.length);
   return (
     <>
       <section className="tk-new__section">
         {items.map((item, index) => (
-          <div className="tk-new__args" key={index}>
+          <div className="tk-new__args" key={rowKeys.keys[index]}>
             <OutlineField label={keyLabel}>
               <input className="tk-outline__input" value={item.key} onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()} onChange={(event) => onChange(items.map((entry, i) => (i === index ? { ...entry, key: event.target.value } : entry)))} />
             </OutlineField>
             <OutlineField label="Value">
               <input className="tk-outline__input" value={item.value} onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()} onChange={(event) => onChange(items.map((entry, i) => (i === index ? { ...entry, value: event.target.value } : entry)))} />
             </OutlineField>
-            <button type="button" className="tk-icon-button" aria-label="Remove" onClick={() => onChange(items.filter((_, i) => i !== index))}><span className="al-icon al-ico-trash" /></button>
+            <button type="button" className="tk-icon-button" aria-label="Remove" onClick={() => { rowKeys.remove(index); onChange(items.filter((_, i) => i !== index)); }}><span className="al-icon al-ico-trash" /></button>
           </div>
         ))}
       </section>
@@ -48,6 +54,7 @@ function ListEditor({ items, onChange, keyLabel, addLabel }: { items: KeyValue[]
   );
 }
 
+/** Step-by-step dialog that creates a task from code, arguments, environment and container settings. */
 export function NewTaskDialog({ onResult }: { onResult: (result: { action: Action; data: CreateTaskData } | null) => void }) {
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
@@ -84,7 +91,7 @@ export function NewTaskDialog({ onResult }: { onResult: (result: { action: Actio
   const [typeOpen, setTypeOpen] = useState(false);
   const shell = binaryType === 'shell';
 
-  useEffect(() => { void fetchQueues().then(setQueues).catch(() => setQueues([])); }, []);
+  useEffect(() => { fireAndForget(async () => { setQueues(await fetchQueues()); }, () => setQueues([])); }, []);
   useEffect(() => { setBinary(shell ? '/bin/bash' : 'python3'); if (shell && scriptType === 'module') setScriptType('script'); }, [shell, scriptType]);
 
   const filteredQueues = useMemo(() => queues.filter((item) => !queueText || item.name.toLowerCase().includes(queueText.toLowerCase()) || item.display_name?.toLowerCase().includes(queueText.toLowerCase())), [queues, queueText]);
@@ -122,7 +129,7 @@ export function NewTaskDialog({ onResult }: { onResult: (result: { action: Actio
   const loadFile = (file?: File | null) => {
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => { setUncommited(String(reader.result ?? '')); if (!script) setScript(file.name || 'main.py'); };
+    reader.onload = () => { setUncommited(typeof reader.result === 'string' ? reader.result : ''); if (!script) setScript(file.name || 'main.py'); };
     reader.readAsText(file);
   };
 
@@ -190,8 +197,8 @@ export function NewTaskDialog({ onResult }: { onResult: (result: { action: Actio
                     <OutlineField label="Repository URL"><input className="tk-outline__input" placeholder="git@github.com:clearml/clearml.git" value={repo} onChange={(event) => setRepo(event.target.value)} /></OutlineField>
                     <div className="tk-new__row">
                       <OutlineField label="Type">
-                        <select className="tk-outline__input" value={gitType} data-id="gitTypeDropdown" onChange={(event) => setGitType(event.target.value as typeof gitType)}>
-                          {['branch', 'commit', 'tag'].map((type) => <option key={type} value={type}>{type[0].toUpperCase()}{type.slice(1)}</option>)}
+                        <select className="tk-outline__input" value={gitType} data-id="gitTypeDropdown" onChange={(event) => setGitType(optionOf(GIT_TYPES, event.target.value, 'branch'))}>
+                          {GIT_TYPES.map((type) => <option key={type} value={type}>{type[0].toUpperCase()}{type.slice(1)}</option>)}
                         </select>
                       </OutlineField>
                       {gitType === 'branch' ? <OutlineField label="Branch"><input className="tk-outline__input" placeholder="main" value={branch} onChange={(event) => setBranch(event.target.value)} /></OutlineField> : null}
@@ -211,7 +218,7 @@ export function NewTaskDialog({ onResult }: { onResult: (result: { action: Actio
                 <OutlineField label="Binary*" error={binaryError}><input className="tk-outline__input" placeholder={shell ? '/bin/bash' : 'python3'} value={binary} onChange={(event) => setBinary(event.target.value)} /></OutlineField>
                 <div className="tk-new__row">
                   <OutlineField label="Type">
-                    <select className="tk-outline__input" value={scriptType} data-id="scriptTypeDrodown" onChange={(event) => setScriptType(event.target.value as typeof scriptType)}>
+                    <select className="tk-outline__input" value={scriptType} data-id="scriptTypeDrodown" onChange={(event) => setScriptType(optionOf(SCRIPT_TYPES, event.target.value, 'script'))}>
                       {(shell ? ['script', 'custom_code'] : ['script', 'module', 'custom_code']).map((type) => <option key={type} value={type}>{type[0].toUpperCase()}{type.slice(1).replace('_', ' ')}</option>)}
                     </select>
                   </OutlineField>

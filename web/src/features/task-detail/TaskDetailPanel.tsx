@@ -16,6 +16,7 @@ import { IconButton, IdBadge, Icon } from './widgets';
 import { TaskMenu } from '../tasks/TaskMenu';
 import type { TaskRow } from '../tasks/model';
 import './task-detail.css';
+import { containsTarget } from '../../lib/dom';
 
 export const TASK_TABS = [
   { key: 'execution', label: 'EXECUTION', path: 'execution' },
@@ -92,7 +93,7 @@ function TagList({ task, editable }: { task: TaskFull; editable: boolean }) {
         <span className="td-sys-tag"><svg width="8" height="16" viewBox="0 0 8 16" aria-hidden="true"><path d="M1 3l5 5-5 5" fill="none" stroke="#0060a7" strokeWidth="1.5" /></svg>example</span>
       ) : null}
       {tags.map((tag) => (
-        <span key={tag} className="td-user-tag" style={{ ['--tag-color' as string]: tagColor(tag) }}>
+        <span key={tag} className="td-user-tag" style={{ '--tag-color': tagColor(tag) }}>
           <span className="td-user-tag__content" title={tag}>{tag}</span>
           <span className="td-user-tag__arrow" />
           {editable ? <button type="button" className="td-user-tag__remove" aria-label={`Remove ${tag}`} onClick={() => mutation.mutate(tags.filter((t) => t !== tag))}><Icon name="dialog-x" /></button> : null}
@@ -121,7 +122,7 @@ function DescriptionPopover({ task, editable }: { task: TaskFull; editable: bool
   const mutation = useTaskMutation(task.id, (comment: string) => tasksEdit(task.id, { comment }));
   useEffect(() => {
     if (!open) return undefined;
-    const close = (event: MouseEvent) => { if (!ref.current?.contains(event.target as Node)) { setOpen(false); setEditing(false); } };
+    const close = (event: MouseEvent) => { if (!containsTarget(ref.current, event.target)) { setOpen(false); setEditing(false); } };
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
@@ -166,6 +167,12 @@ export type TaskDetailPanelProps = {
   onToggleMaximize?: () => void;
 };
 
+const entityRef = (ref?: { id?: string; name?: string }) => (ref?.id ? { id: ref.id, name: ref.name } : undefined);
+
+/** The task menu works on list rows; the detail task has the same fields with optional reference ids. */
+const asTaskRow = ({ models: _models, ...task }: TaskFull): TaskRow => ({ ...task, project: entityRef(task.project), user: entityRef(task.user) });
+
+/** Task detail panel with its header, menu and tabs. */
 export function TaskDetailPanel({ taskId, projectId = '*', minimized = true, menuSlot, onClose, onToggleMaximize }: TaskDetailPanelProps) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -204,23 +211,27 @@ export function TaskDetailPanel({ taskId, projectId = '*', minimized = true, men
   const statusColor = `var(--td-status-${STATUS_COLOR[status] ?? 'draft'})`;
 
   const tab = known?.key;
-  let body: ReactNode = null;
-  if (task && tab) {
-    if (tab === 'execution') body = <ExecutionTab task={task} />;
-    if (tab === 'hyper-params') body = <ConfigurationTab task={task} segments={segments} />;
-    if (tab === 'artifacts') body = <ArtifactsTab task={task} segments={segments} />;
-    if (tab === 'general') body = <InfoTab task={task} />;
-    if (tab === 'log') body = <ConsoleTab task={task} refreshKey={refreshKey} />;
-    if (tab === 'scalars') body = <ScalarsTab task={task} refreshKey={refreshKey} />;
-    if (tab === 'plots') body = <PlotsTab task={task} refreshKey={refreshKey} />;
-    if (tab === 'debugImages') body = <DebugImagesTab task={task} refreshKey={refreshKey} />;
-  }
+  const tabBody = (): ReactNode => {
+    if (!task || !tab) return null;
+    switch (tab) {
+      case 'execution': return <ExecutionTab task={task} />;
+      case 'hyper-params': return <ConfigurationTab task={task} segments={segments} />;
+      case 'artifacts': return <ArtifactsTab task={task} segments={segments} />;
+      case 'general': return <InfoTab task={task} />;
+      case 'log': return <ConsoleTab task={task} refreshKey={refreshKey} />;
+      case 'scalars': return <ScalarsTab task={task} refreshKey={refreshKey} />;
+      case 'plots': return <PlotsTab task={task} refreshKey={refreshKey} />;
+      case 'debugImages': return <DebugImagesTab task={task} refreshKey={refreshKey} />;
+      default: return null;
+    }
+  };
+  const body = tabBody();
   const noBodyPadding = (tab === 'execution' && !minimized) || tab === 'log' || tab === 'scalars' || tab === 'plots' || tab === 'hyper-params' || tab === 'artifacts';
 
   return (
     <TaskDetailContext.Provider value={{ minimized, navExtra, basePath }}>
       <div className={`td-panel ${minimized ? 'td-panel--min' : 'td-panel--max'} ${tab === 'scalars' || tab === 'plots' ? 'td-tabs-wide' : ''}`} data-id="taskDetailPanel">
-        <div className="td-status-line" style={{ ['--status-color' as string]: statusColor }}>
+        <div className="td-status-line" style={{ '--status-color': statusColor }}>
           <span className="td-status-line__notch"><span className="td-status-line__label">{(STATUS_LABELS[status] ?? '').toUpperCase()}</span></span>
         </div>
         <header className="td-header">
@@ -239,7 +250,7 @@ export function TaskDetailPanel({ taskId, projectId = '*', minimized = true, men
               )}
               <span className="td-menu-slot" data-id="taskMenuSlot">{menuSlot ?? (task ? (
                 <TaskMenu
-                  task={task as unknown as TaskRow}
+                  task={asTaskRow(task)}
                   projectId={projectId === '*' ? null : projectId}
                   tableMode={false}
                   onDone={(info) => {
@@ -256,7 +267,7 @@ export function TaskDetailPanel({ taskId, projectId = '*', minimized = true, men
         <nav className="td-tabs" aria-label="Task sections">
           <div className="td-tabs__links">
             {TASK_TABS.map((item) => (
-              <button type="button" key={item.key} className={`td-tab ${tab === item.key ? 'is-active' : ''}`} onClick={() => navigate(`${basePath}/${item.path}`)} data-id={item.key}>
+              <button type="button" key={item.key} className={`td-tab ${tab === item.key ? 'is-active' : ''}`} onClick={() => { navigate(`${basePath}/${item.path}`); }} data-id={item.key}>
                 {item.label}
               </button>
             ))}

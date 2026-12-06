@@ -8,6 +8,7 @@ import { QueueStats } from './QueueStats';
 import { fetchQueue, fetchQueues, type QueueEntry, type QueueRow } from './model';
 import { errorMessage, showToast } from './toast';
 import { nextSort, projectIdOf, sortRows, timeAgo, SORT_ASC, type SortField } from './utils';
+import { fireAndForget } from '../../lib/async';
 
 const REFRESH_INTERVAL = 30000;
 
@@ -18,6 +19,15 @@ type Dialog =
   | { type: 'clear'; queue: QueueRow }
   | { type: 'move'; entry: QueueEntry };
 
+function searchExpression(source: string): RegExp | null {
+  try {
+    return new RegExp(source, 'i');
+  } catch {
+    return null;
+  }
+}
+
+/** Queues table with the selected queue's tasks. */
 export function QueuesView() {
   const [params, setParams] = useSearchParams();
   const queueId = params.get('id');
@@ -32,25 +42,15 @@ export function QueuesView() {
   const queues = useQuery({ queryKey: ['orch-queues'], queryFn: fetchQueues, refetchInterval: REFRESH_INTERVAL });
   const selected = useQuery({
     queryKey: ['orch-queue', queueId],
-    queryFn: () => fetchQueue(queueId as string),
+    queryFn: () => fetchQueue(queueId ?? ''),
     enabled: !!queueId,
     refetchInterval: REFRESH_INTERVAL,
   });
 
   const rows = useMemo(() => {
-    let list = queues.data ?? [];
-    if (search) {
-      let expression: RegExp | null = null;
-      try {
-        expression = new RegExp(regExp ? search : search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      } catch {
-        expression = null;
-      }
-      if (expression) {
-        const exp = expression;
-        list = list.filter((queue) => [queue.id, queue.name, queue.display_name].some((value) => exp.test(value ?? '')));
-      }
-    }
+    const all = queues.data ?? [];
+    const expression = search ? searchExpression(regExp ? search : search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) : null;
+    const list = expression ? all.filter((queue) => [queue.id, queue.name, queue.display_name].some((value) => expression.test(value ?? ''))) : all;
     return sortRows(list, sort);
   }, [queues.data, search, regExp, sort]);
 
@@ -229,8 +229,8 @@ function CopyMenuButton({ queue }: { queue: QueueRow }) {
           position={pos}
           onClose={() => setPos(null)}
           items={[
-            { label: 'ID', icon: 'al-ico-copy-to-clipboard', onClick: () => void navigator.clipboard?.writeText(queue.id).then(() => showToast('success', 'Queue ID copied to clipboard')) },
-            { label: 'Name', icon: 'al-ico-copy-to-clipboard', onClick: () => void navigator.clipboard?.writeText(queue.name).then(() => showToast('success', 'Queue name copied to clipboard')) },
+            { label: 'ID', icon: 'al-ico-copy-to-clipboard', onClick: () => fireAndForget(async () => { await navigator.clipboard?.writeText(queue.id); showToast('success', 'Queue ID copied to clipboard'); }) },
+            { label: 'Name', icon: 'al-ico-copy-to-clipboard', onClick: () => fireAndForget(async () => { await navigator.clipboard?.writeText(queue.name); showToast('success', 'Queue name copied to clipboard'); }) },
           ]}
         />
       ) : null}

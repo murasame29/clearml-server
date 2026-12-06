@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import { Modal } from '../../../components/ui';
@@ -8,22 +8,21 @@ import type { Kind } from './kinds';
 import {
   CodeView, ConsoleView, ContentView, PreviewView, ResultsPanel, RunInfoPanel, VersionPanel, useTaskInfo, type ResultsMode, type TaskInfo,
 } from './Panels';
+import { errorMessage, parseJson } from '../../../lib/json';
 
 function EditDescriptionDialog({ entity, onClose, onSaved }: { entity: TaskInfo; onClose: () => void; onSaved: () => void }) {
   const [text, setText] = useState(entity.comment ?? '');
-  const [busy, setBusy] = useState(false);
+  const [busy, startBusy] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const save = async () => {
-    setBusy(true);
+  const save = () => startBusy(async () => {
     try {
       await api('tasks.edit', { task: entity.id, comment: text, force: true });
       onSaved();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-      setBusy(false);
+      setError(errorMessage(err));
     }
-  };
+  });
   return (
     <Modal
       title="EDIT DESCRIPTION"
@@ -47,12 +46,13 @@ function stepDiff(entity: TaskInfo | null | undefined, step: DagItem | null): st
   if (!entity || !step) return null;
   try {
     const raw = entity.configuration?.[step.data?.job_code_section || step.id]?.value;
-    return (JSON.parse(raw ?? '') as { script?: { diff?: string } })?.script?.diff ?? null;
+    return (parseJson<{ script?: { diff?: string } }>(raw ?? ''))?.script?.diff ?? null;
   } catch {
     return null;
   }
 }
 
+/** Run or version detail pane with the DAG and the results panel. */
 export function InfoPane({ kind, taskId, onRefresh }: { kind: Kind; taskId: string; onRefresh?: () => void }) {
   const queryClient = useQueryClient();
   const info = useTaskInfo(taskId, 15_000);

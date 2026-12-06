@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -10,6 +10,7 @@ import { useShowOnlyUserWork } from '../lib/workScope';
 import { Button, Modal, QueryBoundary, TextAreaField, TextField } from '../components/ui';
 import { ProjectCard } from './ProjectsPage';
 import { routes } from '../lib/routes';
+import { errorMessage } from '../lib/json';
 
 const CARD_WIDTH = 352;
 const CARD_GAP = 24;
@@ -71,20 +72,17 @@ function CreateProjectModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const create = async () => {
-    setSaving(true);
+  const [saving, startSaving] = useTransition();
+  const create = () => startSaving(async () => {
     try {
       const data = await api<{ id: string }>('projects.create', { name: name.trim(), description: description.trim() });
       await queryClient.invalidateQueries({ queryKey: ['projects'] });
       onClose();
       navigate(routes.project(data.id));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setSaving(false);
+      setError(errorMessage(caught));
     }
-  };
+  });
   return (
     <Modal title="NEW PROJECT" onClose={onClose} actions={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={name.trim().length < 3 || saving} onClick={() => void create()}>{saving ? 'Creating…' : 'Create Project'}</Button></>}>
       {error ? <div className="error-banner" role="alert">{error}</div> : null}
@@ -102,20 +100,17 @@ function CreateReportModal({ onClose }: { onClose: () => void }) {
   const [project, setProject] = useState('');
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const create = async () => {
-    setSaving(true);
+  const [saving, startSaving] = useTransition();
+  const create = () => startSaving(async () => {
     try {
       const data = await api<{ id: string }>('reports.create', { name: name.trim(), project: project || undefined, comment: comment.trim() || undefined });
       await queryClient.invalidateQueries({ queryKey: ['reports'] });
       onClose();
       navigate(routes.report(data.id));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setSaving(false);
+      setError(errorMessage(caught));
     }
-  };
+  });
   return (
     <Modal title="NEW REPORT" onClose={onClose} actions={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={name.trim().length < 3 || saving} onClick={() => void create()}>{saving ? 'Creating…' : 'Create Report'}</Button></>}>
       {error ? <div className="error-banner" role="alert">{error}</div> : null}
@@ -132,6 +127,7 @@ function CreateReportModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Dashboard with recent projects, tasks and reports. */
 export function DashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -199,7 +195,7 @@ export function DashboardPage() {
         <section className="recent-tasks" style={{ width: rowWidth }}>
           <div className="recent-header">
             <div className="recent-title">RECENT TASKS</div>
-            <Button className="projects-new" variant="primary" icon={<span className="al-ico-queues" />} onClick={() => navigate(routes.workers())}>MANAGE WORKERS AND QUEUES</Button>
+            <Button className="projects-new" variant="primary" icon={<span className="al-ico-queues" />} onClick={() => { navigate(routes.workers()); }}>MANAGE WORKERS AND QUEUES</Button>
           </div>
           <div className="table-container">
             <QueryBoundary loading={tasks.isLoading} error={tasks.error}>
@@ -207,7 +203,7 @@ export function DashboardPage() {
                 <thead><tr><th>TYPE</th><th>TITLE</th><th>PROJECT</th><th>STARTED</th><th>UPDATED</th><th>STATUS</th></tr></thead>
                 <tbody>
                   {(tasks.data ?? []).map((task) => (
-                    <tr key={task.id} data-row-link="true" onClick={() => navigate(routes.task(task.id))}>
+                    <tr key={task.id} data-row-link="true" onClick={() => { navigate(routes.task(task.id)); }}>
                       <td><span className="task-type"><span className={`al-icon al-ico-type-${(task.type ?? 'training').replace(/_/g, '-')}`} /><span>{titleCase(task.type)}</span></span></td>
                       <td><div className="experiment-name">{task.name}</div></td>
                       <td><div className="experiment-name">{task.project?.name ?? ''}</div></td>

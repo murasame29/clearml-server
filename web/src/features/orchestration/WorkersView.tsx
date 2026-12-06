@@ -9,6 +9,7 @@ import { routes } from '../../lib/routes';
 
 const REFRESH_INTERVAL = 30000;
 
+/** Workers table with the selected worker's details. */
 export function WorkersView() {
   const [params, setParams] = useSearchParams();
   const activeId = params.get('id');

@@ -1,33 +1,18 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { api, seed, apiAs } from './api';
+import type { Preferences } from '../src/lib/preferences';
 import { signIn } from './auth';
-import type { Seed } from './global-setup';
 
 const PROTO = { cookies: [], origins: [] };
-let seed: Seed;
 
-test.beforeAll(async () => {
-  seed = JSON.parse(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8')) as Seed;
-});
 
-async function call<T>(page: Page, endpoint: string, body: Record<string, unknown>): Promise<T> {
-  return page.evaluate(async ([ep, payload]) => {
-    const token = localStorage.getItem('clearml-react-token');
-    const res = await fetch(`/api/${ep as string}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
-    const json = await res.json() as { meta: { result_code: number; result_msg: string }; data: unknown };
-    if (json.meta.result_code >= 400) throw new Error(json.meta.result_msg);
-    return json.data;
-  }, [endpoint, body] as const) as Promise<T>;
-}
-
-async function reactPrefs(page: Page): Promise<Record<string, unknown>> {
-  const data = await call<{ preferences: Record<string, Record<string, unknown>> }>(page, 'users.get_preferences', {});
+async function reactPrefs(page: Page): Promise<Partial<Preferences>> {
+  const data = await apiAs<{ preferences: Record<string, Partial<Preferences> | undefined> }>(page, 'users.get_preferences', {});
   return data.preferences.react_web ?? {};
 }
 
-async function setReactPrefs(page: Page, value: Record<string, unknown>) {
-  await call(page, 'users.set_preferences', { preferences: { react_web: value }, return_updated: false });
+async function setReactPrefs(page: Page, value: Partial<Preferences>) {
+  await apiAs(page, 'users.set_preferences', { preferences: { react_web: value }, return_updated: false });
 }
 
 test('SigV4 presign matches the AWS documentation example', async () => {
@@ -61,7 +46,7 @@ test('s3:// media asks for credentials and is signed once they are saved', async
     await dialog.getByRole('button', { name: 'SAVE CREDENTIALS' }).click();
     await expect(dialog).toBeHidden();
     await expect.poll(() => page.locator('#e2e-s3-image').getAttribute('src')).toContain('e2e-shell-bucket.s3.eu-west-1.amazonaws.com/dir/pic%20one.png?X-Amz-Algorithm=AWS4-HMAC-SHA256');
-    const saved = (await reactPrefs(page)).s3Credentials as { Bucket: string; Key: string }[];
+    const saved = (await reactPrefs(page)).s3Credentials ?? [];
     expect(saved.some((row) => row.Bucket === 'e2e-shell-bucket' && row.Key === 'AKIAE2ESHELL')).toBe(true);
   } finally {
     await setReactPrefs(page, before);
@@ -74,7 +59,7 @@ test.describe('first login', () => {
   test('shows the welcome dialog once, then pro tips after the cooldown', async ({ page }) => {
     await signIn(page);
     // The official first-login flag is a missing `version` in the server-side preferences.
-    await call(page, 'users.set_preferences', { preferences: { version: null }, return_updated: false });
+    await apiAs(page, 'users.set_preferences', { preferences: { version: null }, return_updated: false });
     await page.evaluate(() => { localStorage.removeItem('firstLogin'); localStorage.removeItem('nextTimeToShowTips'); });
     await page.reload();
     const welcome = page.getByRole('dialog', { name: 'Welcome to ClearML' });
@@ -131,10 +116,15 @@ test('leaving the report editor with unsaved changes asks for confirmation', asy
   await page.getByLabel('Report name').fill(name);
   await page.getByRole('button', { name: 'CREATE REPORT' }).click();
   await expect(page).toHaveURL(/\/reports\/[^/]+\/[0-9a-f]+$/);
-  const reportId = page.url().split('/').pop() as string;
+  const reportId = page.url().split('/').at(-1) ?? '';
   try {
     await page.getByRole('button', { name: 'START EDITING THE REPORT' }).click();
-    await page.locator('.ace_editor').evaluate((el) => { (el as unknown as { env: { editor: { setValue: (v: string, c: number) => void } } }).env.editor.setValue('# unsaved edit', -1); });
+    await page.locator('.ace_editor').evaluate((el) => {
+    const env: unknown = Reflect.get(el, 'env');
+    const editor: unknown = typeof env === 'object' && env !== null ? Reflect.get(env, 'editor') : undefined;
+    const setValue: unknown = typeof editor === 'object' && editor !== null ? Reflect.get(editor, 'setValue') : undefined;
+    if (typeof setValue === 'function') Reflect.apply(setValue, editor, ['# unsaved edit', -1]);
+  });
     await page.getByRole('link', { name: 'Datasets' }).click();
     const dialog = page.getByRole('dialog', { name: 'Attention' });
     await expect(dialog).toBeVisible();
@@ -145,16 +135,16 @@ test('leaving the report editor with unsaved changes asks for confirmation', asy
     await page.getByRole('dialog', { name: 'Attention' }).getByRole('button', { name: 'Leave' }).click();
     await expect(page).toHaveURL(/\/datasets/);
   } finally {
-    await call(page, 'reports.delete', { task: reportId, force: true });
+    await api('reports.delete', { task: reportId, force: true });
   }
 });
 
 test('full-screen task menu offers View in Task Table', async ({ page }) => {
   await signIn(page);
-  await page.goto(`/projects/${seed.projectId}/tasks/${seed.taskId}/output/execution`);
+  await page.goto(`/projects/${seed().projectId}/tasks/${seed().taskId}/output/execution`);
   await page.locator('[data-id="menuIcon"]').first().click();
   await page.getByRole('menuitem', { name: 'View in Task Table' }).click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${seed.projectId}/tasks/${seed.taskId}/execution$`));
+  await expect(page).toHaveURL(new RegExp(`/projects/${seed().projectId}/tasks/${seed().taskId}/execution$`));
   await page.locator('[data-id="menuIcon"]').first().click();
   await expect(page.getByRole('menuitem', { name: 'View Full Screen' })).toBeVisible();
 });

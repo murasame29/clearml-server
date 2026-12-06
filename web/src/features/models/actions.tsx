@@ -1,23 +1,27 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Button, Modal } from '../../components/ui';
+import { Button, Modal, useDebouncedValue } from '../../components/ui';
 import {
   archiveModels, deleteModels, getCompanyTags, getModelTags, getProjectsList, isArchived as modelIsArchived, moveModels, publishModels, unarchiveModels, updateTags, type ModelRow,
   companyId,
 } from './api';
 import { ConfirmDialog, Icon, MenuItem, Popup, toast } from './widgets';
+import { fireAndForget } from '../../lib/async';
+import { errorMessage } from '../../lib/json';
 
+/** True for example models, which have no company. */
 export const isReadOnly = (m?: ModelRow | null) => !m || !companyId(m);
 const selectable = (models: ModelRow[]) => models.filter((m) => !isReadOnly(m));
 
 export type MenuAvailability = { available: number; disable: boolean; filtered: ModelRow[] };
+/** Models of a selection that an action applies to. */
 export function availability(models: ModelRow[], kind: 'publish' | 'archive' | 'delete' | 'move' | 'tags'): MenuAvailability {
-  let filtered: ModelRow[];
-  if (kind === 'publish') filtered = selectable(models).filter((m) => !m.ready);
-  else if (kind === 'delete') filtered = selectable(models).filter(modelIsArchived);
-  else filtered = selectable(models);
+  const filtered = kind === 'publish' ? selectable(models).filter((m) => !m.ready)
+    : kind === 'delete' ? selectable(models).filter(modelIsArchived)
+      : selectable(models);
   return { available: filtered.length, disable: filtered.length === 0, filtered };
 }
 
+/** Menu label with the number of models it applies to. */
 export const itemText = (n: number, name: string, multiple: boolean) => (!multiple ? name : n > 0 ? `${name} (${n} item${n > 1 ? 's' : ''}) ` : name);
 
 function pastify(op: string) {
@@ -39,6 +43,7 @@ type DialogState =
   | { kind: 'move'; models: ModelRow[] }
   | null;
 
+/** Model actions with their dialogs and toasts. */
 export function useModelActions({ onChanged }: { onChanged: (info: { ids: string[]; changes?: Partial<ModelRow>; removed?: boolean; moved?: { id?: string; name?: string } }) => void }) {
   const [dialog, setDialog] = useState<DialogState>(null);
 
@@ -46,11 +51,11 @@ export function useModelActions({ onChanged }: { onChanged: (info: { ids: string
     const ids = models.map((m) => m.id);
     try {
       const res = await archiveModels(ids);
-      notify(res, ids.length, 'archive', skipUndo ? undefined : () => { void unarchiveModels(ids).then((r) => { notify(r, ids.length, 'restore'); onChanged({ ids, removed: true }); }); });
+      notify(res, ids.length, 'archive', skipUndo ? undefined : () => { fireAndForget(async () => { const r = await unarchiveModels(ids); notify(r, ids.length, 'restore'); onChanged({ ids, removed: true }); }); });
       const failed = new Set((res.failed ?? []).map((f) => f.id));
       onChanged({ ids: ids.filter((id) => !failed.has(id)), removed: true });
     } catch (error) {
-      toast('error', `Failed To Archive models: ${(error as Error).message}`);
+      toast('error', `Failed To Archive models: ${errorMessage(error)}`);
     }
   }, [onChanged]);
 
@@ -58,11 +63,11 @@ export function useModelActions({ onChanged }: { onChanged: (info: { ids: string
     const ids = models.map((m) => m.id);
     try {
       const res = await unarchiveModels(ids);
-      notify(res, ids.length, 'restore', skipUndo ? undefined : () => { void archiveModels(ids).then((r) => { notify(r, ids.length, 'archive'); onChanged({ ids, removed: true }); }); });
+      notify(res, ids.length, 'restore', skipUndo ? undefined : () => { fireAndForget(async () => { const r = await archiveModels(ids); notify(r, ids.length, 'archive'); onChanged({ ids, removed: true }); }); });
       const failed = new Set((res.failed ?? []).map((f) => f.id));
       onChanged({ ids: ids.filter((id) => !failed.has(id)), removed: true });
     } catch (error) {
-      toast('error', `Failed To Restore models: ${(error as Error).message}`);
+      toast('error', `Failed To Restore models: ${errorMessage(error)}`);
     }
   }, [onChanged]);
 
@@ -74,7 +79,7 @@ export function useModelActions({ onChanged }: { onChanged: (info: { ids: string
       const failed = new Set((res.failed ?? []).map((f) => f.id));
       onChanged({ ids: ids.filter((id) => !failed.has(id)), changes: { ready: true } });
     } catch (error) {
-      toast('error', `Your attempt to publish models failed. ${(error as Error).message}`);
+      toast('error', `Your attempt to publish models failed. ${errorMessage(error)}`);
     }
   }, [onChanged]);
 
@@ -86,7 +91,7 @@ export function useModelActions({ onChanged }: { onChanged: (info: { ids: string
       if (failed.size) toast('error', `${failed.size} model${failed.size > 1 ? 's were' : ' was'} not deleted: ${res.failed?.[0]?.error?.msg ?? ''}`);
       onChanged({ ids: ids.filter((id) => !failed.has(id)), removed: true });
     } catch (error) {
-      toast('error', `Failed to delete models: ${(error as Error).message}`);
+      toast('error', `Failed to delete models: ${errorMessage(error)}`);
     }
   }, [onChanged]);
 
@@ -97,7 +102,7 @@ export function useModelActions({ onChanged }: { onChanged: (info: { ids: string
       toast('success', `Model moved successfully to ${project.name ?? 'Projects root'}`);
       onChanged({ ids, removed: true, moved: { id: project.id ?? res.project_id, name: project.name } });
     } catch (error) {
-      toast('error', `Failed to Move model: ${(error as Error).message}`);
+      toast('error', `Failed to Move model: ${errorMessage(error)}`);
     }
   }, [onChanged]);
 
@@ -120,7 +125,7 @@ export function useModelActions({ onChanged }: { onChanged: (info: { ids: string
       for (const m of models) onChanged({ ids: [m.id], changes: { tags: (m.tags ?? []).filter((t) => t !== tag) } });
       toast('success', `“${tag}” tag has been removed from “${models[0]?.name}” model`, { name: 'Undo', run: () => { void addTag(models.map((m) => ({ ...m, tags: (m.tags ?? []).filter((t) => t !== tag) })), tag); } });
     } catch (error) {
-      toast('error', (error as Error).message);
+      toast('error', errorMessage(error));
     }
   }, [onChanged, addTag]);
 
@@ -172,10 +177,10 @@ function MoveDialog({ models, onClose }: { models: ModelRow[]; onClose: (project
   const [text, setText] = useState('');
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [touched, setTouched] = useState(false);
+  const debouncedText = useDebouncedValue(text, 200);
   useEffect(() => {
-    const timer = window.setTimeout(() => { void getProjectsList(text.trim() || undefined).then(setProjects).catch(() => setProjects([])); }, 200);
-    return () => window.clearTimeout(timer);
-  }, [text]);
+    fireAndForget(async () => { setProjects(await getProjectsList(debouncedText.trim() || undefined)); }, () => setProjects([]));
+  }, [debouncedText]);
   const currentIds = Array.from(new Set(models.map((m) => m.project?.id).filter(Boolean)));
   const current = projects.find((p) => p.id === currentIds[0]);
   const reference = models.length > 1 ? `${models.length} models` : models[0]?.name ?? '';
@@ -207,6 +212,7 @@ function MoveDialog({ models, onClose }: { models: ModelRow[]; onClose: (project
   );
 }
 
+/** Tag picker for models. */
 export function TagsPopup({ anchor, onClose, selectedTags, projectId, onSelect }: { anchor: HTMLElement | { x: number; y: number } | null; onClose: () => void; selectedTags: string[]; projectId?: string; onSelect: (tag: string) => void }) {
   const [text, setText] = useState('');
   const [projectTags, setProjectTags] = useState<string[]>([]);
@@ -215,8 +221,8 @@ export function TagsPopup({ anchor, onClose, selectedTags, projectId, onSelect }
   useEffect(() => {
     if (!anchor) return;
     setText('');
-    void getModelTags(projectId).then(setProjectTags).catch(() => setProjectTags([]));
-    void getCompanyTags().then(setCompanyTags).catch(() => setCompanyTags([]));
+    fireAndForget(async () => { setProjectTags(await getModelTags(projectId)); }, () => setProjectTags([]));
+    fireAndForget(async () => { setCompanyTags(await getCompanyTags()); }, () => setCompanyTags([]));
   }, [anchor, projectId]);
   const all = useMemo(() => {
     const src = byProject && projectId !== '*' ? projectTags : Array.from(new Set([...projectTags, ...companyTags]));
@@ -239,6 +245,7 @@ export function TagsPopup({ anchor, onClose, selectedTags, projectId, onSelect }
   );
 }
 
+/** Context menu of one or more models. */
 export function ModelMenu({
   anchor, onClose, models, current, tableMode, multiple, actions, onDetails, projectId, align,
 }: {
@@ -276,7 +283,7 @@ export function ModelMenu({
         {archivedMode ? <MenuItem icon="al-ico-trash" dataId="removeOption" disabled={del.disable} onClick={() => { close(); actions.askDelete(del.filtered); }}>{itemText(del.available, 'Delete', multiple)}</MenuItem> : null}
         <MenuItem icon={archivedMode ? 'al-ico-restore' : 'al-ico-archive'} dataId="archiveOption" disabled={arch.disable} onClick={() => { close(); if (archivedMode) void actions.restore(arch.filtered); else void actions.archive(arch.filtered); }}>{itemText(arch.available, archivedMode ? 'Restore from Archive' : 'Archive', multiple)}</MenuItem>
         <hr />
-        <MenuItem icon="al-ico-tag" dataId="addTagOption" disabled={example || tags.disable} trailing={<Icon name="al-ico-caret-right" size="sm" />} onClick={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setTagsAnchor({ x: r.right, y: r.top }); }}>{itemText(models.length, 'Add Tag', multiple)}</MenuItem>
+        <MenuItem icon="al-ico-tag" dataId="addTagOption" disabled={example || tags.disable} trailing={<Icon name="al-ico-caret-right" size="sm" />} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTagsAnchor({ x: r.right, y: r.top }); }}>{itemText(models.length, 'Add Tag', multiple)}</MenuItem>
         <hr />
         <MenuItem icon="al-ico-download" dataId="downloadOption" disabled={!current.uri || !/^https?:/.test(current.uri)} onClick={() => { close(); actions.download(current); }}>Download</MenuItem>
         <MenuItem icon="al-ico-move-to" dataId="moveToProjectOption" disabled={example || move.disable} onClick={() => { close(); actions.askMove(move.filtered); }}>{itemText(move.available, 'Move to Project', multiple)}</MenuItem>

@@ -2,12 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom';
 import { Button, Modal } from '../../components/ui';
 import './projects.css';
+import { containsTarget, targetElement } from '../../lib/dom';
 
 /* ---------- Menu (mat-menu look: panel #faf9fd, 40px items, 20px icons) ---------- */
 
 type MenuCtx = { close: () => void };
 const MenuContext = createContext<MenuCtx>({ close: () => undefined });
 
+/** Card menu. */
 export function Menu({
   button,
   children,
@@ -36,19 +38,16 @@ export function Menu({
     if (!open || !anchor.current || !panel.current) return;
     const a = anchor.current.getBoundingClientRect();
     const p = panel.current.getBoundingClientRect();
-    let left = a.left;
-    let top = a.bottom;
-    if (left + p.width > window.innerWidth - 8) left = Math.max(8, a.right - p.width);
-    if (top + p.height > window.innerHeight - 8) top = Math.max(8, a.top - p.height);
+    const left = a.left + p.width > window.innerWidth - 8 ? Math.max(8, a.right - p.width) : a.left;
+    const top = a.bottom + p.height > window.innerHeight - 8 ? Math.max(8, a.top - p.height) : a.bottom;
     setPos({ left, top });
   }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (panel.current?.contains(target) || anchor.current?.contains(target)) return;
-      if ((target as HTMLElement).closest?.('.pr-menu-panel')) return;
+      if (containsTarget(panel.current, event.target) || containsTarget(anchor.current, event.target)) return;
+      if (targetElement(event.target)?.closest('.pr-menu-panel')) return;
       set(false);
     };
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') set(false); };
@@ -80,6 +79,7 @@ export function Menu({
   );
 }
 
+/** Card menu entry. */
 export function MenuItem({
   label,
   icon,
@@ -119,10 +119,12 @@ export function MenuItem({
   );
 }
 
+/** Card menu divider. */
 export function MenuDivider() {
   return <hr className="pr-menu-divider" />;
 }
 
+/** Closes the open card menu. */
 export function useMenuClose() {
   return useContext(MenuContext).close;
 }
@@ -131,14 +133,16 @@ export function useMenuClose() {
 
 type Toast = { id: number; message: string; severity: 'success' | 'error' | 'warn'; action?: { label: string; run: () => void } };
 const toastListeners = new Set<(toast: Toast) => void>();
-let toastId = 0;
+const toastCounter = { last: 0 };
 
+/** Shows a toast with an optional undo action. */
 export function toast(message: string, severity: Toast['severity'] = 'success', action?: Toast['action']) {
-  toastId += 1;
-  const item = { id: toastId, message, severity, action };
+  toastCounter.last += 1;
+  const item = { id: toastCounter.last, message, severity, action };
   toastListeners.forEach((listener) => listener(item));
 }
 
+/** Renders the project page toasts. */
 export function ToastHost() {
   const [items, setItems] = useState<Toast[]>([]);
   useEffect(() => {
@@ -168,6 +172,7 @@ export function ToastHost() {
 
 /* ---------- Confirm dialog (official ConfirmDialogComponent) ---------- */
 
+/** Confirmation dialog. */
 export function ConfirmDialog({
   title,
   body,
@@ -203,6 +208,7 @@ export function ConfirmDialog({
 
 /* ---------- Load-more sentinel (sm-dots-load-more) ---------- */
 
+/** "Load more" dots at the end of a card list. */
 export function DotsLoadMore({ loading, onLoadMore }: { loading: boolean; onLoadMore: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const callback = useRef(onLoadMore);
@@ -225,6 +231,7 @@ export function DotsLoadMore({ loading, onLoadMore }: { loading: boolean; onLoad
 
 /* ---------- Outlined field (mat-form-field outline) ---------- */
 
+/** Outlined form field with a floating label. */
 export function OutlinedField({
   label,
   required,
@@ -249,6 +256,7 @@ export function OutlinedField({
 
 /* ---------- Tag list (sm-tag-list) ---------- */
 
+/** Tag chips. */
 export function TagList({ tags, onRemove, onAdd }: { tags?: string[]; onRemove?: (tag: string) => void; onAdd?: () => void }) {
   return (
     <div className="pr-tag-list" onClick={(event) => event.stopPropagation()}>

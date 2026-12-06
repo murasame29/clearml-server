@@ -8,6 +8,7 @@ import { GettingStartedDialog, ProTipsDialog } from './HelpDialogs';
 import { AppShell } from '../features/app/AppShell';
 import { GlobalSearchDialog } from './GlobalSearchDialog';
 import { hasProjectTabs, parseScope, ProjectBreadcrumbs, ProjectTabs } from './ProjectHeader';
+import { containsTarget } from '../lib/dom';
 
 const SLACK_LINK = 'https://joinslack.clear.ml';
 const ENTERPRISE_LINK = 'https://clear.ml/pricing';
@@ -67,7 +68,7 @@ function useDismiss(open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return undefined;
     const onPointerDown = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) close();
+      if (!containsTarget(ref.current, event.target)) close();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close();
@@ -133,8 +134,13 @@ function UserWorkMenu() {
   );
 }
 
+/** Application frame: side navigation, header and the routed page. */
 export function Layout({ children }: { children: React.ReactNode }) {
   const { logout } = useAuth();
+  const signOut = async () => {
+    await logout();
+    await navigate('/login');
+  };
   const navigate = useNavigate();
   const location = useLocation();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -233,7 +239,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       <span className="al-ico-palette menu-icon" /> Appearance
                     </button>
                     <hr />
-                    <button role="menuitem" onClick={() => { setUserMenuOpen(false); void logout().then(() => navigate('/login')); }}>
+                    <button role="menuitem" onClick={() => { setUserMenuOpen(false); void signOut(); }}>
                       <span className="al-ico-logout menu-icon" /> Logout
                     </button>
                   </div>

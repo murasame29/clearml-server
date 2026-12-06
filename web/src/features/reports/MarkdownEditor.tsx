@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useUnsavedChangesGuard } from '../app/leaveGuard';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
@@ -13,13 +13,13 @@ import './reports.css';
 const WIDGET_ORIGIN = `${window.location.origin}/widgets/`;
 
 DOMPurify.addHook('uponSanitizeElement', (node, data) => {
-  const frame = node as HTMLIFrameElement;
-  if (data.tagName === 'iframe' && !frame.src.startsWith(WIDGET_ORIGIN)) frame.src = '';
+  if (data.tagName === 'iframe' && node instanceof HTMLIFrameElement && !node.src.startsWith(WIDGET_ORIGIN)) node.src = '';
   return node;
 });
 
+/** Renders report markdown to sanitized HTML. */
 export function renderMarkdown(markdown: string): string {
-  const html = marked.parse(markdown, { async: false }) as string;
+  const html = marked.parser(marked.lexer(markdown));
   return DOMPurify.sanitize(html, {
     ADD_TAGS: ['iframe'],
     ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'scrolling'],
@@ -27,6 +27,7 @@ export function renderMarkdown(markdown: string): string {
   });
 }
 
+/** Rendered report markdown. */
 export function MarkdownPreview({ markdown, blockUserScripts }: { markdown: string; blockUserScripts?: boolean }) {
   const html = useMemo(() => (blockUserScripts ? '' : renderMarkdown(markdown)), [markdown, blockUserScripts]);
   if (blockUserScripts) {
@@ -47,7 +48,7 @@ function AceEditor({ value, onChange, onReady }: { value: string; onChange: (val
   const editor = useRef<AceApi | null>(null);
   const change = useRef(onChange);
   change.current = onChange;
-  useEffect(() => {
+  const createEditor = useEffectEvent(() => {
     if (!host.current) return undefined;
     const instance = ace.edit(host.current);
     const dark = () => document.documentElement.getAttribute('data-theme') === 'dark';
@@ -67,8 +68,9 @@ function AceEditor({ value, onChange, onReady }: { value: string; onChange: (val
     onReady(instance);
     instance.focus();
     return () => { observer.disconnect(); instance.destroy(); editor.current = null; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
+  // The editor is created once with the initial value; later values are applied by the effect below.
+  useEffect(() => createEditor(), []);
   useEffect(() => {
     if (editor.current && editor.current.getValue() !== value) editor.current.setValue(value, -1);
   }, [value]);
@@ -122,6 +124,7 @@ const TOOLBAR: Array<{ icon: string; title: string; insert: Insert }> = [
 
 export type UploadResult = { name: string; url: string; isImg: boolean };
 
+/** Report markdown editor with live preview and uploads. */
 export function MarkdownEditor({
   data,
   readOnly,
@@ -199,7 +202,8 @@ export function MarkdownEditor({
     setEditMode(false);
   };
 
-  useEffect(() => { if (forceEdit && !editing && !readOnly) startEditing(); /* eslint-disable-next-line */ }, [forceEdit]);
+  const startForcedEdit = useEffectEvent(() => { if (!editing && !readOnly) startEditing(); });
+  useEffect(() => { if (forceEdit) startForcedEdit(); }, [forceEdit]);
 
   const insertText = (insert: Insert) => {
     const el = aceRef.current;

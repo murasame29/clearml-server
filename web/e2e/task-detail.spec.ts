@@ -1,17 +1,13 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import type { Seed } from './global-setup';
+import { api, seed } from './api';
 
 const USERNAME = process.env.E2E_USERNAME ?? 'demo';
 const PASSWORD = process.env.E2E_PASSWORD ?? 'demo1234';
 const SIMPLE_USER = process.env.E2E_SIMPLE_USER ?? 'Default User';
-let seed: Seed;
-let taskId = '';
 
 async function signIn(page: Page): Promise<void> {
   await page.goto('/login');
-  if (seed.loginMode === 'simple') {
+  if (seed().loginMode === 'simple') {
     await page.getByLabel('Full Name').fill(SIMPLE_USER);
     await page.getByRole('button', { name: 'START' }).click();
   } else {
@@ -22,23 +18,11 @@ async function signIn(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
-async function call<T>(page: Page, endpoint: string, body: Record<string, unknown>): Promise<T> {
-  return page.evaluate(async ([ep, payload]) => {
-    const token = localStorage.getItem('clearml-react-token');
-    const res = await fetch(`/api/${ep as string}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(payload) });
-    const json = await res.json() as { data: unknown };
-    return json.data;
-  }, [endpoint, body] as const) as Promise<T>;
-}
-
-test.beforeAll(async () => {
-  seed = JSON.parse(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8')) as Seed;
-});
 
 test('task detail: edit a draft task end to end', async ({ page }) => {
   await signIn(page);
-  const created = await call<{ id: string }>(page, 'tasks.create', { name: `td-e2e-${Date.now()}`, type: 'training', comment: 'e2e task' });
-  taskId = created.id;
+  const created = await api<{ id: string }>('tasks.create', { name: `td-e2e-${Date.now()}`, type: 'training', comment: 'e2e task' });
+  const taskId = created.id;
   try {
     await page.goto(`/projects/*/tasks/${taskId}`);
     await expect(page).toHaveURL(/\/execution$/);
@@ -84,7 +68,7 @@ test('task detail: edit a draft task end to end', async ({ page }) => {
     await description.locator('[data-id="SaveButton"]').click();
     await expect(page.locator('[data-id="descriptionTextField"]')).toHaveValue('updated description');
 
-    const stored = await call<{ tasks: { name: string; comment: string; script: { entry_point: string }; container: { image: string }; hyperparams: Record<string, Record<string, { value: string }>> }[] }>(page, 'tasks.get_by_id_ex', { id: [taskId] });
+    const stored = await api<{ tasks: { name: string; comment: string; script: { entry_point: string }; container: { image: string }; hyperparams: Record<string, Record<string, { value: string }>> }[] }>('tasks.get_by_id_ex', { id: [taskId] });
     expect(stored.tasks[0].name).toBe(newName);
     expect(stored.tasks[0].comment).toBe('updated description');
     expect(stored.tasks[0].script.entry_point).toBe('train.py');
@@ -96,13 +80,13 @@ test('task detail: edit a draft task end to end', async ({ page }) => {
     await page.getByRole('button', { name: 'PLOTS' }).click();
     await page.getByRole('button', { name: 'DEBUG SAMPLES' }).click();
   } finally {
-    if (taskId) await call(page, 'tasks.delete', { task: taskId, force: true });
+    if (taskId) await api('tasks.delete', { task: taskId, force: true });
   }
 });
 
 test('task detail: charts and logs render for a task with data', async ({ page }) => {
   await signIn(page);
-  const list = await call<{ tasks: { id: string }[] }>(page, 'tasks.get_all_ex', { page_size: 1, name: 'Keras HP optimization base: General/batch_size=128 General/epochs=30 General/layer_1=128 General/layer_2=128', only_fields: ['name'] });
+  const list = await api<{ tasks: { id: string }[] }>('tasks.get_all_ex', { page_size: 1, name: 'Keras HP optimization base: General/batch_size=128 General/epochs=30 General/layer_1=128 General/layer_2=128', only_fields: ['name'] });
   test.skip(!list.tasks?.length, 'example task not seeded');
   const id = list.tasks[0].id;
   await page.goto(`/projects/*/tasks/${id}/scalars`);
@@ -114,7 +98,7 @@ test('task detail: charts and logs render for a task with data', async ({ page }
 test('task detail: scalar graph viewer opens and embed code is copied', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await signIn(page);
-  const list = await call<{ tasks: { id: string }[] }>(page, 'tasks.get_all_ex', { page_size: 1, name: 'Keras HP optimization base', only_fields: ['name'] });
+  const list = await api<{ tasks: { id: string }[] }>('tasks.get_all_ex', { page_size: 1, name: 'Keras HP optimization base', only_fields: ['name'] });
   test.skip(!list.tasks?.length, 'example task not seeded');
   const id = list.tasks[0].id;
   await page.goto(`/projects/*/tasks/${id}/scalars`);

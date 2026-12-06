@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { routes } from '../../lib/routes';
-import { Button, Modal } from '../../components/ui';
+import { nextUid } from '../../lib/uid';
+import { Button, Modal, useDebouncedValue } from '../../components/ui';
 import { companyId, editModel, formatModelDate, fetchModelInfo, isArchived, isLocalFile, updateModel, type ModelRow } from './api';
 import { availability, isReadOnly, ModelMenu, TagsPopup, type ModelActions } from './actions';
 import { PlotsView, ScalarsView } from './ModelCharts';
 import { useUnsavedChangesGuard } from '../app/leaveGuard';
 import { ConfirmDialog, CopyButton, IdBadge, Icon, InlineEdit, Spinner, TagList, toast } from './widgets';
+import { errorMessage, isRecord } from '../../lib/json';
 
 export const INFO_TABS = [
   { name: 'general', label: 'GENERAL' },
@@ -81,11 +83,11 @@ function GeneralTab({ model, canEdit, actions, onUpdate }: { model: ModelRow; ca
 
 function designOf(design: unknown): { key?: string; value: string } {
   if (typeof design === 'string') return { value: design };
-  if (design && typeof design === 'object') {
-    const obj = design as Record<string, unknown>;
-    const keys = Object.keys(obj);
-    const key = keys.find((k) => !!obj[k]) ?? keys[0];
-    return { key, value: key && typeof obj[key] === 'string' ? (obj[key] as string) : '' };
+  if (isRecord(design)) {
+    const keys = Object.keys(design);
+    const key = keys.find((k) => !!design[k]) ?? keys[0];
+    const value = key ? design[key] : undefined;
+    return { key, value: typeof value === 'string' ? value : '' };
   }
   return { value: '' };
 }
@@ -118,35 +120,34 @@ function NetworkTab({ model, canEdit, onSave }: { model: ModelRow; canEdit: bool
   );
 }
 
+type LabelRow = { uid: string; label: string; id: string };
 function LabelsTab({ model, canEdit, onSave }: { model: ModelRow; canEdit: boolean; onSave: (changes: Record<string, unknown>) => Promise<void> }) {
-  const toRows = useCallback(() => Object.entries(model.labels ?? {}).map(([label, id]) => ({ label, id: String(id) })).sort((a, b) => Number(a.id) - Number(b.id)), [model.labels]);
+  const toRows = useCallback((): LabelRow[] => Object.entries(model.labels ?? {}).map(([label, id]) => ({ uid: nextUid(), label, id: String(id) })).sort((a, b) => Number(a.id) - Number(b.id)), [model.labels]);
   const [rows, setRows] = useState(toRows);
   const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   useEffect(() => { if (!editing) setRows(toRows()); }, [toRows, editing]);
   const labels = rows.map((r) => r.label.trim());
   const dup = (i: number) => labels[i] !== '' && labels.filter((l) => l === labels[i]).length > 1;
   const invalid = rows.some((r, i) => !r.label.trim() || r.id === '' || !/^\d+$/.test(r.id) || dup(i));
-  const save = async () => {
-    setSaving(true);
+  const save = () => startSaving(async () => {
     await onSave({ labels: Object.fromEntries(rows.map((r) => [r.label.trim(), Number(r.id)])) });
-    setSaving(false);
     setEditing(false);
-  };
-  const update = (i: number, patch: Partial<{ label: string; id: string }>) => setRows((cur) => cur.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
+  });
+  const update = (i: number, patch: Partial<Omit<LabelRow, 'uid'>>) => setRows((cur) => cur.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   return (
-    <EditableSection title="LABELS" canEdit={canEdit && !model.ready} editing={editing} saving={saving} disableSave={invalid} onEdit={() => setEditing(true)} onSave={() => void save()} onCancel={() => { setEditing(false); setRows(toRows()); }}>
+    <EditableSection title="LABELS" canEdit={canEdit && !model.ready} editing={editing} saving={saving} disableSave={invalid} onEdit={() => setEditing(true)} onSave={save} onCancel={() => { setEditing(false); setRows(toRows()); }}>
       {editing ? (
         <div className="mdl-edit-table">
           <div className="mdl-edit-table__head"><span>LABEL</span><span>ID</span><span /></div>
           {rows.map((r, i) => (
-            <div className="mdl-edit-table__row" key={i}>
+            <div className="mdl-edit-table__row" key={r.uid}>
               <div><input className="mdl-input" value={r.label} data-id="parameterLabelField" onChange={(e) => update(i, { label: e.target.value })} />{!r.label.trim() ? <div className="mdl-error">Required</div> : dup(i) ? <div className="mdl-error">Label must be unique.</div> : null}</div>
               <div><input className="mdl-input" type="number" min={0} step={1} value={r.id} data-id="parameterKeyField" onChange={(e) => update(i, { id: e.target.value })} />{r.id !== '' && !/^\d+$/.test(r.id) ? <div className="mdl-error">Only integers are allowed</div> : null}</div>
               <button className="mdl-icon-btn" data-id="deleteIcon" aria-label="Delete" onClick={() => setRows((cur) => cur.filter((_, idx) => idx !== i))}><Icon name="al-ico-trash" /></button>
             </div>
           ))}
-          <button className="mdl-flat-btn icon-only" data-id="addParameterButton" aria-label="Add label" onClick={() => setRows((cur) => [...cur, { label: '', id: String(cur.length + 1) }])}><Icon name="al-ico-plus" /></button>
+          <button className="mdl-flat-btn icon-only" data-id="addParameterButton" aria-label="Add label" onClick={() => setRows((cur) => [...cur, { uid: nextUid(), label: '', id: String(cur.length + 1) }])}><Icon name="al-ico-plus" /></button>
         </div>
       ) : (
         <div className="mdl-view-table">
@@ -159,37 +160,35 @@ function LabelsTab({ model, canEdit, onSave }: { model: ModelRow; canEdit: boole
   );
 }
 
-type MetaRow = { key: string; type: string; value: string };
+type MetaRow = { uid: string; key: string; type: string; value: string };
 function MetadataTab({ model, canEdit, onSave }: { model: ModelRow; canEdit: boolean; onSave: (changes: Record<string, unknown>) => Promise<void> }) {
-  const toRows = useCallback((): MetaRow[] => Object.values(model.metadata ?? {}).map((m) => ({ key: m.key, type: m.type ?? '', value: m.value ?? '' })), [model.metadata]);
+  const toRows = useCallback((): MetaRow[] => Object.values(model.metadata ?? {}).map((m) => ({ uid: nextUid(), key: m.key, type: m.type ?? '', value: m.value ?? '' })), [model.metadata]);
   const [rows, setRows] = useState(toRows);
   const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   useEffect(() => { if (!editing) setRows(toRows()); }, [toRows, editing]);
   const keys = rows.map((r) => r.key.trim());
   const dup = (i: number) => keys[i] !== '' && keys.filter((k) => k === keys[i]).length > 1;
   const invalid = rows.some((r, i) => !r.key.trim() || !r.type.trim() || dup(i));
-  const save = async () => {
-    setSaving(true);
+  const save = () => startSaving(async () => {
     await onSave({ metadata: Object.fromEntries(rows.map((r) => [r.key, { key: r.key, type: r.type, value: r.value }])) });
-    setSaving(false);
     setEditing(false);
-  };
-  const update = (i: number, patch: Partial<MetaRow>) => setRows((cur) => cur.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
+  });
+  const update = (i: number, patch: Partial<Omit<MetaRow, 'uid'>>) => setRows((cur) => cur.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   return (
-    <EditableSection title="Metadata" canEdit={canEdit} editing={editing} saving={saving} disableSave={invalid} onEdit={() => setEditing(true)} onSave={() => void save()} onCancel={() => { setEditing(false); setRows(toRows()); }}>
+    <EditableSection title="Metadata" canEdit={canEdit} editing={editing} saving={saving} disableSave={invalid} onEdit={() => setEditing(true)} onSave={save} onCancel={() => { setEditing(false); setRows(toRows()); }}>
       {editing ? (
         <div className="mdl-edit-table meta">
           {rows.length > 0 ? <div className="mdl-edit-table__head"><span>Key*</span><span>Type*</span><span>Value</span><span /></div> : null}
           {rows.map((r, i) => (
-            <div className="mdl-edit-table__row" key={i}>
+            <div className="mdl-edit-table__row" key={r.uid}>
               <div><input className="mdl-input" placeholder="Key" data-id="keyField" value={r.key} onChange={(e) => update(i, { key: e.target.value })} />{!r.key.trim() ? <div className="mdl-error">Required</div> : dup(i) ? <div className="mdl-error">Key must be unique</div> : null}</div>
               <div><input className="mdl-input" placeholder="Type" data-id="typeField" value={r.type} onChange={(e) => update(i, { type: e.target.value })} />{!r.type.trim() ? <div className="mdl-error">Required</div> : null}</div>
               <div><input className="mdl-input" placeholder="Value" data-id="valueField" value={r.value} onChange={(e) => update(i, { value: e.target.value })} /></div>
               <button className="mdl-icon-btn" data-id="deleteIcon" aria-label="Delete" onClick={() => setRows((cur) => cur.filter((_, idx) => idx !== i))}><Icon name="al-ico-trash" /></button>
             </div>
           ))}
-          <button className="mdl-stroked-btn icon-only" data-id="addMetaDataButton" aria-label="Add metadata" onClick={() => setRows((cur) => [...cur, { key: '', type: '', value: '' }])}><Icon name="al-ico-plus" /></button>
+          <button className="mdl-stroked-btn icon-only" data-id="addMetaDataButton" aria-label="Add metadata" onClick={() => setRows((cur) => [...cur, { uid: nextUid(), key: '', type: '', value: '' }])}><Icon name="al-ico-plus" /></button>
         </div>
       ) : (
         <div className="mdl-view-table three">
@@ -205,8 +204,7 @@ function MetadataTab({ model, canEdit, onSave }: { model: ModelRow; canEdit: boo
 type TaskRow = { id: string; name: string; status?: string; tags?: string[]; system_tags?: string[]; project?: { id?: string } };
 function LineageTab({ model }: { model: ModelRow }) {
   const [search, setSearch] = useState('');
-  const [debounced, setDebounced] = useState('');
-  useEffect(() => { const t = window.setTimeout(() => setDebounced(search), 250); return () => window.clearTimeout(t); }, [search]);
+  const debounced = useDebouncedValue(search, 250);
   const query = useQuery({
     queryKey: ['model-tasks', model.id, debounced],
     queryFn: async () => (await api<{ tasks: TaskRow[] }>('tasks.get_all_ex', {
@@ -250,13 +248,14 @@ function LineageTab({ model }: { model: ModelRow }) {
   );
 }
 
+/** Model detail panel with its tabs and actions. */
 export function ModelInfo({ modelId, projectId, minimized, tab, onTab, listModel, actions, onChange, onClose, onMaximize, onMinimize, refreshKey }: {
   modelId: string; projectId?: string; minimized: boolean; tab: string; onTab: (t: string) => void; listModel?: ModelRow; actions: ModelActions;
   onChange: (c: Change) => void; onClose: () => void; onMaximize: () => void; onMinimize: () => void; refreshKey: number;
 }) {
   const qc = useQueryClient();
   const query = useQuery({ queryKey: ['model-info', modelId, refreshKey], queryFn: () => fetchModelInfo(modelId), placeholderData: (prev) => (prev?.id === modelId ? prev : undefined) });
-  const model = useMemo(() => (query.data ? { ...(listModel?.id === modelId ? listModel : {}), ...query.data } as ModelRow : listModel?.id === modelId ? listModel : null), [query.data, listModel, modelId]);
+  const model = useMemo(() => (query.data ? { ...(listModel?.id === modelId ? listModel : {}), ...query.data } : listModel?.id === modelId ? listModel : null), [query.data, listModel, modelId]);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [tagsAnchor, setTagsAnchor] = useState<HTMLElement | null>(null);
   const readOnly = isReadOnly(model);
@@ -270,19 +269,19 @@ export function ModelInfo({ modelId, projectId, minimized, tab, onTab, listModel
   const update = useCallback(async (changes: Record<string, unknown>) => {
     try {
       const res = await updateModel(modelId, changes);
-      patch((res.fields ?? changes) as Partial<ModelRow>);
+      patch(res.fields ?? changes);
     } catch (error) {
-      toast('error', `Update models failed: ${(error as Error).message}`);
+      toast('error', `Update models failed: ${errorMessage(error)}`);
     }
   }, [modelId, patch]);
 
   const edit = useCallback(async (changes: Record<string, unknown>) => {
     try {
       await editModel(modelId, changes);
-      patch(changes as Partial<ModelRow>);
+      patch(changes);
       void qc.invalidateQueries({ queryKey: ['model-info', modelId] });
     } catch (error) {
-      toast('error', `Edit model failed: ${(error as Error).message}`);
+      toast('error', `Edit model failed: ${errorMessage(error)}`);
     }
   }, [modelId, patch, qc]);
 
@@ -296,16 +295,18 @@ export function ModelInfo({ modelId, projectId, minimized, tab, onTab, listModel
   const tags = availability([model], 'tags');
   const addTag = (tag: string) => void actions.addTag(tags.filtered, tag);
   const currentTab = INFO_TABS.some((t) => t.name === tab) ? tab : 'general';
-  let body: ReactNode;
-  switch (currentTab) {
-    case 'network': body = <NetworkTab model={model} canEdit={canEdit} onSave={edit} />; break;
-    case 'labels': body = <LabelsTab model={model} canEdit={canEdit} onSave={edit} />; break;
-    case 'metadata': body = <MetadataTab model={model} canEdit={canEdit} onSave={edit} />; break;
-    case 'tasks': body = <LineageTab model={model} />; break;
-    case 'scalars': body = <ScalarsView modelId={modelId} minimized={minimized} refreshKey={refreshKey} />; break;
-    case 'plots': body = <PlotsView modelId={modelId} minimized={minimized} refreshKey={refreshKey} />; break;
-    default: body = <GeneralTab model={model} canEdit={canEdit && Boolean(companyId(model))} actions={actions} onUpdate={update} />;
-  }
+  const tabBody = (): ReactNode => {
+    switch (currentTab) {
+      case 'network': return <NetworkTab model={model} canEdit={canEdit} onSave={edit} />;
+      case 'labels': return <LabelsTab model={model} canEdit={canEdit} onSave={edit} />;
+      case 'metadata': return <MetadataTab model={model} canEdit={canEdit} onSave={edit} />;
+      case 'tasks': return <LineageTab model={model} />;
+      case 'scalars': return <ScalarsView modelId={modelId} minimized={minimized} refreshKey={refreshKey} />;
+      case 'plots': return <PlotsView modelId={modelId} minimized={minimized} refreshKey={refreshKey} />;
+      default: return <GeneralTab model={model} canEdit={canEdit && Boolean(companyId(model))} actions={actions} onUpdate={update} />;
+    }
+  };
+  const body = tabBody();
   return (
     <div className={`mdl-info${minimized ? ' minimized' : ''}`} data-id="modelInfo">
       <div className={`mdl-info__status ${model.ready ? 'published' : 'draft'}`}><span>{model.ready ? 'PUBLISHED' : 'DRAFT'}</span></div>
@@ -326,7 +327,7 @@ export function ModelInfo({ modelId, projectId, minimized, tab, onTab, listModel
             </div>
           </div>
           <div className="mdl-info__tags">
-            <TagList tags={model.tags} sysTags={sysTags} onRemove={canEdit ? (tag) => void actions.removeTag([model], tag) : undefined} onAdd={canEdit ? (e) => setTagsAnchor(e.currentTarget as HTMLElement) : undefined} />
+            <TagList tags={model.tags} sysTags={sysTags} onRemove={canEdit ? (tag) => void actions.removeTag([model], tag) : undefined} onAdd={canEdit ? (e) => setTagsAnchor(e.currentTarget) : undefined} />
           </div>
         </div>
         <nav className="mdl-info__tabs" aria-label="Model sections">

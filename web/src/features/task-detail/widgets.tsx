@@ -3,10 +3,12 @@ import type { ReactNode } from 'react';
 import { Modal } from '../../components/ui';
 import { useUnsavedChangesGuard } from '../app/leaveGuard';
 
+/** Icon from the official icon font. */
 export function Icon({ name, className = '' }: { name: string; className?: string }) {
   return <i className={`al-icon al-ico-${name} ${className}`} aria-hidden="true" />;
 }
 
+/** Icon-only button. */
 export function IconButton({ icon, title, onClick, className = '', disabled, dataId }: {
   icon: string; title?: string; onClick?: () => void; className?: string; disabled?: boolean; dataId?: string;
 }) {
@@ -17,10 +19,12 @@ export function IconButton({ icon, title, onClick, className = '', disabled, dat
   );
 }
 
+/** Section title with optional actions. */
 export function SectionHeader({ label }: { label: string }) {
   return <div className="td-section-header">{label}</div>;
 }
 
+/** Label and value row. */
 export function LabeledRow({ label, children }: { label: string; children?: ReactNode }) {
   return (
     <div className="td-row">
@@ -30,6 +34,7 @@ export function LabeledRow({ label, children }: { label: string; children?: Reac
   );
 }
 
+/** Shortened id that copies the full id on click. */
 export function IdBadge({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -91,6 +96,7 @@ export function EditableSection({ editable = true, editing, onEdit, onCancel, on
   );
 }
 
+/** Read-only scrollable text block. */
 export function ScrollTextarea({ value, editable, onChange, emptyMessage = 'No changes logged', children }: {
   value?: string; editable?: boolean; onChange?: (value: string) => void; emptyMessage?: string; children?: ReactNode;
 }) {
@@ -111,6 +117,7 @@ export function ScrollTextarea({ value, editable, onChange, emptyMessage = 'No c
   );
 }
 
+/** Confirmation dialog. */
 export function ConfirmModal({ title, body, yes, no = 'Cancel', icon, onYes, onClose }: {
   title: string; body: ReactNode; yes: string; no?: string; icon?: string; onYes: () => void; onClose: () => void;
 }) {
@@ -126,6 +133,7 @@ export function ConfirmModal({ title, body, yes, no = 'Cancel', icon, onYes, onC
   );
 }
 
+/** Ref that always holds the latest value. */
 export function useStable<T>(value: T) {
   const ref = useRef(value);
   useEffect(() => { ref.current = value; });

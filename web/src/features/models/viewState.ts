@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FilterState, SortMeta } from './api';
+import { parseJson } from '../../lib/json';
 
 export type ColDef = {
   id: string;
@@ -52,13 +53,14 @@ const key = (projectId: string) => `clearml-react-models-view:${projectId || '*'
 function load(projectId: string): ViewState {
   try {
     const raw = localStorage.getItem(key(projectId));
-    if (raw) return { ...DEFAULT, ...(JSON.parse(raw) as Partial<ViewState>) };
+    if (raw) return { ...DEFAULT, ...(parseJson<Partial<ViewState>>(raw)) };
   } catch {
     // ignore corrupt prefs
   }
   return DEFAULT;
 }
 
+/** Columns, sort and filters of the models table, saved per project. */
 export function useViewState(projectId: string) {
   const [state, setState] = useState<ViewState>(() => load(projectId));
   useEffect(() => { setState(load(projectId)); }, [projectId]);
@@ -72,17 +74,19 @@ export function useViewState(projectId: string) {
   return [state, update] as const;
 }
 
+/** Visible column definitions in their saved order and widths. */
 export function columnsOf(state: ViewState): ColDef[] {
   const meta: ColDef[] = state.metadataCols.map((k) => ({ id: `metadata.${k}.value`, header: k, width: 160, metadataKey: k, sortable: true }));
   const all = [...MODEL_COLS, ...meta];
   const order = state.order.filter((id) => all.some((c) => c.id === id));
   const missing = all.filter((c) => !order.includes(c.id)).map((c) => c.id);
-  const ordered = [...order, ...missing].map((id) => all.find((c) => c.id === id) as ColDef);
+  const ordered = [...order, ...missing].flatMap((id) => all.filter((c) => c.id === id).slice(0, 1));
   const selected = ordered.filter((c) => c.id === 'selected');
   const rest = ordered.filter((c) => c.id !== 'selected');
   return [...selected, ...rest].map((c) => ({ ...c, width: state.widths[c.id] ?? c.width }));
 }
 
+/** True when any column filter is set. */
 export function hasActiveFilters(filters: FilterState) {
   return Object.values(filters).some((f) => f.value?.length);
 }

@@ -2,23 +2,24 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import { EXCLUDED_KEY, type FilterValue, type TaskCol } from './model';
 import { Checkbox } from './TaskCells';
+import { containsTarget } from '../../lib/dom';
 
 export type FilterOption = { label: string; value: string | null };
 
+/** Menu positioned under an anchor and kept inside the viewport; closes on outside click or Escape. */
 export function Popover({ anchorRect, onClose, children, className = '' }: { anchorRect: DOMRect; onClose: () => void; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: anchorRect.left, top: anchorRect.bottom + 4 });
   useLayoutEffect(() => {
     const rect = ref.current?.getBoundingClientRect();
     if (!rect) return;
-    let left = anchorRect.left;
-    let top = anchorRect.bottom + 4;
-    if (left + rect.width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - rect.width - 8);
-    if (top + rect.height > window.innerHeight - 8) top = Math.max(8, anchorRect.top - rect.height - 4);
+    const left = anchorRect.left + rect.width > window.innerWidth - 8 ? Math.max(8, window.innerWidth - rect.width - 8) : anchorRect.left;
+    const below = anchorRect.bottom + 4;
+    const top = below + rect.height > window.innerHeight - 8 ? Math.max(8, anchorRect.top - rect.height - 4) : below;
     setPos({ left, top });
   }, [anchorRect]);
   useEffect(() => {
-    const down = (event: MouseEvent) => { if (ref.current && !ref.current.contains(event.target as Node)) onClose(); };
+    const down = (event: MouseEvent) => { if (ref.current && !containsTarget(ref.current, event.target)) onClose(); };
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     document.addEventListener('mousedown', down);
     window.addEventListener('keydown', key);
@@ -119,6 +120,7 @@ function DurationRange({ value, onChange }: { value: FilterValue; onChange: (val
   );
 }
 
+/** Column filter menu with search, checkboxes and AND/OR matching. */
 export function ColumnFilter({ col, value, options, loading, search, onSearch, onChange, matchMode, onMatchMode, noMore, onLoadMore }: {
   col: TaskCol;
   value: FilterValue;

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDebouncedValue } from '../components/ui';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { routes } from '../lib/routes';
-import { formatDate } from '../lib/format';
+import { formatDate, displayValue } from '../lib/format';
 import { ModelsTable, type FilterOptions } from '../features/models/ModelsTable';
 import { ModelsHeader } from '../features/models/ModelsHeader';
 import { ModelsFooter } from '../features/models/ModelsFooter';
@@ -15,6 +16,8 @@ import {
 } from '../features/models/api';
 import { ToastHost, toast } from '../features/models/widgets';
 import '../features/models/models.css';
+import { errorMessage } from '../lib/json';
+import { fireAndForget } from '../lib/async';
 
 const DEFAULT_SPLIT = 35;
 
@@ -26,6 +29,7 @@ function parseSplat(splat: string) {
   return { id, maximized, tab };
 }
 
+/** Models list of a project with table, cards and the detail panel. */
 export function ModelsPage() {
   const { projectId = '*', '*': splat = '' } = useParams<{ projectId: string; '*': string }>();
   const { id: modelId, maximized, tab: tabFromUrl } = parseSplat(splat);
@@ -34,8 +38,7 @@ export function ModelsPage() {
   const archived = search.get('archive') === 'true';
   const [state, updateState] = useViewState(projectId);
   const [searchText, setSearchText] = useState('');
-  const [debounced, setDebounced] = useState('');
-  useEffect(() => { const t = window.setTimeout(() => setDebounced(searchText), 300); return () => window.clearTimeout(t); }, [searchText]);
+  const debounced = useDebouncedValue(searchText, 300);
   const [checked, setChecked] = useState<Map<string, ModelRow>>(new Map());
   const [showAll, setShowAll] = useState(false);
   const [highlight, setHighlight] = useState<string | undefined>();
@@ -57,11 +60,11 @@ export function ModelsPage() {
   const list = useModelsList(query);
 
   useEffect(() => {
-    void getFrameworks(projectId).then((frameworks) => setOptions((o) => ({ ...o, frameworks }))).catch(() => undefined);
-    void getModelTags(projectId).then((tags) => setOptions((o) => ({ ...o, tags }))).catch(() => undefined);
-    void getProjectUsers(projectId).then((users) => setOptions((o) => ({ ...o, users }))).catch(() => undefined);
-    void getProjectsList().then((projects) => setOptions((o) => ({ ...o, projects: projects.filter((p) => !p.name.startsWith('.')) }))).catch(() => undefined);
-    void getMetadataKeys(projectId).then(setMetadataKeys).catch(() => undefined);
+    fireAndForget(async () => { const frameworks = await getFrameworks(projectId); setOptions((o) => ({ ...o, frameworks })); });
+    fireAndForget(async () => { const tags = await getModelTags(projectId); setOptions((o) => ({ ...o, tags })); });
+    fireAndForget(async () => { const users = await getProjectUsers(projectId); setOptions((o) => ({ ...o, users })); });
+    fireAndForget(async () => { const projects = await getProjectsList(); setOptions((o) => ({ ...o, projects: projects.filter((p) => !p.name.startsWith('.')) })); });
+    fireAndForget(async () => { setMetadataKeys(await getMetadataKeys(projectId)); });
   }, [projectId]);
 
   useEffect(() => { setChecked(new Map()); setShowAll(false); setHighlight(undefined); }, [projectId, archived]);
@@ -83,7 +86,7 @@ export function ModelsPage() {
     const qs = search.toString();
     navigate(`${routes.model(model.id, projectId, tabFromUrl || 'general')}${qs ? `?${qs}` : ''}`, { replace });
   }, [navigate, projectId, tabFromUrl, search]);
-  const closePanel = useCallback(() => navigate(listUrl()), [navigate, listUrl]);
+  const closePanel = useCallback(() => { navigate(listUrl()); }, [navigate, listUrl]);
 
   const onChanged = useCallback((info: { ids: string[]; changes?: Partial<ModelRow>; removed?: boolean; moved?: { id?: string; name?: string } }) => {
     if (info.removed) {
@@ -124,7 +127,7 @@ export function ModelsPage() {
   });
   const clearFilters = () => { updateState({ filters: {} }); setSearchText(''); };
 
-  const onCheck = (m: ModelRow, value: boolean, event: React.MouseEvent) => {
+  const onCheck = (m: ModelRow, value: boolean, event: React.MouseEvent | React.KeyboardEvent) => {
     setChecked((cur) => {
       const n = new Map(cur);
       if (event.shiftKey && highlight) {
@@ -143,7 +146,7 @@ export function ModelsPage() {
     try {
       const all = await fetchAllMatching(query, kind === 'filtered');
       setChecked(new Map(all.map((m) => [m.id, m])));
-    } catch (error) { toast('error', `Fetch models failed: ${(error as Error).message}`); }
+    } catch (error) { toast('error', `Fetch models failed: ${errorMessage(error)}`); }
   };
 
   const moveSelection = (dir: 1 | -1) => {
@@ -163,7 +166,7 @@ export function ModelsPage() {
         case 'ready': return m.ready ? 'Published' : 'Draft';
         case 'tags': return (m.tags ?? []).join(', ');
         case 'last_update': return formatDate(m.last_update);
-        default: return id.startsWith('metadata.') ? m.metadata?.[id.split('.')[1]]?.value ?? '' : String(m[id] ?? '');
+        default: return id.startsWith('metadata.') ? m.metadata?.[id.split('.')[1]]?.value ?? '' : displayValue(m[id]);
       }
     };
     const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
@@ -173,12 +176,14 @@ export function ModelsPage() {
   const downloadFull = async () => {
     try {
       await downloadFullTable(query, cols.filter((c) => c.id !== 'selected').map((c) => ({ field: c.id === 'users' ? 'user.name' : c.id, name: c.header })));
-    } catch (error) { toast('error', (error as Error).message); }
+    } catch (error) { toast('error', errorMessage(error)); }
   };
 
   const onGutter = (event: React.MouseEvent) => {
     event.preventDefault();
-    const container = (event.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+    const parent = event.currentTarget.parentElement;
+    if (!parent) return;
+    const container = parent.getBoundingClientRect();
     const move = (e: MouseEvent) => {
       const pct = Math.max(1, Math.min(99, ((e.clientX - container.left) / container.width) * 100));
       setSplit(pct);
@@ -245,9 +250,8 @@ export function ModelsPage() {
               onFilter={setFilter}
               onResize={(id, width) => updateState((s) => ({ widths: { ...s.widths, [id]: width } }))}
               onReorder={(from, to) => updateState((s) => {
-                const order = columnsOf(s).map((c) => c.id).filter((id) => id !== from);
-                order.splice(order.indexOf(to), 0, from);
-                return { order };
+                const rest = columnsOf(s).map((c) => c.id).filter((id) => id !== from);
+                return { order: rest.toSpliced(rest.indexOf(to), 0, from) };
               })}
               onLoadMore={() => void list.loadMore()}
               onContext={(model, point) => setCtx({ model, anchor: point })}
@@ -280,7 +284,7 @@ export function ModelsPage() {
         visible={footerVisible}
         showAll={showAll}
         onShowAll={() => setShowAll((v) => !v)}
-        onCompare={() => navigate(routes.compareModels(projectId, selectedModels.map((m) => m.id)))}
+        onCompare={() => { navigate(routes.compareModels(projectId, selectedModels.map((m) => m.id))); }}
         actions={actions}
         projectId={projectId}
       />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { NavLink, Navigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -6,7 +6,9 @@ import { useAuth } from '../lib/auth';
 import { formatRelative } from '../lib/format';
 import { usePreferences, type Preferences, type S3Credential } from '../lib/preferences';
 import { useServerInfo } from '../hooks';
+import { useRowKeys } from '../lib/uid';
 import { Button, ErrorBanner, Modal, QueryBoundary } from '../components/ui';
+import { fireAndForget } from '../lib/async';
 
 const sections = [
   { id: 'profile', label: 'Profile' },
@@ -63,7 +65,7 @@ function ProfileSection() {
           ) : (
             <button className="profile-name__value" onClick={() => setEditing(true)} title="Edit name">{user?.name || '—'}<span className="al-ico-edit profile-name__edit" /></button>
           )}
-          <button className="id-badge" onClick={() => { void navigator.clipboard?.writeText(user?.id ?? '').then(() => setCopied(true)); }} title={`Copy user ID\n${user?.id ?? ''}`} aria-label="Copy user ID"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="18" viewBox="0 0 22 18" aria-hidden="true"><rect className="id-rect" width="22" height="18" /><path className="id-text" d="M6,5h2v8h-2V5ZM16,8.5v1c0,1.93-1.57,3.5-3.5,3.5h-3.5V5h3.5c1.93,0,3.5,1.57,3.5,3.5ZM14,8.5c0-.83-.67-1.5-1.5-1.5h-1.5v4h1.5c.83,0,1.5-.67,1.5-1.5v-1Z" /></svg></button>
+          <button className="id-badge" onClick={() => fireAndForget(async () => { await navigator.clipboard?.writeText(user?.id ?? ''); setCopied(true); })} title={`Copy user ID\n${user?.id ?? ''}`} aria-label="Copy user ID"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="18" viewBox="0 0 22 18" aria-hidden="true"><rect className="id-rect" width="22" height="18" /><path className="id-text" d="M6,5h2v8h-2V5ZM16,8.5v1c0,1.93-1.57,3.5-3.5,3.5h-3.5V5h3.5c1.93,0,3.5,1.57,3.5,3.5ZM14,8.5c0-.83-.67-1.5-1.5-1.5h-1.5v4h1.5c.83,0,1.5-.67,1.5-1.5v-1Z" /></svg></button>
         </div>
         {copied ? <span className="cell-secondary" role="status">Copied to clipboard</span> : null}
       </div>
@@ -93,7 +95,7 @@ function UsageStatsToggle() {
         <input
           type="checkbox"
           checked={stats.data.enabled}
-          onChange={(event) => { void api('server.report_stats_option', { enabled: event.target.checked }).then(() => queryClient.invalidateQueries({ queryKey: ['report-stats-option'] })); }}
+          onChange={(event) => { const enabled = event.target.checked; fireAndForget(async () => { await api('server.report_stats_option', { enabled }); await queryClient.invalidateQueries({ queryKey: ['report-stats-option'] }); }); }}
         />
         <span className="switch__track" />
         <span className="switch__label">Send anonymous usage data (Global setting)</span>
@@ -104,6 +106,7 @@ function UsageStatsToggle() {
 
 function RedactedArgumentsModal({ initial, onClose, onSave }: { initial: { key: string }[]; onClose: () => void; onSave: (value: { key: string }[]) => void }) {
   const [rows, setRows] = useState(initial.map((row) => row.key));
+  const rowKeys = useRowKeys(rows.length);
   const valid = rows.every((row) => row.trim());
   return (
     <Modal
@@ -113,9 +116,9 @@ function RedactedArgumentsModal({ initial, onClose, onSave }: { initial: { key: 
     >
       <p className="cell-secondary">Hide values of the following container arguments.</p>
       {rows.map((row, index) => (
-        <div className="row-field" key={index}>
+        <div className="row-field" key={rowKeys.keys[index]}>
           <input className="input" aria-label={`Argument ${index + 1}`} value={row} onChange={(event) => setRows(rows.map((value, i) => (i === index ? event.target.value : value)))} />
-          <Button variant="icon" aria-label="Remove argument" onClick={() => setRows(rows.filter((_, i) => i !== index))}><span className="al-ico-trash" /></Button>
+          <Button variant="icon" aria-label="Remove argument" onClick={() => { rowKeys.remove(index); setRows(rows.filter((_, i) => i !== index)); }}><span className="al-ico-trash" /></Button>
         </div>
       ))}
       <Button onClick={() => setRows([...rows, ''])}>+ Add argument</Button>
@@ -124,9 +127,11 @@ function RedactedArgumentsModal({ initial, onClose, onSave }: { initial: { key: 
 }
 
 const emptyS3: S3Credential = { Bucket: '', Key: '', Secret: '', Token: '', Region: '', Endpoint: '' };
+const S3_FIELDS: (keyof S3Credential)[] = ['Bucket', 'Key', 'Secret', 'Token', 'Region', 'Endpoint'];
 
 function S3AccessModal({ initial, onClose, onSave }: { initial: S3Credential[]; onClose: () => void; onSave: (value: S3Credential[]) => void }) {
   const [rows, setRows] = useState<S3Credential[]>(initial.length ? initial : [{ ...emptyS3 }]);
+  const rowKeys = useRowKeys(rows.length);
   const set = (index: number, key: keyof S3Credential, value: string) => setRows(rows.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
   return (
     <Modal
@@ -138,14 +143,14 @@ function S3AccessModal({ initial, onClose, onSave }: { initial: S3Credential[]; 
         <thead><tr><th>Bucket</th><th>Key</th><th>Secret / SAS</th><th>Token</th><th>AWS Region</th><th>Host (Endpoint)</th><th /></tr></thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={index}>
-              {(Object.keys(emptyS3) as (keyof S3Credential)[]).map((key) => (
+            <tr key={rowKeys.keys[index]}>
+              {S3_FIELDS.map((key) => (
                 <td key={key}>
                   <input className="input" aria-label={`${key} ${index + 1}`} type={key === 'Secret' || key === 'Token' ? 'password' : 'text'} value={row[key]} onChange={(event) => set(index, key, event.target.value)} />
                   {key === 'Endpoint' && row.Endpoint.startsWith('http://') ? <span className="cell-secondary" title="Insecure endpoint">⚠</span> : null}
                 </td>
               ))}
-              <td><Button variant="icon" aria-label="Remove access key" onClick={() => setRows(rows.filter((_, i) => i !== index))}><span className="al-ico-trash" /></Button></td>
+              <td><Button variant="icon" aria-label="Remove access key" onClick={() => { rowKeys.remove(index); setRows(rows.filter((_, i) => i !== index)); }}><span className="al-ico-trash" /></Button></td>
             </tr>
           ))}
         </tbody>
@@ -160,7 +165,7 @@ function ConfigurationSection() {
   const [redactedOpen, setRedactedOpen] = useState(false);
   const [s3Open, setS3Open] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const save = (patch: Partial<Preferences>) => { update(patch).catch(setError); };
+  const save = (patch: Partial<Preferences>) => fireAndForget(() => update(patch), setError);
 
   return (
     <div className="settings-section">
@@ -201,7 +206,7 @@ function WorkspaceSection() {
   const queryClient = useQueryClient();
   const [labelEditor, setLabelEditor] = useState<{ mode: 'create' } | { mode: 'edit'; accessKey: string } | null>(null);
   const [labelValue, setLabelValue] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const [newCredential, setNewCredential] = useState<(NewCredential & { label?: string }) | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [copied, setCopied] = useState('');
@@ -217,9 +222,8 @@ function WorkspaceSection() {
     try { await navigator.clipboard.writeText(value); setCopied(label); } catch (caught) { setError(caught); }
   };
 
-  const saveLabel = async () => {
+  const saveLabel = () => startSaving(async () => {
     if (!labelEditor) return;
-    setSaving(true);
     setError(null);
     try {
       if (labelEditor.mode === 'create') {
@@ -233,10 +237,8 @@ function WorkspaceSection() {
       await queryClient.invalidateQueries({ queryKey: ['credentials'] });
     } catch (caught) {
       setError(caught);
-    } finally {
-      setSaving(false);
     }
-  };
+  });
 
   const revoke = async (accessKey: string) => {
     if (!window.confirm(`Revoke access key ${accessKey}?`)) return;
@@ -318,6 +320,10 @@ const providers = [
   { id: 'azure', label: 'Azure Blob Storage', icon: 'i-azure-cloud' },
 ] as const;
 
+function bucketsOf(settings: StorageSettings, provider: keyof StorageSettings): Bucket[] {
+  return provider === 'azure' ? settings.azure.containers : settings[provider].buckets;
+}
+
 type FieldSpec = { key: string; label: string; info?: string; kind?: 'text' | 'password' | 'checkbox' | 'file' | 'break' };
 
 const defaultFields: Record<'aws' | 'google' | 'azure', FieldSpec[]> = {
@@ -361,7 +367,9 @@ const bucketFields: Record<'aws' | 'google' | 'azure', FieldSpec[]> = {
   ],
 };
 
-function StorageField({ spec, value, onChange, ariaPrefix }: { spec: FieldSpec; value: unknown; onChange: (value: unknown) => void; ariaPrefix: string }) {
+type StorageValue = string | boolean | null;
+
+function StorageField({ spec, value, onChange, ariaPrefix }: { spec: FieldSpec; value: unknown; onChange: (value: StorageValue) => void; ariaPrefix: string }) {
   const info = spec.info ? <span className="al-icon al-ico-info-circle storage-info" title={spec.info} /> : null;
   if (spec.kind === 'break') return <div className="storage-break" />;
   if (spec.kind === 'checkbox') {
@@ -382,7 +390,7 @@ function StorageField({ spec, value, onChange, ariaPrefix }: { spec: FieldSpec; 
           {text ? <button type="button" className="icon-only" aria-label="Clear file" onClick={() => onChange(null)}><span className="al-icon al-ico-dialog-x" /></button> : null}
           <label className="add-button storage-file__choose">
             {text ? 'Replace' : 'Choose file'}
-            <input type="file" accept="application/JSON" hidden aria-label={`${ariaPrefix} ${spec.label}`} onChange={(event) => { const file = event.target.files?.[0]; if (file) void file.text().then(onChange); }} />
+            <input type="file" accept="application/JSON" hidden aria-label={`${ariaPrefix} ${spec.label}`} onChange={(event) => { const file = event.target.files?.[0]; if (file) fireAndForget(async () => onChange(await file.text())); }} />
           </label>
         </div>
       </div>
@@ -391,7 +399,7 @@ function StorageField({ spec, value, onChange, ariaPrefix }: { spec: FieldSpec; 
   return (
     <label className="storage-field">
       <span className="storage-field__label">{spec.label}{info}</span>
-      <input className="input" aria-label={`${ariaPrefix} ${spec.label}`} type={spec.kind === 'password' ? 'password' : 'text'} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} />
+      <input className="input" aria-label={`${ariaPrefix} ${spec.label}`} type={spec.kind === 'password' ? 'password' : 'text'} value={typeof value === 'string' ? value : ''} onChange={(event) => onChange(event.target.value)} />
     </label>
   );
 }
@@ -400,7 +408,7 @@ function StorageSection() {
   const queryClient = useQueryClient();
   const [provider, setProvider] = useState<'aws' | 'google' | 'azure' | null>(null);
   const [form, setForm] = useState<StorageSettings | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const settings = useQuery({
@@ -416,9 +424,8 @@ function StorageSection() {
     return Boolean(settings.data.azure?.containers?.length);
   };
 
-  const save = async () => {
+  const save = () => startSaving(async () => {
     if (!form || !provider) return;
-    setSaving(true);
     setError(null);
     try {
       await api('storage.set_settings', { [provider]: form[provider] });
@@ -426,10 +433,11 @@ function StorageSection() {
       await queryClient.invalidateQueries({ queryKey: ['storage-settings'] });
     } catch (caught) {
       setError(caught);
-    } finally {
-      setSaving(false);
     }
-  };
+  });
+
+  const list = provider && form ? bucketsOf(form, provider) : [];
+  const bucketKeys = useRowKeys(list.length);
 
   if (!provider || !form) {
     return (
@@ -453,8 +461,7 @@ function StorageSection() {
   }
 
   const listKey = provider === 'azure' ? 'containers' : 'buckets';
-  const current = form[provider] as Record<string, unknown>;
-  const list = (current[listKey] ?? []) as Bucket[];
+  const current: Record<string, unknown> = form[provider];
   const pristine = JSON.stringify(form[provider]) === JSON.stringify(settings.data?.[provider]);
   const setProviderValue = (key: string, value: unknown) => { setSaved(false); setForm({ ...form, [provider]: { ...current, [key]: value } }); };
   const setBucket = (index: number, key: string, value: unknown) => setProviderValue(listKey, list.map((bucket, i) => (i === index ? { ...bucket, [key]: value } : bucket)));
@@ -463,10 +470,10 @@ function StorageSection() {
   return (
     <div className="storage-section storage-section--detail">
       <header className="sm-entity-page-header">
-        <button type="button" className="icon-only" aria-label="Back" onClick={() => { setForm(structuredClone(settings.data as StorageSettings)); setProvider(null); }}><span className="al-icon al-ico-arrow-left" /></button>
+        <button type="button" className="icon-only" aria-label="Back" onClick={() => { if (settings.data) setForm(structuredClone(settings.data)); setProvider(null); }}><span className="al-icon al-ico-arrow-left" /></button>
         <span className="storage-header__title">{`${provider.toUpperCase()} STORAGE CREDENTIALS`}</span>
         <div className="actions">
-          <button type="button" className="btn btn--stroked" disabled={pristine} onClick={() => { setForm(structuredClone(settings.data as StorageSettings)); setSaved(false); }}>RESET CHANGES</button>
+          <button type="button" className="btn btn--stroked" disabled={pristine} onClick={() => { if (settings.data) setForm(structuredClone(settings.data)); setSaved(false); }}>RESET CHANGES</button>
           <button type="button" className="btn btn--primary btn--flat" disabled={pristine || saving} onClick={() => void save()}>
             {saving ? <span className="spinner spinner--small" /> : saved ? <span className="al-icon al-ico-success" /> : null}SAVE
           </button>
@@ -484,9 +491,9 @@ function StorageSection() {
         <div className="storage-buckets">
           <div className="sub-title">{provider === 'azure' ? 'Containers' : 'Bucket specific credentials'}</div>
           {list.map((bucket, index) => (
-            <div className="bucket-row" key={index}>
-              <button type="button" className="icon-only trash" aria-label="Remove bucket" onClick={() => setProviderValue(listKey, list.filter((_, i) => i !== index))}><span className="al-icon al-ico-trash" /></button>
-              {bucketFields[provider].map((spec) => <StorageField key={spec.key} spec={spec} ariaPrefix={`Bucket ${index + 1}`} value={bucket[spec.key]} onChange={(value) => setBucket(index, spec.key, value as string | boolean)} />)}
+            <div className="bucket-row" key={bucketKeys.keys[index]}>
+              <button type="button" className="icon-only trash" aria-label="Remove bucket" onClick={() => { bucketKeys.remove(index); setProviderValue(listKey, list.filter((_, i) => i !== index)); }}><span className="al-icon al-ico-trash" /></button>
+              {bucketFields[provider].map((spec) => <StorageField key={spec.key} spec={spec} ariaPrefix={`Bucket ${index + 1}`} value={bucket[spec.key]} onChange={(value) => setBucket(index, spec.key, value)} />)}
             </div>
           ))}
           <button type="button" className="add-button" onClick={() => setProviderValue(listKey, [...list, provider === 'aws' ? { secure: true, verify: true } : {}])}><span className="al-icon al-ico-add" />Add Credentials</button>
@@ -496,6 +503,7 @@ function StorageSection() {
   );
 }
 
+/** Settings: profile, configuration, workspace and storage credentials. */
 export function SettingsPage() {
   const { section } = useParams<{ section?: string }>();
   if (!section || !sections.some((item) => item.id === section)) return <Navigate to="/settings/profile" replace />;

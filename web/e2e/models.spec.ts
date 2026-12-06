@@ -1,21 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
+import { api, expectDeleted } from './api';
 import { signIn } from './auth';
 
 const stamp = Date.now();
 const NAME_A = `e2e-models-a-${stamp}`;
 const NAME_B = `e2e-models-b-${stamp}`;
-const created: string[] = [];
+const created = new Set<string>();
 
 
-async function call<T>(page: Page, endpoint: string, body: Record<string, unknown>): Promise<T> {
-  return page.evaluate(async ([ep, payload]) => {
-    const token = localStorage.getItem('clearml-react-token');
-    const res = await fetch(`/api/${ep as string}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
-    const json = await res.json() as { meta: { result_code: number; result_msg: string }; data: unknown };
-    if (json.meta.result_code >= 400) throw new Error(json.meta.result_msg);
-    return json.data;
-  }, [endpoint, body] as const) as Promise<T>;
-}
 
 async function search(page: Page, text: string) {
   await page.locator('[data-id="searchButton"]').click();
@@ -29,16 +21,17 @@ test.beforeEach(async ({ page }) => { await signIn(page); });
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
   await signIn(page);
-  if (created.length) await call(page, 'models.delete_many', { ids: created, force: true }).catch(() => undefined);
+  if (created.size > 0) await api('models.delete_many', { ids: [...created], force: true });
   await page.close();
 });
 
 test('lists, searches, edits and publishes a model', async ({ page }) => {
-  const a = await call<{ id: string }>(page, 'models.create', { uri: 'https://example.com/a.bin', name: NAME_A, framework: 'PyTorch' });
-  const b = await call<{ id: string }>(page, 'models.create', { uri: 'https://example.com/b.bin', name: NAME_B, framework: 'Keras' });
-  created.push(a.id, b.id);
-  await call(page, 'models.edit', { model: a.id, ready: false });
-  await call(page, 'models.edit', { model: b.id, ready: false });
+  const a = await api<{ id: string }>('models.create', { uri: 'https://example.com/a.bin', name: NAME_A, framework: 'PyTorch' });
+  const b = await api<{ id: string }>('models.create', { uri: 'https://example.com/b.bin', name: NAME_B, framework: 'Keras' });
+  created.add(a.id);
+  created.add(b.id);
+  await api('models.edit', { model: a.id, ready: false });
+  await api('models.edit', { model: b.id, ready: false });
 
   await page.goto('/projects/*/models');
   await search(page, NAME_A);
@@ -135,10 +128,15 @@ test('archives, restores, compares and deletes models', async ({ page }) => {
   // archive mode: delete
   await page.locator('[data-id="Open Archive"]').click();
   await expect(page).toHaveURL(/archive=true/);
+  const archivedModels = await api<{ models: Array<{ id: string }> }>('models.get_all_ex', { name: NAME_B });
+  expect(archivedModels.models).toHaveLength(1);
+  const archivedId = archivedModels.models[0].id;
   const archived = page.locator('[data-id="modelRow"]', { hasText: NAME_B });
   await expect(archived).toBeVisible();
   await archived.click({ button: 'right' });
   await page.locator('[data-id="removeOption"]').click();
   await page.locator('[data-id="confirm"]').click();
   await expect(archived).toHaveCount(0);
+  await expectDeleted('models.get_by_id', { model: archivedId });
+  created.delete(archivedId);
 });

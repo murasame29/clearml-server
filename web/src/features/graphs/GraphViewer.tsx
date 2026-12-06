@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Data, Layout } from 'plotly.js-dist-min';
 import { api } from '../../lib/api';
 import { GraphChart } from './GraphChart';
 import './graphs.css';
+import { fireAndForget } from '../../lib/async';
+import { optionOf } from '../../lib/json';
+import { layoutTitleText } from '../../lib/plotly';
 
 export type XAxis = 'iter' | 'timestamp' | 'iso_time';
 export type SmoothType = 'exponential' | 'runningAverage' | 'gaussian' | 'any';
 
 export type ViewerScalarSettings = { xAxis: XAxis; smoothType: SmoothType; weight: number; sigma: number; showOriginals: boolean };
-export type ViewerChart = { id: string; metric: string; variant: string; iter: number; data: Data[]; layout: Partial<Layout> };
+export type ViewerChart = { id: string; metric: string; variant: string; iter: number; data: Data[]; layout: Partial<Layout>; variants?: string[] };
 export type PlotEvent = { metric: string; variant: string; iter: number; plot_str: string; timestamp?: number };
 
 type Common = { title: string; exportName?: string; onEmbed?: () => void };
@@ -59,7 +62,7 @@ const sliderRange = (type: SmoothType) => (type === 'exponential' ? { min: 0, ma
 
 function ViewerSelect<T extends string>({ value, options, onChange, disabled, testId, className = '' }: { value: T; options: { value: T; label: string }[]; onChange: (value: T) => void; disabled?: boolean; testId?: string; className?: string }) {
   return (
-    <select className={`gr-select ${className}`} value={value} disabled={disabled} data-id={testId} onChange={(event) => onChange(event.target.value as T)}>
+    <select className={`gr-select ${className}`} value={value} disabled={disabled} data-id={testId} onChange={(event) => onChange(optionOf(options.map((option) => option.value), event.target.value, value))}>
       {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
   );
@@ -176,15 +179,23 @@ function ScalarViewer({ spec, onClose }: { spec: ScalarViewerSpec; onClose: () =
   const [reload, setReload] = useState(0);
   const loadFull = spec.loadFull;
   const xAxisKey = settings.xAxis === 'iter' ? 'iter' : 'time';
+  // The raw data only depends on whether x is iteration or time based, so the exact axis is read without being a dependency.
+  const currentAxis = useEffectEvent(() => settings.xAxis);
 
   useEffect(() => {
     if (!loadFull) return undefined;
-    let cancelled = false;
+    const scope = { cancelled: false };
     setLoading(true);
-    void loadFull(settings.xAxis).then((result) => { if (!cancelled) setFull(result); }).catch(() => undefined).finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-    // The raw data only depends on whether x is iteration or time based.
-  }, [loadFull, xAxisKey, reload]); // eslint-disable-line react-hooks/exhaustive-deps
+    fireAndForget(async () => {
+      try {
+        const result = await loadFull(currentAxis());
+        if (!scope.cancelled) setFull(result);
+      } finally {
+        if (!scope.cancelled) setLoading(false);
+      }
+    });
+    return () => { scope.cancelled = true; };
+  }, [loadFull, xAxisKey, reload]);
 
   useEscape(onClose);
   const built = useMemo(() => spec.render(settings, full), [spec, settings, full]);
@@ -227,8 +238,8 @@ function PlotViewer({ spec, onClose }: { spec: PlotViewerSpec; onClose: () => vo
   const apply = useCallback((res: SampleResponse, keep?: { metric: string; variant: string }) => {
     const charts = convertAll(res.events ?? []);
     if (charts.length === 0) return false;
-    let index = keep ? charts.findIndex((chart) => chart.metric === keep.metric && chart.variant === keep.variant) : Math.max(charts.findIndex((chart) => chart.variant === spec.variant), 0);
-    if (index === -1) index = forward.current ? 0 : charts.length - 1;
+    const found = keep ? charts.findIndex((chart) => chart.metric === keep.metric && chart.variant === keep.variant) : Math.max(charts.findIndex((chart) => chart.variant === spec.variant), 0);
+    const index = found === -1 ? (forward.current ? 0 : charts.length - 1) : found;
     setState({ charts, index, min: res.min_iteration ?? 0, max: res.max_iteration ?? 0, scrollId: res.scroll_id ?? null });
     setIteration(charts[index].iter);
     setLoaded(true);
@@ -236,11 +247,9 @@ function PlotViewer({ spec, onClose }: { spec: PlotViewerSpec; onClose: () => vo
   }, [convertAll, spec.variant]);
 
   useEffect(() => {
-    let cancelled = false;
-    void api<SampleResponse>('events.get_plot_sample', { task: taskId, iteration: spec.iter, metric: spec.metric, scroll_id: null, navigate_current_metric: false })
-      .then((res) => { if (!cancelled && !apply(res)) setLoaded(true); })
-      .catch(() => { if (!cancelled) setLoaded(true); });
-    return () => { cancelled = true; };
+    const scope = { cancelled: false };
+    fireAndForget(async () => { const res = await api<SampleResponse>('events.get_plot_sample', { task: taskId, iteration: spec.iter, metric: spec.metric, scroll_id: null, navigate_current_metric: false }); if (!scope.cancelled && !apply(res)) setLoaded(true); }, () => { if (!scope.cancelled) setLoaded(true); });
+    return () => { scope.cancelled = true; };
   }, [taskId, spec.iter, spec.metric, apply]);
 
   const current = state.charts[state.index];
@@ -295,19 +304,18 @@ function PlotViewer({ spec, onClose }: { spec: PlotViewerSpec; onClose: () => vo
     debounce.current = window.setTimeout(() => {
       const snapshot = stateRef.current;
       const chart = snapshot.charts[snapshot.index];
-      void api<SampleResponse>('events.get_plot_sample', { task: taskId, iteration: value, metric: chart.metric, scroll_id: snapshot.scrollId, navigate_current_metric: false })
-        .then((res) => { forward.current = true; apply(res, { metric: chart.metric, variant: chart.variant }); setBeginning(false); setEnd(false); })
-        .catch(() => undefined);
+      fireAndForget(async () => { const res = await api<SampleResponse>('events.get_plot_sample', { task: taskId, iteration: value, metric: chart.metric, scroll_id: snapshot.scrollId, navigate_current_metric: false }); forward.current = true; apply(res, { metric: chart.metric, variant: chart.variant }); setBeginning(false); setEnd(false); }, () => undefined);
     }, 100);
   };
 
   const layout = useMemo(() => {
     const base = current?.layout ?? {};
-    return { ...base, title: { text: '' }, showlegend: spec.showLegend ?? false, margin: { ...(base.margin ?? {}), t: 80 } } as Partial<Layout>;
+    const viewerLayout: Partial<Layout> = { ...base, title: { text: '' }, showlegend: spec.showLegend ?? false, margin: { ...(base.margin ?? {}), t: 80 } };
+    return viewerLayout;
   }, [current, spec.showLegend]);
-  const data = useMemo(() => (current?.data ?? []).map((trace, i) => ({ ...trace, visible: hidden.includes(i) ? 'legendonly' : true } as Data)), [current, hidden]);
+  const data = useMemo(() => (current?.data ?? []).map((trace, i) => ({ ...trace, visible: hidden.includes(i) ? ('legendonly' as const) : true })), [current, hidden]);
   const dotColor = current && spec.titleColor ? spec.titleColor(current) : null;
-  const header = current ? viewerTitle(current.metric, ((current.layout.title as { text?: string } | undefined)?.text ?? ''), current.variant, (current as ViewerChart & { variants?: string[] }).variants ?? [current.variant]) : spec.title;
+  const header = current ? viewerTitle(current.metric, layoutTitleText(current.layout), current.variant, current.variants ?? [current.variant]) : spec.title;
   const showIteration = state.max !== state.min || state.min > 0;
 
   return (
@@ -338,7 +346,7 @@ function StaticViewer({ spec, onClose }: { spec: StaticViewerSpec; onClose: () =
   const containerRef = useRef<HTMLDivElement>(null);
   const size = useBodySize(containerRef);
   useEscape(onClose);
-  const layout = useMemo(() => ({ ...spec.layout, title: { text: '' }, margin: { ...(spec.layout.margin ?? {}), t: 60 } } as Partial<Layout>), [spec.layout]);
+  const layout = useMemo((): Partial<Layout> => ({ ...spec.layout, title: { text: '' }, margin: { ...(spec.layout.margin ?? {}), t: 60 } }), [spec.layout]);
   return (
     <Frame title={spec.title} onClose={onClose} containerRef={containerRef}>
       <div className="gr-graph-container">

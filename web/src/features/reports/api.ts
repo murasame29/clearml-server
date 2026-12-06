@@ -2,9 +2,11 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { api } from '../../lib/api';
 import { EXCLUDED_KEY, escapeRegex, tagFilters, type ProjectRow } from '../projects/api';
 
+const FIRST_PAGE: string | null = null;
+
 export const REPORTS_PAGE_SIZE = 12;
 
-export type ReportStatus = 'created' | 'published' | string;
+export type ReportStatus = string;
 
 export type IReport = {
   id: string;
@@ -37,12 +39,13 @@ export type ReportsQuery = {
   enabled?: boolean;
 };
 
+/** Loads report cards page by page. */
 export function useReportsPage(query: ReportsQuery) {
   const { archive, orderBy, desc, search, projectId, userIds, status, tags, tagsAll, hideExamples, enabled = true } = query;
   return useInfiniteQuery({
     queryKey: ['reports-page', { archive, orderBy, desc, search, projectId, userIds, status, tags, tagsAll, hideExamples }],
     enabled,
-    initialPageParam: null as string | null,
+    initialPageParam: FIRST_PAGE,
     queryFn: async ({ pageParam }) => {
       const data = await api<{ tasks: IReport[]; scroll_id?: string }>('reports.get_all_ex', {
         only_fields: ['name', 'comment', 'company', 'tags', 'report', 'project.name', 'user.name', 'status', 'last_update', 'system_tags'],
@@ -63,6 +66,7 @@ export function useReportsPage(query: ReportsQuery) {
   });
 }
 
+/** Lists report tags. */
 export function useReportTags() {
   return useQuery({
     queryKey: ['report-tags'],
@@ -71,6 +75,7 @@ export function useReportTags() {
   });
 }
 
+/** Loads one report. */
 export function useReportDetail(id?: string) {
   return useQuery({
     queryKey: ['report-detail', id],
@@ -85,6 +90,7 @@ export function useReportDetail(id?: string) {
   });
 }
 
+/** Returns a function that refreshes the report queries. */
 export function useInvalidateReports() {
   const client = useQueryClient();
   return () => Promise.all([
@@ -97,8 +103,11 @@ export function useInvalidateReports() {
   ]);
 }
 
+/** True when a report is archived. */
 export const isArchived = (report?: IReport | null) => Boolean(report?.system_tags?.includes('archived'));
+/** True for example reports, which have no company. */
 export const isExampleReport = (report?: IReport | null) => !report?.company?.id;
+/** Project path of a report without the hidden .reports folder. */
 export const projectPathName = (report: IReport) => (report.project?.name ?? '').replace(/\/?\.reports$/, '') || '';
 
 export const reportsApi = {
@@ -122,7 +131,7 @@ export function useReportProjectsPage(params: { parent?: string; search: string;
   const hasParent = Boolean(parent && parent !== '*');
   return useInfiniteQuery({
     queryKey: ['reports-projects', { parent, search, orderBy, desc, userIds, tags, tagsAll }],
-    initialPageParam: null as string | null,
+    initialPageParam: FIRST_PAGE,
     queryFn: async ({ pageParam }) => {
       const data = await api<{ projects: ProjectRow[]; scroll_id?: string }>('projects.get_all_ex', {
         ...(tags.length ? { children_tags_filter: tagFilters(tags, tagsAll) } : {}),

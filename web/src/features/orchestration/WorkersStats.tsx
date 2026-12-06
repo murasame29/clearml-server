@@ -18,6 +18,7 @@ const UNITS: Record<string, string> = { memory_used: 'Byte', gpu_memory_used: 'B
 
 type ActivitySeries = { dates: number[]; counts: number[] };
 
+/** Worker utilization or activity charts. */
 export function WorkersStats({ workerId }: { workerId: string | null }) {
   const [timeFrame, setTimeFrame] = useState(String(3 * 3600));
   const [param, setParam] = useState('cpu_usage;gpu_usage');
@@ -34,27 +35,28 @@ export function WorkersStats({ workerId }: { workerId: string | null }) {
     const current = statsRef.current ? structuredClone(statsRef.current) : null;
     const span = current?.some((topic) => topic.dates.length > 1) ? now - getLastTimestamp(current) + granularity : range;
     try {
-      let next: Topic[];
-      if (workerId) {
+      const workerStats = async (id: string): Promise<Topic[]> => {
         const split = keys.some(({ key }) => key === 'cpu_usage' || key === 'gpu_memory_used');
         const res = await api<{ workers: StatsEntity[] }>('workers.get_stats', {
-          from_date: now - span, to_date: now, worker_ids: [workerId], items: keys, interval: granularity, ...(split && { split_by_resource: true }),
+          from_date: now - span, to_date: now, worker_ids: [id], items: keys, interval: granularity, ...(split && { split_by_resource: true }),
         });
-        next = addStats(current, res.workers ?? [], maxPoints, keys, 'worker', WORKER_STATS_PARAM_INFO);
-      } else {
+        return addStats(current, res.workers ?? [], maxPoints, keys, 'worker', WORKER_STATS_PARAM_INFO);
+      };
+      const activityStats = async (): Promise<Topic[]> => {
         const res = await api<{ total: ActivitySeries; active: ActivitySeries }>('workers.get_activity_report', { from_date: now - span, to_date: now, interval: granularity });
-        const entity = {
+        const entity: StatsEntity = {
           activity: '',
           metrics: [
             { metric: 'total', dates: res.total.dates, stats: [{ aggregation: 'count', values: res.total.counts }] },
             { metric: 'active', dates: res.active.dates, stats: [{ aggregation: 'count', values: res.active.counts }] },
           ],
-        } as StatsEntity;
-        next = addStats(current, [entity], maxPoints, [{ key: 'active' }, { key: 'total' }], 'activity', {
+        };
+        return addStats(current, [entity], maxPoints, [{ key: 'active' }, { key: 'total' }], 'activity', {
           total: { title: 'Total Workers', multiply: 1 },
           active: { title: 'Active Workers', multiply: 1 },
         });
-      }
+      };
+      const next = workerId ? await workerStats(workerId) : await activityStats();
       if (signal.cancelled) return;
       statsRef.current = next;
       setStats(next);

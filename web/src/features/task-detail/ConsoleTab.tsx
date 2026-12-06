@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, apiUrl, getToken } from '../../lib/api';
 import { Icon } from './widgets';
 import type { TaskFull } from './api';
+import { fireAndForget } from '../../lib/async';
 
 type LogEvent = { timestamp: number; msg: string; level?: string; worker?: string };
 
 const BATCH = 500;
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- strips ANSI color escapes from console output.
 const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g;
 
 function pad(value: number) { return String(value).padStart(2, '0'); }
@@ -15,6 +16,7 @@ function stamp(ts: number) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+/** Task console log tab. */
 export function ConsoleTab({ task, refreshKey }: { task: TaskFull; refreshKey: number }) {
   const [events, setEvents] = useState<LogEvent[]>([]);
   const [total, setTotal] = useState<number | null>(null);
@@ -35,18 +37,19 @@ export function ConsoleTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
   }, [task.id]);
 
   useEffect(() => {
-    let cancelled = false;
+    const scope = { cancelled: false };
     setLoading(true);
-    fetchPage(null, true).then((res) => {
-      if (cancelled) return;
+    fireAndForget(async () => {
+      const res = await fetchPage(null, true);
+      if (scope.cancelled) return;
       const sorted = (res.events ?? []).slice().sort((a, b) => a.timestamp - b.timestamp);
       setEvents(sorted);
       setTotal(res.total ?? sorted.length);
       setAtStart((res.events ?? []).length === 0 || (res.total ?? 0) <= sorted.length);
       setLoading(false);
       stickToEnd.current = true;
-    }).catch(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    }, () => { if (!scope.cancelled) setLoading(false); });
+    return () => { scope.cancelled = true; };
   }, [fetchPage, refreshKey]);
 
   useEffect(() => {
@@ -74,16 +77,11 @@ export function ConsoleTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
   }, [filter]);
 
   const lines = useMemo(() => {
-    const result: { key: string; ts: number; text: string; separator: boolean }[] = [];
-    let lastSecond = -1;
-    events.forEach((event, i) => {
-      const text = (event.msg ?? '').replace(ANSI, '');
-      if (regex && !regex.test(text)) return;
-      const second = Math.floor(event.timestamp / 1000);
-      result.push({ key: `${event.timestamp}-${i}`, ts: event.timestamp, text, separator: second !== lastSecond });
-      lastSecond = second;
-    });
-    return result;
+    const shown = events
+      .map((event, i) => ({ key: `${event.timestamp}-${i}`, ts: event.timestamp, text: (event.msg ?? '').replace(ANSI, '') }))
+      .filter((line) => !regex || regex.test(line.text));
+    // A separator starts each new second of log time.
+    return shown.map((line, i) => ({ ...line, separator: i === 0 || Math.floor(line.ts / 1000) !== Math.floor(shown[i - 1].ts / 1000) }));
   }, [events, regex]);
 
   const download = async () => {

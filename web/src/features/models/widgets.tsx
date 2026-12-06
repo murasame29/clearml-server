@@ -2,12 +2,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { createPortal } from 'react-dom';
 import { Button, Modal } from '../../components/ui';
 import './models.css';
+import { containsTarget } from '../../lib/dom';
 
+/** Icon from the official icon font. */
 export const Icon = ({ name, size = '', className = '', ...rest }: { name: string; size?: '' | 'xs' | 'sm' | 'md' | 'lg'; className?: string } & React.HTMLAttributes<HTMLElement>) => (
   <i className={`al-icon ${name} ${size} ${className}`} {...rest} />
 );
 
-export function Checkbox({ checked, indeterminate, onChange, label }: { checked: boolean; indeterminate?: boolean; onChange: (checked: boolean, event: React.MouseEvent) => void; label?: string }) {
+/** Checkbox operable by mouse and keyboard. */
+export function Checkbox({ checked, indeterminate, onChange, label }: { checked: boolean; indeterminate?: boolean; onChange: (checked: boolean, event: React.MouseEvent | React.KeyboardEvent) => void; label?: string }) {
   return (
     <span
       role="checkbox"
@@ -16,18 +19,18 @@ export function Checkbox({ checked, indeterminate, onChange, label }: { checked:
       tabIndex={0}
       className={`mdl-chk${checked ? ' checked' : ''}${indeterminate ? ' indeterminate' : ''}`}
       onClick={(event) => { event.stopPropagation(); onChange(!checked, event); }}
-      onKeyDown={(event) => { if (event.key === ' ') { event.preventDefault(); onChange(!checked, event as unknown as React.MouseEvent); } }}
+      onKeyDown={(event) => { if (event.key === ' ') { event.preventDefault(); onChange(!checked, event); } }}
     />
   );
 }
 
 function hashColor(text: string) {
-  let h = 0;
-  for (let i = 0; i < text.length; i += 1) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  const h = Array.from({ length: text.length }, (_, i) => text.charCodeAt(i)).reduce((acc, code) => (acc * 31 + code) >>> 0, 0);
   const palette = [['#8b2f2f', '#fff'], ['#212121', '#fff'], ['#2b5797', '#fff'], ['#1f6f50', '#fff'], ['#6a3d9a', '#fff'], ['#b25e00', '#fff'], ['#455a64', '#fff'], ['#00695c', '#fff']];
   return palette[h % palette.length];
 }
 
+/** Colored user tag. */
 export function Tag({ caption, onRemove, onClick, title }: { caption: string; onRemove?: (tag: string) => void; onClick?: () => void; title?: string }) {
   const [bg, fg] = hashColor(caption);
   return (
@@ -39,7 +42,8 @@ export function Tag({ caption, onRemove, onClick, title }: { caption: string; on
   );
 }
 
-export function TagList({ tags, sysTags, onRemove, onAdd, max }: { tags?: string[]; sysTags?: string[]; onRemove?: (tag: string) => void; onAdd?: (event: React.MouseEvent) => void; max?: number }) {
+/** System and user tags with optional add and remove actions. */
+export function TagList({ tags, sysTags, onRemove, onAdd, max }: { tags?: string[]; sysTags?: string[]; onRemove?: (tag: string) => void; onAdd?: (event: React.MouseEvent<HTMLElement>) => void; max?: number }) {
   const list = max ? (tags ?? []).slice(0, max) : tags ?? [];
   return (
     <div className="mdl-tag-list">
@@ -60,6 +64,7 @@ export function TagList({ tags, sysTags, onRemove, onAdd, max }: { tags?: string
   );
 }
 
+/** Published or draft label of a model. */
 export function StatusLabel({ ready, showLabel = true }: { ready?: boolean; showLabel?: boolean }) {
   return (
     <span className={`mdl-status ${ready ? 'published' : 'draft'}`}>
@@ -69,6 +74,7 @@ export function StatusLabel({ ready, showLabel = true }: { ready?: boolean; show
   );
 }
 
+/** Shortened id that copies the full id on click. */
 export function IdBadge({ id }: { id: string }) {
   return (
     <span className="mdl-id-badge" title={`Click to copy ID: ${id}`} onClick={() => { void navigator.clipboard?.writeText(id); toast('success', 'Model ID copied to clipboard'); }}>
@@ -80,25 +86,28 @@ export function IdBadge({ id }: { id: string }) {
 
 // ---- toasts ----
 type Toast = { id: number; severity: 'success' | 'error' | 'warn'; text: string; action?: { name: string; run: () => void } };
-let toasts: Toast[] = [];
-let nextToast = 1;
+const toastStore: { toasts: Toast[]; next: number } = { toasts: [], next: 1 };
+const dropToast = (id: number) => { toastStore.toasts = toastStore.toasts.filter((t) => t.id !== id); };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
+/** Shows a toast with an optional action. */
 export function toast(severity: Toast['severity'], text: string, action?: Toast['action']) {
-  const item = { id: nextToast++, severity, text, action };
-  toasts = [...toasts, item];
+  const item = { id: toastStore.next, severity, text, action };
+  toastStore.next += 1;
+  toastStore.toasts = [...toastStore.toasts, item];
   emit();
-  window.setTimeout(() => { toasts = toasts.filter((t) => t.id !== item.id); emit(); }, severity === 'error' ? 8000 : 5000);
+  window.setTimeout(() => { dropToast(item.id); emit(); }, severity === 'error' ? 8000 : 5000);
 }
+/** Renders the model page toasts. */
 export function ToastHost() {
-  const list = useSyncExternalStore((cb) => { listeners.add(cb); return () => listeners.delete(cb); }, () => toasts);
+  const list = useSyncExternalStore((cb) => { listeners.add(cb); return () => listeners.delete(cb); }, () => toastStore.toasts);
   return createPortal(
     <div className="mdl-toasts">
       {list.map((t) => (
         <div key={t.id} className={`mdl-toast ${t.severity}`}>
           <span>{t.text}</span>
-          {t.action ? <button onClick={() => { t.action?.run(); toasts = toasts.filter((x) => x.id !== t.id); emit(); }}>{t.action.name}</button> : null}
-          <button aria-label="Close" onClick={() => { toasts = toasts.filter((x) => x.id !== t.id); emit(); }}><i className="al-icon al-ico-dialog-x sm" /></button>
+          {t.action ? <button onClick={() => { t.action?.run(); dropToast(t.id); emit(); }}>{t.action.name}</button> : null}
+          <button aria-label="Close" onClick={() => { dropToast(t.id); emit(); }}><i className="al-icon al-ico-dialog-x sm" /></button>
         </div>
       ))}
     </div>,
@@ -107,29 +116,23 @@ export function ToastHost() {
 }
 
 // ---- popup menu ----
+/** Floating menu positioned at an element or a point. */
 export function Popup({ anchor, onClose, children, className = '', align = 'left', width }: { anchor: { x: number; y: number } | HTMLElement | null; onClose: () => void; children: ReactNode; className?: string; align?: 'left' | 'right'; width?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
     if (!anchor || !ref.current) return;
     const rect = ref.current.getBoundingClientRect();
-    let left: number;
-    let top: number;
-    if (anchor instanceof HTMLElement) {
-      const a = anchor.getBoundingClientRect();
-      left = align === 'right' ? a.right - rect.width : a.left;
-      top = a.bottom + 2;
-    } else {
-      left = anchor.x;
-      top = anchor.y;
-    }
-    left = Math.max(8, Math.min(left, window.innerWidth - rect.width - 8));
-    top = Math.max(8, Math.min(top, window.innerHeight - rect.height - 8));
+    const a = anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : null;
+    const startLeft = a ? (align === 'right' ? a.right - rect.width : a.left) : anchor instanceof HTMLElement ? 0 : anchor.x;
+    const startTop = a ? a.bottom + 2 : anchor instanceof HTMLElement ? 0 : anchor.y;
+    const left = Math.max(8, Math.min(startLeft, window.innerWidth - rect.width - 8));
+    const top = Math.max(8, Math.min(startTop, window.innerHeight - rect.height - 8));
     setPos({ left, top });
   }, [anchor, align, children]);
   useEffect(() => {
     if (!anchor) return undefined;
-    const down = (event: MouseEvent) => { if (ref.current && !ref.current.contains(event.target as Node)) onClose(); };
+    const down = (event: MouseEvent) => { if (ref.current && !containsTarget(ref.current, event.target)) onClose(); };
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     document.addEventListener('mousedown', down, true);
     document.addEventListener('keydown', key);
@@ -142,6 +145,7 @@ export function Popup({ anchor, onClose, children, className = '', align = 'left
   );
 }
 
+/** Menu entry. */
 export function MenuItem({ icon, children, disabled, onClick, dataId, trailing }: { icon?: string; children: ReactNode; disabled?: boolean; onClick?: (event: React.MouseEvent) => void; dataId?: string; trailing?: ReactNode }) {
   return (
     <button className="mdl-menu-item" role="menuitem" disabled={disabled} data-id={dataId} onClick={onClick}>
@@ -152,6 +156,7 @@ export function MenuItem({ icon, children, disabled, onClick, dataId, trailing }
   );
 }
 
+/** Confirmation dialog. */
 export function ConfirmDialog({ title, body, yes, no = 'Cancel', iconClass, danger, onClose, centerText = true }: { title: string; body: ReactNode; yes: string; no?: string; iconClass?: string; danger?: boolean; onClose: (confirmed: boolean) => void; centerText?: boolean }) {
   const close = useCallback(() => onClose(false), [onClose]);
   return (
@@ -166,6 +171,7 @@ export function ConfirmDialog({ title, body, yes, no = 'Cancel', iconClass, dang
   );
 }
 
+/** Text that turns into an input when edited. */
 export function InlineEdit({ value, editable = true, multiline, required, minLength = 0, onSave, onActiveChange, children, placeholder }: { value: string; editable?: boolean; multiline?: boolean; required?: boolean; minLength?: number; onSave: (value: string) => void; onActiveChange?: (active: boolean) => void; children: ReactNode; placeholder?: string }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -195,10 +201,12 @@ export function InlineEdit({ value, editable = true, multiline, required, minLen
   );
 }
 
+/** Button that copies text to the clipboard. */
 export function CopyButton({ text }: { text: string }) {
   return <button className="mdl-icon-btn" aria-label="Copy" title="Copy to clipboard" onClick={() => { void navigator.clipboard?.writeText(text); toast('success', 'Copied to clipboard'); }}><i className="al-icon al-ico-copy-to-clipboard" /></button>;
 }
 
+/** Loading spinner. */
 export function Spinner() {
   return <div className="mdl-spinner" role="status"><span className="spinner" /></div>;
 }

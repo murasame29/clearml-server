@@ -2,9 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import Plotly from 'plotly.js-dist-min';
+import type { PlotlyHTMLElement } from 'plotly.js-dist-min';
 import { Button, Modal } from '../../components/ui';
 import { api } from '../../lib/api';
 import { routes } from '../../lib/routes';
+import { parseJson, fieldOf } from '../../lib/json';
+import { fireAndForget } from '../../lib/async';
 
 export type MetricValueType = 'value' | 'min_value' | 'max_value';
 
@@ -20,9 +23,10 @@ const VALUE_TYPE_NAMES: Record<MetricValueType, string> = { value: '(Last)', max
 const DELIMITER = '\u203A';
 const storageKey = (projectId: string) => `clearml-react-project-overview-metric:${projectId}`;
 
+/** Reads the metric shown on the project cards. */
 export function loadMetricSelection(projectId: string): MetricSelection[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(storageKey(projectId)) ?? 'null') as MetricSelection[] | MetricSelection | null;
+    const raw = parseJson<MetricSelection[] | MetricSelection | null>(localStorage.getItem(storageKey(projectId)) ?? 'null');
     if (!raw) return [];
     return Array.isArray(raw) ? raw : [raw];
   } catch {
@@ -30,6 +34,7 @@ export function loadMetricSelection(projectId: string): MetricSelection[] {
   }
 }
 
+/** Saves the metric shown on the project cards. */
 export function saveMetricSelection(projectId: string, selection: MetricSelection[]) {
   if (selection.length === 0) localStorage.removeItem(storageKey(projectId));
   else localStorage.setItem(storageKey(projectId), JSON.stringify(selection));
@@ -94,7 +99,7 @@ function MetricDialog({ projectId, initial, onClose }: { projectId: string; init
                     </label>
                     {variantChecked(item) ? (
                       <div className="pr-metric-types">
-                        {([['value', 'LAST'], ['min_value', 'MIN'], ['max_value', 'MAX']] as Array<[MetricValueType, string]>).map(([type, label]) => (
+                        {VALUE_TYPES.map(([type, label]) => (
                           <label key={type}><input type="checkbox" checked={has(item, type)} onChange={(event) => toggle(item, type, event.target.checked)} />{label}</label>
                         ))}
                       </div>
@@ -133,15 +138,12 @@ const STATUS_COLORS: Record<string, string> = {
   published: '#d3ff00',
   in_progress: '#14aa8c',
 };
+const VALUE_TYPES: Array<[MetricValueType, string]> = [['value', 'LAST'], ['min_value', 'MIN'], ['max_value', 'MAX']];
 const PRESET_COLORS = ['#009aff', '#ff6f00', '#14aa8c', '#d3ff00', '#ff001f', '#b44cff', '#50e3c2'];
 
 function getByPath(task: unknown, path: string): number | undefined {
-  let current: unknown = task;
-  for (const key of path.split('.')) {
-    if (current && typeof current === 'object') current = (current as Record<string, unknown>)[key];
-    else return undefined;
-  }
-  return typeof current === 'number' ? current : undefined;
+  const value = path.split('.').reduce<unknown>((current, key) => (typeof current === 'object' && current !== null ? fieldOf(current, key) : undefined), task);
+  return typeof value === 'number' ? value : undefined;
 }
 
 function ScatterPlot({ points, selection, onPointClick }: { points: Point[]; selection: MetricSelection[]; onPointClick: (id: string) => void }) {
@@ -170,7 +172,7 @@ function ScatterPlot({ points, selection, onPointClick }: { points: Point[]; sel
     });
     const dark = document.documentElement.dataset.theme === 'dark';
     const font = { color: dark ? '#e3e2e6' : '#1a1c1e' };
-    void Plotly.react(el, traces, {
+    const drawn = Plotly.react(el, traces, {
       margin: { l: 56, r: 16, t: 8, b: 36 },
       paper_bgcolor: 'rgba(0,0,0,0)',
       plot_bgcolor: 'rgba(0,0,0,0)',
@@ -180,10 +182,15 @@ function ScatterPlot({ points, selection, onPointClick }: { points: Point[]; sel
       xaxis: { type: 'date', gridcolor: dark ? '#43474e' : '#e5e8f1' },
       yaxis: { gridcolor: dark ? '#43474e' : '#e5e8f1' },
     }, { displayModeBar: false, responsive: true });
-    const anyEl = el as unknown as { on?: (name: string, cb: (data: { points: Array<{ customdata?: string }> }) => void) => void; removeAllListeners?: (name: string) => void };
-    anyEl.removeAllListeners?.('plotly_click');
-    anyEl.on?.('plotly_click', (data) => { const id = data.points?.[0]?.customdata; if (id) onPointClick(id); });
-    return () => { anyEl.removeAllListeners?.('plotly_click'); };
+    const scope: { disposed: boolean; plotted: PlotlyHTMLElement | null } = { disposed: false, plotted: null };
+    fireAndForget(async () => {
+      const plotted = await drawn;
+      if (scope.disposed) return;
+      scope.plotted = plotted;
+      plotted.removeAllListeners('plotly_click');
+      plotted.on('plotly_click', (data) => { const id = data.points[0]?.customdata; if (typeof id === 'string') onPointClick(id); });
+    });
+    return () => { scope.disposed = true; scope.plotted?.removeAllListeners('plotly_click'); };
   }, [points, selection, onPointClick]);
   useEffect(() => {
     const el = ref.current;
@@ -192,6 +199,7 @@ function ScatterPlot({ points, selection, onPointClick }: { points: Point[]; sel
   return <div ref={ref} className="pr-overview__chart" data-id="metricSnapshotChart" />;
 }
 
+/** Bar chart of a metric across a project's tasks. */
 export function MetricSnapshot({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
   const [selection, setSelection] = useState<MetricSelection[]>(() => loadMetricSelection(projectId));
@@ -214,7 +222,7 @@ export function MetricSnapshot({ projectId }: { projectId: string }) {
           system_tags: ['-archived'],
           size: 1000,
         });
-        return (res.tasks ?? []).map((task) => {
+        return (res.tasks ?? []).map((task): Point => {
           const started = task.started ? new Date(task.started).getTime() : NaN;
           return {
             id: task.id,
@@ -224,7 +232,7 @@ export function MetricSnapshot({ projectId }: { projectId: string }) {
             name: `${task.name} (${task.id.slice(0, 6)})`,
             status: task.status,
             user: task.user?.name ?? '',
-          } as Point;
+          };
         });
       }));
       return results.flat().filter((point) => point.y > 0 && Number.isFinite(point.x));
@@ -249,7 +257,7 @@ export function MetricSnapshot({ projectId }: { projectId: string }) {
                 </button>
                 <span className="al-icon al-ico-info-circle" title="Use the mouse wheel to zoom. Shift + Click and drag the graph to pan." />
               </div>
-              {data.isLoading ? <div className="pr-scalars__empty">Loading…</div> : <ScatterPlot points={data.data ?? []} selection={selection} onPointClick={(id) => navigate(routes.task(id, projectId))} />}
+              {data.isLoading ? <div className="pr-scalars__empty">Loading…</div> : <ScatterPlot points={data.data ?? []} selection={selection} onPointClick={(id) => { navigate(routes.task(id, projectId)); }} />}
             </>
           ) : (
             <div className="pr-overview__placeholder">

@@ -6,6 +6,7 @@ import { buildDetailsRows, buildParamRows } from './diff';
 import { EmptyOutput } from './parts';
 import { TreeCompare } from './TreeCompare';
 
+/** Details comparison tree. */
 export function DetailsView() {
   const { ids, tick, setIds } = useCompare();
   const query = useDetailsRaw(ids, tick);
@@ -18,6 +19,7 @@ export function DetailsView() {
   return <div className="cmp-view tree-view"><TreeCompare mode="details" tasks={tasks} rows={rows} totalIds={ids.length} onChange={setIds} /></div>;
 }
 
+/** Hyper-parameter comparison tree. */
 export function ParamsView() {
   const { ids, tick, setIds } = useCompare();
   const query = useParamsRaw(ids, tick);

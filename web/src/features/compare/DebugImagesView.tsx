@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { api } from '../../lib/api';
 import { GeneralData } from './CardList';
 import { useCompare } from './context';
@@ -8,6 +8,7 @@ import { DebugSampleViewer } from '../graphs/DebugSampleViewer';
 import { DebugSnippet } from '../graphs/DebugSnippet';
 import { copyEmbedCode } from '../graphs/embed';
 import type { DebugSampleRef } from '../graphs/debugMedia';
+import { fireAndForget } from '../../lib/async';
 
 const ALL_IMAGES = '-- All --';
 
@@ -39,21 +40,22 @@ function TaskColumn({ taskId, task, multi, first, last, bound, onToggleBound, ti
     return { iterations, scrollId: res.scroll_id };
   }, [taskId]);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
+  const loadMetrics = useEffectEvent(async (scope: { cancelled: boolean }) => {
       const res = await api<{ metrics: { task: string; metrics: string[] }[] }>('events.get_task_metrics', { tasks: [taskId], event_type: 'training_debug_image' });
-      if (cancelled) return;
+      if (scope.cancelled) return;
       const metrics = res.metrics?.find((item) => item.task === taskId)?.metrics ?? [];
       setState((prev) => ({ ...prev, metrics, loaded: true }));
       const metric = metrics.includes(state.metric ?? '') ? state.metric : metrics[0];
       if (metric !== undefined) {
         const images = await fetchImages(metric, 'refresh');
-        if (!cancelled) setState((prev) => ({ ...prev, metric, iterations: images.iterations, scrollId: images.scrollId, beginning: false, now: true }));
+        if (!scope.cancelled) setState((prev) => ({ ...prev, metric, iterations: images.iterations, scrollId: images.scrollId, beginning: false, now: true }));
       }
-    })();
-    return () => { cancelled = true; };
-  }, [taskId, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    const scope = { cancelled: false };
+    fireAndForget(() => loadMetrics(scope));
+    return () => { scope.cancelled = true; };
+  }, [taskId, tick]);
 
   const go = async (mode: 'refresh' | 'older' | 'newer', metric = state.metric) => {
     if (bound && metric === state.metric) {
@@ -124,18 +126,19 @@ function TaskColumn({ taskId, task, multi, first, last, bound, onToggleBound, ti
             {expanded ? (
               <div className="grid">
                 {iteration.events.map((sample) => (
-                  <DebugSnippet key={`${sample.key ?? sample.url}-${sample.variant}`} sample={{ ...sample, task: sample.task ?? taskId } as DebugSampleRef} onClick={() => setViewer(flat.indexOf(sample))} onEmbed={embed} />
+                  <DebugSnippet key={`${sample.key ?? sample.url}-${sample.variant}`} sample={{ ...sample, task: sample.task ?? taskId }} onClick={() => setViewer(flat.indexOf(sample))} onEmbed={embed} />
                 ))}
               </div>
             ) : null}
           </div>
         );
       })}
-      {viewer !== null && flat[viewer] ? <DebugSampleViewer sample={{ ...flat[viewer], task: flat[viewer].task ?? taskId } as DebugSampleRef} isAllMetrics={state.metric === ALL_IMAGES} onEmbed={embed} onClose={() => setViewer(null)} /> : null}
+      {viewer !== null && flat[viewer] ? <DebugSampleViewer sample={{ ...flat[viewer], task: flat[viewer].task ?? taskId }} isAllMetrics={state.metric === ALL_IMAGES} onEmbed={embed} onClose={() => setViewer(null)} /> : null}
     </div>
   );
 }
 
+/** Debug image comparison per iteration. */
 export default function DebugImagesView() {
   const { ids, tick } = useCompare();
   const [bound, setBound] = useState(false);

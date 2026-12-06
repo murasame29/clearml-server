@@ -15,6 +15,7 @@ type Page = { metrics: { task: string; metric?: string; iterations: Iteration[] 
 const ALL = 'All metrics';
 const ITERS = 5;
 
+/** Task debug samples tab. */
 export function DebugImagesTab({ task, refreshKey }: { task: TaskFull; refreshKey: number }) {
   const [metric, setMetric] = useState<string>('');
   const [scrollId, setScrollId] = useState<string | undefined>();
@@ -94,7 +95,7 @@ export function DebugImagesTab({ task, refreshKey }: { task: TaskFull; refreshKe
                   return (
                     <DebugSnippet
                       key={`${event.metric}/${event.variant}/${event.iter}`}
-                      sample={event as DebugSampleRef}
+                      sample={event}
                       label={label}
                       onClick={() => setViewer(index)}
                       onEmbed={embed}
@@ -106,7 +107,7 @@ export function DebugImagesTab({ task, refreshKey }: { task: TaskFull; refreshKe
           </section>
         );
       })}
-      {viewer !== null && flat[viewer] ? <DebugSampleViewer sample={flat[viewer] as DebugSampleRef} isAllMetrics={selected === ALL} onEmbed={embed} onClose={() => setViewer(null)} /> : null}
+      {viewer !== null && flat[viewer] ? <DebugSampleViewer sample={flat[viewer]} isAllMetrics={selected === ALL} onEmbed={embed} onClose={() => setViewer(null)} /> : null}
     </div>
   );
 }

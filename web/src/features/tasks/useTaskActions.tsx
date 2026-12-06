@@ -13,6 +13,7 @@ import {
 import { isArchived, type TaskRow } from './model';
 import { forAbort, forAbortAllChildren, forArchive, forDelete, forDequeue, forEnqueue, forMoveTo, forPublish, forReset, forRetry } from './selection';
 import { notify } from './toast';
+import { parseJson } from '../../lib/json';
 
 export type TaskActionType =
   | 'enqueue' | 'dequeue' | 'abort' | 'publish' | 'reset' | 'archive' | 'restore' | 'delete' | 'move' | 'clone' | 'tag' | 'untag';
@@ -27,7 +28,7 @@ export type TaskDoneInfo = {
 
 const NEVER_SHOW_KEY = 'clearml-react-never-show-popups';
 const readNever = (): string[] => {
-  try { return JSON.parse(localStorage.getItem(NEVER_SHOW_KEY) ?? '[]') as string[]; } catch { return []; }
+  try { return parseJson<string[]>(localStorage.getItem(NEVER_SHOW_KEY) ?? '[]'); } catch { return []; }
 };
 const addNever = (id: string) => localStorage.setItem(NEVER_SHOW_KEY, JSON.stringify([...new Set([...readNever(), id])]));
 
@@ -37,6 +38,7 @@ function failureReason(item: { id: string; error?: { msg?: string } }) {
   return item.error?.msg ?? 'Unknown error';
 }
 
+/** Task actions shared by the menus and the footer, with their dialogs and toasts. */
 export function useTaskActions({ projectId, onDone }: { projectId?: string | null; onDone?: (info: TaskDoneInfo) => void }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -223,7 +225,7 @@ export function useTaskActions({ projectId, onDone }: { projectId?: string | nul
         onResult={resolve}
         run={async (deleteArtifacts) => {
           const res = await resetMany(selected.map((task) => task.id), deleteArtifacts);
-          finish({ type: 'reset', ids: res.succeeded.map((item) => item.id), changes: res.succeeded.map((item) => ({ id: item.id, fields: (item as { fields?: Record<string, unknown> }).fields })), reload: true });
+          finish({ type: 'reset', ids: res.succeeded.map((item) => item.id), changes: res.succeeded.map((item) => ({ id: item.id, fields: item.fields })), reload: true });
           return (res.failed ?? []).map((item) => ({ id: item.id, message: failureReason(item) }));
         }}
       />
@@ -315,9 +317,9 @@ export function useTaskActions({ projectId, onDone }: { projectId?: string | nul
     navigate(`${routes.workers()}?id=${encodeURIComponent(worker ?? '')}`);
   }, [navigate]);
 
-  const compare = useCallback((tasks: TaskRow[]) => navigate(routes.compareTasks(projectId, tasks.map((task) => task.id))), [navigate, projectId]);
-  const details = useCallback((task: TaskRow) => navigate(routes.task(task.id, projectId ?? task.project?.id)), [navigate, projectId]);
-  const fullScreen = useCallback((task: TaskRow) => navigate(routes.task(task.id, projectId ?? task.project?.id, 'output')), [navigate, projectId]);
+  const compare = useCallback((tasks: TaskRow[]) => { navigate(routes.compareTasks(projectId, tasks.map((task) => task.id))); }, [navigate, projectId]);
+  const details = useCallback((task: TaskRow) => { navigate(routes.task(task.id, projectId ?? task.project?.id)); }, [navigate, projectId]);
+  const fullScreen = useCallback((task: TaskRow) => { navigate(routes.task(task.id, projectId ?? task.project?.id, 'output')); }, [navigate, projectId]);
 
   return {
     dialog,

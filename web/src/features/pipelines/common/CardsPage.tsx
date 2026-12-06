@@ -21,6 +21,8 @@ import { KINDS, PAGE_SIZE, getDefaultNested, kindRoutes, setDefaultNested, type 
 import { RunPipelineDialog, type RunResult } from './RunDialog';
 import { startPipeline } from './ops';
 import { EmptyTags, MenuButton, Tag, ToggleGroup, timeAgo, type MenuItem } from './ui';
+import { errorMessage } from '../../../lib/json';
+import { scaleBytes } from '../../../lib/format';
 
 const cleanPath = (name: string, showLast = true) => {
   const clean = name.replace('.datasets/', '').replace('.pipelines/', '').replace('/.reports', '').replace('.reports', 'Root project');
@@ -33,14 +35,8 @@ const shortName = (name: string) => {
 
 function formatSize(bytes?: number | null): string {
   if (bytes == null || Number.isNaN(bytes)) return 'N/A';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${Number(value.toFixed(1))}${units[unit]}`;
+  const { value, unit } = scaleBytes(bytes);
+  return `${Number(value.toFixed(1))}${unit}`;
 }
 
 type CounterType = 'empty' | 'running' | 'pending' | 'completed' | 'failed' | 'total';
@@ -141,6 +137,7 @@ function CardMenu({ kind, project, allTags, onRename, onClone, onDelete, onAddTa
   );
 }
 
+/** Tag picker for dataset and pipeline cards. */
 export function TagPicker({ allTags, current, onPick }: { allTags: string[]; current: string[]; onPick: (tag: string) => void }) {
   const [text, setText] = useState('');
   const options = allTags.filter((tag) => !current.includes(tag) && tag.toLowerCase().includes(text.toLowerCase()));
@@ -322,6 +319,7 @@ function FeatureCard({
   );
 }
 
+/** Dataset or pipeline project cards, flat or nested. */
 export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nested' | 'index' }) {
   const info = KINDS[kind];
   const { projectId } = useParams<{ projectId?: string }>();
@@ -358,7 +356,7 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
   const selectedProject = useQuery({
     queryKey: ['dp-project-name', selected],
     enabled: Boolean(selected),
-    queryFn: () => fetchProjectName(selected as string),
+    queryFn: () => fetchProjectName(selected ?? ''),
   });
   const activeUsers = myWork && user?.id ? [user.id] : users;
   const ready = !selected || Boolean(selectedProject.data);
@@ -424,7 +422,7 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
       await action();
       refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
     }
   };
 
@@ -576,7 +574,7 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
           no="OK"
           onClose={() => setBlocked(null)}
         >
-          You cannot delete {info.entity} &quot;<b>{blocked.project.name.split('/').pop()}</b>&quot; with un-archived {info.itemName}s. <br />
+          You cannot delete {info.entity} &quot;<b>{blocked.project.name.split('/').at(-1)}</b>&quot; with un-archived {info.itemName}s. <br />
           You have {unarchived(blocked.stats)} in this {info.entity}. <br />
           If you wish to delete this {info.entity}, you must first archive or delete these items .
         </ConfirmDialog>
@@ -623,6 +621,7 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
   );
 }
 
+/** Tag filter with include, exclude and AND/OR matching. */
 export function TagFilterBody({ allTags, state, cycle, and, setAnd }: { allTags: string[]; state: (tag: string) => string; cycle: (tag: string) => void; and: boolean; setAnd: (value: boolean) => void }) {
   const [term, setTerm] = useState('');
   return (

@@ -1,28 +1,37 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, useTransition } from 'react';
 import { Modal, useDebouncedValue } from '../../components/ui';
 import { fetchProjectOptions, fetchQueues, fetchTasksForEnqueue, type CloneData, type ProjectOption, type QueueRef } from './api';
 import { isDevelopment, isReadOnly, type TaskRow } from './model';
+import { containsTarget } from '../../lib/dom';
+import { errorMessage } from '../../lib/json';
+import { fireAndForget } from '../../lib/async';
 
 export const DIALOG_MD = 640;
 
+/** Shortens text to `max` characters with an ellipsis. */
 export const truncate = (value: string, max = 80) => (value.length > max ? `${value.slice(0, max - 3)}...` : value);
 
+/** Button row of a dialog. */
 export function DialogButtons({ children, align }: { children: ReactNode; align?: 'start' }) {
   return <div className={`tk-dialog-buttons${align === 'start' ? ' start' : ''}`}>{children}</div>;
 }
 
+/** Primary dialog button. */
 export function FlatButton({ children, onClick, disabled, testId }: { children: ReactNode; onClick: () => void; disabled?: boolean; testId?: string }) {
   return <button type="button" className="btn btn--flat tk-btn-flat" onClick={onClick} disabled={disabled} data-id={testId}>{children}</button>;
 }
 
+/** Secondary dialog button. */
 export function StrokedButton({ children, onClick, disabled, testId }: { children: ReactNode; onClick: () => void; disabled?: boolean; testId?: string }) {
   return <button type="button" className="btn btn--stroked tk-btn-stroked" onClick={onClick} disabled={disabled} data-id={testId}>{children}</button>;
 }
 
+/** Bold text with an optional title. */
 export function Bold({ children, title }: { children: ReactNode; title?: string }) {
   return <b title={title}>{children}</b>;
 }
 
+/** Names of the tasks an action applies to. */
 export function TaskNames({ tasks }: { tasks: TaskRow[] }) {
   if (tasks.length === 1) {
     return <span className="tk-ellipsis-inline tk-bold" title={tasks[0].name}>{tasks[0].name}</span>;
@@ -32,6 +41,7 @@ export function TaskNames({ tasks }: { tasks: TaskRow[] }) {
 
 /* ------------------------------ Confirm ------------------------------ */
 
+/** Yes/no confirmation dialog. */
 export function ConfirmDialog({
   title, iconClass, children, yes, no = 'Cancel', onResult, extra,
 }: {
@@ -58,6 +68,7 @@ export function ConfirmDialog({
 
 /* ------------------------------ Autocomplete ------------------------------ */
 
+/** Outlined form field with a floating label and error text. */
 export function OutlineField({ label, children, error, focused }: { label: string; children: ReactNode; error?: string | null; focused?: boolean }) {
   return (
     <div className={`tk-outline${focused ? ' focused' : ''}${error ? ' invalid' : ''}`}>
@@ -69,11 +80,12 @@ export function OutlineField({ label, children, error, focused }: { label: strin
   );
 }
 
+/** Calls `onClose` on a click outside the returned element. */
 export function useOutsideClose(onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const handler = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) onClose();
+      if (ref.current && !containsTarget(ref.current, event.target)) onClose();
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
@@ -81,6 +93,7 @@ export function useOutsideClose(onClose: () => void) {
   return ref;
 }
 
+/** Text field with a suggestion list and an optional "create new" entry. */
 export function Autocomplete<T extends { id?: string }>({
   label, value, onChange, options, display, onSelect, createNew, error, placeholder, autoFocus, testId, loading,
 }: {
@@ -90,7 +103,7 @@ export function Autocomplete<T extends { id?: string }>({
   options: T[];
   display: (item: T) => string;
   onSelect: (item: T) => void;
-  createNew?: boolean;
+  createNew?: (name: string) => T;
   error?: string | null;
   placeholder?: string;
   autoFocus?: boolean;
@@ -117,7 +130,7 @@ export function Autocomplete<T extends { id?: string }>({
       {open ? (
         <div className="tk-autocomplete__panel" role="listbox">
           {createNew && value.trim() && !exact ? (
-            <button type="button" className="tk-autocomplete__item" onClick={() => { onSelect({ id: '', name: value.trim() } as unknown as T); setOpen(false); }}>
+            <button type="button" className="tk-autocomplete__item" onClick={() => { onSelect(createNew(value.trim())); setOpen(false); }}>
               &quot;{value.trim()}&quot; <span className="tk-new">(Create New)</span>
             </button>
           ) : null}
@@ -138,9 +151,9 @@ function useProjectSearch(initial: string) {
   const debounced = useDebouncedValue(search, 250);
   const [options, setOptions] = useState<ProjectOption[] | null>(null);
   useEffect(() => {
-    let cancelled = false;
-    void fetchProjectOptions(debounced).then((projects) => { if (!cancelled) setOptions(projects); }).catch(() => { if (!cancelled) setOptions([]); });
-    return () => { cancelled = true; };
+    const scope = { cancelled: false };
+    fireAndForget(async () => { const projects = await fetchProjectOptions(debounced); if (!scope.cancelled) setOptions(projects); }, () => { if (!scope.cancelled) setOptions([]); });
+    return () => { scope.cancelled = true; };
   }, [debounced]);
   return { search, setSearch, options };
 }
@@ -148,13 +161,16 @@ function useProjectSearch(initial: string) {
 /* ------------------------------ Select queue ------------------------------ */
 
 const DEFAULT_QUEUE_TAG = 'default';
-let previouslyUsedQueue: QueueRef | null = null;
-export const setPreviouslyUsedQueue = (queue: QueueRef) => { previouslyUsedQueue = queue; };
+const queueMemory: { previous: QueueRef | null } = { previous: null };
+/** Remembers the queue used last so the next enqueue dialog preselects it. */
+export const setPreviouslyUsedQueue = (queue: QueueRef) => { queueMemory.previous = queue; };
 
+/** Picks the last used queue, else the default-tagged one, else the first. */
 export function pickDefaultQueue(queues: QueueRef[]) {
-  return queues.find((queue) => previouslyUsedQueue?.id === queue.id) ?? queues.find((queue) => queue.system_tags?.includes(DEFAULT_QUEUE_TAG)) ?? queues[0];
+  return queues.find((queue) => queueMemory.previous?.id === queue.id) ?? queues.find((queue) => queue.system_tags?.includes(DEFAULT_QUEUE_TAG)) ?? queues[0];
 }
 
+/** Dialog to choose the queue to enqueue tasks to. */
 export function SelectQueueDialog({ tasks, retry, onResult }: { tasks: TaskRow[]; retry?: boolean; onResult: (queue: QueueRef | null) => void }) {
   const [queues, setQueues] = useState<QueueRef[] | null>(null);
   const [forEnqueue, setForEnqueue] = useState<TaskRow[] | null>(null);
@@ -162,16 +178,17 @@ export function SelectQueueDialog({ tasks, retry, onResult }: { tasks: TaskRow[]
   const [selected, setSelected] = useState<QueueRef | null>(null);
 
   useEffect(() => {
-    void fetchQueues().then((list) => {
+    fireAndForget(async () => {
+      const list = await fetchQueues();
       setQueues(list);
       const initial = pickDefaultQueue(list);
       if (initial) { setSelected(initial); setText(initial.caption ?? initial.name); }
     });
-    void fetchTasksForEnqueue(tasks.map((task) => task.id)).then(setForEnqueue).catch(() => setForEnqueue([]));
+    fireAndForget(async () => { setForEnqueue(await fetchTasksForEnqueue(tasks.map((task) => task.id))); }, () => setForEnqueue([]));
   }, [tasks]);
 
   const warning = forEnqueue?.some((task) => {
-    const script = task.script as { diff?: string; repository?: string; entry_point?: string } | undefined;
+    const script = task.script;
     return !(script && (script.diff || (script.repository && script.entry_point)));
   });
   const filtered = useMemo(() => {
@@ -216,6 +233,7 @@ export function SelectQueueDialog({ tasks, retry, onResult }: { tasks: TaskRow[]
 
 export type DeleteOutcome = { confirmed: boolean };
 
+/** Delete or reset confirmation that reports per-task failures. */
 export function DeleteResetDialog({
   tasks, resetMode, run, onResult,
 }: {
@@ -225,24 +243,23 @@ export function DeleteResetDialog({
   onResult: (confirmed: boolean) => void;
 }) {
   const [deleteArtifacts, setDeleteArtifacts] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [busy, startBusy] = useTransition();
   const [failed, setFailed] = useState<Array<{ id: string; message: string }> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const devWarning = resetMode && tasks.some((task) => isDevelopment(task));
   const name = tasks.length === 1 ? tasks[0].name : `${tasks.length} tasks`;
   const header = `${resetMode ? 'Reset' : 'Delete'} task${tasks.length > 1 ? 's' : ''}`;
 
-  const confirm = async () => {
-    setBusy(true);
+  const confirm = () => startBusy(async () => {
     try {
       const result = await run(deleteArtifacts);
       if (result.length === 0) onResult(true);
       else setFailed(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
       setFailed([]);
     }
-  };
+  });
 
   if (busy || failed) {
     return (
@@ -309,6 +326,7 @@ export function DeleteResetDialog({
 
 /* ------------------------------ Abort all children ------------------------------ */
 
+/** Confirmation to abort the running children of pipeline tasks. */
 export function AbortChildrenDialog({ shouldBeAborted, onResult }: { shouldBeAborted: TaskRow[] | null; onResult: (confirmed: boolean) => void }) {
   return (
     <Modal title="ABORT CHILD TASKS" iconClass="al-ico-abort-all" width={DIALOG_MD} onClose={() => onResult(false)}>
@@ -327,6 +345,7 @@ export function AbortChildrenDialog({ shouldBeAborted, onResult }: { shouldBeAbo
 
 /* ------------------------------ Clone ------------------------------ */
 
+/** Dialog to clone a task into a project. */
 export function CloneDialog({ task, onResult }: { task: TaskRow; onResult: (data: CloneData | null) => void }) {
   const initialProject = isReadOnly(task) ? '' : task.project?.name ?? '';
   const { search, setSearch, options } = useProjectSearch(initialProject);
@@ -353,7 +372,7 @@ export function CloneDialog({ task, onResult }: { task: TaskRow; onResult: (data
           display={(item) => item.name}
           onChange={(value) => { setSearch(value); setTouched(true); setSelected(null); }}
           onSelect={(item) => { setSearch(item.name); setSelected({ value: item.id, label: item.name }); }}
-          createNew
+          createNew={(name) => ({ id: '', name })}
           error={projectError}
           loading={options === null}
           testId="ProjectField"
@@ -383,10 +402,11 @@ export function CloneDialog({ task, onResult }: { task: TaskRow; onResult: (data
 
 /* ------------------------------ Move to project ------------------------------ */
 
+/** Dialog to move tasks to another project. */
 export function MoveDialog({ tasks, onResult }: { tasks: TaskRow[]; onResult: (project: { id?: string | null; name?: string } | null) => void }) {
   const { search, setSearch, options } = useProjectSearch('');
   const [selected, setSelected] = useState<ProjectOption | null>(null);
-  const currentProjects = [...new Set(tasks.map((task) => task.project?.id).filter(Boolean))] as string[];
+  const currentProjects = [...new Set(tasks.map((task) => task.project?.id).filter((id) => id !== undefined && id !== ''))];
   const current = (options ?? []).find((project) => project.id === currentProjects[0]) ?? (tasks[0]?.project?.name ? { id: tasks[0].project.id ?? '', name: tasks[0].project.name } : null);
   const reference = tasks.length > 1 ? `${tasks.length} tasks` : tasks[0]?.name ?? '';
   const value = search.trim();
@@ -411,7 +431,7 @@ export function MoveDialog({ tasks, onResult }: { tasks: TaskRow[]; onResult: (p
           display={(item) => item.name}
           onChange={(next) => { setSearch(next); setSelected(null); }}
           onSelect={(item) => { setSearch(item.name); setSelected(item.id ? item : { id: '', name: item.name }); }}
-          createNew
+          createNew={(name) => ({ id: '', name, disabled: false })}
           error={error}
           loading={options === null}
           testId="searchForProjectPathField"

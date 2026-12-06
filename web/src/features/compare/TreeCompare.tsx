@@ -5,14 +5,12 @@ import { useCompare } from './context';
 import { hideHash, hideHashTitle, isLink, rowHasDiff, RENAME_MAP, type CompareRow } from './diff';
 import { IconButton } from './parts';
 import { useCompareState } from './store';
+import { displayValue } from '../../lib/format';
 
 const ROW = 29;
 const BUFFER = 10;
 
-const display = (value: unknown): string => {
-  if (value === null || value === undefined) return '';
-  return String(value);
-};
+const display = (value: unknown): string => displayValue(value);
 
 function DiffSearch({ value, onChange, count, index, onPrev, onNext }: { value: string; onChange: (value: string) => void; count: number; index: number; onPrev: () => void; onNext: () => void }) {
   const [text, setText] = useState(value);
@@ -47,6 +45,7 @@ type Props = {
   onChange: (ids: string[]) => void;
 };
 
+/** Side-by-side tree of values with diff highlighting and search. */
 export function TreeCompare({ mode, tasks, rows, totalIds, onChange }: Props) {
   const { slots } = useCompare();
   const { hideIdentical } = useCompareState();
@@ -63,20 +62,18 @@ export function TreeCompare({ mode, tasks, rows, totalIds, onChange }: Props) {
 
   const visibleRows = useMemo(() => {
     const open = new Map<string, boolean>();
-    const out: CompareRow[] = [];
-    rows.forEach((row) => {
-      if (hideIdentical && !rowHasDiff(row)) return;
+    return rows.filter((row) => {
+      if (hideIdentical && !rowHasDiff(row)) return false;
       const visible = row.level === 0 || open.get(row.parentPath) === true;
-      if (visible) out.push(row);
       open.set(row.path, visible && row.hasChildren && expanded.has(row.path));
+      return visible;
     });
-    return out;
   }, [rows, expanded, hideIdentical]);
 
   const diffPaths = useMemo(() => rows.filter((row) => !row.hasChildren && rowHasDiff(row)).map((row) => row.path), [rows]);
 
   const foundPaths = useMemo(() => {
-    if (!searchText) return [] as string[];
+    if (!searchText) return [];
     const needle = searchText.toLowerCase();
     return rows.filter((row) => {
       const key = row.key.replace(/(a_){0,1}hash_/, '').toLowerCase();

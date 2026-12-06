@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ColumnFilter, Popover } from './ColumnFilter';
 import type { FilterValue, TableFilters, TaskCol } from './model';
-import { useDebounce, useFilterOptions } from './TasksTable';
+import { useDebouncedValue } from '../../components/ui';
+import { useFilterOptions } from './TasksTable';
 
 type Props = {
   cols: TaskCol[];
@@ -13,11 +14,12 @@ type Props = {
 };
 
 // Official sm-table-card-filter: a filter button whose menu lists the showInCardFilters columns, each opening its option list.
+/** Filter menu of the task cards view. */
 export function TaskCardFilter({ cols, filters, projectId, archived, onFilter, onClearAll }: Props) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const [active, setActive] = useState<{ col: TaskCol; top: number } | null>(null);
   const [search, setSearch] = useState('');
-  const debounced = useDebounce(search);
+  const debounced = useDebouncedValue(search);
   const { options, loading, noMore, loadMore } = useFilterOptions(active?.col, projectId, archived, debounced);
   const columns = cols.filter((col) => col.showInCardFilters);
   const isFiltering = Object.values(filters).some((filter) => filter.value.length > 0);

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Button, Modal } from '../../components/ui';
+import { useEffect, useMemo, useState, useTransition } from 'react';
+import { Button, Modal, useDebouncedValue } from '../../components/ui';
 import { api } from '../../lib/api';
 import {
   OUTPUT_DEST_PATTERN,
@@ -15,18 +15,19 @@ import {
   type ProjectRow,
 } from './api';
 import { EntitySelector, type EntityOption } from './EntitySelector';
-import { useDebounced } from './ListHeader';
 import { ConfirmDialog, OutlinedField, toast } from './widgets';
+import { errorMessage } from '../../lib/json';
+import { fireAndForget } from '../../lib/async';
 
 export const PROJECTS_ROOT = 'Projects root';
 
 function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
+  return errorMessage(error);
 }
 
 /** Options for the project-path selector, including the virtual "Projects root" entry. */
 export function useProjectPathOptions(text: string, includeRoot = true) {
-  const search = useDebounced(text === PROJECTS_ROOT ? '' : text, 250);
+  const search = useDebouncedValue(text === PROJECTS_ROOT ? '' : text, 250);
   const query = useProjectOptions(search);
   const projects = useMemo(() => (query.data?.pages.flatMap((page) => page.projects) ?? []), [query.data]);
   const showRoot = includeRoot && (text === '' || PROJECTS_ROOT.toLowerCase().includes(text.toLowerCase()));
@@ -55,6 +56,7 @@ async function projectExists(fullName: string) {
 
 /* ---------------- NEW PROJECT (project-dialog create mode) ---------------- */
 
+/** Dialog to create a project. */
 export function NewProjectDialog({
   baseProject,
   onClose,
@@ -69,32 +71,30 @@ export function NewProjectDialog({
   const [destination, setDestination] = useState('');
   const [touched, setTouched] = useState(false);
   const [exists, setExists] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
   const parentOptions = useProjectPathOptions(parent);
 
   const trimmed = name.trim();
   const fullName = `${parent === PROJECTS_ROOT || !parent ? '' : `${parent}/`}${name}`;
-  const debouncedFull = useDebounced(fullName, 300);
+  const debouncedFull = useDebouncedValue(fullName, 300);
 
   useEffect(() => {
-    let cancelled = false;
+    const scope = { cancelled: false };
     if (!debouncedFull.trim() || name.includes('/')) { setExists(false); return undefined; }
-    projectExists(debouncedFull).then((value) => { if (!cancelled) setExists(value); }).catch(() => undefined);
-    return () => { cancelled = true; };
+    fireAndForget(async () => { const value = await projectExists(debouncedFull); if (!scope.cancelled) setExists(value); });
+    return () => { scope.cancelled = true; };
   }, [debouncedFull, name]);
 
-  let nameError: string | null = null;
-  if (name.includes('/')) nameError = "Project name can't contain slash (/)";
-  else if (name && !trimmed) nameError = "Name can't contain only spaces.";
-  else if (exists) nameError = 'Project name in this path already exists.';
-  else if (touched && !name) nameError = 'Please add name.';
+  const nameError = name.includes('/') ? "Project name can't contain slash (/)"
+    : name && !trimmed ? "Name can't contain only spaces."
+      : exists ? 'Project name in this path already exists.'
+        : touched && !name ? 'Please add name.' : null;
   const parentError = !parent.trim() ? 'Please add name.' : null;
   const destError = destination && !OUTPUT_DEST_PATTERN.test(destination) ? 'Illegal output destination (e.g. s3://bucket. gs://bucket)' : null;
   const invalid = !trimmed || Boolean(nameError) || Boolean(parentError) || Boolean(destError);
 
-  const create = async () => {
-    setSaving(true);
+  const create = () => startSaving(async () => {
     setServerError(null);
     try {
       await api('projects.create', {
@@ -108,9 +108,8 @@ export function NewProjectDialog({
     } catch (error) {
       toast('Project Created Failed', 'error');
       setServerError(errorText(error));
-      setSaving(false);
     }
-  };
+  });
 
   return (
     <Modal title="NEW PROJECT" iconClass="al-ico-projects" width={640} onClose={() => onClose(false)}>
@@ -147,35 +146,34 @@ export function NewProjectDialog({
 
 /* ---------------- MOVE TO (project-move-to-form) ---------------- */
 
+/** Dialog to move a project. */
 export function MoveProjectDialog({ project, onClose }: { project: ProjectRow; onClose: (moved: boolean) => void }) {
   const invalidate = useInvalidateProjects();
   const [destination, setDestination] = useState('');
   const [touched, setTouched] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const [conflict, setConflict] = useState(false);
   const options = useProjectPathOptions(destination);
   const from = locationOf(project.name);
   const base = shortName(project.name);
   const target = destination === PROJECTS_ROOT ? '' : destination;
-  const debounced = useDebounced(target, 300);
+  const debounced = useDebouncedValue(target, 300);
 
   useEffect(() => {
-    let cancelled = false;
+    const scope = { cancelled: false };
     if (!debounced.trim()) { setConflict(false); return undefined; }
-    projectExists(`${debounced}/${base}`).then((value) => { if (!cancelled) setConflict(value); }).catch(() => undefined);
-    return () => { cancelled = true; };
+    fireAndForget(async () => { const value = await projectExists(`${debounced}/${base}`); if (!scope.cancelled) setConflict(value); });
+    return () => { scope.cancelled = true; };
   }, [debounced, base]);
 
-  let error: string | null = null;
-  if (touched && !destination.trim()) error = 'Please provide a Project';
-  else if (destination && destination === from) error = "Can't move a project to its current location";
-  else if (target === project.name || target.startsWith(`${project.name}/`)) error = "Can't move a project to its nested projects";
-  else if (conflict) error = `${destination} already contains a project named ${base}`;
-  else if (destination && !destination.trim()) error = "Project name can't contain only spaces.";
+  const error = touched && !destination.trim() ? 'Please provide a Project'
+    : destination && destination === from ? "Can't move a project to its current location"
+      : target === project.name || target.startsWith(`${project.name}/`) ? "Can't move a project to its nested projects"
+        : conflict ? `${destination} already contains a project named ${base}`
+          : destination && !destination.trim() ? "Project name can't contain only spaces." : null;
   const disabled = !destination.trim() || Boolean(error) || saving;
 
-  const move = async () => {
-    setSaving(true);
+  const move = () => startSaving(async () => {
     try {
       await api('projects.move', { project: project.id, new_location: target });
       toast(`${base} has been moved from ${from} to ${destination}`);
@@ -183,9 +181,8 @@ export function MoveProjectDialog({ project, onClose }: { project: ProjectRow; o
       onClose(true);
     } catch (e) {
       toast(`Project Move Failed: ${errorText(e)}`, 'error');
-      setSaving(false);
     }
-  };
+  });
 
   return (
     <Modal title="MOVE TO" iconClass="al-ico-move-to" width={640} onClose={() => onClose(false)}>
@@ -224,16 +221,18 @@ export function MoveProjectDialog({ project, onClose }: { project: ProjectRow; o
 
 type ProjectDeleteResult = { urls?: { model_urls?: string[]; artifact_urls?: string[]; event_urls?: string[] } };
 
+/** Validates and confirms a project delete. */
 export function DeleteProjectFlow({ project, onClose }: { project: ProjectRow; onClose: (deleted: boolean) => void }) {
   const [stats, setStats] = useState<DeleteStats | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    validateProjectDelete(project.id)
-      .then((value) => { if (!cancelled) setStats(value); })
-      .catch((error) => { if (!cancelled) setFailure(errorText(error)); });
-    return () => { cancelled = true; };
+    const scope = { cancelled: false };
+    fireAndForget(async () => {
+      const value = await validateProjectDelete(project.id);
+      if (!scope.cancelled) setStats(value);
+    }, (error) => { if (!scope.cancelled) setFailure(errorText(error)); });
+    return () => { scope.cancelled = true; };
   }, [project.id]);
 
   if (failure) {
@@ -262,11 +261,20 @@ export function DeleteProjectFlow({ project, onClose }: { project: ProjectRow; o
   return <DeleteProjectDialog project={project} stats={stats} onClose={onClose} />;
 }
 
+async function deleteFile(url: string): Promise<boolean> {
+  try {
+    const response = await fetch(url, { method: 'DELETE', credentials: 'include' });
+    return response.ok || response.status === 404;
+  } catch {
+    return false;
+  }
+}
+
 function DeleteProjectDialog({ project, stats, onClose }: { project: ProjectRow; stats: DeleteStats; onClose: (deleted: boolean) => void }) {
   const invalidate = useInvalidateProjects();
   const [deleteArtifacts, setDeleteArtifacts] = useState(true);
   const [progress, setProgress] = useState<{ total: number; done: number } | null>(null);
-  const [inProgress, setInProgress] = useState(false);
+  const [inProgress, startDelete] = useTransition();
   const [failedFiles, setFailedFiles] = useState<string[]>([]);
   const [filesOpen, setFilesOpen] = useState(false);
   const [finished, setFinished] = useState(false);
@@ -274,8 +282,7 @@ function DeleteProjectDialog({ project, stats, onClose }: { project: ProjectRow;
   const breakdown = deleteStatsBreakdown(stats, 'total', 'task');
   const message = breakdown.trim().length > 0 ? `${breakdown} will be deleted, including their artifacts. This may take a few minutes.` : '';
 
-  const remove = async () => {
-    setInProgress(true);
+  const remove = () => startDelete(async () => {
     try {
       const res = await api<ProjectDeleteResult>('projects.delete', {
         project: project.id,
@@ -287,26 +294,20 @@ function DeleteProjectDialog({ project, stats, onClose }: { project: ProjectRow;
       const urls = deleteArtifacts ? [...(res.urls?.model_urls ?? []), ...(res.urls?.artifact_urls ?? []), ...(res.urls?.event_urls ?? [])] : [];
       if (urls.length === 0) { onClose(true); return; }
       setProgress({ total: urls.length, done: 0 });
-      const failed: string[] = [];
-      let done = 0;
-      for (const url of urls) {
-        try {
-          const response = await fetch(url, { method: 'DELETE', credentials: 'include' });
-          if (!response.ok && response.status !== 404) failed.push(url);
-        } catch {
-          failed.push(url);
-        }
-        done += 1;
-        setProgress({ total: urls.length, done });
-      }
+      // Files are deleted one by one so the progress bar can advance.
+      const failed = await urls.reduce<Promise<string[]>>(async (previous, url, index) => {
+        const failures = await previous;
+        const deleted = await deleteFile(url);
+        setProgress({ total: urls.length, done: index + 1 });
+        return deleted ? failures : [...failures, url];
+      }, Promise.resolve([]));
       setFailedFiles(failed);
       if (failed.length === 0) onClose(true);
       else { setFilesOpen(true); setFinished(true); }
     } catch (e) {
       setError(errorText(e));
-      setInProgress(false);
     }
-  };
+  });
 
   const percent = progress ? Math.round((progress.done / progress.total) * 100) : 0;
   return (

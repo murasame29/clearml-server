@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal } from '../../components/ui';
 
+/** Dialog to edit a text field. */
 export function TextEditModal({ title, value, readOnly, onSave, onClose }: {
   title: string; value: string; readOnly?: boolean; onSave?: (value: string) => void; onClose: () => void;
 }) {
@@ -26,6 +27,7 @@ export function TextEditModal({ title, value, readOnly, onSave, onClose }: {
 
 export type ClearChoice = 'reset' | 'dontInstall' | 'repoRequirements';
 
+/** Confirmation to clear the installed packages. */
 export function ClearPackagesModal({ canReset, onConfirm, onClose }: { canReset: boolean; onConfirm: (choice: ClearChoice) => void; onClose: () => void }) {
   const [choice, setChoice] = useState<ClearChoice>(canReset ? 'reset' : 'dontInstall');
   const options: { value: ClearChoice; label: string; hidden?: boolean }[] = [

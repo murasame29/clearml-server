@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Checkbox, Icon, MenuItem, Popup } from './widgets';
 import { MODEL_COLS, type ColDef, type ViewState } from './viewState';
 
+/** "Open archive" toggle button. */
 export function ToggleArchive({ archived, minimize, onToggle }: { archived: boolean; minimize?: boolean; onToggle: (v: boolean) => void }) {
   return (
     <button className={`mdl-outlined-btn${minimize ? ' icon-only' : ''}`} data-id="Open Archive" title={minimize ? (archived ? 'EXIT ARCHIVE' : 'OPEN ARCHIVE') : undefined} onClick={() => onToggle(!archived)}>
@@ -11,6 +12,7 @@ export function ToggleArchive({ archived, minimize, onToggle }: { archived: bool
   );
 }
 
+/** Table or details view switch. */
 export function ViewToggle({ mode, disabled, onChange }: { mode: 'table' | 'info'; disabled?: boolean; onChange: (m: 'table' | 'info') => void }) {
   return (
     <div className={`mdl-button-toggle${disabled ? ' disabled' : ''}`}>
@@ -20,6 +22,7 @@ export function ViewToggle({ mode, disabled, onChange }: { mode: 'table' | 'info
   );
 }
 
+/** Expanding search field. */
 export function CommonSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(Boolean(value));
   const ref = useRef<HTMLInputElement>(null);
@@ -36,6 +39,7 @@ export function CommonSearch({ value, onChange }: { value: string; onChange: (v:
   );
 }
 
+/** Refresh button with an auto-refresh menu. */
 export function RefreshButton({ auto, onAuto, onRefresh, spin }: { auto: boolean; onAuto: (v: boolean) => void; onRefresh: () => void; spin?: boolean }) {
   const [menu, setMenu] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -57,6 +61,7 @@ export function RefreshButton({ auto, onAuto, onRefresh, spin }: { auto: boolean
   );
 }
 
+/** Menu to show, hide and add metadata columns. */
 export function ColumnsMenu({ anchor, onClose, state, onChange, metadataKeys, allCols }: { anchor: HTMLElement | null; onClose: () => void; state: ViewState; onChange: (patch: Partial<ViewState>) => void; metadataKeys: string[]; allCols: ColDef[] }) {
   const [mode, setMode] = useState<'standard' | 'metadata'>('standard');
   const [search, setSearch] = useState('');
@@ -77,8 +82,8 @@ export function ColumnsMenu({ anchor, onClose, state, onChange, metadataKeys, al
             {MODEL_COLS.filter((c) => c.id !== 'selected' && (c.label ?? c.header).toLowerCase().includes(search.toLowerCase())).map((c) => (
               <button key={c.id} className="mdl-menu-item" onClick={() => toggle(c.id)}><Checkbox checked={!state.hidden.includes(c.id)} onChange={() => toggle(c.id)} /><span className="mdl-menu-item__text">{c.header}</span></button>
             ))}
-            {allCols.filter((c) => c.metadataKey).map((c) => (
-              <button key={c.id} className="mdl-menu-item" onClick={() => toggleMeta(c.metadataKey as string)}><Checkbox checked onChange={() => toggleMeta(c.metadataKey as string)} /><span className="mdl-menu-item__text">metadata: {c.metadataKey}</span></button>
+            {allCols.flatMap((c) => (c.metadataKey ? [{ id: c.id, key: c.metadataKey }] : [])).map(({ id, key }) => (
+              <button key={id} className="mdl-menu-item" onClick={() => toggleMeta(key)}><Checkbox checked onChange={() => toggleMeta(key)} /><span className="mdl-menu-item__text">metadata: {key}</span></button>
             ))}
           </div>
           <hr />
@@ -101,6 +106,7 @@ export function ColumnsMenu({ anchor, onClose, state, onChange, metadataKeys, al
   );
 }
 
+/** Header row of the models page. */
 export function ModelsHeader(props: {
   archived: boolean;
   minimized: boolean;

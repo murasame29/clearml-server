@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode, useTransition } from 'react';
 import { Modal } from '../../../components/ui';
 import { CodeBlock, Checkbox } from './ui';
 import { KINDS, type Kind } from './kinds';
+import { errorMessage } from '../../../lib/json';
 
 const DOCS = 'https://clear.ml/docs';
 
@@ -111,6 +112,7 @@ export function EmptyStateContent({ kind, dark }: { kind: Kind; dark?: boolean }
   );
 }
 
+/** "Create new dataset/pipeline" dialog with CLI and SDK snippets. */
 export function NewEntityDialog({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   return (
     <Modal
@@ -124,6 +126,7 @@ export function NewEntityDialog({ kind, onClose }: { kind: Kind; onClose: () => 
   );
 }
 
+/** Confirmation dialog. */
 export function ConfirmDialog({
   title,
   iconClass,
@@ -158,6 +161,7 @@ export function ConfirmDialog({
 
 export type DeleteResult = { failed: { name: string; message: string }[] };
 
+/** Delete confirmation that reports per-item failures. */
 export function DeleteDialog({
   header,
   name,
@@ -180,27 +184,24 @@ export function DeleteDialog({
   onClose: (deleted: boolean) => void;
 }) {
   const [artifacts, setArtifacts] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [busy, startBusy] = useTransition();
   const [result, setResult] = useState<DeleteResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const failed = result?.failed ?? [];
 
-  const run = async () => {
-    setBusy(true);
+  const run = () => startBusy(async () => {
     try {
       const res = await onDelete(artifacts);
       if (res.failed.length === 0) onClose(true);
       else {
         setResult(res);
         setOpen(true);
-        setBusy(false);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-      setBusy(false);
+      setError(errorMessage(err));
     }
-  };
+  });
 
   const label = useMemo(() => (numSelected === 1 ? name : `${numSelected} ${header.replace(/^(Delete|Reset) /, '')}`), [name, numSelected, header]);
 

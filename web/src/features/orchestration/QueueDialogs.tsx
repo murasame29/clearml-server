@@ -1,19 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Modal } from '../../components/ui';
 import { api } from '../../lib/api';
 import { fetchQueueNames, type QueueRow } from './model';
 import { errorMessage, showToast } from './toast';
+import { containsTarget } from '../../lib/dom';
 
 const trimmedLength = (value: string) => value.trim().length;
 
+/** Dialog to create or rename a queue. */
 export function QueueFormDialog({ queue, onClose, onDone }: { queue?: QueueRow; onClose: () => void; onDone: () => void }) {
   const isEdit = !!queue;
   const [name, setName] = useState(queue?.name ?? '');
   const [displayName, setDisplayName] = useState(queue?.display_name ?? '');
   const [touched, setTouched] = useState({ name: false, display: false });
   const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const queues = useQuery({ queryKey: ['orch-queue-names'], queryFn: fetchQueueNames });
   const names = useMemo(() => (queues.data ?? []).map((q) => q.name).filter((n) => n !== queue?.name), [queues.data, queue]);
 
@@ -27,9 +29,8 @@ export function QueueFormDialog({ queue, onClose, onDone }: { queue?: QueueRow; 
     : displayName && names.includes(displayName) ? "Display name shouldn't use an existing queue name" : '';
   const invalid = !!nameError || !!displayError;
 
-  const submit = async () => {
+  const submit = () => startSaving(async () => {
     if (invalid || saving) return;
-    setSaving(true);
     try {
       if (isEdit) await api('queues.update', { queue: queue.id, name, display_name: displayName || null });
       else await api('queues.create', { name, display_name: displayName || null });
@@ -37,9 +38,8 @@ export function QueueFormDialog({ queue, onClose, onDone }: { queue?: QueueRow; 
       onDone();
     } catch (error) {
       showToast('error', `${isEdit ? 'Queue Update Failed' : 'Queue Created Failed'}: ${errorMessage(error)}`);
-      setSaving(false);
     }
-  };
+  });
 
   return (
     <Modal
@@ -69,6 +69,7 @@ export function QueueFormDialog({ queue, onClose, onDone }: { queue?: QueueRow; 
   );
 }
 
+/** Dialog to choose the queue a task is moved to. */
 export function SelectQueueDialog({ taskName, excludeQueueId, onClose, onSelect }: { taskName?: string; excludeQueueId?: string; onClose: () => void; onSelect: (queue: QueueRow) => void }) {
   const queues = useQuery({ queryKey: ['orch-queue-select'], queryFn: fetchQueueNames });
   const [text, setText] = useState('');
@@ -81,7 +82,7 @@ export function SelectQueueDialog({ taskName, excludeQueueId, onClose, onSelect 
   }, [queues.data, text, excludeQueueId]);
 
   useEffect(() => {
-    const close = (event: Event) => { if (!wrapRef.current?.contains(event.target as Node)) setOpen(false); };
+    const close = (event: Event) => { if (!containsTarget(wrapRef.current, event.target)) setOpen(false); };
     document.addEventListener('pointerdown', close);
     return () => document.removeEventListener('pointerdown', close);
   }, []);

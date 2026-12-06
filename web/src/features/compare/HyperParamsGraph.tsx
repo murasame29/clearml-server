@@ -2,13 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Plotly from 'plotly.js-dist-min';
 import type { Data } from 'plotly.js-dist-min';
 import { useCompare } from './context';
-import { useMetricTasks, type HyperParamsMap, type MetricTask } from './data';
+import { useMetricTasks, type MetricTask } from './data';
+import type { ParcoordsDimension, ParcoordsTrace } from '../../lib/plotly';
 import { EmptyOutput, Icon, IconButton, showToast, useClickOutside } from './parts';
 import { PlotlyChart } from './PlotlyChart';
 import { setCompareState, useCompareState, type MetricSel, type ValueType } from './store';
 
 const FIELDS = ['last_metrics', 'name', 'last_iteration', 'hyperparams'];
 const SEP = '\u001f';
+const VALUE_TYPES: ValueType[] = ['value', 'min_value', 'max_value'];
 const VALUE_LABEL: Record<ValueType, string> = { value: '', min_value: '(Min)', max_value: '(Max)' };
 
 type MetricOption = { metric: string; variant: string; path: string };
@@ -85,7 +87,7 @@ function MetricSelector({ title, options, selected, multi, skipValueType, onChan
       <div className="search"><input autoFocus placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} /><Icon name="search" /></div>
       {!skipValueType ? (
         <div className="value-types">
-          {(['value', 'min_value', 'max_value'] as ValueType[]).map((type) => (
+          {VALUE_TYPES.map((type) => (
             <label key={type}><input type="radio" checked={valueType === type} onChange={() => setValueType(type)} />{type === 'value' ? 'Last' : type === 'min_value' ? 'Min' : 'Max'}</label>
           ))}
         </div>
@@ -194,8 +196,10 @@ function ParamSelector({ title, options, selected, single, hideIdentical, onChan
 
 const hyperValue = (task: MetricTask, key: string): string | undefined => {
   const { section, name } = decodeParam(key);
-  return (task.hyperparams as HyperParamsMap | undefined)?.[section]?.[name]?.value;
+  return task.hyperparams?.[section]?.[name]?.value;
 };
+
+const dimensionLabel = (dimension: unknown): string => (typeof dimension === 'object' && dimension !== null && 'label' in dimension && typeof dimension.label === 'string' ? dimension.label : '');
 
 const naturalCompare = (a: string, b: string) => {
   const fa = parseFloat(a);
@@ -214,39 +218,41 @@ function ParallelGraph({ tasks, metrics, params, colors, names }: { tasks: Metri
   const visible = useMemo(() => tasks.filter((task) => (hover ? task.id === hover : !hidden.includes(task.id))), [tasks, hidden, hover]);
   const trace = useMemo(() => {
     if (visible.length === 0) return null;
-    const dimensions = params.map((key) => {
+    const paramDimensions = params.map((key): ParcoordsDimension => {
       const all = tasks.map((task) => hyperValue(task, key));
       const present = all.filter((value): value is string => value !== undefined && value !== '');
-      let ticktext = Array.from(new Set(present)).sort(naturalCompare);
-      if (all.length > present.length) ticktext = ['N/A', ...ticktext];
-      const lookup: Record<string, number> = {};
-      ticktext.forEach((text, index) => { lookup[text] = index; });
+      const sorted = Array.from(new Set(present)).sort(naturalCompare);
+      const ticktext = all.length > present.length ? ['N/A', ...sorted] : sorted;
+      const lookup = Object.fromEntries(ticktext.map((text, index) => [text, index]));
       return {
         label: paramLabel(key), ticktext, tickvals: ticktext.map((_, index) => index),
         values: visible.map((task) => { const value = hyperValue(task, key); return lookup[value === undefined || value === '' ? 'N/A' : value]; }),
         range: [0, Math.max(0, ticktext.length - 1)],
       };
     });
-    metrics.forEach((metric) => {
+    const metricDimensions = metrics.map((metric): ParcoordsDimension => {
       const all = tasks.map((task) => valueOf(task, metric.path, metric.valueType));
       const present = all.filter((value): value is number => value !== undefined);
       const max = present.length ? Math.max(...present) : 0;
       const min = present.length ? Math.min(...present) : 0;
       const na = present.length === 0 ? 0 : max === min ? min - 1 : min - (max - min) / present.length;
       const ticktext = Array.from(new Set(all.map((value) => (value !== undefined ? value : 'N/A'))));
-      const tickvals = ticktext.map((text) => (text === 'N/A' ? na : text as number));
-      dimensions.push({
+      const tickvals = ticktext.map((text) => (text === 'N/A' ? na : text));
+      return {
         label: `${metric.metric}/${metric.variant}${VALUE_LABEL[metric.valueType] ? ` ${VALUE_LABEL[metric.valueType]}` : ''}`,
         ticktext: ticktext.map(String), tickvals,
         values: visible.map((task) => valueOf(task, metric.path, metric.valueType) ?? na),
         range: [Math.min(...tickvals), Math.max(...tickvals)],
-      } as never);
+      };
     });
-    if (order.current) dimensions.sort((a, b) => order.current!.indexOf(a.label) - order.current!.indexOf(b.label));
+    const saved = order.current;
+    const dimensions = [...paramDimensions, ...metricDimensions];
+    const ordered = saved ? dimensions.toSorted((a, b) => saved.indexOf(a.label) - saved.indexOf(b.label)) : dimensions;
     const line = visible.length > 1
-      ? { color: visible.map((_, index) => index / (visible.length - 1)), colorscale: visible.map((task, index) => [index / (visible.length - 1), colors[task.id]] as [number, string]) }
+      ? { color: visible.map((_, index) => index / (visible.length - 1)), colorscale: visible.map((task, index): [number, string] => [index / (visible.length - 1), colors[task.id]]) }
       : { color: colors[visible[0].id] };
-    return { type: 'parcoords', labelangle: 30, dimensions, line } as unknown as Data;
+    const parcoords: ParcoordsTrace = { type: 'parcoords', labelangle: 30, dimensions: ordered, line };
+    return parcoords;
   }, [visible, tasks, params, metrics, colors]);
 
   const download = () => {
@@ -270,8 +276,8 @@ function ParallelGraph({ tasks, metrics, params, colors, names }: { tasks: Metri
               layout={{ margin: { l: 120, r: 120, b: 60, t: 60 } }}
               config={{ displayModeBar: false }}
               onReady={(element) => {
-                const data = (element as unknown as { data?: { dimensions?: { label: string }[] }[] }).data;
-                if (data?.[0]?.dimensions) order.current = data[0].dimensions.map((dimension) => dimension.label);
+                const first = element.data[0];
+                if (first && 'dimensions' in first && Array.isArray(first.dimensions)) order.current = first.dimensions.map(dimensionLabel);
               }}
             />
           ) : <EmptyOutput icon="no-data-graph" title="NO DATA TO SHOW" />}
@@ -298,11 +304,11 @@ function ParallelGraph({ tasks, metrics, params, colors, names }: { tasks: Metri
 function ScatterGraph({ tasks, metric, param, hoverMetrics, hoverParams }: { tasks: MetricTask[]; metric: MetricSel; param: string; hoverMetrics: MetricSel[]; hoverParams: string[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const points = useMemo(() => tasks.map((task) => ({ task, raw: hyperValue(task, param) })).filter((entry) => entry.raw !== undefined), [tasks, param]);
-  const scalar = !points.some((entry) => Number.isNaN(parseFloat(entry.raw as string)));
-  const data = useMemo<Data[]>(() => [{
+  const scalar = !points.some((entry) => Number.isNaN(parseFloat(entry.raw ?? '')));
+  const data = useMemo((): Data[] => [{
     type: 'scatter', mode: 'markers',
-    x: points.map((entry) => (scalar ? parseFloat(entry.raw as string) : entry.raw)),
-    y: points.map((entry) => valueOf(entry.task, metric.path, metric.valueType)),
+    x: points.map((entry) => (scalar ? parseFloat(entry.raw ?? '') : entry.raw ?? null)),
+    y: points.map((entry) => valueOf(entry.task, metric.path, metric.valueType) ?? null),
     text: points.map(({ task }) => {
       const extra = [
         ...hoverParams.map((key) => `${paramLabel(key)}: ${hyperValue(task, key)}`),
@@ -312,7 +318,7 @@ function ScatterGraph({ tasks, metric, param, hoverMetrics, hoverParams }: { tas
     }),
     hovertemplate: '%{text}<extra></extra>',
     marker: { color: '#14aa8c', size: 10, line: { color: '#5de0c3', width: 1 } },
-  } as Data], [points, scalar, metric, hoverMetrics, hoverParams, param]);
+  }], [points, scalar, metric, hoverMetrics, hoverParams, param]);
   return (
     <div className="cmp-scatter" ref={ref}>
       <div className="buttons"><IconButton icon="download" title="Download" onClick={() => { if (ref.current) { const plot = ref.current.querySelector<HTMLElement>('.cmp-plot'); if (plot) void Plotly.downloadImage(plot, { format: 'png', filename: `Hyperparam scatter ${paramLabel(param)} x ${metric.metric}/${metric.variant}`, width: plot.clientWidth, height: plot.clientHeight }); } }} /></div>
@@ -324,6 +330,7 @@ function ScatterGraph({ tasks, metric, param, hoverMetrics, hoverParams }: { tas
   );
 }
 
+/** Hyper-parameter comparison as parallel coordinates or a scatter plot. */
 export default function HyperParamsGraph({ scatter }: { scatter: boolean }) {
   const { ids, tick, colors, names } = useCompare();
   const state = useCompareState();

@@ -12,6 +12,7 @@ import { taskColor, taskColorKey } from './colors';
 import { ColorPicker } from './ColorPicker';
 import { hexToRgb, rgbaToHex, useColorPreferences } from './colorPrefs';
 import './compare.css';
+import {  } from '../../lib/dom';
 
 const ScalarValues = lazy(() => import('./ScalarValues'));
 const ScalarGraphs = lazy(() => import('./ScalarGraphs'));
@@ -44,14 +45,14 @@ function normalizeView(view: string): string | null {
 function useHeaderNode(selector: string): HTMLElement | null {
   const [node, setNode] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    let frame = 0;
+    const pending = { frame: 0 };
     const find = () => {
       const element = document.querySelector<HTMLElement>(selector);
       if (element) setNode(element);
-      else frame = window.requestAnimationFrame(find);
+      else pending.frame = window.requestAnimationFrame(find);
     };
     find();
-    return () => window.cancelAnimationFrame(frame);
+    return () => window.cancelAnimationFrame(pending.frame);
   }, [selector]);
   return node;
 }
@@ -199,7 +200,7 @@ function Legend({ ctx, onRemove }: { ctx: CompareCtx; onRemove: (id: string) => 
               <span className="experiment-name">
                 <Link className="experiment-name-button ellipsis" to={`${routes.task(task.id, task.project?.id ?? '*')}${task.system_tags?.includes('archived') ? '?archive=true' : ''}`} title={duplicates[task.name] > 1 ? `${task.name} - ${task.id}` : 'View task'}>{task.name}</Link>
               </span>
-              <IconButton icon="bars-menu" small data-id="closeLegend" onClick={(event) => { const rect = (event.currentTarget as HTMLElement).getBoundingClientRect(); setMenu({ task, x: rect.left, y: rect.bottom + 4 }); }} />
+              <IconButton icon="bars-menu" small data-id="closeLegend" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setMenu({ task, x: rect.left, y: rect.bottom + 4 }); }} />
             </div>
           ))}
         </div>
@@ -232,6 +233,7 @@ function Legend({ ctx, onRemove }: { ctx: CompareCtx; onRemove: (id: string) => 
   );
 }
 
+/** Task comparison page with details, parameters, scalars, plots and debug images. */
 export function ComparePage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -247,7 +249,9 @@ export function ComparePage() {
   }, []);
 
   const projectId = parsed?.projectId ?? '*';
-  const ids = useMemo(() => parsed?.ids ?? [], [parsed?.ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Keyed by the joined ids so a new URL with the same tasks keeps the same array.
+  const idsKey = parsed?.ids.join(',') ?? '';
+  const ids = useMemo(() => (idsKey ? idsKey.split(',') : []), [idsKey]);
   const view = normalizeView(parsed?.view ?? '');
   const { prefs, saveColor } = useColorPreferences();
   const [preview, setPreview] = useState<Record<string, string>>({});
@@ -288,12 +292,11 @@ export function ComparePage() {
 
   const page = pageOf(view);
   const mode = view.split('/')[1];
-  let body;
-  if (page === 'details') body = <DetailsView />;
-  else if (page === 'hyper-params') body = mode === 'values' ? <ParamsView /> : <HyperParamsGraph scatter={mode === 'scatter'} />;
-  else if (page === 'scalars') body = mode === 'graph' ? <ScalarGraphs /> : <ScalarValues mode={mode as 'values' | 'min-values' | 'max-values'} registerExport={(fn) => { exportRef.current = fn; }} />;
-  else if (page === 'metrics-plots') body = <PlotsView />;
-  else body = <DebugImagesView />;
+  const valuesMode = mode === 'min-values' || mode === 'max-values' ? mode : 'values';
+  const body = page === 'details' ? <DetailsView />
+    : page === 'hyper-params' ? (mode === 'values' ? <ParamsView /> : <HyperParamsGraph scatter={mode === 'scatter'} />)
+      : page === 'scalars' ? (mode === 'graph' ? <ScalarGraphs /> : <ScalarValues mode={valuesMode} registerExport={(fn) => { exportRef.current = fn; }} />)
+        : page === 'metrics-plots' ? <PlotsView /> : <DebugImagesView />;
 
   return (
     <CompareContext.Provider value={ctx}>

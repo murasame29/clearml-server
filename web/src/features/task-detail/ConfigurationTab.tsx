@@ -6,6 +6,7 @@ import { TextEditModal } from './dialogs';
 import { isEditable, isExample, useTaskMutation } from './api';
 import type { HyperParam, TaskFull } from './api';
 import { ConfirmModal, EditableSection, Icon, LabeledRow, ScrollTextarea, SectionHeader } from './widgets';
+import { errorMessage } from '../../lib/json';
 
 const SECTION_LABELS: Record<string, string> = { _legacy: 'General', properties: 'User Properties', design: 'General' };
 const label = (section: string) => SECTION_LABELS[section] ?? section;
@@ -62,7 +63,7 @@ function HyperParamSection({ task, section, editable }: { task: TaskFull; sectio
         setEditing(false);
         if (!rows.length) navigate(`${basePath}/hyper-params`);
       },
-      onError: (err) => setError(err instanceof Error ? err.message : String(err)),
+      onError: (err) => setError(errorMessage(err)),
     });
   };
   const filtered = params.filter((p) => !search || p.name.includes(search) || (p.value ?? '').includes(search));
@@ -179,6 +180,7 @@ function ConfigObjectSection({ task, name, editable }: { task: TaskFull; name: s
   );
 }
 
+/** Task hyper-parameters and configuration objects tab. */
 export function ConfigurationTab({ task, segments }: { task: TaskFull; segments: string[] }) {
   const { basePath, minimized } = useTaskDetailContext();
   const navigate = useNavigate();
@@ -196,7 +198,7 @@ export function ConfigurationTab({ task, segments }: { task: TaskFull; segments:
     if (!kind) navigate(`${basePath}/hyper-params/hyper-param/${encodeURIComponent(first)}`, { replace: true });
   }, [kind, first, basePath, navigate]);
 
-  const go = (path: string) => navigate(`${basePath}/hyper-params/${path}`);
+  const go = (path: string) => { navigate(`${basePath}/hyper-params/${path}`); };
   const item = (key: string, text: string, path: string, active: boolean) => (
     <button type="button" key={key} className={`td-nav-item ${active ? 'is-selected' : ''}`} onClick={() => go(path)} data-id={key}>
       <Icon name="data-audit" />

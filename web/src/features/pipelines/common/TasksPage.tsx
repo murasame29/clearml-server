@@ -13,8 +13,10 @@ import {
 } from './ops';
 import { Checkbox, ContextMenu, MenuButton, ToggleGroup, tagColors, timeAgo, type MenuItem } from './ui';
 import { TagPicker } from './CardsPage';
-import { EMPTY_CLIENT_FILTERS, TaskTags, StatusLabel, columnsFor, hasClientFilters, matchesClient, TasksTable, type ClientFilters, type ColumnId } from './TasksTable';
+import { EMPTY_CLIENT_FILTERS, TaskTags, StatusLabel, columnsFor, hasClientFilters, matchesClient, TasksTable, type ClientFilters } from './TasksTable';
 import { fetchTasks, isArchived, isReadOnly, type TaskFilters, type TaskRow } from './tasksApi';
+import { errorMessage, parseJson } from '../../../lib/json';
+import { fireAndForget, withFallback } from '../../../lib/async';
 
 
 const PAGE = 50;
@@ -24,7 +26,7 @@ const colKey = (kind: Kind) => `clearml-react-${kind}-columns`;
 
 function loadHidden(kind: Kind): Record<string, boolean> {
   try {
-    return JSON.parse(localStorage.getItem(colKey(kind)) ?? '{}') as Record<string, boolean>;
+    return parseJson<Record<string, boolean>>(localStorage.getItem(colKey(kind)) ?? '{}');
   } catch {
     return {};
   }
@@ -32,6 +34,7 @@ function loadHidden(kind: Kind): Record<string, boolean> {
 
 type Toast = { message: string; action?: { label: string; run: () => void } };
 
+/** Pipeline runs or dataset versions list with the detail pane. */
 export function TasksPage({ kind }: { kind: Kind }) {
   const info = KINDS[kind];
   const { projectId, taskId } = useParams<{ projectId: string; taskId?: string }>();
@@ -116,7 +119,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
     try {
       await action();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
     }
   };
 
@@ -133,7 +136,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
     if (taskId && list.some((item) => item.id === taskId)) navigate(kindRoutes.tasks(kind, projectId));
     showToast(`${ok} ${info.itemName}${ok > 1 ? 's' : ''} archived`, {
       label: 'Undo',
-      run: () => { void unarchiveMany(list.map((item) => item.id)).then(refresh); },
+      run: () => { fireAndForget(async () => { await unarchiveMany(list.map((item) => item.id)); refresh(); }); },
     });
   });
   const doRestore = (items: TaskRow[]) => wrap(async () => {
@@ -160,7 +163,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
   });
   const askAbort = (items: TaskRow[]) => wrap(async () => {
     const list = items.filter((item) => ['queued', 'in_progress'].includes(item.status ?? '') && !isReadOnly(item));
-    const children = await runningChildren(list.map((item) => item.id)).catch(() => []);
+    const children = await withFallback(runningChildren(list.map((item) => item.id)), []);
     setAbort({ tasks: list, children });
   });
   const exportTask = (task: TaskRow) => {
@@ -207,7 +210,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
       onClick: () => setRemove(deleteAvailable),
     }] : [];
     const details: MenuItem[] = tableMode ? [
-      { label: 'Details', icon: 'al-ico-experiment-view', testId: 'detailsButton', onClick: () => navigate(kindRoutes.tasks(kind, projectId, task.id)) },
+      { label: 'Details', icon: 'al-ico-experiment-view', testId: 'detailsButton', onClick: () => { navigate(kindRoutes.tasks(kind, projectId, task.id)); } },
       { divider: true },
     ] : [];
     if (kind === 'datasets') {
@@ -253,9 +256,9 @@ export function TasksPage({ kind }: { kind: Kind }) {
   };
 
   const downloadTable = () => {
-    const rows = [visibleColumns.filter((col) => col.id !== 'selected').map((col) => col.header)];
-    tasks.forEach((task) => rows.push(visibleColumns.filter((col) => col.id !== 'selected').map((col) => {
-      switch (col.id as ColumnId) {
+    const columnsShown = visibleColumns.filter((col) => col.id !== 'selected');
+    const rows = [columnsShown.map((col) => col.header), ...tasks.map((task) => columnsShown.map((col) => {
+      switch (col.id) {
         case 'id': return task.id;
         case 'name': return task.name;
         case 'version': return task.hyperparams?.properties?.version?.value ?? '';
@@ -269,7 +272,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
         case 'description': return task.comment ?? '';
         default: return '';
       }
-    })));
+    }))];
     downloadCsv(`ClearML ${selectedProject.data?.basename?.substring(0, 60) ?? 'All'} ${kind === 'datasets' ? 'Datasets' : 'Pipelines'}.csv`, rows);
   };
 
@@ -310,7 +313,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
       checked={checked}
       setChecked={setChecked}
       selectedId={taskId}
-      onRowClick={(task) => navigate(kindRoutes.tasks(kind, projectId, task.id))}
+      onRowClick={(task) => { navigate(kindRoutes.tasks(kind, projectId, task.id)); }}
       onContext={(task, x, y) => setContext({ task, x, y })}
       rowMenu={(task) => menuFor(task, true)}
       hasMore={Boolean(tasksQuery.data?.hasMore)}
@@ -375,7 +378,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
               key={task.id}
               className={`dp-task-card${taskId === task.id ? ' selected' : ''}${checked.has(task.id) && taskId !== task.id ? ' checked' : ''}${cardsCollapsed ? ' collapsed' : ''}`}
               data-id="cardPanel"
-              onClick={() => navigate(kindRoutes.tasks(kind, projectId, task.id))}
+              onClick={() => { navigate(kindRoutes.tasks(kind, projectId, task.id)); }}
               onContextMenu={(event) => { event.preventDefault(); if (!checked.has(task.id)) setChecked(new Set([task.id])); setContext({ task, x: event.clientX, y: event.clientY }); }}
             >
               <div className="dp-task-card__inner">
@@ -394,7 +397,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
                   <div className="dp-task-card__right">
                     {cardsCollapsed && tags.length > 0 ? (
                       <div className="dp-task-card__mini-tags">
-                        {tags.slice(0, 10).map((tag) => <span key={tag} className="dp-task-card__mini-tag" title={tag} style={{ ['--tag-bg' as string]: tagColors(tag).background }} />)}
+                        {tags.slice(0, 10).map((tag) => <span key={tag} className="dp-task-card__mini-tag" title={tag} style={{ '--tag-bg': tagColors(tag).background }} />)}
                         {tags.length > 10 ? <span>+{tags.length - 10}</span> : null}
                       </div>
                     ) : null}
@@ -511,7 +514,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
         {minimized ? (
           <>
             <div className="dp-body__left" style={{ width: `${100 - splitSize}%` }}>{cardsView}</div>
-            <div className="dp-gutter" onMouseDown={gutterDown} onDoubleClick={() => navigate(kindRoutes.tasks(kind, projectId))} role="separator" aria-orientation="vertical" />
+            <div className="dp-gutter" onMouseDown={gutterDown} onDoubleClick={() => { navigate(kindRoutes.tasks(kind, projectId)); }} role="separator" aria-orientation="vertical" />
             <div className="dp-body__right" style={{ width: `${splitSize}%` }}>
               {taskId ? <InfoPane kind={kind} taskId={taskId} onRefresh={refresh} /> : null}
             </div>
@@ -608,7 +611,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
           name={remove[0]?.name ?? ''}
           numSelected={remove.length}
           message={kind === 'pipelines' ? 'This will also remove all captured logs, results, artifacts and debug samples.' : undefined}
-          onDelete={(artifacts) => (kind === 'pipelines' ? deleteRuns(remove.map((item) => item.id), remove[0]?.project?.id ?? (projectId as string)) : deleteVersions(remove.map((item) => item.id), artifacts))}
+          onDelete={(artifacts) => (kind === 'pipelines' ? deleteRuns(remove.map((item) => item.id), remove[0]?.project?.id ?? projectId ?? '') : deleteVersions(remove.map((item) => item.id), artifacts))}
           onClose={(deleted) => {
             setRemove(null);
             if (deleted) {

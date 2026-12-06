@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -6,25 +6,25 @@ import { routes } from '../../lib/routes';
 import { Modal } from '../../components/ui';
 import { useTaskDetailContext } from './context';
 import { isEditable, refModelId, tasksEdit, useTaskMutation } from './api';
-import type { Artifact, TaskFull } from './api';
+import type { Artifact, TaskFull, TaskModelRef } from './api';
 import { EditableSection, IdBadge, Icon, LabeledRow, ScrollTextarea, SectionHeader } from './widgets';
+import { fieldOf, optionOf } from '../../lib/json';
+import { scaleBytes } from '../../lib/format';
 
 type ModelInfo = { id: string; name: string; uri?: string; design?: unknown; framework?: string; project?: { id?: string }; task?: { id?: string; name?: string; project?: { id?: string } } };
 
 function fileSize(bytes?: number) {
   if (bytes === undefined || bytes === null) return '';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let value = bytes;
-  let i = 0;
-  while (value >= 1024 && i < units.length - 1) { value /= 1024; i += 1; }
-  return `${i ? value.toFixed(1) : value} ${units[i]}`;
+  const { value, unit } = scaleBytes(bytes);
+  return `${unit === 'B' ? value : value.toFixed(1)} ${unit}`;
 }
 
+const SECTIONS = ['input-model', 'output-model', 'artifact', 'other'] as const;
 const isLocal = (uri?: string) => Boolean(uri) && /^(file:\/\/|\/|[A-Za-z]:\\)/.test(uri ?? '');
 const designText = (design: unknown): string => {
   if (typeof design === 'string') return design;
   if (design && typeof design === 'object') {
-    const inner = (design as { design?: unknown }).design;
+    const inner = fieldOf(design, 'design');
     if (typeof inner === 'string' && Object.keys(design).length === 1) return inner;
     return JSON.stringify(design, null, 2);
   }
@@ -120,30 +120,36 @@ function ArtifactView({ artifact }: { artifact: Artifact }) {
   );
 }
 
+/** Task artifacts and models tab. */
 export function ArtifactsTab({ task, segments }: { task: TaskFull; segments: string[] }) {
   const { basePath, minimized } = useTaskDetailContext();
   const navigate = useNavigate();
   const editable = isEditable(task);
-  const inputRefs = (task.models?.input ?? []).filter((m) => refModelId(m));
-  const outputRefs = (task.models?.output ?? []).filter((m) => refModelId(m));
-  const models = useModels([...inputRefs, ...outputRefs].map((m) => refModelId(m) as string));
+  const withIds = (refs: TaskModelRef[]) => refs.flatMap((ref) => {
+    const id = refModelId(ref);
+    return id ? [{ ref, id }] : [];
+  });
+  const inputRefs = withIds(task.models?.input ?? []);
+  const outputRefs = withIds(task.models?.output ?? []);
+  const models = useModels([...inputRefs, ...outputRefs].map((m) => m.id));
   const modelById = new Map((models.data ?? []).map((m) => [m.id, m]));
   const artifacts = task.execution?.artifacts ?? [];
   const audit = artifacts.filter((a) => a.mode === 'input');
   const other = artifacts.filter((a) => a.mode !== 'input');
 
-  const kind = segments[0] as 'input-model' | 'output-model' | 'artifact' | 'other' | undefined;
+  const kind = segments[0] ? optionOf(SECTIONS, segments[0], 'other') : undefined;
   const key = segments[1] ? decodeURIComponent(segments[1]) : '';
   const mode = segments[2] ? decodeURIComponent(segments[2]) : '';
-  const go = (path: string) => navigate(`${basePath}/artifacts/${path}`);
+  const go = (path: string) => { navigate(`${basePath}/artifacts/${path}`); };
 
-  useEffect(() => {
-    if (kind) return;
-    if (inputRefs.length || editable) go(`input-model/${encodeURIComponent((inputRefs[0] && refModelId(inputRefs[0])) ?? 'input-model')}`);
-    else if (outputRefs.length) go(`output-model/${encodeURIComponent(refModelId(outputRefs[0]) as string)}`);
+  const openDefault = useEffectEvent(() => {
+    if (inputRefs.length || editable) go(`input-model/${encodeURIComponent(inputRefs[0]?.id ?? 'input-model')}`);
+    else if (outputRefs.length) go(`output-model/${encodeURIComponent(outputRefs[0].id)}`);
     else if (audit.length) go(`artifact/${encodeURIComponent(audit[0].key)}/${audit[0].mode}`);
     else if (other.length) go(`other/${encodeURIComponent(other[0].key)}/${other[0].mode}`);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    if (!kind) openDefault();
   }, [kind, task.id, inputRefs.length, outputRefs.length, artifacts.length]);
 
   const hasAny = inputRefs.length || outputRefs.length || artifacts.length || editable;
@@ -158,25 +164,30 @@ export function ArtifactsTab({ task, segments }: { task: TaskFull; segments: str
     <div className="td-group"><div className="td-group__header"><span>{title}</span><Icon name="ico-chevron-up" /></div>{children}</div>
   );
 
-  let content: React.ReactNode = null;
-  if (kind === 'input-model') {
-    const ref = inputRefs.find((m) => refModelId(m) === key) ?? inputRefs[0];
-    content = <ModelView task={task} model={ref && refModelId(ref) ? modelById.get(refModelId(ref) as string) : undefined} output={false} editable={editable} fallbackName={ref?.name} />;
-  } else if (kind === 'output-model') {
-    const ref = outputRefs.find((m) => refModelId(m) === key) ?? outputRefs[0];
-    content = <ModelView task={task} model={ref && refModelId(ref) ? modelById.get(refModelId(ref) as string) : undefined} output editable={false} fallbackName={ref?.name} />;
-  } else if (kind === 'artifact' || kind === 'other') {
-    const found = artifacts.find((a) => a.key === key && (!mode || a.mode === mode));
-    content = found ? <ArtifactView artifact={found} /> : null;
-  }
+  const contentFor = (): React.ReactNode => {
+    if (kind === 'input-model') {
+      const entry = inputRefs.find((m) => m.id === key) ?? inputRefs.at(0);
+      return <ModelView task={task} model={entry ? modelById.get(entry.id) : undefined} output={false} editable={editable} fallbackName={entry?.ref.name} />;
+    }
+    if (kind === 'output-model') {
+      const entry = outputRefs.find((m) => m.id === key) ?? outputRefs.at(0);
+      return <ModelView task={task} model={entry ? modelById.get(entry.id) : undefined} output editable={false} fallbackName={entry?.ref.name} />;
+    }
+    if (kind === 'artifact' || kind === 'other') {
+      const found = artifacts.find((a) => a.key === key && (!mode || a.mode === mode));
+      return found ? <ArtifactView artifact={found} /> : null;
+    }
+    return null;
+  };
+  const content = contentFor();
 
   return (
     <div className="td-split">
       <aside className={`td-split__nav ${minimized ? '' : 'td-split__nav--wide'}`}>
         {inputRefs.length || editable ? group('INPUT MODELS', inputRefs.length
-          ? inputRefs.map((ref) => item(`in-${refModelId(ref)}`, 'import', ref.name ?? modelById.get(refModelId(ref) as string)?.name ?? 'Input Model', `input-model/${encodeURIComponent(refModelId(ref) as string)}`, kind === 'input-model' && key === refModelId(ref)))
+          ? inputRefs.map(({ ref, id }) => item(`in-${id}`, 'import', ref.name ?? modelById.get(id)?.name ?? 'Input Model', `input-model/${encodeURIComponent(id)}`, kind === 'input-model' && key === id))
           : item('in-empty', 'import', 'Input Model', 'input-model/input-model', kind === 'input-model')) : null}
-        {outputRefs.length ? group('OUTPUT MODELS', outputRefs.map((ref) => item(`out-${refModelId(ref)}`, 'export', ref.name ?? modelById.get(refModelId(ref) as string)?.name ?? 'Output Model', `output-model/${encodeURIComponent(refModelId(ref) as string)}`, kind === 'output-model' && key === refModelId(ref)))) : null}
+        {outputRefs.length ? group('OUTPUT MODELS', outputRefs.map(({ ref, id }) => item(`out-${id}`, 'export', ref.name ?? modelById.get(id)?.name ?? 'Output Model', `output-model/${encodeURIComponent(id)}`, kind === 'output-model' && key === id))) : null}
         {audit.length ? group('DATA AUDIT', audit.map((a) => item(`a-${a.key}`, 'data-audit', a.key, `artifact/${encodeURIComponent(a.key)}/${encodeURIComponent(a.mode ?? '')}`, kind === 'artifact' && key === a.key))) : null}
         {other.length ? group('OTHER', other.map((a) => item(`o-${a.key}`, 'data-audit', a.key, `other/${encodeURIComponent(a.key)}/${encodeURIComponent(a.mode ?? '')}`, kind === 'other' && key === a.key))) : null}
       </aside>

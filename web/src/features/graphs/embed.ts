@@ -24,20 +24,21 @@ export function encodeEmbedSrc(conf: EmbedConf): string {
   conf.seriesName?.forEach((name) => { if (name) url.searchParams.append('series', name); });
   if (conf.valueType) url.searchParams.set('value_type', conf.valueType);
   if (conf.xaxis) url.searchParams.set('xaxis', conf.xaxis);
-  let urlStr = url.toString();
-  (['objects', 'metrics', 'variants'] as const).forEach((key) => {
+  const lists = (['objects', 'metrics', 'variants'] as const).flatMap((key) => {
     const values = conf[key];
-    if (values && values.filter((value) => !!value || typeof value === 'string').length > 0) {
-      urlStr += `&${values.map((value) => `${key}=${encodeURIComponent(value)}`).join('&')}`;
-    }
+    return values && values.filter((value) => !!value || typeof value === 'string').length > 0
+      ? [`&${values.map((value) => `${key}=${encodeURIComponent(value)}`).join('&')}`]
+      : [];
   });
-  return urlStr;
+  return url.toString() + lists.join('');
 }
 
+/** Report embed code of one chart. */
 export function embedSnippet(conf: EmbedConf): string {
   return `<iframe src="${encodeEmbedSrc(conf)}" name="${conf.name || randomName()}" width="100%" height="400"></iframe>`;
 }
 
+/** Report embed code of a group of charts. */
 export function embedGroupSnippet(conf: EmbedConf): string {
   const metrics = conf.metrics ?? [];
   const variants = conf.variants ?? [];
@@ -50,6 +51,7 @@ export function embedGroupSnippet(conf: EmbedConf): string {
   return `<h2>${metrics[0]}</h2>\n${variants.map((variant, i) => embedSnippet({ ...conf, group: false, variants: [variant], seriesName: [series[i]] })).join('\n')}`;
 }
 
+/** Copies text to the clipboard. */
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
@@ -67,6 +69,7 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/** Copies the embed code of charts and shows a toast. */
 export async function copyEmbedCode(conf: EmbedConf): Promise<void> {
   const code = conf.group ? embedGroupSnippet(conf) : embedSnippet(conf);
   if (await copyText(code)) toast('Resource embed code copied to clipboard.You can paste it in your Reports.');

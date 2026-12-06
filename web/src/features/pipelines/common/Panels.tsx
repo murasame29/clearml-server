@@ -6,6 +6,8 @@ import { api } from '../../../lib/api';
 import { routes } from '../../../lib/routes';
 import { CodeBlock, ToggleGroup, Duration } from './ui';
 import type { DagItem } from './dag';
+import { parseJson } from '../../../lib/json';
+import { scaleBytes } from '../../../lib/format';
 
 export type TaskInfo = {
   id: string;
@@ -28,6 +30,7 @@ export type TaskInfo = {
   runtime?: Record<string, string | number>;
 };
 
+/** Loads a run or version task, optionally refreshing it. */
 export function useTaskInfo(id?: string | null, refetchMs?: number) {
   return useQuery({
     queryKey: ['dp-task-info', id],
@@ -40,18 +43,14 @@ export function useTaskInfo(id?: string | null, refetchMs?: number) {
   });
 }
 
+/** Formats a byte count, such as "1.5 MB". */
 export function formatBytes(value?: number | null): string {
   if (value == null || Number.isNaN(Number(value))) return '';
-  let n = Number(value);
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let u = 0;
-  while (n >= 1024 && u < units.length - 1) {
-    n /= 1024;
-    u += 1;
-  }
-  return `${Math.round(n * 100) / 100} ${units[u]}`;
+  const { value: scaled, unit } = scaleBytes(Number(value));
+  return `${Math.round(scaled * 100) / 100} ${unit}`;
 }
 
+/** Shortened id that copies the full id on click. */
 export function IdBadge({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -103,6 +102,7 @@ function exportJson(name: string, data: unknown) {
 const STATUS_NAMES: Record<string, string> = { queued: 'Pending', in_progress: 'Running', stopped: 'Aborted', created: 'Draft', closed: 'Completed' };
 const statusLabel = (status?: string) => STATUS_NAMES[status ?? ''] ?? (status ? status[0].toUpperCase() + status.slice(1) : '');
 
+/** Pipeline run or step info panel. */
 export function RunInfoPanel({ entity, step, isController }: { entity?: TaskInfo | null; step?: DagItem | null; isController: boolean }) {
   const data = step?.data;
   const status = data ? data.status || 'pending' : undefined;
@@ -202,6 +202,7 @@ export function RunInfoPanel({ entity, step, isController }: { entity?: TaskInfo
   );
 }
 
+/** Dataset version info panel. */
 export function VersionPanel({ entity, onEditDescription }: { entity?: TaskInfo | null; onEditDescription: (entity: TaskInfo) => void }) {
   const rt = entity?.runtime ?? {};
   const size = (key: string) => (rt[key] != null ? formatBytes(Number(rt[key])) : '-');
@@ -254,6 +255,7 @@ export function VersionPanel({ entity, onEditDescription }: { entity?: TaskInfo 
 
 type LogEvent = { timestamp?: number; level?: string; worker?: string; msg?: string };
 
+/** Console log of a task. */
 export function ConsoleView({ taskId }: { taskId?: string | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const logs = useQuery({
@@ -286,7 +288,7 @@ function PlotItem({ plot }: { plot: { metric?: string; variant?: string; plot_st
     if (!ref.current || !plot.plot_str) return undefined;
     const element = ref.current;
     try {
-      const figure = JSON.parse(plot.plot_str) as { data?: Plotly.Data[]; layout?: Partial<Plotly.Layout> };
+      const figure = parseJson<{ data?: Plotly.Data[]; layout?: Partial<Plotly.Layout> }>(plot.plot_str);
       void Plotly.newPlot(element, figure.data ?? [], { ...(figure.layout ?? {}), autosize: true, height: 360, title: undefined }, { displaylogo: false, responsive: true });
     } catch {
       element.textContent = 'Unable to render plot';
@@ -301,6 +303,7 @@ function PlotItem({ plot }: { plot: { metric?: string; variant?: string; plot_st
   );
 }
 
+/** Plots and debug images of a dataset version. */
 export function PreviewView({ taskId }: { taskId?: string | null }) {
   const plots = useQuery({
     queryKey: ['dp-task-plots', taskId],
@@ -342,12 +345,13 @@ const FILE_ICONS: Record<string, [string, string]> = {
   pkl: ['al-ico-pkl', '#48507f'], py: ['al-ico-py', '#d1902e'], html: ['al-ico-code-file', '#a35151'], yaml: ['al-ico-code-file', '#a35151'], json: ['al-ico-code-file', '#a35151'],
 };
 
+/** File list of a dataset version, with the download command. */
 export function ContentView({ datasetId, csv }: { datasetId?: string; csv?: string }) {
   const [copied, setCopied] = useState(false);
   const [widths, setWidths] = useState<[number, number]>([0, 150]);
   const rows = useMemo(() => {
-    const lines = csv?.trimEnd().split('\n') ?? [];
-    const header = (lines.shift() ?? '').split(/, ?/);
+    const [first = '', ...lines] = csv?.trimEnd().split('\n') ?? [];
+    const header = first.split(/, ?/);
     const data = lines.map((line) => line.split(/, ?/));
     const sizeIsNumber = Number(data[0]?.[1]) && header[1]?.includes('ize');
     return { header, data: data.map((cells) => (sizeIsNumber ? [cells[0], formatBytes(parseInt(cells[1], 10) || 0), cells[2]] : cells)) };
@@ -401,6 +405,7 @@ export function ContentView({ datasetId, csv }: { datasetId?: string; csv?: stri
 
 export type ResultsMode = 'Console' | 'Code' | 'Content' | 'Preview';
 
+/** Bottom panel with content, preview and console tabs. */
 export function ResultsPanel({
   kind,
   title,
@@ -441,6 +446,7 @@ export function ResultsPanel({
   );
 }
 
+/** Code of a pipeline step. */
 export function CodeView({ code }: { code?: string | null }) {
   if (!code) {
     return (

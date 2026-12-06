@@ -31,13 +31,14 @@ function TasksRoute() {
   if (id && section === 'output') {
     return (
       <div className="td-page">
-        <TaskDetailPanel key={id} taskId={id} projectId={projectId} minimized={false} onClose={() => navigate(routes.tasks(projectId))} />
+        <TaskDetailPanel key={id} taskId={id} projectId={projectId} minimized={false} onClose={() => { navigate(routes.tasks(projectId)); }} />
       </div>
     );
   }
   return <ExperimentsPage />;
 }
 
+/** Routes under /projects. */
 export function ProjectRoutes() {
   return (
     <Routes>

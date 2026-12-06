@@ -3,6 +3,8 @@ import Plotly from 'plotly.js-dist-min';
 import type { Config, Data, Layout, ModeBarButton } from 'plotly.js-dist-min';
 import { ICON_PATHS } from './icons';
 import './graphs.css';
+import { fireAndForget } from '../../lib/async';
+import { legendTraceIndex, restyleOpacity, traceField, traceMeta, traceOpacity, ModeBarIcon } from '../../lib/plotly';
 
 export type HoverMode = 'x' | 'closest' | 'x unified';
 
@@ -73,71 +75,75 @@ export function GraphChart({ data, layout, config, height = 450, className = '',
   dataRef.current = data;
   const layoutShowLegend = layout.showlegend !== false;
   const showLegend = legend ?? layoutShowLegend;
-  const firstType = (data[0] as { type?: string } | undefined)?.type;
+  const first = data.at(0);
+  const firstType = first && 'type' in first ? first.type : undefined;
   const noLegendButton = firstType === 'table' || firstType === 'parcoords';
 
   const modeBarButtonsToAdd = useMemo(() => {
-    const buttons: ModeBarButton[] = [];
-    buttons.push({
+    const logIcon: ModeBarIcon = { width: 1000, path: log ? ICON_PATHS.logOn : ICON_PATHS.logOff, ascent: 1000, descent: 0, transform: 'translate(0, -100)' };
+    const legendIcon: ModeBarIcon = { width: 24, height: 24, path: ICON_PATHS.legend, fill: showLegend ? 'rgb(143, 157, 201)' : 'rgb(77, 102, 255)' };
+    const embedIcon: ModeBarIcon = { width: 24, height: 24, path: ICON_PATHS.embed, fill: 'rgb(77, 102, 255)' };
+    const maximizeIcon: ModeBarIcon = { width: 1000, height: 1000, path: ICON_PATHS.maximize, ascent: 1000, descent: 0, transform: 'translate(0, -100)', fill: 'rgb(77, 102, 255)' };
+    const hoverButton: ModeBarButton = {
       name: 'Hover mode',
       title: HOVER_TITLE[hover],
       icon: { width: 24, height: 24, path: HOVER_PATH[hover] },
       click: () => setHover((current) => NEXT_HOVER[current]),
-    });
-    if (scalar) {
-      buttons.push({
-        name: 'Log view',
-        title: `Switch to ${log ? 'Linear' : 'Logarithmic'} scale`,
-        icon: { width: 1000, path: log ? ICON_PATHS.logOn : ICON_PATHS.logOff, ascent: 1000, descent: 0, transform: 'translate(0, -100)' } as never,
-        click: () => setLog((current) => !current),
-      });
-    }
-    if (!noLegendButton) {
-      buttons.push({
-        name: 'Hide legend',
-        title: showLegend ? 'Hide legend' : 'Show legend',
-        icon: { width: 24, height: 24, path: ICON_PATHS.legend, fill: showLegend ? 'rgb(143, 157, 201)' : 'rgb(77, 102, 255)' } as never,
-        click: () => setLegend(!showLegend),
-      });
-    }
-    buttons.push({
+    };
+    const logButton: ModeBarButton = {
+      name: 'Log view',
+      title: `Switch to ${log ? 'Linear' : 'Logarithmic'} scale`,
+      icon: logIcon,
+      click: () => setLog((current) => !current),
+    };
+    const legendButton: ModeBarButton = {
+      name: 'Hide legend',
+      title: showLegend ? 'Hide legend' : 'Show legend',
+      icon: legendIcon,
+      click: () => setLegend(!showLegend),
+    };
+    const jsonButton: ModeBarButton = {
       name: 'Download JSON',
       title: 'Download JSON',
       icon: { width: 24, height: 24, path: ICON_PATHS.json },
       click: () => download(`data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(dataRef.current))}`, `${exportName}.json`),
-    });
-    if (hasEmbed) {
-      buttons.push({
-        name: 'Embed',
-        title: 'Copy embed code',
-        attr: 'plotly-embedded-modebar-button',
-        icon: { width: 24, height: 24, path: ICON_PATHS.embed, fill: 'rgb(77, 102, 255)' } as never,
-        click: () => embedRef.current?.(),
-      });
-    }
-    if (hasMaximize) {
-      buttons.push({
-        name: 'Maximize',
-        title: 'Maximize Graph',
-        icon: { width: 1000, height: 1000, path: ICON_PATHS.maximize, ascent: 1000, descent: 0, transform: 'translate(0, -100)', fill: 'rgb(77, 102, 255)' } as never,
-        click: () => maximizeRef.current?.(),
-      });
-    }
-    return buttons;
+    };
+    const embedButton: ModeBarButton = {
+      name: 'Embed',
+      title: 'Copy embed code',
+      attr: 'plotly-embedded-modebar-button',
+      icon: embedIcon,
+      click: () => embedRef.current?.(),
+    };
+    const maximizeButton: ModeBarButton = {
+      name: 'Maximize',
+      title: 'Maximize Graph',
+      icon: maximizeIcon,
+      click: () => maximizeRef.current?.(),
+    };
+    return [
+      hoverButton,
+      ...(scalar ? [logButton] : []),
+      ...(noLegendButton ? [] : [legendButton]),
+      jsonButton,
+      ...(hasEmbed ? [embedButton] : []),
+      ...(hasMaximize ? [maximizeButton] : []),
+    ];
   }, [hover, log, showLegend, noLegendButton, scalar, hasEmbed, hasMaximize, exportName]);
 
   useEffect(() => {
     const element = ref.current;
     if (!element) return undefined;
-    let disposed = false;
+    const scope = { disposed: false };
     if (!seen) return undefined;
     const draw = () => {
-      if (disposed || !element.isConnected) return;
+      if (scope.disposed || !element.isConnected) return;
       const width = element.clientWidth;
       if (width === 0) return;
       const yaxis = scalar && log ? { ...(layout.yaxis ?? {}), type: 'log' as const } : layout.yaxis;
-      try {
-      void Plotly.react(
+      // A chart that cannot be drawn (for example without WebGL) must not unmount the page.
+      fireAndForget(async () => {
+      const plotted = await Plotly.react(
         element,
         data,
         {
@@ -149,15 +155,13 @@ export function GraphChart({ data, layout, config, height = 450, className = '',
           hovermode: hover, showlegend: showLegend, ...(yaxis ? { yaxis } : {}),
         },
         { displaylogo: false, displayModeBar: 'hover', responsive: false, modeBarButtonsToRemove: ['toggleHover', 'sendDataToCloud', 'hoverClosestCartesian', 'hoverCompareCartesian'], modeBarButtonsToAdd, toImageButtonOptions: { filename: exportName, scale: 3 }, ...config },
-      ).then(() => {
-        if (disposed) return;
-        const gd = element as unknown as { on?: (name: string, cb: (data: unknown[]) => void) => void; removeAllListeners?: (name: string) => void };
-        gd.removeAllListeners?.('plotly_restyle');
-        gd.on?.('plotly_restyle', (restyle) => {
-          const change = restyle[0] as { visible?: unknown } | undefined;
-          if (!change || !('visible' in change) || !hiddenRef.current) return;
-          const traces = (element as unknown as { data?: { visible?: unknown; isSmoothed?: boolean }[] }).data ?? [];
-          hiddenRef.current(traces.map((trace, i) => ({ trace, i })).filter(({ trace }) => trace.visible === 'legendonly' && !trace.isSmoothed).map(({ i }) => i));
+      );
+        if (scope.disposed) return;
+        plotted.removeAllListeners('plotly_restyle');
+        plotted.on('plotly_restyle', ([change]) => {
+          if (!('visible' in change) || !hiddenRef.current) return;
+          const hiddenTraces = plotted.data.flatMap((trace, i) => (traceField(trace, 'visible') === 'legendonly' && !traceField(trace, 'isSmoothed') ? [i] : []));
+          hiddenRef.current(hiddenTraces);
         });
         // Official subscribeColorButtons: raise the swatch above the legend toggle and open the color picker on click.
         element.querySelectorAll<SVGGElement>('.legend .traces').forEach((entry) => {
@@ -166,26 +170,23 @@ export function GraphChart({ data, layout, config, height = 450, className = '',
           layers.dataset.grColor = '1';
           entry.appendChild(layers);
           layers.addEventListener('click', (event) => {
-            const index = (entry as unknown as { __data__?: { trace?: { index?: number } }[] }).__data__?.[0]?.trace?.index;
+            const index = legendTraceIndex(entry);
             if (index === undefined || !legendColorRef.current) return;
             event.stopPropagation();
             legendColorRef.current(index, { x: event.clientX, y: event.clientY });
           });
         });
         onReady?.(element);
-      }).catch(() => undefined);
-      } catch {
-        // A chart that cannot be drawn (for example without WebGL) must not unmount the page.
-      }
+      });
     };
     draw();
     const observer = new ResizeObserver(() => draw());
     observer.observe(element);
     return () => {
-      disposed = true;
+      scope.disposed = true;
       observer.disconnect();
     };
-  }, [seen, data, layout, config, height, hover, log, showLegend, scalar, modeBarButtonsToAdd, exportName, onReady]);
+  }, [seen, data, layout, config, height, hover, log, showLegend, scalar, modeBarButtonsToAdd, exportName, onReady, title]);
 
   useEffect(() => () => {
     if (ref.current) Plotly.purge(ref.current);
@@ -193,13 +194,13 @@ export function GraphChart({ data, layout, config, height = 450, className = '',
 
   useEffect(() => {
     const element = ref.current;
-    if (!element || data.length === 0 || !(element as { data?: unknown }).data) return;
+    if (!element || data.length === 0 || !('data' in element)) return;
     const opacities = data.map((trace) => {
-      const { opacity = 1, meta } = trace as { opacity?: number; meta?: unknown };
+      const opacity = traceOpacity(trace);
       if (!highlighted) return opacity;
-      return meta === highlighted ? opacity : opacity * 0.2;
+      return traceMeta(trace) === highlighted ? opacity : opacity * 0.2;
     });
-    void Plotly.restyle(element, { opacity: opacities } as never);
+    fireAndForget(() => restyleOpacity(element, opacities));
   }, [highlighted, data]);
 
   return (

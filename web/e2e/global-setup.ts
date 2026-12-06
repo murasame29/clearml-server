@@ -1,12 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-
-const API_URL = process.env.E2E_API_URL ?? 'http://127.0.0.1:28008';
-const ACCESS_KEY = process.env.E2E_ACCESS_KEY ?? 'EGRTCO8JMSIGI6S39GTP43NFWXDQOW';
-const SECRET_KEY = process.env.E2E_SECRET_KEY ?? 'LPEJbGJ6bK4tujQcmrD3i1dbMBDdwUwelVa-LG0K0FFmY9bzH_H0Sw';
-const FIXED_USERNAME = process.env.E2E_USERNAME ?? 'demo';
-const FIXED_PASSWORD = process.env.E2E_PASSWORD ?? 'demo1234';
-let basicAuth = `Basic ${Buffer.from(`${ACCESS_KEY}:${SECRET_KEY}`).toString('base64')}`;
+import { apiChecked, basicAuthFor } from './api';
 
 export type Seed = {
   loginMode: 'simple' | 'password';
@@ -25,35 +19,12 @@ export type Seed = {
   endpointName: string;
 };
 
-async function call<T>(endpoint: string, body: Record<string, unknown>, token?: string): Promise<T> {
-  const auth = token ? `Bearer ${token}` : basicAuth;
-  const response = await fetch(`${API_URL}/${endpoint}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: auth },
-    body: JSON.stringify(body),
-  });
-  const payload = await response.json();
-  if (!response.ok || payload.meta?.result_code >= 400) {
-    throw new Error(`${endpoint}: ${payload.meta?.result_msg ?? response.statusText}`);
-  }
-  return payload.data as T;
-}
-
+/** Seeds the project, task, model, queue, report, pipeline and endpoint the specs use. */
 export default async function globalSetup(): Promise<void> {
-  const modeResponse = await fetch(`${API_URL}/login.supported_modes`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: '{}',
-  });
-  const modePayload = await modeResponse.json();
-  if (!modeResponse.ok || modePayload.meta?.result_code >= 400) {
-    throw new Error(`login.supported_modes: ${modePayload.meta?.result_msg ?? modeResponse.statusText}`);
-  }
-  const loginMode: Seed['loginMode'] = modePayload.data.basic.enabled ? 'password' : 'simple';
-  if (loginMode === 'password') {
-    basicAuth = `Basic ${Buffer.from(`${FIXED_USERNAME}:${FIXED_PASSWORD}`).toString('base64')}`;
-  }
-  const login = await call<{ token: string }>('auth.login', {});
+  const modes = await apiChecked<{ basic: { enabled: boolean } }>('login.supported_modes', {});
+  const loginMode: Seed['loginMode'] = modes.basic.enabled ? 'password' : 'simple';
+  const login = await apiChecked<{ token: string }>('auth.login', {}, basicAuthFor(loginMode));
+  const call = <T>(endpoint: string, body: Record<string, unknown>, token: string) => apiChecked<T>(endpoint, body, `Bearer ${token}`);
   const token = login.token;
   const suffix = `${Date.now()}`;
   const projectName = `e2e-ui-project-${suffix}`;

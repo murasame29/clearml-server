@@ -6,6 +6,8 @@ import { ICONS, isArchived, type TaskRow } from './model';
 import { commonTags, computeAvailabilities, menuText } from './selection';
 import { useTaskActions, type TaskDoneInfo } from './useTaskActions';
 import './tasks.css';
+import { containsTarget } from '../../lib/dom';
+import { fireAndForget } from '../../lib/async';
 
 type Anchor = { x: number; y: number };
 
@@ -23,6 +25,7 @@ export type TaskMenuProps = {
   tableMode?: boolean;
 };
 
+/** Context menu entry. */
 export function MenuItem({ icon, label, onClick, disabled, hasSubmenu, testId, onMouseEnter }: {
   icon?: string; label: ReactNode; onClick?: () => void; disabled?: boolean; hasSubmenu?: boolean; testId?: string; onMouseEnter?: () => void;
 }) {
@@ -35,6 +38,7 @@ export function MenuItem({ icon, label, onClick, disabled, hasSubmenu, testId, o
   );
 }
 
+/** Tag picker with project and company tags and a "create new" entry. */
 export function TagsPanel({ currentTags, projectTags, companyTags, filterByProject, onToggleFilter, onSelect, style }: {
   currentTags: string[];
   projectTags: string[];
@@ -90,6 +94,7 @@ export function TagsPanel({ currentTags, projectTags, companyTags, filterByProje
   );
 }
 
+/** Floating menu container kept inside the viewport. */
 export function MenuSurface({ anchor, onClose, children, align = 'left' }: { anchor: Anchor; onClose: () => void; children: ReactNode; align?: 'left' | 'right' }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<Anchor>(anchor);
@@ -97,14 +102,13 @@ export function MenuSurface({ anchor, onClose, children, align = 'left' }: { anc
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    let x = align === 'right' ? anchor.x - rect.width : anchor.x;
-    let y = anchor.y;
-    if (x + rect.width > window.innerWidth - 8) x = Math.max(8, window.innerWidth - rect.width - 8);
-    if (y + rect.height > window.innerHeight - 8) y = Math.max(8, window.innerHeight - rect.height - 8);
+    const start = align === 'right' ? anchor.x - rect.width : anchor.x;
+    const x = start + rect.width > window.innerWidth - 8 ? Math.max(8, window.innerWidth - rect.width - 8) : start;
+    const y = anchor.y + rect.height > window.innerHeight - 8 ? Math.max(8, window.innerHeight - rect.height - 8) : anchor.y;
     setPos({ x, y });
   }, [anchor, align]);
   useEffect(() => {
-    const down = (event: MouseEvent) => { if (ref.current && !ref.current.contains(event.target as Node)) onClose(); };
+    const down = (event: MouseEvent) => { if (ref.current && !containsTarget(ref.current, event.target)) onClose(); };
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     const scroll = () => onClose();
     document.addEventListener('mousedown', down);
@@ -124,6 +128,7 @@ export function MenuSurface({ anchor, onClose, children, align = 'left' }: { anc
   );
 }
 
+/** Context menu of one or more tasks. */
 export function TaskMenu({ task, tasks, projectId, anchor, onClose, onDone, tableMode = true }: TaskMenuProps) {
   const contextMode = anchor !== undefined;
   const [buttonAnchor, setButtonAnchor] = useState<Anchor | null>(null);
@@ -151,14 +156,14 @@ export function TaskMenu({ task, tasks, projectId, anchor, onClose, onDone, tabl
 
   useEffect(() => {
     if (!position) { setTagsOpen(false); return; }
-    void fetchTaskTags(projectId ?? row?.project?.id).then(setProjectTags).catch(() => setProjectTags([]));
+    fireAndForget(async () => { setProjectTags(await fetchTaskTags(projectId ?? row?.project?.id)); }, () => setProjectTags([]));
   }, [position, projectId, row?.project?.id]);
 
   const openTags = () => {
     const rect = tagItemRef.current?.getBoundingClientRect();
     if (rect) setTagPos({ left: rect.right - 4, top: rect.top });
     setTagsOpen(true);
-    if (companyTags === null) void fetchCompanyTags().then(setCompanyTags);
+    if (companyTags === null) fireAndForget(async () => { setCompanyTags(await fetchCompanyTags()); });
   };
 
   const run = (fn: () => void | Promise<void>) => () => { close(); void fn(); };

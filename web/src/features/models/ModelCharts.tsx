@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Plotly from 'plotly.js-dist-min';
+import type { Data, Layout } from 'plotly.js-dist-min';
+import { fireAndForget } from '../../lib/async';
+import { optionOf } from '../../lib/json';
+import { parsePlotJson, type ChartTrace } from '../../lib/plotly';
 import { api } from '../../lib/api';
 import { Checkbox, Icon, Spinner } from './widgets';
 
@@ -8,19 +12,22 @@ type Series = { x: (number | string)[]; y: number[]; name?: string; x_axis_label
 type Scalars = Record<string, Record<string, Series>>;
 type PlotEvent = { metric: string; variant: string; iter?: number; plot_str?: string; type?: string; timestamp?: number };
 
+const X_AXES = ['iter', 'timestamp', 'iso_time'] as const;
+const GROUP_BY = ['metric', 'none'] as const;
 const COLORS = ['#5aa3d6', '#e68a3c', '#5cb85c', '#c4547e', '#8c6bc8', '#c9b13b', '#2f9e9e', '#d9534f', '#7a8b99', '#9c7f5b'];
 
 function cssVar(name: string, fallback: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
-export function PlotlyChart({ data, layout, height = 360, className = '' }: { data: unknown[]; layout?: Record<string, unknown>; height?: number; className?: string }) {
+/** Plotly chart sized to its container, used by the model scalars and plots tabs. */
+export function PlotlyChart({ data, layout, height = 360, className = '' }: { data: Data[]; layout?: Partial<Layout>; height?: number; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
     const fg = cssVar('--color-on-surface', '#1a1c1e');
-    const merged = {
+    const merged: Partial<Layout> = {
       autosize: true,
       height,
       margin: { l: 55, r: 20, t: 40, b: 40 },
@@ -30,7 +37,7 @@ export function PlotlyChart({ data, layout, height = 360, className = '' }: { da
       legend: { orientation: 'h', y: -0.25 },
       ...layout,
     };
-    void Plotly.react(el, data as Plotly.Data[], merged as Partial<Plotly.Layout>, { displaylogo: false, responsive: true });
+    fireAndForget(() => Plotly.react(el, data, merged, { displaylogo: false, responsive: true }));
     const observer = new ResizeObserver(() => { if (el.offsetParent) Plotly.Plots.resize(el); });
     observer.observe(el);
     return () => { observer.disconnect(); };
@@ -41,8 +48,8 @@ export function PlotlyChart({ data, layout, height = 360, className = '' }: { da
 
 function smooth(y: number[], weight: number) {
   if (weight <= 0) return y;
-  let last = y[0];
-  return y.map((v, i) => { if (i === 0) return v; last = last * weight + (1 - weight) * v; return last; });
+  const scan = { last: y[0] };
+  return y.map((v, i) => { if (i === 0) return v; scan.last = scan.last * weight + (1 - weight) * v; return scan.last; });
 }
 
 function MetricFilter({ items, hidden, onChange, search, onSearch, onSelect }: { items: Record<string, string[]>; hidden: Set<string>; onChange: (hidden: Set<string>) => void; search: string; onSearch: (s: string) => void; onSelect: (metric: string) => void }) {
@@ -82,6 +89,7 @@ function MetricFilter({ items, hidden, onChange, search, onSearch, onSelect }: {
   );
 }
 
+/** Scalar charts or a values table of a model. */
 export function ScalarsView({ modelId, minimized, refreshKey }: { modelId: string; minimized: boolean; refreshKey?: number }) {
   const [xAxis, setXAxis] = useState<'iter' | 'timestamp' | 'iso_time'>('iter');
   const [weight, setWeight] = useState(0);
@@ -97,15 +105,14 @@ export function ScalarsView({ modelId, minimized, refreshKey }: { modelId: strin
     queryFn: () => api<Scalars>('events.scalar_metrics_iter_histogram', { task: modelId, key: xAxis === 'iso_time' ? 'timestamp' : xAxis, model_events: true }),
   });
   useEffect(() => { setHidden(new Set()); setSearch(''); }, [modelId]);
-  const scalars = query.data ?? {};
+  const scalars = useMemo(() => query.data ?? {}, [query.data]);
   const items = useMemo(() => Object.fromEntries(Object.entries(scalars).sort(([a], [b]) => a.localeCompare(b)).map(([m, vs]) => [m, Object.keys(vs).sort()])), [scalars]);
   const charts = useMemo(() => {
-    const out: { key: string; title: string; data: unknown[]; xTitle: string }[] = [];
     const xTitle = xAxis === 'iter' ? 'Iterations' : xAxis === 'timestamp' ? 'Time from start' : 'Wall time';
-    const trace = (s: Series, idx: number, label: string) => {
-      const x = xAxis === 'timestamp' ? s.x.map((v) => ((v as number) - (s.x[0] as number)) / 3600000) : xAxis === 'iso_time' ? s.x.map((v) => new Date(v as number)) : s.x;
+    const trace = (s: Series, idx: number, label: string): ChartTrace[] => {
+      const x = xAxis === 'timestamp' ? s.x.map((v) => (Number(v) - Number(s.x[0])) / 3600000) : xAxis === 'iso_time' ? s.x.map((v) => new Date(Number(v))) : s.x;
       const color = COLORS[idx % COLORS.length];
-      const base = { x, type: 'scatter', mode: 'lines', name: label, line: { color, width: 1 }, hovertemplate: `${label}<br>%{y:.4g}<extra></extra>` };
+      const base: ChartTrace = { x, type: 'scatter', mode: 'lines', name: label, line: { color, width: 1 }, hovertemplate: `${label}<br>%{y:.4g}<extra></extra>` };
       if (weight > 0) {
         return [
           ...(showOrigin ? [{ ...base, name: `${label} (orig)`, line: { color, width: 1 }, opacity: 0.3, y: s.y, showlegend: false }] : []),
@@ -114,16 +121,11 @@ export function ScalarsView({ modelId, minimized, refreshKey }: { modelId: strin
       }
       return [{ ...base, y: s.y }];
     };
-    Object.entries(scalars).sort(([a], [b]) => a.localeCompare(b)).forEach(([metric, variants]) => {
+    return Object.entries(scalars).sort(([a], [b]) => a.localeCompare(b)).flatMap(([metric, variants]) => {
       const visible = Object.entries(variants).filter(([v]) => !hidden.has(`${metric}${v}`)).sort(([a], [b]) => a.localeCompare(b));
-      if (!visible.length) return;
-      if (groupBy === 'metric') {
-        out.push({ key: metric, title: metric, xTitle, data: visible.flatMap(([v, s], i) => trace(s, i, v)) });
-      } else {
-        visible.forEach(([v, s], i) => out.push({ key: `${metric}/${v}`, title: `${metric} / ${v}`, xTitle, data: trace(s, i, v) }));
-      }
+      if (groupBy === 'metric') return visible.length ? [{ key: metric, title: metric, xTitle, data: visible.flatMap(([v, s], i) => trace(s, i, v)) }] : [];
+      return visible.map(([v, s], i) => ({ key: `${metric}/${v}`, title: `${metric} / ${v}`, xTitle, data: trace(s, i, v) }));
     });
-    return out;
   }, [scalars, hidden, xAxis, weight, groupBy, showOrigin]);
 
   const tableRows = useMemo(() => Object.entries(scalars).flatMap(([metric, variants]) => Object.entries(variants).filter(([v]) => !hidden.has(`${metric}${v}`)).map(([variant, s]) => {
@@ -144,12 +146,12 @@ export function ScalarsView({ modelId, minimized, refreshKey }: { modelId: strin
         <div className="mdl-graph-settings">
           <label>Smoothness <input type="range" min={0} max={0.99} step={0.01} value={weight} onChange={(e) => setWeight(Number(e.target.value))} /> <span>{weight.toFixed(2)}</span></label>
           <label>X-Axis
-            <select className="mdl-select" value={xAxis} onChange={(e) => setXAxis(e.target.value as typeof xAxis)}>
+            <select className="mdl-select" value={xAxis} onChange={(e) => setXAxis(optionOf(X_AXES, e.target.value, 'iter'))}>
               <option value="iter">Iterations</option><option value="timestamp">Time from start</option><option value="iso_time">Wall time</option>
             </select>
           </label>
           <label>Group by
-            <select className="mdl-select" value={groupBy} onChange={(e) => setGroupBy(e.target.value as typeof groupBy)}>
+            <select className="mdl-select" value={groupBy} onChange={(e) => setGroupBy(optionOf(GROUP_BY, e.target.value, 'metric'))}>
               <option value="metric">Metric</option><option value="none">None</option>
             </select>
           </label>
@@ -180,6 +182,7 @@ export function ScalarsView({ modelId, minimized, refreshKey }: { modelId: strin
   );
 }
 
+/** Plots reported for a model. */
 export function PlotsView({ modelId, minimized, refreshKey }: { modelId: string; minimized: boolean; refreshKey?: number }) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
@@ -187,27 +190,22 @@ export function PlotsView({ modelId, minimized, refreshKey }: { modelId: string;
   const query = useQuery({
     queryKey: ['model-plots', modelId, refreshKey],
     queryFn: async () => {
-      const all: PlotEvent[] = [];
-      let scroll: string | undefined;
-      for (let i = 0; i < 20; i += 1) {
-        const res: { plots?: PlotEvent[]; total?: number; scroll_id?: string } = await api('events.get_task_plots', scroll ? { task: modelId, iters: 1, scroll_id: scroll } : { task: modelId, model_events: true, iters: 1 });
-        all.push(...(res.plots ?? []));
-        scroll = res.scroll_id;
-        if (!res.plots?.length || all.length >= (res.total ?? 0)) break;
-      }
-      return all;
+      const fetchPage = async (page: number, scroll: string | undefined, collected: PlotEvent[]): Promise<PlotEvent[]> => {
+        const res = await api<{ plots?: PlotEvent[]; total?: number; scroll_id?: string }>('events.get_task_plots', scroll ? { task: modelId, iters: 1, scroll_id: scroll } : { task: modelId, model_events: true, iters: 1 });
+        const all = [...collected, ...(res.plots ?? [])];
+        return !res.plots?.length || all.length >= (res.total ?? 0) || page + 1 >= 20 ? all : fetchPage(page + 1, res.scroll_id, all);
+      };
+      return fetchPage(0, undefined, []);
     },
   });
   useEffect(() => { setHidden(new Set()); setSearch(''); }, [modelId]);
   const plots = useMemo(() => query.data ?? [], [query.data]);
   const items = useMemo(() => {
-    const out: Record<string, string[]> = {};
-    plots.forEach((p) => { (out[p.metric] ??= []); if (!out[p.metric].includes(p.variant)) out[p.metric].push(p.variant); });
-    return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
+    const metrics = [...new Set(plots.map((p) => p.metric))].sort((a, b) => a.localeCompare(b));
+    return Object.fromEntries(metrics.map((metric) => [metric, [...new Set(plots.filter((p) => p.metric === metric).map((p) => p.variant))]]));
   }, [plots]);
   const parsed = useMemo(() => plots.filter((p) => !hidden.has(`${p.metric}${p.variant}`)).sort((a, b) => a.metric.localeCompare(b.metric) || a.variant.localeCompare(b.variant)).map((p) => {
-    let frame: { data?: unknown[]; layout?: Record<string, unknown> } = {};
-    try { frame = JSON.parse(p.plot_str ?? '{}'); } catch { frame = {}; }
+    const frame = parsePlotJson(p.plot_str) ?? { data: [], layout: {} };
     return { key: `${p.metric}/${p.variant}/${p.iter}`, p, frame };
   }), [plots, hidden]);
   if (query.isLoading) return <Spinner />;
@@ -220,7 +218,7 @@ export function PlotsView({ modelId, minimized, refreshKey }: { modelId: string;
           {plots.length === 0 ? <div className="mdl-no-data"><Icon name="al-ico-no-data-graph" size="lg" /><div>NO PLOT DATA</div></div> : parsed.map(({ key, p, frame }) => (
             <div className="mdl-chart-card" key={key} id={`mdl-plot-${modelId}-${p.metric}`}>
               <div className="mdl-chart-card__title">{p.metric} / {p.variant}{p.iter !== undefined ? <span className="mdl-chart-card__iter"> Iteration {p.iter}</span> : null}</div>
-              <PlotlyChart data={frame.data ?? []} layout={{ ...(frame.layout ?? {}), title: undefined }} height={360} />
+              <PlotlyChart data={frame.data} layout={{ ...frame.layout, title: undefined }} height={360} />
             </div>
           ))}
         </div>

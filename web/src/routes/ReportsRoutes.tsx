@@ -3,6 +3,7 @@ import { ReportDetailPage } from '../pages/ReportDetailPage';
 import { ReportsPage } from '../pages/ReportsPage';
 
 // Official: /reports, /reports/:projectId/{reports,projects}, /reports/:projectId/:reportId.
+/** Routes under /reports. */
 export function ReportsRoutes() {
   return (
     <Routes>

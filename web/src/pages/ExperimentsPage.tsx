@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useDebouncedValue } from '../components/ui';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -20,6 +21,8 @@ import { createTask, type CreateTaskData } from '../features/tasks/api';
 import { notify } from '../features/tasks/toast';
 import type { TaskDoneInfo } from '../features/tasks/useTaskActions';
 import '../features/tasks/tasks.css';
+import { errorMessage, parseJson } from '../lib/json';
+import { targetElement } from '../lib/dom';
 
 const COLS_KEY = 'clearml-react-tasks-cols';
 const VIEW_KEY = 'clearml-react-tasks-view';
@@ -37,7 +40,7 @@ const SCROLLERS = '.tk-table-container, .tk-cards__list';
 
 function loadCols(): TaskCol[] {
   try {
-    const saved = JSON.parse(localStorage.getItem(COLS_KEY) ?? 'null') as Array<{ id: string; width: number; hidden?: boolean }> | null;
+    const saved = parseJson<Array<{ id: string; width: number; hidden?: boolean }> | null>(localStorage.getItem(COLS_KEY) ?? 'null');
     if (!saved) return DEFAULT_COLS;
     const byId = new Map(DEFAULT_COLS.map((col) => [col.id, col]));
     const ordered = saved.filter((item) => byId.has(item.id)).map((item) => ({ ...byId.get(item.id)!, width: item.width, hidden: item.hidden ?? false }));
@@ -55,7 +58,7 @@ function loadSplit(): number {
 
 function loadView(projectId: string): { sort: SortField[]; filters: TableFilters } {
   try {
-    const all = JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}') as Record<string, { sort?: SortField[]; filters?: TableFilters }>;
+    const all = parseJson<Record<string, { sort?: SortField[]; filters?: TableFilters }>>(localStorage.getItem(VIEW_KEY) ?? '{}');
     return { sort: all[projectId]?.sort ?? DEFAULT_SORT, filters: all[projectId]?.filters ?? {} };
   } catch {
     return { sort: DEFAULT_SORT, filters: {} };
@@ -64,9 +67,8 @@ function loadView(projectId: string): { sort: SortField[]; filters: TableFilters
 
 function saveView(projectId: string, sort: SortField[], filters: TableFilters) {
   try {
-    const all = JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}') as Record<string, unknown>;
-    all[projectId] = { sort, filters };
-    localStorage.setItem(VIEW_KEY, JSON.stringify(all));
+    const all = parseJson<Record<string, unknown>>(localStorage.getItem(VIEW_KEY) ?? '{}');
+    localStorage.setItem(VIEW_KEY, JSON.stringify({ ...all, [projectId]: { sort, filters } }));
   } catch {
     // Persisting the view is best effort.
   }
@@ -96,6 +98,7 @@ function downloadCsv(rows: TaskRow[], cols: TaskCol[], fileName: string) {
   URL.revokeObjectURL(url);
 }
 
+/** Tasks list of a project with table, cards and the detail panel. */
 export function ExperimentsPage() {
   const { projectId = '*' } = useParams<{ projectId: string }>();
   return <ExperimentsView key={projectId} projectId={projectId} />;
@@ -136,7 +139,7 @@ function ExperimentsView({ projectId }: { projectId: string }) {
   const cache = useRef(new Map<string, TaskRow>(restored.current?.rows.map((row) => [row.id, row]) ?? []));
   const scrollTop = useRef(restored.current?.scrollTop ?? 0);
   const generation = useRef(0);
-  const debouncedSearch = useDebounced(search);
+  const debouncedSearch = useDebouncedValue(search, 300);
   const selectedIds = showAllSelected ? checked : undefined;
 
   const viewProject = useRef(projectId);
@@ -170,7 +173,7 @@ function ExperimentsView({ projectId }: { projectId: string }) {
       setHasMore(result.tasks.length >= PAGE_SIZE);
       setError(null);
     } catch (err) {
-      if (current === generation.current) setError(err instanceof Error ? err.message : String(err));
+      if (current === generation.current) setError(errorMessage(err));
     } finally {
       if (current === generation.current) setLoading(false);
     }
@@ -191,7 +194,7 @@ function ExperimentsView({ projectId }: { projectId: string }) {
       setScrollId(result.scrollId ?? scrollId);
       setHasMore(result.tasks.length >= PAGE_SIZE);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
       setHasMore(false);
     } finally {
       if (current === generation.current) setLoading(false);
@@ -219,15 +222,6 @@ function ExperimentsView({ projectId }: { projectId: string }) {
     restored.current = undefined;
   }, []);
 
-  useEffect(() => {
-    if (!autoRefresh) return undefined;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && !menu) void refreshLoaded();
-    }, 30_000);
-    return () => window.clearInterval(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoRefresh, menu, rows.length]);
-
   const refreshLoaded = useCallback(async () => {
     const loaded = rows.length;
     if (loaded === 0) { await loadFirst(true); return; }
@@ -243,6 +237,15 @@ function ExperimentsView({ projectId }: { projectId: string }) {
       // Silent: the next refresh will retry.
     }
   }, [loadFirst, rows.length]);
+
+  const autoRefreshTick = useEffectEvent(() => {
+    if (document.visibilityState === 'visible' && !menu) void refreshLoaded();
+  });
+  useEffect(() => {
+    if (!autoRefresh) return undefined;
+    const timer = window.setInterval(autoRefreshTick, 30_000);
+    return () => window.clearInterval(timer);
+  }, [autoRefresh]);
 
   const onDone = useCallback((info: TaskDoneInfo) => {
     if (info.reload) {
@@ -303,31 +306,23 @@ function ExperimentsView({ projectId }: { projectId: string }) {
     setSearchParams(next, { replace: true });
   };
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const checkedTasks = useMemo(() => checked.map((id) => cache.current.get(id)).filter(Boolean) as TaskRow[], [checked, rows]);
+  // The cache is filled together with `rows`, so reading it on every render stays current.
+  const checkedTasks = checked.map((id) => cache.current.get(id)).filter((task) => task !== undefined);
+
+  const collectPages = async (limit: number, scroll: string | null = null, collected: TaskRow[] = []): Promise<TaskRow[]> => {
+    const result = await fetchTasks({ ...paramsRef.current, ids: undefined, scrollId: scroll, pageSize: 500 });
+    const all = [...collected, ...result.tasks];
+    return result.tasks.length < 500 || all.length >= limit ? all : collectPages(limit, result.scrollId, all);
+  };
 
   const selectAllMatching = async () => {
-    const ids: string[] = [];
-    let scroll: string | null = null;
-    for (let page = 0; page < 20; page += 1) {
-      const result = await fetchTasks({ ...paramsRef.current, ids: undefined, scrollId: scroll, pageSize: 500 });
-      remember(result.tasks);
-      ids.push(...result.tasks.filter((task) => task.company).map((task) => task.id));
-      scroll = result.scrollId;
-      if (result.tasks.length < 500) break;
-    }
-    setChecked(ids);
+    const tasks = await collectPages(20 * 500);
+    remember(tasks);
+    setChecked(tasks.filter((task) => task.company).map((task) => task.id));
   };
 
   const downloadFull = async () => {
-    const collected: TaskRow[] = [];
-    let scroll: string | null = null;
-    while (collected.length < MAX_DOWNLOAD) {
-      const result = await fetchTasks({ ...paramsRef.current, ids: undefined, scrollId: scroll, pageSize: 500 });
-      collected.push(...result.tasks);
-      scroll = result.scrollId;
-      if (result.tasks.length < 500) break;
-    }
+    const collected = await collectPages(MAX_DOWNLOAD);
     downloadCsv(collected.slice(0, MAX_DOWNLOAD), cols, `ClearML ${projectId === '*' ? 'All' : 'Project'} Experiments`);
   };
 
@@ -337,11 +332,11 @@ function ExperimentsView({ projectId }: { projectId: string }) {
     try {
       const created = await createTask(projectId, result.data);
       void queryClient.invalidateQueries({ queryKey: ['tasks'] });
-      notify('success', `Successfully created task ${result.data.name}`, [{ name: 'open task', run: () => navigate(routes.task(created.id, projectId)) }]);
+      notify('success', `Successfully created task ${result.data.name}`, [{ name: 'open task', run: () => { navigate(routes.task(created.id, projectId)); } }]);
       if (created.queueWatched === false) notify('warn', `There are no workers listening to the queue ${result.data.queue?.name ?? ''}`);
       void refreshLoaded();
     } catch (err) {
-      notify('error', `Failed to create tasks.\n${err instanceof Error ? err.message : String(err)}`);
+      notify('error', `Failed to create tasks.\n${errorMessage(err)}`);
     }
   };
 
@@ -366,7 +361,7 @@ function ExperimentsView({ projectId }: { projectId: string }) {
     const tab = tabSegments.length > 0 ? `/${tabSegments.join('/')}` : '';
     navigate(withSearch(`${routes.tasks(projectId)}/${task.id}${tab}`));
   };
-  const closePanel = () => navigate(withSearch(routes.tasks(projectId)));
+  const closePanel = () => { navigate(withSearch(routes.tasks(projectId))); };
   const showDetails = () => {
     const id = checked[0] ?? first?.id;
     if (id) navigate(withSearch(`${routes.tasks(projectId)}/${id}`));
@@ -376,16 +371,16 @@ function ExperimentsView({ projectId }: { projectId: string }) {
     const body = bodyRef.current;
     if (!body) return;
     const rect = body.getBoundingClientRect();
-    let latest = splitSize;
+    const latest = { size: splitSize };
     setDragging(true);
     const move = (e: MouseEvent) => {
-      latest = Math.min(99, Math.max(1, 100 - ((e.clientX - rect.left) / rect.width) * 100));
-      setSplitSize(latest);
+      latest.size = Math.min(99, Math.max(1, 100 - ((e.clientX - rect.left) / rect.width) * 100));
+      setSplitSize(latest.size);
     };
     const up = () => {
       window.removeEventListener('mousemove', move);
       window.removeEventListener('mouseup', up);
-      localStorage.setItem(SPLIT_KEY, String(latest));
+      localStorage.setItem(SPLIT_KEY, String(latest.size));
       setDragging(false);
     };
     window.addEventListener('mousemove', move);
@@ -420,7 +415,7 @@ function ExperimentsView({ projectId }: { projectId: string }) {
           <div className="tk-button-toggle tk-view-toggle" role="group">
             <button type="button" className={minimized ? undefined : 'checked'} title="Table view" aria-label="Table view" disabled={rows.length === 0} onClick={closePanel}><span className="al-icon al-ico-table-view" /></button>
             <button type="button" className={minimized ? 'checked' : undefined} title="Details view" aria-label="Details view" disabled={!first} onClick={showDetails}><span className="al-icon al-ico-experiment-view" /></button>
-            <button type="button" title="Compare view" aria-label="Compare view" disabled={!first} onClick={() => navigate(routes.compareTasks(projectId, compareIds))}><span className="al-icon al-ico-charts-view" /></button>
+            <button type="button" title="Compare view" aria-label="Compare view" disabled={!first} onClick={() => { navigate(routes.compareTasks(projectId, compareIds)); }}><span className="al-icon al-ico-charts-view" /></button>
           </div>
           <div className={`tk-search${searchOpen ? ' expanded' : ''}`}>
             <button type="button" className="tk-search__icon" aria-label="Search" onClick={() => setSearchOpen(true)}><span className="al-icon al-ico-search" /></button>
@@ -462,7 +457,7 @@ function ExperimentsView({ projectId }: { projectId: string }) {
       <div
         className={`tk-body tk-split${minimized ? ' tk-split--open' : ''}${dragging ? ' tk-split--dragging' : ''}`}
         ref={bodyRef}
-        onScrollCapture={(event) => { if ((event.target as HTMLElement).matches?.(SCROLLERS)) scrollTop.current = (event.target as HTMLElement).scrollTop; }}
+        onScrollCapture={(event) => { const el = targetElement(event.target); if (el?.matches(SCROLLERS)) scrollTop.current = el.scrollTop; }}
       >
         {error ? <div className="error-banner" role="alert">{error}</div> : null}
         <div className="tk-split__list" style={minimized ? { width: `${100 - splitSize}%` } : undefined}>
@@ -558,10 +553,4 @@ function ExperimentsView({ projectId }: { projectId: string }) {
       ) : null}
     </div>
   );
-}
-
-function useDebounced<T>(value: T, delay = 300) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => { const timer = window.setTimeout(() => setDebounced(value), delay); return () => window.clearTimeout(timer); }, [value, delay]);
-  return debounced;
 }

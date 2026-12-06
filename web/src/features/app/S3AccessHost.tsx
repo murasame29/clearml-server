@@ -3,6 +3,7 @@ import type { S3Credential } from '../../lib/preferences';
 import { Modal } from '../../components/ui';
 import { getPopup, isGoogleCloudUrl, isSignable, loadCredentials, resolvePopup, showS3Popup, signUrl, subscribePopup, type PopupRequest } from './s3';
 import './app-shell.css';
+import { fireAndForget } from '../../lib/async';
 
 const TITLES = { s3: 'S3 Credentials', gcs: 'GCS Credentials', azure: 'Azure Credentials' } as const;
 
@@ -80,9 +81,10 @@ function useMediaSigner() {
       const alreadySigned = el.dataset.signed !== undefined && el.dataset.signed === attr;
       if (alreadySigned && !isGoogleCloudUrl(original)) return;
       const apply = () => {
-        void signUrl(original as string, { previousSigned: alreadySigned ? el.dataset.signed : undefined }).then((result) => {
+        fireAndForget(async () => {
+          const result = await signUrl(original, { previousSigned: alreadySigned ? el.dataset.signed : undefined });
           if (result.type === 'sign') {
-            el.dataset.signSrc = original as string;
+            el.dataset.signSrc = original;
             el.dataset.signed = result.signed;
             el.setAttribute('src', result.signed);
           } else {
@@ -101,6 +103,7 @@ function useMediaSigner() {
   }, []);
 }
 
+/** Signs cloud storage URLs in the page and asks for credentials when needed. */
 export function S3AccessHost() {
   useMediaSigner();
   const request = useSyncExternalStore(subscribePopup, getPopup);

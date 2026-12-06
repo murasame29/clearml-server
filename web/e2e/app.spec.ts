@@ -1,17 +1,14 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import type { Seed } from './global-setup';
+import { seed } from './api';
 
 const USERNAME = process.env.E2E_USERNAME ?? 'demo';
 const PASSWORD = process.env.E2E_PASSWORD ?? 'demo1234';
 const SIMPLE_USER = process.env.E2E_SIMPLE_USER ?? 'Default User';
 const ACCESS_KEY = process.env.E2E_ACCESS_KEY ?? 'EGRTCO8JMSIGI6S39GTP43NFWXDQOW';
-let seed: Seed;
 
 async function signIn(page: Page): Promise<void> {
   await page.goto('/login');
-  if (seed.loginMode === 'simple') {
+  if (seed().loginMode === 'simple') {
     await page.getByLabel('Full Name').fill(SIMPLE_USER);
     await page.getByRole('button', { name: 'START' }).click();
   } else {
@@ -33,14 +30,10 @@ async function navigate(page: Page, label: string): Promise<void> {
   await page.getByRole('link', { name: label, exact: true }).click();
 }
 
-test.beforeAll(async () => {
-  seed = JSON.parse(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8')) as Seed;
-});
-
 test('login and logout', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByAltText('ClearML')).toBeVisible();
-  if (seed.loginMode === 'simple') {
+  if (seed().loginMode === 'simple') {
     await page.getByLabel('Full Name').fill(SIMPLE_USER);
     await page.getByRole('button', { name: 'START' }).click();
   } else {
@@ -60,13 +53,13 @@ test('login and logout', async ({ page }) => {
 test('dashboard shows projects, reports, and tasks', async ({ page }) => {
   await signIn(page);
   await expect(page.getByText('RECENT PROJECTS')).toBeVisible();
-  await expect(page.locator('.project-card').getByText(seed.projectName)).toBeVisible();
+  await expect(page.locator('.project-card').getByText(seed().projectName)).toBeVisible();
   await expect(page.getByText('RECENT REPORTS')).toBeVisible();
-  await expect(page.getByText(seed.reportName)).toBeVisible();
+  await expect(page.getByText(seed().reportName)).toBeVisible();
   await expect(page.getByText('RECENT TASKS')).toBeVisible();
-  await expect(page.getByText(seed.taskName)).toBeVisible();
-  await page.getByText(seed.taskName).click();
-  await expect(page).toHaveURL(new RegExp(`/projects/[^/]+/tasks/${seed.taskId}`));
+  await expect(page.getByText(seed().taskName)).toBeVisible();
+  await page.getByText(seed().taskName).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/[^/]+/tasks/${seed().taskId}`));
 });
 
 test('projects list, search, and detail', async ({ page }) => {
@@ -76,21 +69,21 @@ test('projects list, search, and detail', async ({ page }) => {
   await page.getByRole('link', { name: 'VIEW ALL' }).first().click();
   await expect(page).toHaveURL(/\/projects$/);
   await expect(page.getByRole('button', { name: 'NEW PROJECT' })).toBeVisible();
-  await searchFor(page, seed.projectName);
-  await expect(page.getByText(seed.projectName)).toBeVisible();
-  await page.getByText(seed.projectName).click();
+  await searchFor(page, seed().projectName);
+  await expect(page.getByText(seed().projectName)).toBeVisible();
+  await page.getByText(seed().projectName).click();
   // Official projectRedirectGuard: projects with a description open on the overview.
-  await expect(page).toHaveURL(new RegExp(`/projects/${seed.projectId}/overview`));
-  await page.goto(`/projects/${seed.projectId}/tasks`);
-  await expect(page.getByText(seed.taskName).first()).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/projects/${seed().projectId}/overview`));
+  await page.goto(`/projects/${seed().projectId}/tasks`);
+  await expect(page.getByText(seed().taskName).first()).toBeVisible();
 });
 
 test('experiment detail tabs render seeded data', async ({ page }) => {
   await signIn(page);
   await page.goto('/projects/*/tasks');
-  await searchFor(page, seed.taskName);
-  await page.getByText(seed.taskName).first().click();
-  await expect(page).toHaveURL(new RegExp(`/projects/[^/]+/tasks/${seed.taskId}`));
+  await searchFor(page, seed().taskName);
+  await page.getByText(seed().taskName).first().click();
+  await expect(page).toHaveURL(new RegExp(`/projects/[^/]+/tasks/${seed().taskId}`));
 
   await page.getByRole('button', { name: 'CONFIGURATION' }).click();
   await expect(page.getByText('learning_rate').first()).toBeVisible();
@@ -113,9 +106,9 @@ test('experiment detail tabs render seeded data', async ({ page }) => {
 test('models list and detail', async ({ page }) => {
   await signIn(page);
   await page.goto('/projects/*/models');
-  await searchFor(page, seed.modelName);
-  await page.getByText(seed.modelName).first().dblclick();
-  await expect(page).toHaveURL(new RegExp(`/projects/[^/]+/models/${seed.modelId}`));
+  await searchFor(page, seed().modelName);
+  await page.getByText(seed().modelName).first().dblclick();
+  await expect(page).toHaveURL(new RegExp(`/projects/[^/]+/models/${seed().modelId}`));
   await expect(page.getByText('PyTorch').first()).toBeVisible();
   await expect(page.getByText('file:///tmp/e2e-model.bin').first()).toBeVisible();
 });
@@ -132,9 +125,9 @@ test('reports list and markdown detail', async ({ page }) => {
   await signIn(page);
   await page.getByRole('link', { name: 'VIEW ALL' }).nth(1).click();
   await expect(page).toHaveURL(/\/reports$/);
-  await searchFor(page, seed.reportName);
-  await page.getByText(seed.reportName).first().click();
-  await expect(page).toHaveURL(new RegExp(`/reports/[^/]+/${seed.reportId}`));
+  await searchFor(page, seed().reportName);
+  await page.getByText(seed().reportName).first().click();
+  await expect(page).toHaveURL(new RegExp(`/reports/[^/]+/${seed().reportId}`));
   await expect(page.getByRole('heading', { name: 'E2E Report' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'accuracy' })).toBeVisible();
 });
@@ -142,10 +135,10 @@ test('reports list and markdown detail', async ({ page }) => {
 test('pipelines, endpoints and datasets pages render', async ({ page }) => {
   await signIn(page);
   await navigate(page, 'Pipelines');
-  await expect(page.getByText(seed.pipelineName).first()).toBeVisible();
+  await expect(page.getByText(seed().pipelineName).first()).toBeVisible();
   await navigate(page, 'Model Endpoints');
   await expect(page).toHaveURL(/\/endpoints\/active$/);
-  await expect(page.getByText(seed.endpointName).first()).toBeVisible();
+  await expect(page.getByText(seed().endpointName).first()).toBeVisible();
   await navigate(page, 'Datasets');
   await expect(page).toHaveURL(/\/datasets$/);
 });
@@ -165,7 +158,7 @@ test('settings sections render and navigate', async ({ page }) => {
   await page.getByRole('link', { name: 'Workspace', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/workspace-configuration$/);
   await expect(page.getByText('API CREDENTIALS')).toBeVisible();
-  if (seed.loginMode === 'simple') {
+  if (seed().loginMode === 'simple') {
     await expect(page.getByText(ACCESS_KEY)).toBeVisible();
   }
 
@@ -209,9 +202,9 @@ test('global search navigates to experiments', async ({ page }) => {
   await page.getByRole('button', { name: 'Search all' }).click();
   await page.getByRole('tab', { name: 'TASKS' }).click();
   const input = page.getByRole('textbox', { name: 'Search all' });
-  await input.fill(seed.taskName);
-  await expect(page.getByRole('dialog').getByText(seed.taskName)).toBeVisible();
+  await input.fill(seed().taskName);
+  await expect(page.getByRole('dialog').getByText(seed().taskName)).toBeVisible();
   await input.press('Enter');
   await expect(page).toHaveURL(/\/projects\/\*\/tasks\?search=/);
-  await expect(page.getByText(seed.taskName)).toBeVisible();
+  await expect(page.getByText(seed().taskName)).toBeVisible();
 });

@@ -1,6 +1,7 @@
 import { Dropdown } from './parts';
 
-export function SelectField({ label, value, options, onChange, divider }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; divider?: boolean }) {
+/** Labeled dropdown for a fixed set of string values. */
+export function SelectField<T extends string>({ label, value, options, onChange, divider }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void; divider?: boolean }) {
   const current = options.find((option) => option.value === value);
   return (
     <div className={`d-flex field width-100${divider ? ' divider' : ''}`}>
@@ -10,6 +11,7 @@ export function SelectField({ label, value, options, onChange, divider }: { labe
   );
 }
 
+/** Labeled slider with a number input. */
 export function SliderField({ label, value, min, max, step, onChange }: { label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void }) {
   return (
     <div className="d-flex field width-100">

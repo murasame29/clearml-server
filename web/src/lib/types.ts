@@ -51,13 +51,13 @@ export type Task = {
   system_tags?: string[];
   comment?: string;
   report?: string;
-  hyperparams?: Record<string, unknown>;
+  hyperparams?: Record<string, Record<string, HyperParam>>;
   configuration?: Record<string, unknown>;
   execution?: Record<string, unknown>;
   script?: Record<string, unknown>;
   output?: Record<string, unknown>;
   models?: { input?: Model[]; output?: Model[] };
-  last_metrics?: Record<string, unknown>;
+  last_metrics?: Record<string, Record<string, LastMetricValue>>;
   metric_stats?: Record<string, { metric?: string; event_stats_by_type?: Record<string, unknown> }>;
   user?: EntityRef;
 };
@@ -129,3 +129,9 @@ export type DebugImage = {
   timestamp?: number;
   url?: string;
 };
+
+/** One hyper-parameter of a task section. */
+export type HyperParam = { section?: string; name?: string; value?: string; type?: string; description?: string };
+
+/** Last reported values of one metric variant. */
+export type LastMetricValue = { metric?: string; variant?: string; value?: number; min_value?: number; max_value?: number; [field: string]: unknown };

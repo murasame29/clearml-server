@@ -4,19 +4,17 @@ import { useSyncExternalStore } from 'react';
 export type ToastAction = { name: string; run: () => void };
 export type Toast = { id: number; severity: 'success' | 'error' | 'warn'; message: string; actions?: ToastAction[] };
 
-let toasts: Toast[] = [];
-let counter = 0;
-let mounted = false;
+const store: { toasts: Toast[]; counter: number; mounted: boolean } = { toasts: [], counter: 0, mounted: false };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 
 function dismiss(id: number) {
-  toasts = toasts.filter((toast) => toast.id !== id);
+  store.toasts = store.toasts.filter((toast) => toast.id !== id);
   emit();
 }
 
 function ToastHost() {
-  const items = useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, () => toasts);
+  const items = useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, () => store.toasts);
   return (
     <div className="tk-toasts">
       {items.map((toast) => (
@@ -32,15 +30,17 @@ function ToastHost() {
   );
 }
 
+/** Shows a toast with optional action buttons. */
 export function notify(severity: Toast['severity'], message: string, actions?: ToastAction[]) {
-  if (!mounted && typeof document !== 'undefined') {
-    mounted = true;
+  if (!store.mounted && typeof document !== 'undefined') {
+    store.mounted = true;
     const host = document.createElement('div');
     document.body.appendChild(host);
     createRoot(host).render(<ToastHost />);
   }
-  const id = ++counter;
-  toasts = [...toasts, { id, severity, message, actions }];
+  store.counter += 1;
+  const id = store.counter;
+  store.toasts = [...store.toasts, { id, severity, message, actions }];
   emit();
   window.setTimeout(() => dismiss(id), severity === 'error' ? 10000 : 6000);
 }

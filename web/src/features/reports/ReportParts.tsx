@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { Button, Modal } from '../../components/ui';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, useTransition } from 'react';
+import { Button, Modal, useDebouncedValue } from '../../components/ui';
 import { formatRelative } from '../../lib/format';
 import { routes } from '../../lib/routes';
 import { api } from '../../lib/api';
 import { EntitySelector } from '../projects/EntitySelector';
 import { PROJECTS_ROOT, useProjectPathOptions } from '../projects/ProjectDialogs';
-import { useDebounced } from '../projects/ListHeader';
 import { Menu, MenuDivider, MenuItem, OutlinedField, TagList, toast, useMenuClose } from '../projects/widgets';
 import { isExampleReport, projectPathName, type IReport } from './api';
+import { errorMessage } from '../../lib/json';
 
 /* ---------- Tags menu (sm-tags-menu) ---------- */
 
+/** Tag picker for reports. */
 export function TagsMenuPanel({ existing, allTags, onSelect }: { existing: string[]; allTags: string[]; onSelect: (tag: string) => void }) {
   const [text, setText] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -34,6 +35,7 @@ export function TagsMenuPanel({ existing, allTags, onSelect }: { existing: strin
   );
 }
 
+/** "Add tag" menu entry with its picker. */
 export function AddTagMenu({ existing, allTags, onSelect, button }: {
   existing: string[];
   allTags: string[];
@@ -55,6 +57,7 @@ function MenuTagsInner({ existing, allTags, onSelect }: { existing: string[]; al
 
 /* ---------- Status label ---------- */
 
+/** Draft or published label of a report. */
 export function StatusLabel({ status }: { status?: string }) {
   const published = status === 'published';
   return (
@@ -65,12 +68,14 @@ export function StatusLabel({ status }: { status?: string }) {
   );
 }
 
+/** Project path without the hidden .reports folder. */
 export function cleanProjectPath(name?: string) {
   return (name ?? '').replace(/\/?\.reports$/, '') || 'Projects root';
 }
 
 /* ---------- Report card ---------- */
 
+/** Report card with status, tags and a menu. */
 export function ReportCard({
   report,
   allTags,
@@ -193,19 +198,21 @@ function TagSubMenu({ report, allTags, onAddTag }: { report: IReport; allTags: s
 /* ---------- Dialogs ---------- */
 
 type ProjectTarget = { id: string | null; name: string; isNew?: boolean };
+const projectRef = (target: ProjectTarget): { id: string | undefined; name: string | undefined } => ({ id: target.id ?? undefined, name: target.name });
 
-async function resolveProject(text: string, optionsList: Array<{ id: string | null; name: string }>): Promise<ProjectTarget> {
+function resolveProject(text: string, optionsList: Array<{ id: string | null; name: string }>): ProjectTarget {
   const found = optionsList.find((option) => option.name === text);
   if (found) return { id: found.id, name: found.name };
   return { id: null, name: text, isNew: true };
 }
 
+/** Dialog to create a report. */
 export function NewReportDialog({ defaultProjectId, defaultProjectName, onClose }: { defaultProjectId?: string; defaultProjectName?: string; onClose: (created?: { id: string; project_id: string }) => void }) {
   const [name, setName] = useState('');
   const [touched, setTouched] = useState(false);
   const [description, setDescription] = useState('');
   const [project, setProject] = useState(defaultProjectName ?? PROJECTS_ROOT);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
   const options = useProjectPathOptions(project);
   void defaultProjectId;
@@ -213,15 +220,11 @@ export function NewReportDialog({ defaultProjectId, defaultProjectName, onClose 
   const projectError = !project.trim() ? 'Please select project.' : null;
   const invalid = !name.trim() || name.trim().length < 3 || Boolean(projectError);
 
-  const create = async () => {
-    setSaving(true);
+  const create = () => startSaving(async () => {
     setServerError(null);
     try {
-      const target = await resolveProject(project, options.options);
-      let projectId: string | undefined = target.id ?? undefined;
-      if (target.isNew) {
-        projectId = (await api<{ id: string }>('projects.create', { name: target.name })).id;
-      }
+      const target = resolveProject(project, options.options);
+      const projectId = target.isNew ? (await api<{ id: string }>('projects.create', { name: target.name })).id : target.id ?? undefined;
       const created = await api<{ id: string; project_id: string }>('reports.create', {
         name: name.trim(),
         ...(description ? { comment: description } : {}),
@@ -229,11 +232,10 @@ export function NewReportDialog({ defaultProjectId, defaultProjectName, onClose 
       });
       onClose(created);
     } catch (error) {
-      setServerError(error instanceof Error ? error.message : String(error));
+      setServerError(errorMessage(error));
       toast('failed to create a new report', 'error');
-      setSaving(false);
     }
-  };
+  });
 
   return (
     <Modal title="CREATE NEW REPORT" iconClass="al-ico-reports" width={640} onClose={() => onClose()}>
@@ -265,22 +267,22 @@ export function NewReportDialog({ defaultProjectId, defaultProjectName, onClose 
   );
 }
 
+/** Dialog to move a report to another project. */
 export function MoveReportDialog({ report, onClose }: { report: IReport; onClose: (moved?: { project_id: string; project_name: string }) => void }) {
   const current = projectPathName(report) || PROJECTS_ROOT;
   const [project, setProject] = useState(current);
   const [touched, setTouched] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const options = useProjectPathOptions(project);
-  const debounced = useDebounced(project, 0);
+  const debounced = useDebouncedValue(project, 0);
   void debounced;
   const same = project === current;
   const error = touched && !project.trim() ? 'Please provide a Project' : same && touched ? "Can't move the report to its current location" : null;
   const disabled = !project.trim() || same || saving;
 
-  const move = async () => {
-    setSaving(true);
+  const move = () => startSaving(async () => {
     try {
-      const target = project === PROJECTS_ROOT ? { id: undefined, name: undefined } : await resolveProject(project, options.options).then((t) => ({ id: t.id ?? undefined, name: t.name }));
+      const target = project === PROJECTS_ROOT ? { id: undefined, name: undefined } : projectRef(resolveProject(project, options.options));
       const res = await api<{ project_id: string }>('reports.move', {
         task: report.id,
         ...(target.id ? { project: target.id } : {}),
@@ -290,10 +292,9 @@ export function MoveReportDialog({ report, onClose }: { report: IReport; onClose
       toast(`Report moved successfully to ${target.name ?? 'Projects root'}`);
       onClose({ project_id: res.project_id, project_name: target.name ?? 'Projects root' });
     } catch (e) {
-      toast(`failed to move report: ${e instanceof Error ? e.message : String(e)}`, 'error');
-      setSaving(false);
+      toast(`failed to move report: ${errorMessage(e)}`, 'error');
     }
-  };
+  });
 
   const reference = report.name.length > 80 ? `${report.name.slice(0, 77)}...` : report.name;
   return (
@@ -326,6 +327,7 @@ export function MoveReportDialog({ report, onClose }: { report: IReport; onClose
   );
 }
 
+/** URL of a report. */
 export function reportRoute(report: IReport) {
   return routes.report(report.id, report.project?.id ?? '*');
 }

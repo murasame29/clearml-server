@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 
 export type Preferences = {
@@ -40,38 +40,49 @@ export const DEFAULT_PREFERENCES: Preferences = {
 };
 
 const PREF_KEY = 'react_web';
+type StoredPreferences = { preferences?: { [PREF_KEY]?: Partial<Preferences> } };
 
+/** Loads the React web app preferences of the current user. */
 export async function loadPreferences(): Promise<Preferences> {
-  const data = await api<{ preferences: Record<string, unknown> }>('users.get_preferences', {});
-  return { ...DEFAULT_PREFERENCES, ...((data.preferences?.[PREF_KEY] ?? {}) as Partial<Preferences>) };
+  const data = await api<StoredPreferences>('users.get_preferences', {});
+  return { ...DEFAULT_PREFERENCES, ...data.preferences?.[PREF_KEY] };
 }
 
+/** Merges and saves preferences, returning the stored result. */
 export async function savePreferences(patch: Partial<Preferences>): Promise<Preferences> {
   const next = { ...(await loadPreferences()), ...patch };
   await api('users.set_preferences', { preferences: { [PREF_KEY]: next }, return_updated: false });
   return next;
 }
 
+/** Returns the preferences, an update function, and whether they have loaded. */
 export function usePreferences(): [Preferences, (patch: Partial<Preferences>) => Promise<void>, boolean] {
   const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [loaded, setLoaded] = useState(false);
+  const current = useRef(prefs);
+  current.current = prefs;
 
   useEffect(() => {
-    let cancelled = false;
-    void api<{ preferences: Record<string, unknown> }>('users.get_preferences', {})
-      .then((data) => {
-        const stored = (data.preferences?.[PREF_KEY] ?? {}) as Partial<Preferences>;
-        if (!cancelled) setPrefs({ ...DEFAULT_PREFERENCES, ...stored });
-      })
-      .catch(() => undefined)
-      .finally(() => { if (!cancelled) setLoaded(true); });
-    return () => { cancelled = true; };
+    const scope = { cancelled: false };
+    const load = async () => {
+      try {
+        const stored = await loadPreferences();
+        if (!scope.cancelled) setPrefs(stored);
+      } catch {
+        // Keep the defaults when preferences cannot be read.
+      } finally {
+        if (!scope.cancelled) setLoaded(true);
+      }
+    };
+    void load();
+    return () => { scope.cancelled = true; };
   }, []);
 
   const update = useCallback(async (patch: Partial<Preferences>) => {
-    let next = DEFAULT_PREFERENCES;
-    setPrefs((current) => { next = { ...current, ...patch }; return next; });
-    await api('users.set_preferences', { preferences: { [PREF_KEY]: { ...next, ...patch } }, return_updated: false });
+    const next = { ...current.current, ...patch };
+    current.current = next;
+    setPrefs(next);
+    await api('users.set_preferences', { preferences: { [PREF_KEY]: next }, return_updated: false });
     if (patch.disableHidpi !== undefined) localStorage.setItem('disableHidpi', String(patch.disableHidpi));
   }, []);
 

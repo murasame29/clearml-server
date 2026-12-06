@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Modal } from '../../components/ui';
 import { api } from '../../lib/api';
 import { OUTPUT_DEST_PATTERN, locationOf, shortName, useInvalidateProjects, type ProjectRow } from './api';
 import { PROJECTS_ROOT } from './ProjectDialogs';
 import { OutlinedField, toast } from './widgets';
+import { errorMessage, parseJson, optionOf } from '../../lib/json';
+import { fireAndForget } from '../../lib/async';
 
 export type ScalarSettings = {
   groupBy: 'metric' | 'none';
@@ -30,20 +32,26 @@ const DEFAULT_SETTINGS: ScalarSettings = {
 
 const STORAGE_KEY = 'clearml-react-project-scalar-settings';
 
+/** Reads the scalar chart settings saved for a project. */
 export function loadScalarSettings(projectId: string): ScalarSettings {
   try {
-    const all = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, Partial<ScalarSettings>>;
+    const all = parseJson<Record<string, Partial<ScalarSettings>>>(localStorage.getItem(STORAGE_KEY) ?? '{}');
     return { ...DEFAULT_SETTINGS, ...(all[projectId] ?? {}) };
   } catch {
     return DEFAULT_SETTINGS;
   }
 }
 
+function storedScalarSettings(): Record<string, ScalarSettings> {
+  try {
+    return parseJson<Record<string, ScalarSettings>>(localStorage.getItem(STORAGE_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
 function saveScalarSettings(projectId: string, settings: ScalarSettings) {
-  let all: Record<string, ScalarSettings> = {};
-  try { all = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, ScalarSettings>; } catch { all = {}; }
-  all[projectId] = settings;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...storedScalarSettings(), [projectId]: settings }));
 }
 
 type MetricVariant = { metric: string; variant?: string };
@@ -62,17 +70,18 @@ function useScalars(projectId: string) {
   });
 }
 
-function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: Array<{ value: string; name: string }> }) {
+function SelectField<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (value: T) => void; options: Array<{ value: T; name: string }> }) {
   return (
     <div className="pr-settings-field">
       <span className="pr-settings-field__label">{label}</span>
-      <select className="pr-input pr-input--thin" value={value} onChange={(event) => onChange(event.target.value)} aria-label={label}>
+      <select className="pr-input pr-input--thin" value={value} onChange={(event) => onChange(optionOf(options.map((option) => option.value), event.target.value, value))} aria-label={label}>
         {options.map((option) => <option key={option.value} value={option.value}>{option.name}</option>)}
       </select>
     </div>
   );
 }
 
+/** Project settings: name, output destination and scalar chart defaults. */
 export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRow; onClose: (saved: boolean) => void }) {
   const invalidate = useInvalidateProjects();
   const readOnly = !project.company?.id;
@@ -83,21 +92,20 @@ export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRo
   const [settingsChanged, setSettingsChanged] = useState(false);
   const [hiddenChanged, setHiddenChanged] = useState(false);
   const [search, setSearch] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const scalars = useScalars(project.id);
   const [details, setDetails] = useState<ProjectRow | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    api<{ projects: ProjectRow[] }>('projects.get_all_ex', { id: [project.id], only_fields: ['name', 'default_output_destination', 'company', 'basename'] })
-      .then((res) => {
-        const found = res.projects?.[0];
-        if (cancelled || !found) return;
-        setDetails(found);
-        setDestination(found.default_output_destination ?? '');
-      })
-      .catch(() => undefined);
-    return () => { cancelled = true; };
+    const scope = { cancelled: false };
+    fireAndForget(async () => {
+      const res = await api<{ projects: ProjectRow[] }>('projects.get_all_ex', { id: [project.id], only_fields: ['name', 'default_output_destination', 'company', 'basename'] });
+      const found = res.projects?.[0];
+      if (scope.cancelled || !found) return;
+      setDetails(found);
+      setDestination(found.default_output_destination ?? '');
+    });
+    return () => { scope.cancelled = true; };
   }, [project.id]);
 
   const parent = locationOf(project.name);
@@ -108,12 +116,11 @@ export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRo
   const generalInvalid = Boolean(nameError) || Boolean(destError);
 
   const scalarList = useMemo(() => {
-    const grouped = new Map<string, string[]>();
-    (scalars.data ?? []).forEach((item) => {
-      const variants = grouped.get(item.metric) ?? [];
-      if (settings.groupBy === 'none' && item.variant) variants.push(item.variant);
-      grouped.set(item.metric, variants);
-    });
+    const items = scalars.data ?? [];
+    const grouped = new Map([...new Set(items.map((item) => item.metric))].map((metric) => [
+      metric,
+      settings.groupBy === 'none' ? items.flatMap((item) => (item.metric === metric && item.variant ? [item.variant] : [])) : [],
+    ]));
     const term = search.toLowerCase();
     return [...grouped.entries()].filter(([metric, variants]) => !term || metric.toLowerCase().includes(term) || variants.some((v) => v.toLowerCase().includes(term)));
   }, [scalars.data, settings.groupBy, search]);
@@ -128,8 +135,7 @@ export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRo
   };
   const update = (changes: Partial<ScalarSettings>) => { setSettingsChanged(true); setSettings((current) => ({ ...current, ...changes })); };
 
-  const save = async () => {
-    setSaving(true);
+  const save = () => startSaving(async () => {
     try {
       if (generalChanged) {
         await api('projects.update', {
@@ -143,10 +149,9 @@ export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRo
       await invalidate();
       onClose(true);
     } catch (error) {
-      toast(`Project update failed: ${error instanceof Error ? error.message : String(error)}`, 'error');
-      setSaving(false);
+      toast(`Project update failed: ${errorMessage(error)}`, 'error');
     }
-  };
+  });
 
   const canSave = !readOnly && !generalInvalid && (generalChanged || settingsChanged || hiddenChanged) && !saving;
   const smoothLabel = settings.smoothType === 'gaussian' ? 'Kernel' : settings.smoothType === 'runningAverage' ? 'Window size' : 'Alpha';
@@ -174,9 +179,9 @@ export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRo
         </div>
       ) : (
         <div className="pr-settings">
-          <SelectField label="Group by" value={settings.groupBy} onChange={(value) => update({ groupBy: value as ScalarSettings['groupBy'] })} options={[{ value: 'metric', name: 'Metric' }, { value: 'none', name: 'None' }]} />
-          <SelectField label="Horizontal Axis" value={settings.xAxisType} onChange={(value) => update({ xAxisType: value as ScalarSettings['xAxisType'] })} options={[{ value: 'iter', name: 'Iterations' }, { value: 'timestamp', name: 'Time from start' }, { value: 'iso_time', name: 'Wall time' }]} />
-          <SelectField label="Smoothing" value={settings.smoothType} onChange={(value) => update({ smoothType: value as ScalarSettings['smoothType'], ...(value !== 'gaussian' ? { smoothSigma: 2 } : {}) })} options={[{ value: 'exponential', name: 'Exp. Moving Average' }, { value: 'runningAverage', name: 'Running Average' }, { value: 'gaussian', name: 'Gaussian' }, { value: 'any', name: 'No Smoothing' }]} />
+          <SelectField label="Group by" value={settings.groupBy} onChange={(value) => update({ groupBy: value })} options={[{ value: 'metric', name: 'Metric' }, { value: 'none', name: 'None' }]} />
+          <SelectField label="Horizontal Axis" value={settings.xAxisType} onChange={(value) => update({ xAxisType: value })} options={[{ value: 'iter', name: 'Iterations' }, { value: 'timestamp', name: 'Time from start' }, { value: 'iso_time', name: 'Wall time' }]} />
+          <SelectField label="Smoothing" value={settings.smoothType} onChange={(value) => update({ smoothType: value, ...(value !== 'gaussian' ? { smoothSigma: 2 } : {}) })} options={[{ value: 'exponential', name: 'Exp. Moving Average' }, { value: 'runningAverage', name: 'Running Average' }, { value: 'gaussian', name: 'Gaussian' }, { value: 'any', name: 'No Smoothing' }]} />
           {settings.smoothType !== 'any' ? (
             <>
               <div className="pr-settings-field">

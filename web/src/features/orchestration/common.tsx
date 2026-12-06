@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Button, Modal } from '../../components/ui';
 import { SORT_ASC, type SortField } from './utils';
+import { containsTarget } from '../../lib/dom';
+import { fireAndForget } from '../../lib/async';
 
+/** Workers and queues page tabs. */
 export function HeaderTabs({ tabs }: { tabs: { to: string; label: string }[] }) {
   const [host, setHost] = useState<Element | null>(null);
   const location = useLocation();
@@ -32,12 +35,14 @@ export type Column<T> = {
   render?: (row: T) => ReactNode;
 };
 
-function FilterPopover({ column }: { column: Column<unknown> }) {
+type ColumnHeader = Pick<Column<unknown>, 'id' | 'header' | 'sortable' | 'filtered' | 'filterContent'>;
+
+function FilterPopover({ column }: { column: ColumnHeader }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return undefined;
-    const close = (event: Event) => { if (!ref.current?.contains(event.target as Node)) setOpen(false); };
+    const close = (event: Event) => { if (!containsTarget(ref.current, event.target)) setOpen(false); };
     document.addEventListener('pointerdown', close);
     return () => document.removeEventListener('pointerdown', close);
   }, [open]);
@@ -51,7 +56,8 @@ function FilterPopover({ column }: { column: Column<unknown> }) {
   );
 }
 
-export function SortHeader({ column, sort, onSort }: { column: Column<unknown>; sort: SortField[]; onSort: (id: string, shift: boolean) => void }) {
+/** Column header with sort and filter controls. */
+export function SortHeader({ column, sort, onSort }: { column: ColumnHeader; sort: SortField[]; onSort: (id: string, shift: boolean) => void }) {
   const order = sort.find((field) => field.field === column.id)?.order;
   const icon = !order ? 'al-ico-sort-off' : order === SORT_ASC ? 'al-ico-sort-on-up' : 'al-ico-sort-on-down';
   return (
@@ -70,6 +76,7 @@ export function SortHeader({ column, sort, onSort }: { column: Column<unknown>; 
   );
 }
 
+/** Sortable, filterable table of the orchestration pages. */
 export function DataTable<T>({
   columns,
   rows,
@@ -110,7 +117,7 @@ export function DataTable<T>({
           <tr>
             {columns.map((column, index) => (
               <th key={column.id} className={index === 0 ? 'first' : undefined}>
-                <SortHeader column={column as Column<unknown>} sort={sort} onSort={onSort} />
+                <SortHeader column={column} sort={sort} onSort={onSort} />
               </th>
             ))}
             {fillColumn ? <th /> : null}
@@ -142,21 +149,24 @@ export function DataTable<T>({
   );
 }
 
+/** Placeholder dash for an empty cell. */
 export function Dash() {
   return <span>&mdash;</span>;
 }
 
+/** Text truncated with an ellipsis and a title. */
 export function Ellipsis({ children, title }: { children: ReactNode; title?: string }) {
   return <span className="ellipsis" title={title}>{children}</span>;
 }
 
 export type MenuItemDef = { label: string; disabled?: boolean; icon?: string; onClick: () => void };
 
+/** Context menu at a point. */
 export function ContextMenu({ position, items, onClose, dark }: { position: { x: number; y: number }; items: MenuItemDef[]; onClose: () => void; dark?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const close = (event: Event) => {
-      if (!ref.current?.contains(event.target as Node)) onClose();
+      if (!containsTarget(ref.current, event.target)) onClose();
     };
     const key = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
     document.addEventListener('pointerdown', close);
@@ -190,6 +200,7 @@ export function ContextMenu({ position, items, onClose, dark }: { position: { x:
   );
 }
 
+/** Search field with an optional regular expression toggle. */
 export function SearchBox({ value, onChange, regExp, onRegExp, placeholder }: { value: string; onChange: (value: string) => void; regExp: boolean; onRegExp: (value: boolean) => void; placeholder: string }) {
   return (
     <div className="orch-search">
@@ -203,6 +214,7 @@ export function SearchBox({ value, onChange, regExp, onRegExp, placeholder }: { 
   );
 }
 
+/** Dropdown select. */
 export function SelectBox({ value, options, onChange, label, className }: { value: string; options: { label: string; value: string }[]; onChange: (value: string) => void; label: string; className?: string }) {
   return (
     <label className={`orch-select${className ? ` ${className}` : ''}`}>
@@ -214,6 +226,7 @@ export function SelectBox({ value, options, onChange, label, className }: { valu
   );
 }
 
+/** Button that copies text to the clipboard. */
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -224,7 +237,8 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
       aria-label={label}
       onClick={(event) => {
         event.stopPropagation();
-        void navigator.clipboard?.writeText(text).then(() => {
+        fireAndForget(async () => {
+          await navigator.clipboard?.writeText(text);
           setCopied(true);
           window.setTimeout(() => setCopied(false), 1200);
         });
@@ -235,6 +249,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
+/** Confirmation dialog. */
 export function ConfirmDialog({
   title,
   iconClass,
@@ -268,11 +283,12 @@ export function ConfirmDialog({
         </div>
       )}
     >
-      <div className="orch-dialog-body" style={iconColor ? { ['--dialog-icon-color' as string]: iconColor } : undefined}>{children}</div>
+      <div className="orch-dialog-body" style={iconColor ? { '--dialog-icon-color': iconColor } : undefined}>{children}</div>
     </Modal>
   );
 }
 
+/** Auto-refresh toggle button. */
 export function RefreshButton({ auto, onClick }: { auto: boolean; onClick: () => void }) {
   return (
     <button type="button" className="orch-round-btn" aria-label="Refresh" title={auto ? 'Auto refresh on (click to pause)' : 'Auto refresh off'} onClick={onClick}>

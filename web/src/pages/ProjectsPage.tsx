@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, EmptyState, Loading, ErrorBanner } from '../components/ui';
+import { Button, EmptyState, Loading, ErrorBanner, useDebouncedValue } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { usePreferences } from '../lib/preferences';
 import { routes } from '../lib/routes';
 import { useShowOnlyUserWork } from '../lib/workScope';
-import { useProjectDetail, useProjectsPage, type ProjectRow, type SortField } from '../features/projects/api';
-import { CardSearch, EMPTY_FILTERS, FilterMenu, SortMenu, nextSort, useDebounced, type CardFilters, type SortState } from '../features/projects/ListHeader';
+import { useProjectDetail, useProjectsPage, type ProjectRow } from '../features/projects/api';
+import { CardSearch, EMPTY_FILTERS, FilterMenu, SortMenu, nextSort, type CardFilters, type SortState } from '../features/projects/ListHeader';
 import { ProjectCard, projectLandingRoute, useOpenProject } from '../features/projects/ProjectCard';
 import { DeleteProjectFlow, MoveProjectDialog, NewProjectDialog } from '../features/projects/ProjectDialogs';
 import { ProjectSettingsDialog } from '../features/projects/ProjectSettingsDialog';
 import { DotsLoadMore, ToastHost } from '../features/projects/widgets';
 import '../features/projects/projects.css';
+import { fireAndForget } from '../lib/async';
 
 // ProjectCard is consumed by DashboardPage.
 export { ProjectCard };
@@ -22,6 +23,7 @@ type DialogState =
   | { type: 'delete'; project: ProjectRow }
   | { type: 'settings'; project: ProjectRow };
 
+/** Project cards, with sub projects when a parent is selected. */
 export function ProjectsPage() {
   const { projectId: routeProjectId } = useParams<{ projectId?: string }>();
   const projectId = routeProjectId && routeProjectId !== '*' ? routeProjectId : undefined;
@@ -33,7 +35,7 @@ export function ProjectsPage() {
   const [prefs] = usePreferences();
 
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
-  const debouncedSearch = useDebounced(search.trim(), 300);
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const [sort, setSort] = useState<SortState>({ field: 'last_update', desc: true });
   const [filters, setFilters] = useState<CardFilters>(EMPTY_FILTERS);
   const [dialog, setDialog] = useState<DialogState | null>(searchParams.get('new') === '1' ? { type: 'new' } : null);
@@ -42,7 +44,7 @@ export function ProjectsPage() {
   const list = useProjectsPage({
     parent: projectId,
     search: debouncedSearch,
-    orderBy: sort.field as SortField,
+    orderBy: sort.field,
     desc: sort.desc,
     userIds,
     tags: filters.tags,
@@ -72,24 +74,21 @@ export function ProjectsPage() {
     }
   };
 
-  const extraCards: ProjectRow[] = [];
-  if (!searching) {
-    if (projectId && selected.data) {
-      extraCards.push({ ...selected.data, id: projectId, name: 'All Tasks', basename: 'All Tasks', sub_projects: null });
-      const own = rootStats.data;
-      const exampleEmpty = own && !own.company?.id && own.own_models === 0 && own.own_tasks === 0;
-      if (own && !exampleEmpty) {
-        extraCards.push({ ...own, id: projectId, isRoot: true, sub_projects: null, name: `[${own.name}]`, basename: `[${own.basename ?? own.name.split('/').at(-1)}]` });
-      }
-    } else if (!projectId) {
-      extraCards.push({ id: '*', name: 'All Tasks', basename: 'All Tasks', sub_projects: null });
-    }
-  }
+  const extraCards = ((): ProjectRow[] => {
+    if (searching) return [];
+    if (!projectId) return [{ id: '*', name: 'All Tasks', basename: 'All Tasks', sub_projects: null }];
+    if (!selected.data) return [];
+    const allTasks: ProjectRow = { ...selected.data, id: projectId, name: 'All Tasks', basename: 'All Tasks', sub_projects: null };
+    const own = rootStats.data;
+    const exampleEmpty = own && !own.company?.id && own.own_models === 0 && own.own_tasks === 0;
+    if (!own || exampleEmpty) return [allTasks];
+    return [allTasks, { ...own, id: projectId, isRoot: true, sub_projects: null, name: `[${own.name}]`, basename: `[${own.basename ?? own.name.split('/').at(-1)}]` }];
+  })();
 
   const openCard = (card: ProjectRow | undefined) => {
     if (!card) return;
     if (card.name === 'All Tasks') { navigate(routes.tasks(card.id)); return; }
-    if (card.isRoot) { void projectLandingRoute(card.id).then((to) => navigate(to)); return; }
+    if (card.isRoot) { fireAndForget(async () => { await navigate(await projectLandingRoute(card.id)); }); return; }
     void openProject(card);
   };
 
@@ -131,7 +130,7 @@ export function ProjectsPage() {
             project={project}
             to={cardTo(project)}
             onOpen={openCard}
-            onOpenSub={(id) => navigate(routes.project(id))}
+            onOpenSub={(id) => { navigate(routes.project(id)); }}
             onSettings={(item) => setDialog({ type: 'settings', project: item })}
             onNewProject={(item) => setDialog({ type: 'new', base: item })}
             onMoveTo={(item) => setDialog({ type: 'move', project: item })}

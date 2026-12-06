@@ -26,7 +26,7 @@ export type CompareState = {
   hyper: { metrics: MetricSel[]; params: string[]; scatterMetric: MetricSel | null; scatterParam: string | null; hoverMetrics: MetricSel[]; hoverParams: string[] };
 };
 
-let state: CompareState = {
+const store: { state: CompareState } = { state: {
   hideIdentical: false,
   showExtremes: false,
   showLegend: false,
@@ -36,23 +36,26 @@ let state: CompareState = {
   selectedPlots: null,
   filters: { search: '', archived: false },
   hyper: { metrics: [], params: [], scatterMetric: null, scatterParam: null, hoverMetrics: [], hoverParams: [] },
-};
+} };
 
 const listeners = new Set<() => void>();
 
+/** Merges a change into the compare page state and notifies subscribers. */
 export function setCompareState(patch: Partial<CompareState>): void {
-  state = { ...state, ...patch };
+  store.state = { ...store.state, ...patch };
   listeners.forEach((listener) => listener());
 }
 
-export const getCompareState = () => state;
+/** Returns the current compare page state. */
+export const getCompareState = () => store.state;
 
+/** Subscribes to the compare page state. */
 export function useCompareState(): CompareState {
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    () => state,
+    () => store.state,
   );
 }

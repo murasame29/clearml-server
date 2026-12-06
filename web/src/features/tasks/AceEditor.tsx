@@ -1,4 +1,4 @@
-import ace from 'ace-builds/src-noconflict/ace';
+import ace from 'ace-builds';
 import 'ace-builds/src-noconflict/mode-python';
 import 'ace-builds/src-noconflict/mode-sh';
 import 'ace-builds/src-noconflict/theme-github_light_default';
@@ -7,7 +7,7 @@ import 'ace-builds/src-noconflict/ext-language_tools';
 import 'ace-builds/src-noconflict/snippets/python';
 import 'ace-builds/src-noconflict/snippets/sh';
 import 'ace-builds/src-noconflict/ext-searchbox';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import type { Ace } from 'ace-builds';
 
 type Props = {
@@ -24,6 +24,7 @@ const isDark = () => document.documentElement.getAttribute('data-theme') !== 'li
 const themeName = () => (isDark() ? 'ace/theme/github_dark' : 'ace/theme/github_light_default');
 
 // Same options as the official sm-code-editor (webapp-common/shared/ui-components/data/code-editor).
+/** Ace code editor with the options of the official sm-code-editor. */
 export function AceEditor({ code, mode, onChange, startPosition, readonly = false, placeholder, showSearchButton = true }: Props) {
   const wrapper = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -32,9 +33,9 @@ export function AceEditor({ code, mode, onChange, startPosition, readonly = fals
   onChangeRef.current = onChange;
   const setting = useRef(false);
 
-  useEffect(() => {
+  const createEditor = useEffectEvent(() => {
     if (!host.current) return undefined;
-    const instance = ace.edit(host.current) as Ace.Editor;
+    const instance = ace.edit(host.current);
     editor.current = instance;
     instance.setOptions({
       readOnly: readonly,
@@ -80,9 +81,9 @@ export function AceEditor({ code, mode, onChange, startPosition, readonly = fals
     const observer = new MutationObserver(() => instance.setTheme(themeName()));
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => { document.removeEventListener('keyup', onKeyUp); observer.disconnect(); instance.destroy(); editor.current = null; };
+  });
   // The editor is created once; code and mode changes are applied by the effects below.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useEffect(() => createEditor(), []);
 
   useEffect(() => { editor.current?.session.setMode(`ace/mode/${mode}`); }, [mode]);
   return (
