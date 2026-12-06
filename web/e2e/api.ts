@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { parseJson, readJson } from '../src/lib/json';
 import type { Seed } from './global-setup';
 
@@ -96,4 +96,16 @@ export async function expectDeleted(getEndpoint: string, body: Record<string, un
 export async function expectNoMatches(listEndpoint: string, body: Record<string, unknown>, field: string): Promise<void> {
   const data = await api<Record<string, unknown[]>>(listEndpoint, body);
   expect(data[field] ?? []).toHaveLength(0);
+}
+
+/** Bearer token of the user signed in to the page under test. */
+export async function pageToken(page: Page): Promise<string> {
+  const token = await page.evaluate(() => localStorage.getItem('clearml-react-token'));
+  if (!token) throw new Error('the page has no session token; sign in first');
+  return token;
+}
+
+/** Checked call made as the user signed in to the page, for per-user state such as preferences. */
+export async function apiAs<T = Record<string, unknown>>(page: Page, endpoint: string, body: Record<string, unknown> = {}): Promise<T> {
+  return apiChecked<T>(endpoint, body, `Bearer ${await pageToken(page)}`);
 }

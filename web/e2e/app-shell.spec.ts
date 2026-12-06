@@ -1,18 +1,18 @@
-import { expect, test } from '@playwright/test';
-import { api, seed } from './api';
+import { expect, test, type Page } from '@playwright/test';
+import { api, seed, apiAs } from './api';
 import type { Preferences } from '../src/lib/preferences';
 import { signIn } from './auth';
 
 const PROTO = { cookies: [], origins: [] };
 
 
-async function reactPrefs(): Promise<Partial<Preferences>> {
-  const data = await api<{ preferences: Record<string, Partial<Preferences> | undefined> }>('users.get_preferences', {});
+async function reactPrefs(page: Page): Promise<Partial<Preferences>> {
+  const data = await apiAs<{ preferences: Record<string, Partial<Preferences> | undefined> }>(page, 'users.get_preferences', {});
   return data.preferences.react_web ?? {};
 }
 
-async function setReactPrefs(value: Partial<Preferences>) {
-  await api('users.set_preferences', { preferences: { react_web: value }, return_updated: false });
+async function setReactPrefs(page: Page, value: Partial<Preferences>) {
+  await apiAs(page, 'users.set_preferences', { preferences: { react_web: value }, return_updated: false });
 }
 
 test('SigV4 presign matches the AWS documentation example', async () => {
@@ -27,7 +27,7 @@ test('SigV4 presign matches the AWS documentation example', async () => {
 
 test('s3:// media asks for credentials and is signed once they are saved', async ({ page }) => {
   await signIn(page);
-  const before = await reactPrefs();
+  const before = await reactPrefs(page);
   try {
     await page.evaluate(() => {
       const img = document.createElement('img');
@@ -46,10 +46,10 @@ test('s3:// media asks for credentials and is signed once they are saved', async
     await dialog.getByRole('button', { name: 'SAVE CREDENTIALS' }).click();
     await expect(dialog).toBeHidden();
     await expect.poll(() => page.locator('#e2e-s3-image').getAttribute('src')).toContain('e2e-shell-bucket.s3.eu-west-1.amazonaws.com/dir/pic%20one.png?X-Amz-Algorithm=AWS4-HMAC-SHA256');
-    const saved = (await reactPrefs()).s3Credentials ?? [];
+    const saved = (await reactPrefs(page)).s3Credentials ?? [];
     expect(saved.some((row) => row.Bucket === 'e2e-shell-bucket' && row.Key === 'AKIAE2ESHELL')).toBe(true);
   } finally {
-    await setReactPrefs(before);
+    await setReactPrefs(page, before);
   }
 });
 
@@ -59,7 +59,7 @@ test.describe('first login', () => {
   test('shows the welcome dialog once, then pro tips after the cooldown', async ({ page }) => {
     await signIn(page);
     // The official first-login flag is a missing `version` in the server-side preferences.
-    await api('users.set_preferences', { preferences: { version: null }, return_updated: false });
+    await apiAs(page, 'users.set_preferences', { preferences: { version: null }, return_updated: false });
     await page.evaluate(() => { localStorage.removeItem('firstLogin'); localStorage.removeItem('nextTimeToShowTips'); });
     await page.reload();
     const welcome = page.getByRole('dialog', { name: 'Welcome to ClearML' });
@@ -92,18 +92,18 @@ test.describe('pro tips preference', () => {
 
   test("'Don't show again' stores the Settings preference and stops the popup", async ({ page }) => {
     await signIn(page);
-    const before = await reactPrefs();
+    const before = await reactPrefs(page);
     try {
       await expect(page.getByText('1 / ')).toBeVisible({ timeout: 10_000 });
       await page.getByLabel("Don't show again").check();
       await page.getByRole('button', { name: 'Close dialog' }).click();
-      await expect.poll(async () => (await reactPrefs()).hideProTips).toBe(true);
+      await expect.poll(async () => (await reactPrefs(page)).hideProTips).toBe(true);
       await page.evaluate(() => localStorage.removeItem('nextTimeToShowTips'));
       await page.getByRole('link', { name: 'Datasets' }).click();
       await page.waitForTimeout(2000);
       await expect(page.getByText('1 / ')).toHaveCount(0);
     } finally {
-      await setReactPrefs(before);
+      await setReactPrefs(page, before);
     }
   });
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { api } from './api';
+import { api, apiAs } from './api';
 import { signIn } from './auth';
 
 const MNIST = 'pytorch mnist train';
@@ -153,7 +153,7 @@ async function watchColorSave(page: Page): Promise<() => Promise<number>> {
 
 test('legend color can be edited and is saved to the user preferences', async ({ page }) => {
   // Restore the shared user's color preferences so the seed tasks keep their colors.
-  const saved = (await api<{ preferences?: { colorsPreference?: unknown } }>('users.get_preferences', {})).preferences?.colorsPreference ?? { colorPreferences: {} };
+  const saved = (await apiAs<{ preferences?: { colorsPreference?: unknown } }>(page, 'users.get_preferences', {})).preferences?.colorsPreference ?? { colorPreferences: {} };
   try {
   await page.goto(url(state.project, [idOf(MNIST), idOf(TENSORBOARD)], 'details'));
   const dot = page.locator('[data-id="experimentLegendColor"]').first();
@@ -180,6 +180,6 @@ test('legend color can be edited and is saved to the user preferences', async ({
   await page.reload();
   await expect.poll(() => page.locator('[data-id="experimentLegendColor"]').first().evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(chosen);
   } finally {
-    await api('users.set_preferences', { preferences: { colorsPreference: saved }, return_updated: false });
+    await apiAs(page, 'users.set_preferences', { preferences: { colorsPreference: saved }, return_updated: false });
   }
 });

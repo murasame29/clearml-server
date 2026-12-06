@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { api } from './api';
+import { api, apiAs } from './api';
 import { signIn } from './auth';
 
 
@@ -80,7 +80,7 @@ test('task plots: merged variants, title dot, embed code and hidden traces in th
 
 test('task plots: title dot color is saved after the official 2 second debounce', async ({ page }) => {
   await signIn(page);
-  const saved = (await api<{ preferences?: { colorsPreference?: unknown } }>('users.get_preferences', {})).preferences?.colorsPreference ?? { colorPreferences: {} };
+  const saved = (await apiAs<{ preferences?: { colorsPreference?: unknown } }>(page, 'users.get_preferences', {})).preferences?.colorsPreference ?? { colorPreferences: {} };
   const id = await createPlotTask();
   try {
     await page.goto(`/projects/*/tasks/${id}/output/plots`);
@@ -96,9 +96,9 @@ test('task plots: title dot color is saved after the official 2 second debounce'
     await page.locator('[data-id="colorPickerApply"]').click();
     await expect.poll(() => dot.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(colors[index]);
     expect(await saveDelay()).toBeGreaterThanOrEqual(1900);
-    await expect.poll(async () => Object.keys((await api<{ preferences?: { colorsPreference?: { colorPreferences?: Record<string, unknown> } } }>('users.get_preferences', {})).preferences?.colorsPreference?.colorPreferences ?? {})).toContain('only?');
+    await expect.poll(async () => Object.keys((await apiAs<{ preferences?: { colorsPreference?: { colorPreferences?: Record<string, unknown> } } }>(page, 'users.get_preferences', {})).preferences?.colorsPreference?.colorPreferences ?? {})).toContain('only?');
   } finally {
-    await api('users.set_preferences', { preferences: { colorsPreference: saved }, return_updated: false });
+    await apiAs(page, 'users.set_preferences', { preferences: { colorsPreference: saved }, return_updated: false });
     await api('tasks.delete', { task: id, force: true });
   }
 });
