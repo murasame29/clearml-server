@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -304,8 +305,11 @@ func (s *Store) ensureProject(ctx context.Context, user, company, name string) (
 		return "", nil, translateMongoErr(err)
 	}
 	if len(path) > 0 {
-		_, _ = s.coll("project").UpdateOne(ctx, bson.D{{Key: "_id", Value: path[len(path)-1]}},
+		_, err = s.coll("project").UpdateOne(ctx, bson.D{{Key: "_id", Value: path[len(path)-1]}},
 			bson.D{{Key: "$set", Value: bson.D{{Key: "last_update", Value: now}}}})
+		if err != nil {
+			return "", nil, fmt.Errorf("update parent project last_update: %w", translateMongoErr(err))
+		}
 	}
 	return id, path, nil
 }

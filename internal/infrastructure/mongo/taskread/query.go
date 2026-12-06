@@ -1,6 +1,7 @@
 package taskread
 
 import (
+	"errors"
 	"maps"
 	"regexp"
 	"slices"
@@ -367,7 +368,8 @@ func buildTaskFilter(rawParams map[string]any) (bson.M, error) {
 }
 
 func parsingError(err error, field string) error {
-	if _, ok := err.(*contract.Error); ok && err != errParsingDates {
+	var contractErr *contract.Error
+	if errors.As(err, &contractErr) && !errors.Is(err, errParsingDates) {
 		return err
 	}
 	return contract.FieldsValueError("failed parsing query field",

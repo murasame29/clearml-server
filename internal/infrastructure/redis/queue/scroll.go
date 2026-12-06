@@ -3,6 +3,7 @@ package redisqueue
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -33,7 +34,7 @@ func scrollKey(id string) string { return scrollKeyPrefix + id }
 
 func (s *ScrollStore) Get(ctx context.Context, id string) (int, bool, error) {
 	data, err := s.client.Get(ctx, scrollKey(id)).Bytes()
-	if err == redis.Nil {
+	if errors.Is(err, redis.Nil) {
 		return 0, false, nil
 	}
 	if err != nil {

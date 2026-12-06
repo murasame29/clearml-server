@@ -2,6 +2,7 @@ package taskedit
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -18,7 +19,7 @@ func (r *queues) RemoveTask(ctx context.Context, company, queueID, taskID string
 		Entries []bson.M `bson:"entries"`
 	}
 	err := r.coll.FindOne(ctx, bson.M{"_id": queueID, "company": company, "entries.task": taskID}).Decode(&queue)
-	if err == mongo.ErrNoDocuments {
+	if errors.Is(err, mongo.ErrNoDocuments) {
 		return 0, domain.InvalidQueueOrTaskNotQueued("",
 			domain.A("task", taskID), domain.A("id", queueID), domain.A("company", company))
 	}

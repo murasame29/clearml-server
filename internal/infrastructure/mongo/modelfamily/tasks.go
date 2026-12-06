@@ -154,7 +154,9 @@ func (s *Store) PublishTask(ctx context.Context, taskID, company, user string, f
 			"task_id", taskID, "current_status", current, "new_status", "published")
 	}
 	if project, _ := task["project"].(string); project != "" {
-		_ = s.TouchProjects(ctx, []string{project})
+		if err := s.TouchProjects(ctx, []string{project}); err != nil {
+			return nil, fmt.Errorf("update project last_update: %w", err)
+		}
 	}
 	stamp := FormatTime(now)
 	return Doc{"updated": int64(res.MatchedCount), "fields": Doc{

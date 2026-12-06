@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -24,7 +25,7 @@ func NewRedisKV(client *redis.Client) KV { return redisKV{client: client} }
 
 func (r redisKV) Get(ctx context.Context, key string) (string, bool, error) {
 	v, err := r.client.Get(ctx, key).Result()
-	if err == redis.Nil {
+	if errors.Is(err, redis.Nil) {
 		return "", false, nil
 	}
 	return v, err == nil, err

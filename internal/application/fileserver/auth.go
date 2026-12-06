@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -95,7 +96,8 @@ func (a *Authenticator) validateToken(ctx context.Context, token string) *AuthEr
 
 	info, err := a.Validator.ValidateToken(ctx, token)
 	if err != nil {
-		if aerr, ok := err.(*AuthError); ok {
+		var aerr *AuthError
+		if errors.As(err, &aerr) {
 			return aerr
 		}
 		a.log().Error("Failed decoding token", slog.Any("error", err))

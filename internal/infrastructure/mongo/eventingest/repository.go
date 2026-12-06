@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/md5"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -51,7 +52,7 @@ func (r *Repository) AssertExists(ctx context.Context, kind eventingest.EntityKi
 		{Key: "ready", Value: 1},
 	})
 	if err := r.collection(kind).FindOne(ctx, filter, projection).Decode(&doc); err != nil {
-		if err == mongo.ErrNoDocuments {
+		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, model.ErrNotFound
 		}
 		return nil, fmt.Errorf("find entity: %w", err)
@@ -76,7 +77,7 @@ func (r *Repository) WritableTask(ctx context.Context, companyID, id string, _ *
 		Status  string `bson:"status"`
 	}
 	if err := r.collection(eventingest.KindTask).FindOne(ctx, filter).Decode(&doc); err != nil {
-		if err == mongo.ErrNoDocuments {
+		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, model.ErrNotFound
 		}
 		return nil, fmt.Errorf("find writable task: %w", err)

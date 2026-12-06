@@ -3,6 +3,7 @@ package report
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -58,7 +59,7 @@ func (r *Repository) GetTask(ctx context.Context, company, id string, only []str
 	}
 	var doc bson.M
 	err := r.db.Collection("task").FindOne(ctx, bson.M{"_id": id, "company": bson.M{"$in": []string{company, ""}}}, opts).Decode(&doc)
-	if err == mongo.ErrNoDocuments {
+	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil, nil
 	}
 	if err != nil {
@@ -146,7 +147,7 @@ func (r *Repository) ProjectForWrite(ctx context.Context, company, id string) (s
 	var doc bson.M
 	err := r.db.Collection("project").FindOne(ctx, bson.M{"_id": id, "company": bson.M{"$in": []string{company, ""}}},
 		options.FindOne().SetProjection(bson.M{"name": 1, "company": 1})).Decode(&doc)
-	if err == mongo.ErrNoDocuments {
+	if errors.Is(err, mongo.ErrNoDocuments) {
 		return "", false, nil
 	}
 	if err != nil {
@@ -164,7 +165,7 @@ func (r *Repository) DeleteReportsProjectIfEmpty(ctx context.Context, projectID 
 	var doc bson.M
 	err := r.db.Collection("project").FindOne(ctx, bson.M{"_id": projectID},
 		options.FindOne().SetProjection(bson.M{"basename": 1})).Decode(&doc)
-	if err == mongo.ErrNoDocuments {
+	if errors.Is(err, mongo.ErrNoDocuments) {
 		return nil
 	}
 	if err != nil {
@@ -449,7 +450,7 @@ func (r *Repository) EnsureReportsProject(ctx context.Context, company, user, na
 		id, _ := found["_id"].(string)
 		return id, nil
 	}
-	if err != mongo.ErrNoDocuments {
+	if !errors.Is(err, mongo.ErrNoDocuments) {
 		return "", dbErr(err)
 	}
 	if projectDepth(name) > maxProjectDepth {

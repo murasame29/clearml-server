@@ -3,6 +3,7 @@ package redisqueue
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/clearml/clearml-server/internal/application/queue/domain"
@@ -51,7 +52,7 @@ func (r *WorkerRepository) List(ctx context.Context, company string) ([]domain.W
 	iter := r.client.Scan(ctx, 0, WorkerKeyPattern(company), 0).Iterator()
 	for iter.Next(ctx) {
 		data, err := r.client.Get(ctx, iter.Val()).Bytes()
-		if err == redis.Nil {
+		if errors.Is(err, redis.Nil) {
 			continue
 		}
 		if err != nil {

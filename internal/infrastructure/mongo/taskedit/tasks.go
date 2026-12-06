@@ -2,6 +2,7 @@ package taskedit
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -68,8 +69,12 @@ func (r *tasks) MoveToTrash(ctx context.Context, ids []string) (int64, error) {
 			"into": r.trash, "on": "_id", "whenMatched": "replace", "whenNotMatched": "insert",
 		}}},
 	}
-	if cur, err := r.coll.Aggregate(ctx, pipeline); err == nil {
-		_ = cur.Close(ctx)
+	// Python move_tasks_to_trash logs and ignores a failed copy, then still deletes.
+	cur, err := r.coll.Aggregate(ctx, pipeline)
+	if err != nil {
+		slog.ErrorContext(ctx, "copying tasks to trash failed", "error", err)
+	} else if err := cur.Close(ctx); err != nil {
+		slog.ErrorContext(ctx, "closing trash copy cursor failed", "error", err)
 	}
 	return deleteByIDs(ctx, r.coll, ids)
 }
