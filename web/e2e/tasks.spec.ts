@@ -198,3 +198,100 @@ test('enqueue, dequeue, reset, publish through menu and footer; sort and filter'
     await apiCall(page, 'queues.delete', { queue: queue.id, force: true });
   }
 });
+
+test('split view keeps the list as cards next to the details panel', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/projects/${seed.projectId}/tasks`);
+  await row(page, seed.taskName).locator('td').nth(4).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${seed.projectId}/tasks/${seed.taskId}/[a-zA-Z-]+$`));
+  const panel = page.locator('[data-id="taskDetailPanel"]');
+  await expect(panel).toBeVisible();
+  const card = page.locator('[data-id="cardPanel"]', { hasText: seed.taskName });
+  await expect(card).toBeVisible();
+  await expect(card).toHaveClass(/selected/);
+  await expect(page.locator('table.tk-table')).toHaveCount(0);
+
+  // The details panel takes about 70% of the width (official default split).
+  const width = await page.locator('.tk-split').evaluate((el) => el.getBoundingClientRect().width);
+  const panelWidth = await page.locator('.tk-split__detail').evaluate((el) => el.getBoundingClientRect().width);
+  expect(panelWidth / width).toBeGreaterThan(0.65);
+  expect(panelWidth / width).toBeLessThan(0.75);
+
+  // Drag the gutter to resize the panel.
+  const gutter = await page.locator('.tk-split__gutter').boundingBox();
+  await page.mouse.move(gutter!.x, gutter!.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(gutter!.x - 200, gutter!.y + 200, { steps: 5 });
+  await page.mouse.up();
+  const resized = await page.locator('.tk-split__detail').evaluate((el) => el.getBoundingClientRect().width);
+  expect(resized).toBeGreaterThan(panelWidth + 150);
+
+  // Collapsed cards.
+  await page.locator('[data-id="collapseButton"]').click();
+  await expect(card).toHaveClass(/collapsed/);
+  await page.locator('[data-id="collapseButton"]').click();
+
+  // Full screen and back to the table.
+  await page.locator('[data-id="fullscreenIcon"]').click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${seed.taskId}/output/`));
+  await expect(page.locator('.tk-split')).toHaveCount(0);
+  await page.locator('[data-id="tasksDetailsView"]').click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${seed.taskId}/(?!output)[a-zA-Z-]+$`));
+  await expect(card).toBeVisible();
+  await page.locator('[data-id="Cross Button"]').click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${seed.projectId}/tasks$`));
+  await expect(row(page, seed.taskName)).toBeVisible();
+});
+
+test('custom columns add and remove a hyper-parameter and a metric', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/projects/${seed.projectId}/tasks`);
+  await expect(row(page, seed.taskName)).toBeVisible();
+  await page.locator('[data-id="CustomizeColumn"]').click();
+  await page.locator('[data-id="Hyperparameters Button"]').click();
+  await page.locator('[data-id="expansionPanelHeader"]', { hasText: 'General' }).click();
+  await page.getByText('learning_rate', { exact: true }).click();
+  await page.locator('[data-id="Back Button"]').click();
+  await expect(page.getByText('General.learning_rate').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('columnheader', { name: /General\.learning_rate/ })).toBeVisible();
+  await expect(row(page, seed.taskName)).toContainText('0.001');
+
+  // The column survives a reload.
+  await page.reload();
+  await expect(page.getByRole('columnheader', { name: /General\.learning_rate/ })).toBeVisible();
+  await expect(row(page, seed.taskName)).toContainText('0.001');
+
+  // Metric column: LAST value of accuracy / train.
+  await page.locator('[data-id="CustomizeColumn"]').click();
+  await page.locator('[data-id="Metric Button"]').click();
+  await page.locator('[data-id="metricType"]', { hasText: 'accuracy' }).click();
+  await page.locator('[data-id="selectMetricCheckbox"]').first().click();
+  await page.locator('[data-id="selectLastMetricCheckbox"]').click();
+  await page.locator('[data-id="Back button"]').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('columnheader', { name: /accuracy.*train.*Last/i })).toBeVisible();
+
+  // Remove both again from the customize menu.
+  await page.locator('[data-id="CustomizeColumn"]').click();
+  while (await page.locator('[data-id="removeColumn"]').count() > 0) await page.locator('[data-id="removeColumn"]').first().click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('columnheader', { name: /General\.learning_rate/ })).toHaveCount(0);
+});
+
+test('new task custom code uses the Ace editor', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/projects/${seed.projectId}/tasks`);
+  await page.getByRole('button', { name: /NEW TASK/ }).click();
+  await page.locator('[data-id="taskNameField"]').fill(`tk-e2e-ace-${stamp}`);
+  await page.locator('select').filter({ hasText: 'Custom code' }).selectOption('custom_code');
+  await page.getByRole('button', { name: /edit/i }).first().click();
+  const ace = page.locator('.ace_editor');
+  await expect(ace).toBeVisible();
+  await expect(ace).toHaveClass(/ace-github/);
+  await ace.locator('textarea.ace_text-input').focus();
+  await page.keyboard.type('print("hello")');
+  await expect(page.locator('.tk-ace .ace_scroller .ace_text-layer')).toContainText('print');
+  await expect(page.locator('.tk-ace .ace_scroller').locator('.ace_identifier, .ace_support, .ace_string, .ace_paren').first()).toBeVisible();
+  await page.getByRole('button', { name: 'CANCEL' }).click();
+});

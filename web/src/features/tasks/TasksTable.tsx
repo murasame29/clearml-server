@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link } from 'react-router-dom';
 import { fetchParents, fetchProjectOptions, fetchTaskTags, fetchTaskTypes, fetchUsers } from './api';
 import { ColumnFilter, Popover, type FilterOption } from './ColumnFilter';
+import { customCellValue } from './customCols';
 import { Checkbox, TagList, StatusLabel, TypeLabel, cellText, formatRunTime, fullDate, timeAgo } from './TaskCells';
 import { STATUS_FILTER_OPTIONS, STATUS_LABELS, TYPE_LABELS, isDevelopment, type FilterValue, type SortField, type TableFilters, type TaskCol, type TaskRow } from './model';
 import { routes } from '../../lib/routes';
@@ -201,7 +202,7 @@ export function TasksTable(props: Props) {
       case 'comment': return <span className="tk-ellipsis" title={task.comment}>{task.comment}</span>;
       case 'active_duration': return <span className="tk-ellipsis">{formatRunTime(task.active_duration)}</span>;
       case 'parent.name': return task.parent?.id ? <span className="tk-ellipsis" title={task.parent.project?.name ? `${task.parent.project.name} / ${task.parent.name}` : task.parent.name}>{task.parent.name}</span> : null;
-      default: return null;
+      default: return col.custom ? <span className="tk-ellipsis" title={customCellValue(task, col)}>{customCellValue(task, col)}</span> : null;
     }
   };
 

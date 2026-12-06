@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import { AceEditor } from './AceEditor';
 import { Modal } from '../../components/ui';
 import { fetchQueues, type CreateTaskData, type QueueRef } from './api';
 import type { ReactNode } from 'react';
@@ -129,7 +130,7 @@ export function NewTaskDialog({ onResult }: { onResult: (result: { action: Actio
     return (
       <Modal title="Create Task" iconClass="al-ico-training" width={800} onClose={() => setEditing(false)}>
         <div className="tk-new__edit">
-          <textarea className="tk-new__code" value={editorText} spellCheck={false} onChange={(event) => setEditorText(event.target.value)} />
+          <AceEditor code={editorText} mode={shell ? 'sh' : 'python'} onChange={setEditorText} />
           <DialogButtons>
             <StrokedButton onClick={() => setEditing(false)}>CANCEL</StrokedButton>
             <FlatButton onClick={() => { setUncommited(editorText); if (!script) setScript(`custom_code.${shell ? 'sh' : 'py'}`); setEditing(false); }}>OK</FlatButton>

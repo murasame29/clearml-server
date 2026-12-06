@@ -1,6 +1,6 @@
-import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { routes } from '../lib/routes';
-import { ExperimentDetailPage } from '../pages/ExperimentDetailPage';
+import { TaskDetailPanel } from '../features/task-detail/TaskDetailPanel';
 import { ExperimentsPage } from '../pages/ExperimentsPage';
 import { ModelsComparePage } from '../features/models/ModelsComparePage';
 import { ModelsPage } from '../pages/ModelsPage';
@@ -23,6 +23,21 @@ function CompareRoute() {
   return <ProjectIndex />;
 }
 
+// Official: /tasks[/:id/<tab>] is the split view (list + details); /tasks/:id/output/<tab> is the full-screen details.
+function TasksRoute() {
+  const { projectId = '*', '*': splat = '' } = useParams<{ projectId: string; '*': string }>();
+  const navigate = useNavigate();
+  const [id, section] = splat.split('/');
+  if (id && section === 'output') {
+    return (
+      <div className="td-page">
+        <TaskDetailPanel key={id} taskId={id} projectId={projectId} minimized={false} onClose={() => navigate(routes.tasks(projectId))} />
+      </div>
+    );
+  }
+  return <ExperimentsPage />;
+}
+
 export function ProjectRoutes() {
   return (
     <Routes>
@@ -32,8 +47,7 @@ export function ProjectRoutes() {
       <Route path=":projectId/overview" element={<ProjectDetailPage />} />
       <Route path=":projectId/workloads" element={<WorkloadsPage />} />
       <Route path=":projectId/experiments/*" element={<ProjectIndex />} />
-      <Route path=":projectId/tasks" element={<ExperimentsPage />} />
-      <Route path=":projectId/tasks/:id/*" element={<ExperimentDetailPage />} />
+      <Route path=":projectId/tasks/*" element={<TasksRoute />} />
       <Route path=":projectId/models/*" element={<ModelsPage />} />
       <Route path=":projectId/:section/*" element={<CompareRoute />} />
     </Routes>

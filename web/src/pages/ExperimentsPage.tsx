@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { routes } from '../lib/routes';
 import { fetchTasks } from '../features/tasks/api';
 import { Popover } from '../features/tasks/ColumnFilter';
+import { CustomColsMenu } from '../features/tasks/CustomColsMenu';
+import { customCellValue, loadCustomCols, saveCustomCols } from '../features/tasks/customCols';
+import { TaskCards } from '../features/tasks/TaskCards';
+import { TaskDetailPanel } from '../features/task-detail/TaskDetailPanel';
 import { DEFAULT_COLS, PAGE_SIZE, type FilterValue, type SortField, type TableFilters, type TaskCol, type TaskRow } from '../features/tasks/model';
 import { NewTaskDialog } from '../features/tasks/NewTaskDialog';
 import { cellText } from '../features/tasks/TaskCells';
@@ -18,6 +22,10 @@ import '../features/tasks/tasks.css';
 
 const COLS_KEY = 'clearml-react-tasks-cols';
 const VIEW_KEY = 'clearml-react-tasks-view';
+const SPLIT_KEY = 'clearml-react-tasks-split';
+const COLLAPSED_KEY = 'clearml-react-tasks-cards-collapsed';
+// Official default: the details panel takes 70% of the width.
+const DEFAULT_SPLIT = 70;
 const DEFAULT_SORT: SortField[] = [{ field: 'last_update', order: -1 }];
 const MAX_DOWNLOAD = 1000;
 
@@ -32,6 +40,11 @@ function loadCols(): TaskCol[] {
   } catch {
     return DEFAULT_COLS;
   }
+}
+
+function loadSplit(): number {
+  const value = Number(localStorage.getItem(SPLIT_KEY));
+  return value >= 1 && value <= 99 ? value : DEFAULT_SPLIT;
 }
 
 function loadView(projectId: string): { sort: SortField[]; filters: TableFilters } {
@@ -67,7 +80,8 @@ function csvEscape(value: string) {
 
 function downloadCsv(rows: TaskRow[], cols: TaskCol[], fileName: string) {
   const used = cols.filter((col) => !col.hidden && col.id !== 'selected');
-  const lines = [used.map((col) => csvEscape(col.header)).join(','), ...rows.map((row) => used.map((col) => csvEscape(col.id === 'tags' ? (row.tags ?? []).join(' ') : cellText(row, col.id))).join(','))];
+  const text = (row: TaskRow, col: TaskCol) => (col.custom ? customCellValue(row, col) : col.id === 'tags' ? (row.tags ?? []).join(' ') : cellText(row, col.id));
+  const lines = [used.map((col) => csvEscape(col.header)).join(','), ...rows.map((row) => used.map((col) => csvEscape(text(row, col))).join(','))];
   const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
   const link = document.createElement('a');
   link.href = url;
@@ -78,12 +92,24 @@ function downloadCsv(rows: TaskRow[], cols: TaskCol[], fileName: string) {
 
 export function ExperimentsPage() {
   const { projectId = '*' } = useParams<{ projectId: string }>();
+  return <ExperimentsView key={projectId} projectId={projectId} />;
+}
+
+function ExperimentsView({ projectId }: { projectId: string }) {
+  const { '*': splat = '' } = useParams<{ '*': string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [selectedId = '', ...tabSegments] = splat.split('/').filter(Boolean);
+  const minimized = Boolean(selectedId);
   const queryClient = useQueryClient();
   const archived = searchParams.get('archive') === 'true';
 
-  const [cols, setCols] = useState<TaskCol[]>(loadCols);
+  const [cols, setCols] = useState<TaskCol[]>(() => [...loadCols(), ...loadCustomCols(projectId)]);
+  const [splitSize, setSplitSize] = useState(loadSplit);
+  const [dragging, setDragging] = useState(false);
+  const [cardsCollapsed, setCardsCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === 'true');
+  const bodyRef = useRef<HTMLDivElement>(null);
   const [{ sort, filters }, setView] = useState(() => loadView(projectId));
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
   const [searchOpen, setSearchOpen] = useState(Boolean(searchParams.get('search')));
@@ -106,10 +132,12 @@ export function ExperimentsPage() {
   const selectedIds = showAllSelected ? checked : undefined;
 
   useEffect(() => { setView(loadView(projectId)); setChecked([]); setShowAllSelected(false); }, [projectId]);
+  useEffect(() => { localStorage.setItem(COLLAPSED_KEY, String(cardsCollapsed)); }, [cardsCollapsed]);
   useEffect(() => { saveView(projectId, sort, filters); }, [projectId, sort, filters]);
   useEffect(() => {
-    localStorage.setItem(COLS_KEY, JSON.stringify(cols.map((col) => ({ id: col.id, width: col.width, hidden: col.hidden ?? false }))));
-  }, [cols]);
+    localStorage.setItem(COLS_KEY, JSON.stringify(cols.filter((col) => !col.custom).map((col) => ({ id: col.id, width: col.width, hidden: col.hidden ?? false }))));
+    saveCustomCols(projectId, cols);
+  }, [cols, projectId]);
 
   const params = useMemo(() => ({ projectId, archived, search: debouncedSearch, order: sort, filters, cols, ids: selectedIds }), [projectId, archived, debouncedSearch, sort, filters, cols, selectedIds]);
   const paramsRef = useRef(params);
@@ -286,6 +314,50 @@ export function ExperimentsPage() {
   };
 
   const toggleHidden = (id: string) => setCols((current) => current.map((col) => (col.id === id ? { ...col, hidden: !col.hidden } : col)));
+  const addCol = (col: TaskCol) => setCols((current) => (current.some((item) => item.id === col.id) ? current : [...current, col]));
+  const removeCol = (id: string) => {
+    setCols((current) => current.filter((col) => col.id !== id));
+    if (sort.some((item) => item.field === id)) {
+      const rest = sort.filter((item) => item.field !== id);
+      updateView({ sort: rest.length ? rest : DEFAULT_SORT });
+    }
+  };
+  const clearParams = () => {
+    const ids = cols.filter((col) => col.custom === 'param').map((col) => col.id);
+    setCols((current) => current.filter((col) => col.custom !== 'param'));
+    if (sort.some((item) => ids.includes(item.field))) updateView({ sort: DEFAULT_SORT });
+  };
+
+  const withSearch = (pathname: string) => ({ pathname, search: location.search });
+  const openTask = (task: TaskRow) => {
+    const tab = tabSegments.length > 0 ? `/${tabSegments.join('/')}` : '';
+    navigate(withSearch(`${routes.tasks(projectId)}/${task.id}${tab}`));
+  };
+  const closePanel = () => navigate(withSearch(routes.tasks(projectId)));
+  const showDetails = () => {
+    const id = checked[0] ?? first?.id;
+    if (id) navigate(withSearch(`${routes.tasks(projectId)}/${id}`));
+  };
+  const onGutterDown = (event: React.MouseEvent) => {
+    event.preventDefault();
+    const body = bodyRef.current;
+    if (!body) return;
+    const rect = body.getBoundingClientRect();
+    let latest = splitSize;
+    setDragging(true);
+    const move = (e: MouseEvent) => {
+      latest = Math.min(99, Math.max(1, 100 - ((e.clientX - rect.left) / rect.width) * 100));
+      setSplitSize(latest);
+    };
+    const up = () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      localStorage.setItem(SPLIT_KEY, String(latest));
+      setDragging(false);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
   const first = rows[0];
   const compareIds = checked.length > 0 ? checked : first ? [first.id] : [];
   // Official isExample(): projects without a company are read-only examples.
@@ -298,8 +370,6 @@ export function ExperimentsPage() {
   const exampleProject = Boolean(projectInfo.data) && (typeof company === 'object' ? !company?.id : !company);
   const footerVisible = (checked.length > 1 || showAllSelected) && rows.length >= 0;
   const menuTasks = menu ? (checked.length > 1 && checked.includes(menu.task.id) ? checkedTasks : [menu.task]) : undefined;
-
-  void api;
 
   return (
     <div className="tk-page">
@@ -315,8 +385,8 @@ export function ExperimentsPage() {
             <span>{archived ? 'EXIT' : 'OPEN'} ARCHIVE</span>
           </button>
           <div className="tk-button-toggle tk-view-toggle" role="group">
-            <button type="button" className="checked" title="Table view" aria-label="Table view"><span className="al-icon al-ico-table-view" /></button>
-            <button type="button" title="Details view" aria-label="Details view" disabled={!first} onClick={() => first && navigate(routes.task(checked[0] ?? first.id, projectId))}><span className="al-icon al-ico-experiment-view" /></button>
+            <button type="button" className={minimized ? undefined : 'checked'} title="Table view" aria-label="Table view" disabled={rows.length === 0} onClick={closePanel}><span className="al-icon al-ico-table-view" /></button>
+            <button type="button" className={minimized ? 'checked' : undefined} title="Details view" aria-label="Details view" disabled={!first} onClick={showDetails}><span className="al-icon al-ico-experiment-view" /></button>
             <button type="button" title="Compare view" aria-label="Compare view" disabled={!first} onClick={() => navigate(routes.compareTasks(projectId, compareIds))}><span className="al-icon al-ico-charts-view" /></button>
           </div>
           <div className={`tk-search${searchOpen ? ' expanded' : ''}`}>
@@ -336,11 +406,13 @@ export function ExperimentsPage() {
           </div>
         </div>
         <div className="tk-header__right">
-          <button type="button" className="tk-header-icon" title="Clear all filters" aria-label="Clear all filters" data-id="Clear All Filter" disabled={!hasFilters} onClick={clearFilters}>
-            <span className="al-icon al-ico-filter-reset"><span className="path1" /><span className="path2" /></span>
-          </button>
+          {!minimized ? (
+            <button type="button" className="tk-header-icon" title="Clear all filters" aria-label="Clear all filters" data-id="Clear All Filter" disabled={!hasFilters} onClick={clearFilters}>
+              <span className="al-icon al-ico-filter-reset"><span className="path1" /><span className="path2" /></span>
+            </button>
+          ) : null}
           <IconButton icon="al-ico-download" title="Download table as CSV" disabled={rows.length === 0} testId="downloadCSV" active={Boolean(csvMenu)} onClick={(event) => setCsvMenu(csvMenu ? null : event.currentTarget.getBoundingClientRect())} />
-          <IconButton icon="al-ico-settings" title="Customize table" active={Boolean(colsMenu)} onClick={(event) => setColsMenu(colsMenu ? null : event.currentTarget.getBoundingClientRect())} />
+          {!minimized ? <IconButton icon="al-ico-settings" title="Customize table" testId="CustomizeColumn" active={Boolean(colsMenu)} onClick={(event) => setColsMenu(colsMenu ? null : event.currentTarget.getBoundingClientRect())} /> : null}
           <button
             type="button"
             className={`tk-header-icon${refreshMenu ? ' menu-opened' : ''}`}
@@ -354,31 +426,62 @@ export function ExperimentsPage() {
           </button>
         </div>
       </div>
-      <div className="tk-body">
+      <div className={`tk-body tk-split${minimized ? ' tk-split--open' : ''}${dragging ? ' tk-split--dragging' : ''}`} ref={bodyRef}>
         {error ? <div className="error-banner" role="alert">{error}</div> : null}
-        <TasksTable
-          rows={rows}
-          cols={cols}
-          loading={loading}
-          hasMore={hasMore}
-          projectId={projectId}
-          archived={archived}
-          sort={sort}
-          filters={filters}
-          checked={checked}
-          activeRowId={menu?.task.id}
-          onLoadMore={() => void loadMore()}
-          onColsChange={setCols}
-          onSort={onSort}
-          onFilter={onFilter}
-          onChecked={setChecked}
-          onSelectAllMatching={() => void selectAllMatching()}
-          onRowClick={(task) => navigate(routes.task(task.id, projectId))}
-          onRowContextMenu={(task, event) => setMenu({ task, x: event.clientX, y: event.clientY })}
-          empty={hasFilters || search ? (
-            <span>No matching results. <button type="button" className="tk-link" data-id="clearFiltersButton" onClick={() => { clearFilters(); onSearch(''); }}>Clear filters</button></span>
-          ) : <span>No data to show</span>}
-        />
+        <div className="tk-split__list" style={minimized ? { width: `${100 - splitSize}%` } : undefined}>
+          {minimized ? (
+            <TaskCards
+              rows={rows}
+              cols={cols}
+              loading={loading}
+              hasMore={hasMore}
+              checked={checked}
+              selectedId={selectedId}
+              activeRowId={menu?.task.id}
+              collapsed={cardsCollapsed}
+              sort={sort}
+              onLoadMore={() => void loadMore()}
+              onChecked={setChecked}
+              onCardClick={openTask}
+              onCardContextMenu={(task, event) => setMenu({ task, x: event.clientX, y: event.clientY })}
+              onToggleCollapsed={() => setCardsCollapsed((value) => !value)}
+              onSort={onSort}
+              empty={hasFilters || search ? (
+                <span>No matching results. <button type="button" className="tk-link" data-id="clearFiltersButton" onClick={() => { clearFilters(); onSearch(''); }}>Clear filters</button></span>
+              ) : <span>No data to show</span>}
+            />
+          ) : (
+            <TasksTable
+              rows={rows}
+              cols={cols}
+              loading={loading}
+              hasMore={hasMore}
+              projectId={projectId}
+              archived={archived}
+              sort={sort}
+              filters={filters}
+              checked={checked}
+              activeRowId={menu?.task.id}
+              onLoadMore={() => void loadMore()}
+              onColsChange={setCols}
+              onSort={onSort}
+              onFilter={onFilter}
+              onChecked={setChecked}
+              onSelectAllMatching={() => void selectAllMatching()}
+              onRowClick={openTask}
+              onRowContextMenu={(task, event) => setMenu({ task, x: event.clientX, y: event.clientY })}
+              empty={hasFilters || search ? (
+                <span>No matching results. <button type="button" className="tk-link" data-id="clearFiltersButton" onClick={() => { clearFilters(); onSearch(''); }}>Clear filters</button></span>
+              ) : <span>No data to show</span>}
+            />
+          )}
+        </div>
+        {minimized ? <div className="tk-split__gutter" data-id="splitGutter" onMouseDown={onGutterDown} onDoubleClick={closePanel} /> : null}
+        {minimized ? (
+          <div className="tk-split__detail" style={{ width: `${splitSize}%` }}>
+            <TaskDetailPanel key={selectedId} taskId={selectedId} projectId={projectId} minimized onClose={closePanel} />
+          </div>
+        ) : null}
       </div>
       <TaskMenu
         task={menu?.task}
@@ -399,13 +502,7 @@ export function ExperimentsPage() {
       {creating ? <NewTaskDialog onResult={(result) => void create(result)} /> : null}
       {colsMenu ? (
         <Popover anchorRect={colsMenu} onClose={() => setColsMenu(null)} className="tk-cols-menu">
-          <div className="tk-menu__title">Customize columns</div>
-          {cols.filter((col) => !col.fixed).map((col) => (
-            <label className="tk-menu__item tk-cols-item" key={col.id}>
-              <input type="checkbox" checked={!col.hidden} onChange={() => toggleHidden(col.id)} />
-              <span className="tk-menu__text">{col.header}</span>
-            </label>
-          ))}
+          <CustomColsMenu cols={cols} projectId={projectId} onToggle={toggleHidden} onRemove={removeCol} onAdd={addCol} onClearParams={clearParams} />
         </Popover>
       ) : null}
       {csvMenu ? (
