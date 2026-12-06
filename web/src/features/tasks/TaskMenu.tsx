@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { fetchCompanyTags, fetchTaskTags, exportTask as exportTaskApi } from './api';
 import { ICONS, isArchived, type TaskRow } from './model';
 import { commonTags, computeAvailabilities, menuText } from './selection';
@@ -130,6 +131,10 @@ export function TaskMenu({ task, tasks, projectId, anchor, onClose, onDone, tabl
   const position = contextMode ? anchor : buttonAnchor;
   const close = () => { setButtonAnchor(null); onClose?.(); };
   const { dialog, actions } = useTaskActions({ projectId, onDone });
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  // Official `minimizedView`: false on the full-screen (/output) task page, which swaps the item for "View in Task Table".
+  const fullScreenPath = /^(\/projects\/[^/]+\/tasks\/[^/]+)\/output(\/[^/]*)?$/.exec(pathname);
 
   const row = task ?? tasks?.[0];
   const selection = useMemo(() => (tasks && tasks.length > 0 ? tasks : row ? [row] : []), [tasks, row]);
@@ -179,7 +184,11 @@ export function TaskMenu({ task, tasks, projectId, anchor, onClose, onDone, tabl
       {position && row ? (
         <MenuSurface anchor={position} onClose={close} align={contextMode ? 'left' : 'right'}>
           {tableMode ? <MenuItem icon={ICONS.details} label="Details" testId="Details Option" onClick={run(() => actions.details(row))} /> : null}
-          <MenuItem icon={ICONS.chart} label="View Full Screen" testId="View Full Screen Option" onClick={run(() => actions.fullScreen(row))} />
+          {fullScreenPath ? (
+            <MenuItem icon={ICONS.chart} label="View in Task Table" testId="View Full Screen Option" onClick={run(() => navigate(`${fullScreenPath[1]}${fullScreenPath[2] ?? '/execution'}`))} />
+          ) : (
+            <MenuItem icon={ICONS.chart} label="View Full Screen" testId="View Full Screen Option" onClick={run(() => actions.fullScreen(row))} />
+          )}
           <hr />
           <MenuItem icon={ICONS.queued} label="Manage Queue" testId="Manage Queue Option" disabled={data.queue.disable} onClick={run(() => actions.manageQueue(row))} />
           <MenuItem icon={ICONS.worker} label="View Worker" testId="View Worker Option" disabled={data.viewWorker.disable} onClick={run(() => actions.viewWorker(row))} />

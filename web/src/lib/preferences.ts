@@ -41,6 +41,17 @@ export const DEFAULT_PREFERENCES: Preferences = {
 
 const PREF_KEY = 'react_web';
 
+export async function loadPreferences(): Promise<Preferences> {
+  const data = await api<{ preferences: Record<string, unknown> }>('users.get_preferences', {});
+  return { ...DEFAULT_PREFERENCES, ...((data.preferences?.[PREF_KEY] ?? {}) as Partial<Preferences>) };
+}
+
+export async function savePreferences(patch: Partial<Preferences>): Promise<Preferences> {
+  const next = { ...(await loadPreferences()), ...patch };
+  await api('users.set_preferences', { preferences: { [PREF_KEY]: next }, return_updated: false });
+  return next;
+}
+
 export function usePreferences(): [Preferences, (patch: Partial<Preferences>) => Promise<void>, boolean] {
   const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [loaded, setLoaded] = useState(false);

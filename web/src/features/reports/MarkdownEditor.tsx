@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useUnsavedChangesGuard } from '../app/leaveGuard';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import ace from 'ace-builds';
@@ -178,6 +179,7 @@ export function MarkdownEditor({
     return new Set(names).size !== names.length;
   }, [value]);
 
+  useUnsavedChangesGuard(dirty);
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => {
     if (!dirty) return undefined;
