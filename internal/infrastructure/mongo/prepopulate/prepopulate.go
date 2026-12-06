@@ -31,8 +31,11 @@ type Options struct {
 	ArtifactsPath  string
 	DefaultCompany string
 	FailOnError    bool
-	Logger         *slog.Logger
-	Now            func() time.Time
+	// FeaturedOrder and FeaturedPublicDefault come from services.projects.featured.
+	FeaturedOrder         []FeaturedEntry
+	FeaturedPublicDefault int
+	Logger                *slog.Logger
+	Now                   func() time.Time
 }
 
 func (o Options) logger() *slog.Logger {
@@ -61,7 +64,7 @@ func Run(ctx context.Context, backend, auth *mongo.Database, events EventSink, o
 			return fmt.Errorf("pre-populate %s: %w", path, err)
 		}
 	}
-	return nil
+	return UpdateFeaturedProjectsOrder(ctx, backend, opts.FeaturedOrder, opts.FeaturedPublicDefault)
 }
 
 func resolveZipFiles(opts Options) ([]string, error) {

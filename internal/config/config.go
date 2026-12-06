@@ -16,6 +16,7 @@ type Config struct {
 	Mongo      Mongo
 	Redis      Redis
 	Elastic    Elastic
+	Featured   FeaturedProjects
 
 	// EventsIgnoreIterationMetrics lists metrics that must not advance task last_iteration.
 	EventsIgnoreIterationMetrics string `env:"CLEARML__services__events__ignore_iteration__metrics"`
@@ -30,6 +31,7 @@ type APIServer struct {
 	SessionCookieName string      `env:"CLEARML_API_SESSION_COOKIE_NAME" envDefault:"clearml_token_basic"`
 	CORSOrigins       string      `env:"CLEARML_API_CORS_ORIGINS" envDefault:"*"`
 	ReturnStack       bool        `env:"CLEARML_API_RETURN_STACK" envDefault:"false"`
+	DBInitTimeoutSec  int         `env:"CLEARML__apiserver__db_init_timout" envDefault:"120"`
 	PrePopulate       PrePopulate `envPrefix:"CLEARML__apiserver__pre_populate__"`
 }
 
@@ -39,6 +41,12 @@ type PrePopulate struct {
 	ZipFiles      string `env:"zip_files"`
 	ArtifactsPath string `env:"artifacts_path"`
 	FailOnError   bool   `env:"fail_on_error" envDefault:"false"`
+}
+
+// FeaturedProjects is services.projects.featured; Order holds a JSON list of id/name/name_regex entries.
+type FeaturedProjects struct {
+	Order         string `env:"CLEARML__services__projects__featured__order"`
+	PublicDefault int    `env:"CLEARML__services__projects__featured__public_default" envDefault:"9999"`
 }
 
 type Fileserver struct {
