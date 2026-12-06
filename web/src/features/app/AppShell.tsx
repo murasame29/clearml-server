@@ -107,6 +107,7 @@ function UiUpdateNotice() {
   );
 }
 
+/** App frame that adds the welcome dialog, pro tips and the unsaved-changes guard. */
 export function AppShell() {
   const { user } = useAuth();
   useFirstLoginInit(user?.id);

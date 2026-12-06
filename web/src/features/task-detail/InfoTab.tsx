@@ -7,6 +7,7 @@ import { EditableSection, LabeledRow, SectionHeader } from './widgets';
 
 const NA = ({ children }: { children?: React.ReactNode }) => (children === undefined || children === null || children === '' ? <span className="td-na">N/A</span> : <>{children}</>);
 
+/** Task info tab. */
 export function InfoTab({ task }: { task: TaskFull }) {
   const example = isExample(task);
   const [editing, setEditing] = useState(false);

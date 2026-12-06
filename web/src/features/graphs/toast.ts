@@ -1,5 +1,6 @@
 let timer: number | undefined;
 
+/** Shows a short message in the graphs toast. */
 export function toast(message: string): void {
   let el = document.getElementById('gr-toast');
   if (!el) {

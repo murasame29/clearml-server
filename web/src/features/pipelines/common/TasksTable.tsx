@@ -16,6 +16,7 @@ export type Column = {
   hidden?: boolean;
 };
 
+/** Table columns for pipelines or datasets. */
 export const columnsFor = (kind: Kind): Column[] => [
   { id: 'selected', header: '', width: 70 },
   { id: 'id', header: 'ID', width: 200, hidden: true },
@@ -34,8 +35,10 @@ export const columnsFor = (kind: Kind): Column[] => [
 export type ClientFilters = { version: string; started: number | null; updated: number | null; run_time: number | null };
 export const EMPTY_CLIENT_FILTERS: ClientFilters = { version: '', started: null, updated: null, run_time: null };
 
+/** Project path without the hidden .datasets or .pipelines folder. */
 export const cleanPath = (name?: string) => (name ?? '').replace('.datasets/', '').replace('.pipelines/', '');
 
+/** True when a task passes the filters applied in the browser. */
 export function matchesClient(task: TaskRow, filters: ClientFilters): boolean {
   const version = task.hyperparams?.properties?.version?.value ?? '';
   if (filters.version && !version.toLowerCase().includes(filters.version.toLowerCase())) return false;
@@ -46,6 +49,7 @@ export function matchesClient(task: TaskRow, filters: ClientFilters): boolean {
   return true;
 }
 
+/** True when any browser-side filter is set. */
 export const hasClientFilters = (filters: ClientFilters) => Boolean(filters.version || filters.started != null || filters.updated != null || filters.run_time != null);
 
 const STATUS_ICONS: Record<string, string> = {
@@ -54,6 +58,7 @@ const STATUS_ICONS: Record<string, string> = {
   in_progress: 'al-ico-running', failed: 'al-ico-dialog-x', queued: 'al-ico-pending', pending: 'al-ico-pending', published: 'al-ico-published',
 };
 
+/** Run status with its icon. */
 export function StatusLabel({ status, kind, card, hideLabel }: { status?: string; kind: Kind; card?: boolean; hideLabel?: boolean }) {
   const label = (kind === 'datasets' && DATASET_STATUS_LABELS[status ?? '']) || STATUS_LABELS[status ?? ''] || status || '';
   return (
@@ -65,6 +70,7 @@ export function StatusLabel({ status, kind, card, hideLabel }: { status?: string
   );
 }
 
+/** "example" tag of read-only entities. */
 export function SysExampleTag() {
   return (
     <span className="dp-sys-tag" title="Example">
@@ -77,6 +83,7 @@ export function SysExampleTag() {
   );
 }
 
+/** Tags of a run or version. */
 export function TaskTags({ task }: { task: TaskRow }) {
   return (
     <div className="dp-taglist dp-taglist--row">
@@ -118,6 +125,7 @@ function ClientFilterMenu({ kind, filters, set }: { kind: 'version' | 'started' 
   }));
 }
 
+/** Filter menu of a table column. */
 export function HeaderFilter({
   column, filters, setFilters, clientFilters, setClientFilters, allTags, users,
 }: {
@@ -129,30 +137,26 @@ export function HeaderFilter({
   allTags: string[];
   users: { id: string; name: string }[];
 }) {
-  let active = false;
-  let items: MenuItem[] = [];
+  const menu = ((): { active: boolean; items: MenuItem[] } => {
   if (column.filter === 'status') {
-    active = filters.status.length > 0;
-    items = STATUS_OPTIONS.map((option) => ({
+    return { active: filters.status.length > 0, items: STATUS_OPTIONS.map((option) => ({
       label: option.label,
       selectable: true,
       checked: filters.status.includes(option.value),
       keepOpen: true,
       onClick: () => setFilters({ ...filters, status: filters.status.includes(option.value) ? filters.status.filter((item) => item !== option.value) : [...filters.status, option.value] }),
-    }));
+    })) };
   } else if (column.filter === 'user') {
-    active = filters.users.length > 0;
-    items = users.map((user) => ({
+    return { active: filters.users.length > 0, items: users.map((user) => ({
       label: user.name,
       selectable: true,
       checked: filters.users.includes(user.id),
       keepOpen: true,
       onClick: () => setFilters({ ...filters, users: filters.users.includes(user.id) ? filters.users.filter((item) => item !== user.id) : [...filters.users, user.id] }),
-    }));
+    })) };
   } else if (column.filter === 'tags') {
-    active = filters.tags.length > 0;
     const state = (tag: string) => (filters.tags.includes(tag) ? 'include' : filters.tags.includes(EXCLUDE + tag) ? 'exclude' : 'none');
-    items = [{
+    return { active: filters.tags.length > 0, items: [{
       render: () => (
         <TagFilterBody
           allTags={allTags}
@@ -166,12 +170,17 @@ export function HeaderFilter({
           setAnd={(value) => setFilters({ ...filters, tagsAnd: value })}
         />
       ),
-    }];
+    }] };
   } else if (column.filter) {
     const key = column.filter;
-    active = key === 'version' ? Boolean(clientFilters.version) : clientFilters[key] != null;
-    items = ClientFilterMenu({ kind: key, filters: clientFilters, set: setClientFilters });
+    return {
+      active: key === 'version' ? Boolean(clientFilters.version) : clientFilters[key] != null,
+      items: ClientFilterMenu({ kind: key, filters: clientFilters, set: setClientFilters }),
+    };
   }
+  return { active: false, items: [] };
+  })();
+  const { active, items } = menu;
   return (
     <MenuButton className="dp-th-filter" items={items} title={`Filter ${column.header}`} testId={`filter-${column.id}`}>
       <span className={`al-icon ${active ? 'al-ico-filter-on' : 'al-ico-filter-off'}`} />
@@ -179,6 +188,7 @@ export function HeaderFilter({
   );
 }
 
+/** Runs or versions table with sorting, filtering and resizing. */
 export function TasksTable({
   kind, tasks, columns, widths, setWidth, sort, onSort, filters, setFilters, clientFilters, setClientFilters, allTags, users,
   checked, setChecked, selectedId, onRowClick, onContext, rowMenu, hasMore, onLoadMore, loading, empty, selectAllMenu, contextRowId,
@@ -271,7 +281,7 @@ export function TasksTable({
                 ) : (
                   <div className="dp-th">
                     {col.sortField ? (
-                      <button type="button" className="dp-th-sort" aria-label={`Sort by ${col.header}`} onClick={() => !resizing.current && onSort(col.sortField as string)}>
+                      <button type="button" className="dp-th-sort" aria-label={`Sort by ${col.header}`} onClick={() => { if (!resizing.current && col.sortField) onSort(col.sortField); }}>
                         <SortIcon active={sort.field === col.sortField} desc={sort.desc} />
                       </button>
                     ) : null}

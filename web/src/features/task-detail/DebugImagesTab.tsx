@@ -15,6 +15,7 @@ type Page = { metrics: { task: string; metric?: string; iterations: Iteration[] 
 const ALL = 'All metrics';
 const ITERS = 5;
 
+/** Task debug samples tab. */
 export function DebugImagesTab({ task, refreshKey }: { task: TaskFull; refreshKey: number }) {
   const [metric, setMetric] = useState<string>('');
   const [scrollId, setScrollId] = useState<string | undefined>();

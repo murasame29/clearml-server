@@ -10,4 +10,5 @@ export type TaskDetailContextValue = {
 
 export const TaskDetailContext = createContext<TaskDetailContextValue>({ minimized: true, navExtra: null, basePath: '' });
 
+/** Returns the task detail context. */
 export const useTaskDetailContext = () => useContext(TaskDetailContext);

@@ -1,10 +1,12 @@
+import { parseJson } from '../../../lib/json';
+
 export type StepStatus = 'queued' | 'pending' | 'skipped' | 'executed' | 'running' | 'failed' | 'aborted' | 'completed';
 
 export type StepData = {
   parents: string[];
   job_id?: string;
   job_type?: string;
-  status?: StepStatus | string;
+  status?: string;
   job_started?: number | null;
   job_ended?: number | null;
   stage?: string;
@@ -60,17 +62,21 @@ function convertToStages(steps: Record<string, StepData>): Record<string, StepDa
   return merged;
 }
 
+function parseSteps(json: string | undefined): Record<string, StepData> | null {
+  try {
+    const parsed = parseJson<Record<string, StepData> | null>(json ?? '');
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Mirrors PipelineControllerInfoComponent.convertPipelineToDagModel + DagManagerUnsortedService. */
 export function buildDag(json: string | undefined, options: { staging: boolean; focusStage?: string | null; resetRuntime?: boolean }) {
-  let parsed: Record<string, StepData>;
-  try {
-    parsed = JSON.parse(json ?? '');
-  } catch {
-    return { items: [] as DagItem[], rows: [] as DagItem[][], hasStages: false };
-  }
-  if (!parsed || typeof parsed !== 'object') return { items: [], rows: [], hasStages: false };
+  const parsed = parseSteps(json);
+  if (!parsed) return { items: [], rows: [], hasStages: false };
   const hasStages = Object.values(parsed).some((value) => Boolean(value?.stage));
-  let steps = Object.entries(parsed).reduce<Record<string, StepData>>((acc, [key, val]) => {
+  const focused = Object.entries(parsed).reduce<Record<string, StepData>>((acc, [key, val]) => {
     if (!options.focusStage || val.stage === options.focusStage) {
       acc[key] = {
         ...val,
@@ -80,32 +86,17 @@ export function buildDag(json: string | undefined, options: { staging: boolean; 
     }
     return acc;
   }, {});
-  if (options.staging) steps = convertToStages(steps);
-  if (options.resetRuntime) {
-    Object.values(steps).forEach((step) => {
-      step.job_started = null;
-      step.job_ended = null;
-      step.status = 'pending';
-    });
-  }
+  const staged = options.staging ? convertToStages(focused) : focused;
+  const steps = options.resetRuntime
+    ? Object.fromEntries(Object.entries(staged).map(([key, step]) => [key, { ...step, job_started: null, job_ended: null, status: 'pending' }]))
+    : staged;
 
-  const remaining = Object.keys(steps).reverse();
-  const sorted: string[] = [];
-  let progress = true;
-  while (remaining.length > 0 && progress) {
-    progress = false;
-    for (let i = 0; i < remaining.length; i += 1) {
-      const key = remaining[i];
-      const valid = (steps[key]?.parents ?? []).filter((parent) => steps[parent]);
-      if (valid.every((parent) => sorted.includes(parent))) {
-        sorted.push(key);
-        remaining.splice(i, 1);
-        progress = true;
-        break;
-      }
-    }
-  }
-  if (remaining.length > 0) sorted.push(...remaining);
+  // Repeatedly takes the first step whose parents are all placed; leftovers (cycles) go last.
+  const topoSort = (remaining: string[], sorted: string[]): string[] => {
+    const index = remaining.findIndex((key) => (steps[key]?.parents ?? []).filter((parent) => steps[parent]).every((parent) => sorted.includes(parent)));
+    return index < 0 ? [...sorted, ...remaining] : topoSort(remaining.toSpliced(index, 1), [...sorted, remaining[index]]);
+  };
+  const sorted = topoSort(Object.keys(steps).reverse(), []);
 
   const items: DagItem[] = sorted.map((key, index) => ({
     id: key,
@@ -129,12 +120,8 @@ export function buildDag(json: string | undefined, options: { staging: boolean; 
     if (!children.has(item.stepId)) assign(item, 0);
   });
   const maxLevel = Math.max(0, ...levels.values());
-  const rows: DagItem[][] = [];
-  items.forEach((item) => {
-    const level = maxLevel - (levels.get(item.stepId) ?? 0);
-    (rows[level] ??= []).push(item);
-  });
-  return { items, rows: rows.filter(Boolean), hasStages };
+  const rows = Array.from({ length: maxLevel + 1 }, (_, level) => items.filter((item) => maxLevel - (levels.get(item.stepId) ?? 0) === level));
+  return { items, rows: rows.filter((row) => row.length > 0), hasStages };
 }
 
 export type Arrow = { path: string; head: string; sourceId: number; targetId: number };

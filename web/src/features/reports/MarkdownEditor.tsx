@@ -18,6 +18,7 @@ DOMPurify.addHook('uponSanitizeElement', (node, data) => {
   return node;
 });
 
+/** Renders report markdown to sanitized HTML. */
 export function renderMarkdown(markdown: string): string {
   const html = marked.parse(markdown, { async: false }) as string;
   return DOMPurify.sanitize(html, {
@@ -27,6 +28,7 @@ export function renderMarkdown(markdown: string): string {
   });
 }
 
+/** Rendered report markdown. */
 export function MarkdownPreview({ markdown, blockUserScripts }: { markdown: string; blockUserScripts?: boolean }) {
   const html = useMemo(() => (blockUserScripts ? '' : renderMarkdown(markdown)), [markdown, blockUserScripts]);
   if (blockUserScripts) {
@@ -122,6 +124,7 @@ const TOOLBAR: Array<{ icon: string; title: string; insert: Insert }> = [
 
 export type UploadResult = { name: string; url: string; isImg: boolean };
 
+/** Report markdown editor with live preview and uploads. */
 export function MarkdownEditor({
   data,
   readOnly,

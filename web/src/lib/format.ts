@@ -91,3 +91,11 @@ export function durationText(value?: number | null): string {
   if (minutes) return seconds ? `${minutes}:${pad2(seconds)}m` : `${minutes}m`;
   return seconds ? `${seconds}s` : 's';
 }
+
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
+
+/** Scales a byte count to the largest unit (up to TB) that keeps it at or above 1. */
+export function scaleBytes(bytes: number): { value: number; unit: string } {
+  const index = bytes >= 1024 ? Math.min(BYTE_UNITS.length - 1, Math.floor(Math.log2(bytes) / 10)) : 0;
+  return { value: bytes / 1024 ** index, unit: BYTE_UNITS[index] };
+}

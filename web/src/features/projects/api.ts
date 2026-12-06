@@ -42,6 +42,7 @@ export function tagFilters(tags: string[], all: boolean) {
   };
 }
 
+/** Escapes regular expression characters. */
 export function escapeRegex(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -100,6 +101,7 @@ export function useProjectDetail(id?: string, ownOnly = false, enabled = true) {
   });
 }
 
+/** Lists project tags. */
 export function useProjectTags() {
   return useQuery({
     queryKey: ['project-tags'],
@@ -108,6 +110,7 @@ export function useProjectTags() {
   });
 }
 
+/** Lists users. */
 export function useUsers() {
   return useQuery({
     queryKey: ['users-all'],
@@ -138,6 +141,7 @@ export function useProjectOptions(search: string, enabled = true) {
   });
 }
 
+/** Returns a function that refreshes the project queries. */
 export function useInvalidateProjects() {
   const client = useQueryClient();
   return () => Promise.all([
@@ -164,6 +168,7 @@ type ValidateDeleteResponse = {
   pipelines: number; datasets: number;
 };
 
+/** Counts what deleting a project would remove. */
 export async function validateProjectDelete(project: string): Promise<DeleteStats> {
   const res = await api<ValidateDeleteResponse>('projects.validate_delete', { project });
   return {
@@ -175,8 +180,10 @@ export async function validateProjectDelete(project: string): Promise<DeleteStat
   };
 }
 
+/** True when a project has no unarchived tasks or models. */
 export const isDeletableProject = (stats: DeleteStats) => stats.experiments.unarchived + stats.models.unarchived === 0;
 
+/** Text listing what a project delete would remove. */
 export function deleteStatsBreakdown(stats: DeleteStats, subset: 'archived' | 'unarchived' | 'total', experimentCaption: string) {
   const errors = [
     stats.experiments[subset] > 0 ? `${stats.experiments[subset]} ${experimentCaption}${stats.experiments[subset] > 1 ? 's' : ''} ` : null,
@@ -190,7 +197,9 @@ export function deleteStatsBreakdown(stats: DeleteStats, subset: 'archived' | 'u
   return [...first, last.join(' and ')].join(', ');
 }
 
+/** Last part of a project path. */
 export const shortName = (name: string) => name.split('/').filter(Boolean).at(-1) ?? name;
+/** Parent path of a project, or "Projects root". */
 export const locationOf = (name: string) => {
   const parts = name.split('/').filter(Boolean);
   return parts.length > 1 ? parts.slice(0, -1).join('/') : 'Projects root';

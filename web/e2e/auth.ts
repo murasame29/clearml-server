@@ -13,6 +13,7 @@ function loginMode(): string {
   return seed.loginMode;
 }
 
+/** Signs in through the login page in simple or fixed-user mode. */
 export async function signIn(page: Page): Promise<void> {
   await page.goto('/login');
   if (loginMode() === 'simple') {

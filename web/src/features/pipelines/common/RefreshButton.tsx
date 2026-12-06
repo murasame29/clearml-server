@@ -4,6 +4,7 @@ const ARROWS = 'M13.79,19.79l1.61,1.61c-1.06.38-2.2.6-3.4.6-5.52,0-10-4.48-10-10
 const PLAY = 'M14.89,12.29l-3.99,3.05c-.33.26-.9.07-.9-.29v-6.09c0-.36.57-.54.9-.29l3.99,3.05c.15.14.15.44,0,.57Z';
 const PAUSE = 'M15,10v4c0,.55-.45,1-1,1s-1-.45-1-1v-4c0-.55.45-1,1-1s1,.45,1,1ZM10,9c-.55,0-1,.45-1,1v4c0,.55.45,1,1,1s1-.45,1-1v-4c0-.55-.45-1-1-1Z';
 
+/** Refresh button with an auto-refresh toggle. */
 export function RefreshButton({ auto, onAuto, onRefresh, spin }: { auto: boolean; onAuto: (value: boolean) => void; onRefresh: () => void; spin?: boolean }) {
   const [menu, setMenu] = useState(false);
   const timer = useRef<number | undefined>(undefined);

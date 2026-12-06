@@ -31,6 +31,7 @@ function repoInfo(repository?: string) {
   return { type, url: `https://${host}/${match[2]}` };
 }
 
+/** Task execution tab: source, packages and container. */
 export function ExecutionTab({ task }: { task: TaskFull }) {
   const { minimized } = useTaskDetailContext();
   const editable = isEditable(task);

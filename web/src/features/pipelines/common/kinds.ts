@@ -64,5 +64,7 @@ export const kindRoutes = {
 };
 
 const NESTED_KEY = (kind: Kind) => `clearml-react-nested-${kind}`;
+/** Reads whether the cards page opens in nested mode. */
 export const getDefaultNested = (kind: Kind) => localStorage.getItem(NESTED_KEY(kind)) === 'true';
+/** Saves whether the cards page opens in nested mode. */
 export const setDefaultNested = (kind: Kind, value: boolean) => localStorage.setItem(NESTED_KEY(kind), String(value));

@@ -103,6 +103,7 @@ function useMediaSigner() {
   }, []);
 }
 
+/** Signs cloud storage URLs in the page and asks for credentials when needed. */
 export function S3AccessHost() {
   useMediaSigner();
   const request = useSyncExternalStore(subscribePopup, getPopup);

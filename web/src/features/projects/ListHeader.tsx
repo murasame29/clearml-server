@@ -14,11 +14,13 @@ export const EMPTY_FILTERS: CardFilters = { tags: [], tagsAll: false, users: [],
 
 export type SortState = { field: SortField; desc: boolean };
 
+/** Next sort order after a sort menu click. */
 export function nextSort(current: SortState, field: SortField): SortState {
   if (current.field === field) return { field, desc: !current.desc };
   return { field, desc: field === 'last_update' };
 }
 
+/** Label of a sort field. */
 export function sortTitle(field: SortField) {
   return field.includes('name') ? 'NAME' : 'RECENT';
 }
@@ -72,6 +74,7 @@ function CheckList({ options, selected, supportExclude, onChange }: {
   );
 }
 
+/** Card filter menu by tags and users. */
 export function FilterMenu({
   filters,
   onChange,
@@ -140,6 +143,7 @@ export function FilterMenu({
   );
 }
 
+/** Card sort menu. */
 export function SortMenu({ sort, onChange }: { sort: SortState; onChange: (field: SortField) => void }) {
   const title = sortTitle(sort.field);
   const order = sort.desc ? 'desc' : 'asc';
@@ -157,6 +161,7 @@ export function SortMenu({ sort, onChange }: { sort: SortState; onChange: (field
   );
 }
 
+/** Expanding card search field. */
 export function CardSearch({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
   const [open, setOpen] = useState(Boolean(value));
   const input = useRef<HTMLInputElement>(null);

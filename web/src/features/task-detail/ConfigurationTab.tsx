@@ -180,6 +180,7 @@ function ConfigObjectSection({ task, name, editable }: { task: TaskFull; name: s
   );
 }
 
+/** Task hyper-parameters and configuration objects tab. */
 export function ConfigurationTab({ task, segments }: { task: TaskFull; segments: string[] }) {
   const { basePath, minimized } = useTaskDetailContext();
   const navigate = useNavigate();

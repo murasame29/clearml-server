@@ -64,6 +64,7 @@ function PlotCard({ chart, graphsNumber, perRow, hidden, onHidden, colorize, ope
   );
 }
 
+/** Task plots tab. */
 export function PlotsTab({ task, refreshKey }: { task: TaskFull; refreshKey: number }) {
   const { minimized } = useTaskDetailContext();
   const [drawerOpen, setDrawerOpen] = useState(false);

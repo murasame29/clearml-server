@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createPortal } from 'react-dom';
 import { targetElement } from '../../../lib/dom';
 import { fireAndForget } from '../../../lib/async';
+import { durationText } from '../../../lib/format';
 
 export type MenuItem = {
   label?: string;
@@ -24,6 +25,7 @@ function toAnchor(rect: DOMRect): Anchor {
   return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
 }
 
+/** Floating menu with submenus. */
 export function MenuPopup({
   anchor,
   items,
@@ -48,10 +50,10 @@ export function MenuPopup({
     if (!el) return;
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    let left = side === 'right' ? anchor.right : align === 'end' ? anchor.right - w : anchor.left;
-    let top = side === 'right' ? anchor.top : anchor.bottom;
-    if (left + w > window.innerWidth - 8) left = side === 'right' ? Math.max(8, anchor.left - w) : Math.max(8, window.innerWidth - w - 8);
-    if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - h - 8);
+    const startLeft = side === 'right' ? anchor.right : align === 'end' ? anchor.right - w : anchor.left;
+    const startTop = side === 'right' ? anchor.top : anchor.bottom;
+    const left = startLeft + w > window.innerWidth - 8 ? (side === 'right' ? Math.max(8, anchor.left - w) : Math.max(8, window.innerWidth - w - 8)) : startLeft;
+    const top = startTop + h > window.innerHeight - 8 ? Math.max(8, window.innerHeight - h - 8) : startTop;
     setPos({ left: Math.max(8, left), top });
   }, [anchor, side, align]);
 
@@ -101,13 +103,14 @@ export function MenuPopup({
         );
       })}
       {openSub && items[openSub.index]?.children ? (
-        <MenuPopup anchor={openSub.anchor} items={items[openSub.index].children as MenuItem[]} onClose={onClose} side="right" />
+        <MenuPopup anchor={openSub.anchor} items={items[openSub.index].children ?? []} onClose={onClose} side="right" />
       ) : null}
     </div>,
     document.body,
   );
 }
 
+/** Calls `onClose` on outside click or Escape. */
 export function useDismiss(active: boolean, close: () => void) {
   useEffect(() => {
     if (!active) return undefined;
@@ -126,6 +129,7 @@ export function useDismiss(active: boolean, close: () => void) {
   }, [active, close]);
 }
 
+/** Button that opens a menu. */
 export function MenuButton({
   className,
   children,
@@ -178,6 +182,7 @@ export function MenuButton({
   );
 }
 
+/** Context menu at a point. */
 export function ContextMenu({ at, items, onClose }: { at: { x: number; y: number }; items: MenuItem[]; onClose: () => void }) {
   useDismiss(true, onClose);
   return <MenuPopup anchor={{ left: at.x, right: at.x, top: at.y, bottom: at.y }} items={items} onClose={onClose} />;
@@ -185,11 +190,13 @@ export function ContextMenu({ at, items, onClose }: { at: { x: number; y: number
 
 const TAG_PALETTE = ['#803d3d', '#833e65', '#492d4e', '#5b3b80', '#38406e', '#013b6a', '#023f5c', '#385879', '#3a7777', '#326c34', '#2e521b', '#44573f', '#605c2b', '#846300', '#895200', '#7b331e', '#6e5056', '#596c71', '#2a4958', '#434141'];
 
+/** Background and text colors of a tag. */
 export function tagColors(caption: string): { background: string; color: string } {
   const sum = Array.from(caption).reduce((total, char) => total + char.charCodeAt(0), 0);
   return { background: TAG_PALETTE[sum % TAG_PALETTE.length], color: '#fff' };
 }
 
+/** Tag chip. */
 export function Tag({ caption, sys, onRemove, title }: { caption: string; sys?: boolean; onRemove?: () => void; title?: string }) {
   const colors = sys ? { background: '#8a5a00', color: '#fff' } : tagColors(caption);
   return (
@@ -211,6 +218,7 @@ export function Tag({ caption, sys, onRemove, title }: { caption: string; sys?: 
   );
 }
 
+/** Placeholder for no tags. */
 export function EmptyTags() {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width="140" height="18" viewBox="0 0 140 18" className="dp-empty-tags" aria-hidden="true">
@@ -224,6 +232,7 @@ export function EmptyTags() {
   );
 }
 
+/** Checkbox. */
 export function Checkbox({
   checked,
   indeterminate,
@@ -259,6 +268,7 @@ export function Checkbox({
   );
 }
 
+/** Group of toggle buttons. */
 export function ToggleGroup<T extends string | boolean>({
   options,
   value,
@@ -293,22 +303,26 @@ export function ToggleGroup<T extends string | boolean>({
 const KEYWORDS = new Set(['import', 'from', 'return', 'def', 'if', 'as', 'for', 'in', 'class', 'with']);
 const BUILTINS = new Set(['True', 'False', 'None']);
 
+function tokenClass(part: string, mode: 'sh' | 'python'): string {
+  if (/^['"]/.test(part)) return 'tok-string';
+  if (mode === 'python' && KEYWORDS.has(part)) return 'tok-keyword';
+  if (mode === 'python' && BUILTINS.has(part)) return 'tok-builtin';
+  if (mode === 'python' && /^\d+$/.test(part)) return 'tok-number';
+  if (mode === 'sh' && /^--?[A-Za-z-]+/.test(part)) return 'tok-keyword';
+  if (mode === 'python' && part === '/') return 'tok-keyword';
+  return '';
+}
+
 function highlightLine(line: string, mode: 'sh' | 'python'): ReactNode[] {
   if (mode === 'python' && line.trimStart().startsWith('#')) return [<span key="c" className="tok-comment">{line}</span>];
   const parts = line.split(/(\s+|[(),.=:@]|'[^']*'|"[^"]*"|--?[A-Za-z-]+)/g).filter((part) => part !== '');
   return parts.map((part, index) => {
-    let cls = '';
-    if (/^['"]/.test(part)) cls = 'tok-string';
-    else if (mode === 'python' && KEYWORDS.has(part)) cls = 'tok-keyword';
-    else if (mode === 'python' && BUILTINS.has(part)) cls = 'tok-builtin';
-    else if (mode === 'python' && /^\d+$/.test(part)) cls = 'tok-number';
-    else if (mode === 'sh' && /^--?[A-Za-z-]+/.test(part)) cls = 'tok-keyword';
-    else if (mode === 'sh' && /^(curl|clearml-data)$/.test(part)) cls = '';
-    else if (mode === 'python' && part === '/') cls = 'tok-keyword';
+    const cls = tokenClass(part, mode);
     return cls ? <span key={index} className={cls}>{part}</span> : part;
   });
 }
 
+/** Code with simple syntax highlighting and a copy button. */
 export function CodeBlock({ code, mode = 'python', height }: { code: string; mode?: 'sh' | 'python'; height?: number }) {
   const [copied, setCopied] = useState(false);
   const lines = code.split('\n');
@@ -338,43 +352,10 @@ export function CodeBlock({ code, mode = 'python', height }: { code: string; mod
   );
 }
 
-export function durationLabel(value?: number | null): string {
-  if (value == null || Number.isNaN(value)) return '';
-  if (value === 0) return '>1 s';
-  const result: string[] = [];
-  let units = 's';
-  let rest = value;
-  const days = Math.floor(rest / 86400);
-  if (days) {
-    units = 'd';
-    result.push(String(days));
-  }
-  rest %= 86400;
-  const hours = Math.floor(rest / 3600) % 100;
-  if (days && !hours) return `${result}${units}`;
-  if (hours) {
-    result.push(units === 'd' ? String(hours).padStart(2, '0') : String(hours));
-    if (result.length === 2) return `${result.join(':')}${units}`;
-    units = 'h';
-  }
-  rest %= 3600;
-  const minutes = Math.floor(rest / 60) % 100;
-  if (hours && !minutes) return `${result}${units}`;
-  if (minutes) {
-    result.push(result.length > 0 ? String(minutes).padStart(2, '0') : String(minutes));
-    if (result.length === 2) return `${result.join(':')}${units}`;
-    units = 'm';
-  }
-  rest %= 60;
-  const seconds = Math.floor(rest) % 100;
-  if (seconds) {
-    result.push(result.length > 0 ? String(seconds).padStart(2, '0') : String(seconds));
-    if (result.length === 2) return `${result.join(':')}${units}`;
-    units = 's';
-  }
-  return `${result.join(':')}${units}`;
-}
+/** Port of the official duration pipe; see durationText. */
+export const durationLabel = durationText;
 
+/** Duration with at most two units, such as "1d 2h". */
 export function Duration({ seconds }: { seconds?: number | null }) {
   if (!seconds || seconds < 0) return <>—</>;
   const d = Math.floor(seconds / 86400);
@@ -385,12 +366,11 @@ export function Duration({ seconds }: { seconds?: number | null }) {
   return <>{parts.slice(0, 2).join(' ')}</>;
 }
 
+/** "x minutes ago" text of a timestamp. */
 export function timeAgo(value?: string | number | null): string {
   if (value == null || value === '') return '';
-  let date: Date;
-  if (typeof value === 'number') date = new Date(value);
-  else if (!(Date.parse(value) > 0)) return value;
-  else date = new Date(/(\+|-)\d\d:\d\d$|Z$/.test(value) ? value : `${value}+00:00`);
+  if (typeof value === 'string' && !(Date.parse(value) > 0)) return value;
+  const date = typeof value === 'number' ? new Date(value) : new Date(/(\+|-)\d\d:\d\d$|Z$/.test(value) ? value : `${value}+00:00`);
   const seconds = Math.round(Math.abs((Date.now() - date.getTime()) / 1000));
   if (Number.isNaN(seconds)) return '';
   const minutes = Math.round(seconds / 60);

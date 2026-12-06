@@ -8,6 +8,7 @@ import './projects.css';
 
 const OVERVIEW_METRIC_KEY = 'clearml-react-project-overview-metric';
 
+/** Formats seconds as "1d 2h 3m" for the run time counter. */
 export function convertSecToDaysHrsMinsSec(secs?: number | null): string {
   const total = Math.max(0, Math.floor(secs ?? 0));
   const dayInSec = 60 * 60 * 24;
@@ -31,6 +32,7 @@ export async function projectLandingRoute(projectId: string): Promise<string> {
   }
 }
 
+/** Opens a project on its sub projects, overview or tasks page. */
 export function useOpenProject() {
   const navigate = useNavigate();
   return async (project: { id: string; sub_projects?: unknown[] | null }) => {
@@ -80,6 +82,7 @@ export type ProjectCardProps = {
   onSettings?: (project: ProjectRow) => void;
 };
 
+/** Project card with counters, tags and a menu. */
 export function ProjectCard({ project, title, to, hideMenu, onOpen, onOpenSub, onNewProject, onMoveTo, onDelete, onSettings }: ProjectCardProps) {
   const [activeTab, setActiveTab] = useState<1 | 2>(1);
   const isAllTasks = title === 'All Tasks';

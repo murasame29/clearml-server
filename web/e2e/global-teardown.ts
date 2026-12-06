@@ -6,6 +6,7 @@ import { parseJson } from '../src/lib/json';
 
 type Removal = { remove: string; removeBody: Record<string, unknown>; get?: string; getBody?: Record<string, unknown> };
 
+/** Deletes the seeded entities and checks through the API that they are gone. */
 export default async function globalTeardown(): Promise<void> {
   const seed = await readSeed();
   if (!seed) return;

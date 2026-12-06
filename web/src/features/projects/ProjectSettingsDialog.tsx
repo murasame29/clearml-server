@@ -31,6 +31,7 @@ const DEFAULT_SETTINGS: ScalarSettings = {
 
 const STORAGE_KEY = 'clearml-react-project-scalar-settings';
 
+/** Reads the scalar chart settings saved for a project. */
 export function loadScalarSettings(projectId: string): ScalarSettings {
   try {
     const all = parseJson<Record<string, Partial<ScalarSettings>>>(localStorage.getItem(STORAGE_KEY) ?? '{}');
@@ -74,6 +75,7 @@ function SelectField({ label, value, onChange, options }: { label: string; value
   );
 }
 
+/** Project settings: name, output destination and scalar chart defaults. */
 export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRow; onClose: (saved: boolean) => void }) {
   const invalidate = useInvalidateProjects();
   const readOnly = !project.company?.id;

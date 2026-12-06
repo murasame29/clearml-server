@@ -12,6 +12,7 @@ function Counter({ label, value, variant }: { label: string; value: number | str
   );
 }
 
+/** Project card on the nested reports page. */
 export function NestedReportCard({ project, to, onOpen, onOpenSub }: {
   project: ProjectRow;
   to: string;

@@ -19,6 +19,7 @@ export type Seed = {
   endpointName: string;
 };
 
+/** Seeds the project, task, model, queue, report, pipeline and endpoint the specs use. */
 export default async function globalSetup(): Promise<void> {
   const modes = await apiChecked<{ basic: { enabled: boolean } }>('login.supported_modes', {});
   const loginMode: Seed['loginMode'] = modes.basic.enabled ? 'password' : 'simple';

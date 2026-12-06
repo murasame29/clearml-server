@@ -120,6 +120,7 @@ function ArtifactView({ artifact }: { artifact: Artifact }) {
   );
 }
 
+/** Task artifacts and models tab. */
 export function ArtifactsTab({ task, segments }: { task: TaskFull; segments: string[] }) {
   const { basePath, minimized } = useTaskDetailContext();
   const navigate = useNavigate();

@@ -24,6 +24,7 @@ export function useUnsavedChangesGuard(dirty: boolean, onLeaveConfirmed?: () => 
   }, [id, dirty]);
 }
 
+/** Shows the "leave without saving" dialog for guarded routes. */
 export function LeaveGuardHost() {
   useSyncExternalStore(subscribe, () => snapshot);
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {

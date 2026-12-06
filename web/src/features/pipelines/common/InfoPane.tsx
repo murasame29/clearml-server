@@ -52,6 +52,7 @@ function stepDiff(entity: TaskInfo | null | undefined, step: DagItem | null): st
   }
 }
 
+/** Run or version detail pane with the DAG and the results panel. */
 export function InfoPane({ kind, taskId, onRefresh }: { kind: Kind; taskId: string; onRefresh?: () => void }) {
   const queryClient = useQueryClient();
   const info = useTaskInfo(taskId, 15_000);

@@ -167,6 +167,7 @@ export type TaskDetailPanelProps = {
   onToggleMaximize?: () => void;
 };
 
+/** Task detail panel with its header, menu and tabs. */
 export function TaskDetailPanel({ taskId, projectId = '*', minimized = true, menuSlot, onClose, onToggleMaximize }: TaskDetailPanelProps) {
   const location = useLocation();
   const navigate = useNavigate();

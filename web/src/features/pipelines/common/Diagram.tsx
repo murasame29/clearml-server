@@ -2,17 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent 
 import { arrowBetween, type Arrow, type DagItem } from './dag';
 import { durationLabel, timeAgo } from './ui';
 import type { Kind } from './kinds';
+import { scaleBytes } from '../../../lib/format';
 
 function formatSize(bytes?: number | null): string {
   if (bytes == null) return '';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${Math.round(value * 100) / 100} ${units[unit]}`;
+  const { value, unit } = scaleBytes(bytes);
+  return `${Math.round(value * 100) / 100} ${unit}`;
 }
 
 function PipelineStep({ item, selected, onOpenConsole, onExpand }: { item: DagItem; selected: boolean; onOpenConsole: () => void; onExpand: () => void }) {
@@ -23,7 +18,7 @@ function PipelineStep({ item, selected, onOpenConsole, onExpand }: { item: DagIt
     if (!data.job_started || data.job_ended || status !== 'running') return undefined;
     const timer = window.setInterval(() => setNow(Date.now() / 1000), 1000);
     return () => window.clearInterval(timer);
-  }, [data.job_started, data.job_ended]);
+  }, [data.job_started, data.job_ended, status]);
   const runtime = data.job_ended ? data.job_ended - (data.job_started ?? 0) : data.job_started && status === 'running' ? now - data.job_started : null;
   return (
     <div className={`dp-step${selected ? ' selected' : ''}`} data-status={status} data-id="stepContainer">
@@ -69,6 +64,7 @@ function DatasetStep({ item, selected, onOpenConsole }: { item: DagItem; selecte
   );
 }
 
+/** Pipeline DAG with draggable scrolling and step arrows. */
 export function Diagram({
   kind,
   rows,
@@ -107,19 +103,14 @@ export function Diagram({
   }, [rows, stepWidth, resetKey]);
 
   useLayoutEffect(() => {
-    const next: Arrow[] = [];
-    flat.forEach((item) => {
-      item.parentIds.forEach((parentId) => {
-        if (parentId <= 0) return;
-        const parent = hostRefs.current.get(parentId);
-        const self = hostRefs.current.get(item.stepId);
-        if (!parent || !self) return;
-        const from = { x: parent.offsetLeft, y: parent.offsetTop, w: parent.offsetWidth, h: parent.offsetHeight };
-        const to = { x: self.offsetLeft, y: self.offsetTop, w: self.offsetWidth, h: self.offsetHeight };
-        const arrow = arrowBetween(from, to);
-        next.push({ ...arrow, sourceId: parentId, targetId: item.stepId });
-      });
-    });
+    const next = flat.flatMap((item) => item.parentIds.flatMap((parentId): Arrow[] => {
+      const parent = parentId > 0 ? hostRefs.current.get(parentId) : undefined;
+      const self = hostRefs.current.get(item.stepId);
+      if (!parent || !self) return [];
+      const from = { x: parent.offsetLeft, y: parent.offsetTop, w: parent.offsetWidth, h: parent.offsetHeight };
+      const to = { x: self.offsetLeft, y: self.offsetTop, w: self.offsetWidth, h: self.offsetHeight };
+      return [{ ...arrowBetween(from, to), sourceId: parentId, targetId: item.stepId }];
+    }));
     setArrows(next);
   }, [flat, width, extended]);
 
@@ -137,24 +128,23 @@ export function Diagram({
   const onMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
     const container = containerRef.current;
     if (!container) return;
-    let moved = false;
-    let last = { x: event.clientX, y: event.clientY };
+    const drag = { moved: false, last: { x: event.clientX, y: event.clientY } };
     const move = (e: MouseEvent) => {
-      const dx = e.clientX - last.x;
-      const dy = e.clientY - last.y;
+      const dx = e.clientX - drag.last.x;
+      const dy = e.clientY - drag.last.y;
       if (Math.abs(dx) + Math.abs(dy) > 0) {
-        moved = true;
+        drag.moved = true;
         dragging.current = true;
         skipCenter.current = true;
         container.scrollTo({ left: container.scrollLeft - dx, top: container.scrollTop - dy });
-        last = { x: e.clientX, y: e.clientY };
+        drag.last = { x: e.clientX, y: e.clientY };
         e.preventDefault();
       }
     };
     const up = () => {
       document.removeEventListener('mousemove', move);
       document.removeEventListener('mouseup', up);
-      if (!moved) dragging.current = false;
+      if (!drag.moved) dragging.current = false;
     };
     document.addEventListener('mousemove', move);
     document.addEventListener('mouseup', up);

@@ -21,6 +21,7 @@ const VALUE_TYPE_NAMES: Record<MetricValueType, string> = { value: '(Last)', max
 const DELIMITER = '\u203A';
 const storageKey = (projectId: string) => `clearml-react-project-overview-metric:${projectId}`;
 
+/** Reads the metric shown on the project cards. */
 export function loadMetricSelection(projectId: string): MetricSelection[] {
   try {
     const raw = parseJson<MetricSelection[] | MetricSelection | null>(localStorage.getItem(storageKey(projectId)) ?? 'null');
@@ -31,6 +32,7 @@ export function loadMetricSelection(projectId: string): MetricSelection[] {
   }
 }
 
+/** Saves the metric shown on the project cards. */
 export function saveMetricSelection(projectId: string, selection: MetricSelection[]) {
   if (selection.length === 0) localStorage.removeItem(storageKey(projectId));
   else localStorage.setItem(storageKey(projectId), JSON.stringify(selection));
@@ -193,6 +195,7 @@ function ScatterPlot({ points, selection, onPointClick }: { points: Point[]; sel
   return <div ref={ref} className="pr-overview__chart" data-id="metricSnapshotChart" />;
 }
 
+/** Bar chart of a metric across a project's tasks. */
 export function MetricSnapshot({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
   const [selection, setSelection] = useState<MetricSelection[]>(() => loadMetricSelection(projectId));

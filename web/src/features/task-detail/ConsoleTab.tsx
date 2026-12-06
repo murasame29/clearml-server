@@ -15,6 +15,7 @@ function stamp(ts: number) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+/** Task console log tab. */
 export function ConsoleTab({ task, refreshKey }: { task: TaskFull; refreshKey: number }) {
   const [events, setEvents] = useState<LogEvent[]>([]);
   const [total, setTotal] = useState<number | null>(null);

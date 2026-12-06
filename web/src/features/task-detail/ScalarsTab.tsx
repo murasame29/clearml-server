@@ -84,6 +84,7 @@ function timeUnit(spanMs: number) {
 type Trace = { name: string; variant: string; x: number[]; y: number[] };
 type ChartSpec = { id: string; metric: string; title: string; traces: Trace[] };
 
+/** Builds one scalar chart from histogram data and the chart settings. */
 export function buildChart(spec: ChartSpec, settings: Settings, minimized: boolean, colorFor: (name: string) => string = seriesColor): { data: Plotly.Data[]; layout: Partial<Plotly.Layout> } {
   let xTitle = 'Iterations';
   let allX = spec.traces.map((t) => t.x);
@@ -232,6 +233,7 @@ function MetricValuesTable({ task }: { task: TaskFull }) {
   );
 }
 
+/** Task scalars tab. */
 export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: number }) {
   const { minimized, navExtra } = useTaskDetailContext();
   const [settings, setSettings] = useState<Settings>(loadSettings);

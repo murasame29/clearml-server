@@ -13,9 +13,13 @@ const FOUR_DAYS = 60 * 60 * 24 * 4;
 const HTTP_REGEX = /^https?:\/\//;
 const ENDPOINT_PATTERN = /^(.+\.)?s3[.-]([a-z0-9-]+)\./;
 
+/** True for s3:// URLs. */
 export const isS3Url = (src?: string | null) => !!src?.startsWith('s3://');
+/** True for gs:// URLs. */
 export const isGoogleCloudUrl = (src?: string | null) => !!src?.startsWith('gs://');
+/** True for azure:// URLs. */
 export const isAzureUrl = (src?: string | null) => !!src?.startsWith('azure://');
+/** True for URLs the web app can sign with stored credentials. */
 export const isSignable = (src?: string | null) => isS3Url(src) || isGoogleCloudUrl(src) || isAzureUrl(src);
 
 function encodeSpecialCharacters(src: string) {
@@ -43,6 +47,7 @@ function parseAmazonUri(uri: string): { bucket: string | null; key: string | nul
   return { bucket: matches[1].slice(0, -1), key: url.pathname.length > 1 ? decodeURIComponent(url.pathname.slice(1)) : null, region };
 }
 
+/** Splits a storage URL into bucket, key and endpoint. */
 export function getBucketAndKeyFromSrc(src: string): BucketRef | null {
   if (src.includes('azure://')) return { Bucket: 'azure', Endpoint: 'azure', Key: 'azure' };
   const parts = src.split('/');
@@ -59,6 +64,7 @@ let credentials: S3Credential[] = [];
 let credentialsLoaded: Promise<void> | null = null;
 const dontAskAgain = new Set<string>();
 
+/** Loads the stored cloud access credentials once. */
 export function loadCredentials(force = false): Promise<void> {
   if (!credentialsLoaded || force) {
     credentialsLoaded = loadPreferences().then((prefs) => { credentials = prefs.s3Credentials ?? []; }).catch(() => undefined);
@@ -66,6 +72,7 @@ export function loadCredentials(force = false): Promise<void> {
   return credentialsLoaded;
 }
 
+/** Stores credentials for a bucket. */
 export async function saveCredential(credential: S3Credential) {
   const next = [...credentials.filter((row) => !(row.Bucket === credential.Bucket && stripScheme(row.Endpoint) === stripScheme(credential.Endpoint))), credential];
   credentials = next;
@@ -107,6 +114,7 @@ function signAzureUrl(url: string, sasSecret: string) {
 
 export type SignResult = { type: 'sign'; signed: string } | { type: 'popup'; request: PopupRequest };
 
+/** Returns a presigned URL, or asks for credentials when none match the bucket. */
 export async function signUrl(url: string, options: { previousSigned?: string } = {}): Promise<SignResult> {
   await loadCredentials();
   if (isAzureUrl(url)) {
@@ -132,11 +140,14 @@ let lastShown = 0;
 const open = new Set<string>();
 const retry: (() => void)[] = [];
 
+/** Subscribes to the credentials popup state. */
 export const subscribePopup = (listener: Listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+/** Current credentials popup request. */
 export const getPopup = () => current;
 const emit = () => listeners.forEach((listener) => listener());
 
 // Mirrors the s3popup effect: throttled, once per bucket, and skipped for buckets the user dismissed or marked "don't show again".
+/** Asks the user for credentials of a bucket. */
 export function showS3Popup(request: PopupRequest, onResolved?: () => void) {
   if (onResolved) retry.push(onResolved);
   const now = Date.now();
@@ -151,6 +162,7 @@ export function showS3Popup(request: PopupRequest, onResolved?: () => void) {
   emit();
 }
 
+/** Closes the credentials popup with the entered credentials, or none. */
 export async function resolvePopup(result: { success: true; credential: S3Credential } | { success: false }) {
   const request = current;
   if (!request) return;

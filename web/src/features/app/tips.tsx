@@ -11,6 +11,7 @@ const NEXT_KEY = 'nextTimeToShowTips';
 const VISITED_KEY = 'tipVisitedIndex';
 
 let cachedTips: Promise<Tip[]> | null = null;
+/** Loads the pro tips once. */
 export function loadTips(): Promise<Tip[]> {
   cachedTips ??= fetch('/onboarding.json')
     .then((response) => response.json() as Promise<{ onboarding?: Tip[] }>)
@@ -19,24 +20,29 @@ export function loadTips(): Promise<Tip[]> {
   return cachedTips;
 }
 
+/** True when the next pro tip may be shown. */
 export function tipsDue(): boolean {
   const stored = window.localStorage.getItem(NEXT_KEY);
   return !stored || new Date(stored).getTime() <= Date.now();
 }
 
+/** Starts the cooldown until the next pro tip. */
 export function markTipsShown() {
   window.localStorage.setItem(NEXT_KEY, new Date(Date.now() + COOLDOWN_MS).toISOString());
 }
 
+/** Clears the pro tips cooldown. */
 export function resetTipsCooldown() {
   window.localStorage.removeItem(NEXT_KEY);
 }
 
+/** Turns pro tips off in the user preferences. */
 export async function neverShowTipsAgain(never: boolean) {
   await savePreferences({ hideProTips: never });
   if (!never) resetTipsCooldown();
 }
 
+/** True unless the user turned pro tips off. */
 export async function tipsEnabled(): Promise<boolean> {
   try { return !(await loadPreferences()).hideProTips; } catch { return true; }
 }
@@ -48,6 +54,7 @@ const lightImage = (src: string) => {
   return parts.join('.');
 };
 
+/** Pro tips dialog with next and previous tips. */
 export function ProTipsDialog({ onClose, hideDontShow = true, automatic = false }: { onClose: () => void; hideDontShow?: boolean; automatic?: boolean }) {
   const [tips, setTips] = useState<Tip[]>([]);
   const [index, setIndex] = useState(0);

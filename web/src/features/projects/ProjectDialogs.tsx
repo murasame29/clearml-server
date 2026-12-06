@@ -55,6 +55,7 @@ async function projectExists(fullName: string) {
 
 /* ---------------- NEW PROJECT (project-dialog create mode) ---------------- */
 
+/** Dialog to create a project. */
 export function NewProjectDialog({
   baseProject,
   onClose,
@@ -145,6 +146,7 @@ export function NewProjectDialog({
 
 /* ---------------- MOVE TO (project-move-to-form) ---------------- */
 
+/** Dialog to move a project. */
 export function MoveProjectDialog({ project, onClose }: { project: ProjectRow; onClose: (moved: boolean) => void }) {
   const invalidate = useInvalidateProjects();
   const [destination, setDestination] = useState('');
@@ -220,6 +222,7 @@ export function MoveProjectDialog({ project, onClose }: { project: ProjectRow; o
 
 type ProjectDeleteResult = { urls?: { model_urls?: string[]; artifact_urls?: string[]; event_urls?: string[] } };
 
+/** Validates and confirms a project delete. */
 export function DeleteProjectFlow({ project, onClose }: { project: ProjectRow; onClose: (deleted: boolean) => void }) {
   const [stats, setStats] = useState<DeleteStats | null>(null);
   const [failure, setFailure] = useState<string | null>(null);

@@ -112,6 +112,7 @@ export function EmptyStateContent({ kind, dark }: { kind: Kind; dark?: boolean }
   );
 }
 
+/** "Create new dataset/pipeline" dialog with CLI and SDK snippets. */
 export function NewEntityDialog({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   return (
     <Modal
@@ -125,6 +126,7 @@ export function NewEntityDialog({ kind, onClose }: { kind: Kind; onClose: () => 
   );
 }
 
+/** Confirmation dialog. */
 export function ConfirmDialog({
   title,
   iconClass,
@@ -159,6 +161,7 @@ export function ConfirmDialog({
 
 export type DeleteResult = { failed: { name: string; message: string }[] };
 
+/** Delete confirmation that reports per-item failures. */
 export function DeleteDialog({
   header,
   name,

@@ -4,6 +4,7 @@ import { Modal } from '../../../components/ui';
 import { api } from '../../../lib/api';
 import { containsTarget } from '../../../lib/dom';
 import { errorMessage } from '../../../lib/json';
+import { fireAndForget } from '../../../lib/async';
 
 export const PIPELINE_INFO_ONLY_FIELDS = [
   'id', 'name', 'user.name', 'company', 'type', 'status', 'status_changed', 'created', 'started', 'last_update', 'last_change',
@@ -104,6 +105,7 @@ function ComboBox<T extends { key: string; label: string }>({
   );
 }
 
+/** Dialog to run a pipeline with parameters, queue and an optional new version. */
 export function RunPipelineDialog({
   task,
   projectId,
@@ -178,16 +180,17 @@ export function RunPipelineDialog({
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      api<{ projects: { name: string }[] }>('projects.get_all_ex', {
-        _any_: project ? { pattern: project.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'), fields: ['basename'] } : undefined,
-        page: 0,
-        page_size: 20,
-        allow_public: false,
-        only_fields: ['name'],
-        order_by: ['name'],
-      })
-        .then((res) => setProjectOptions((res.projects ?? []).map((item) => item.name)))
-        .catch(() => setProjectOptions([]));
+      fireAndForget(async () => {
+        const res = await api<{ projects: { name: string }[] }>('projects.get_all_ex', {
+          _any_: project ? { pattern: project.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'), fields: ['basename'] } : undefined,
+          page: 0,
+          page_size: 20,
+          allow_public: false,
+          only_fields: ['name'],
+          order_by: ['name'],
+        });
+        setProjectOptions((res.projects ?? []).map((item) => item.name));
+      }, () => setProjectOptions([]));
     }, 300);
     return () => window.clearTimeout(timer);
   }, [project]);
@@ -197,14 +200,16 @@ export function RunPipelineDialog({
       setExisting(false);
       return undefined;
     }
+    const task = base.id;
     const timer = window.setTimeout(() => {
-      api<{ existing_project?: { name: string } }>('pipelines.check_new_run', {
-        task: base.id,
-        new_project_name: project,
-        new_pipeline_name: pipelineName,
-      })
-        .then((res) => setExisting(Boolean(res.existing_project)))
-        .catch(() => setExisting(false));
+      fireAndForget(async () => {
+        const res = await api<{ existing_project?: { name: string } }>('pipelines.check_new_run', {
+          task,
+          new_project_name: project,
+          new_pipeline_name: pipelineName,
+        });
+        setExisting(Boolean(res.existing_project));
+      }, () => setExisting(false));
     }, 400);
     return () => window.clearTimeout(timer);
   }, [createNew, base?.id, project, pipelineName]);
@@ -224,12 +229,12 @@ export function RunPipelineDialog({
 
   const submit = () => startBusy(async () => {
     setTouched(true);
-    if (invalid || !base) return;
+    if (invalid || !base || !queueId) return;
     setError(null);
     try {
       await onConfirm({
         task: base.id,
-        queue: queueId as string,
+        queue: queueId,
         args: (params ?? []).map((param) => ({ name: param.name, value: param.value })),
         createNewPipeline: createNew,
         new_project_name: project ?? undefined,

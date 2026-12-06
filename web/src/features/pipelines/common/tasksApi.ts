@@ -37,6 +37,7 @@ export const TASK_FIELDS = [
   'runtime.version', 'runtime._pipeline_hash', 'execution.queue', 'hyperparams.properties.version',
 ];
 
+/** Fetches one page of runs or versions. */
 export async function fetchTasks(params: {
   kind: Kind;
   projectId?: string;
@@ -48,8 +49,8 @@ export async function fetchTasks(params: {
   size: number;
 }): Promise<{ tasks: TaskRow[]; hasMore: boolean }> {
   const { kind, projectId, archived, search, orderBy, desc, filters, size } = params;
-  let systemTags: string[] = archived ? ['__$and', 'archived'] : [EXCLUDE, 'archived'];
-  if (kind === 'datasets') systemTags = [...systemTags, 'dataset'];
+  const baseTags = archived ? ['__$and', 'archived'] : [EXCLUDE, 'archived'];
+  const systemTags = kind === 'datasets' ? [...baseTags, 'dataset'] : baseTags;
   const body: Record<string, unknown> = {
     ...(search ? { _any_: { pattern: search.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'), fields: ['id', 'name', 'comment', 'system_tags', 'models.output.model', 'models.input.model'] } } : {}),
     ...(projectId && projectId !== '*' ? { project: [projectId] } : {}),
@@ -83,6 +84,8 @@ export const DATASET_STATUS_LABELS: Record<string, string> = { in_progress: 'Upl
 
 export const STATUS_OPTIONS = Object.entries(STATUS_LABELS).filter(([key]) => key !== 'closed').map(([value, label]) => ({ value, label }));
 
+/** True for example tasks, which have no company. */
 export const isReadOnly = (item?: { id?: string; company?: { id?: string } } | null) => (item?.id === '*' ? false : !item?.company?.id);
 
+/** True when a task is archived. */
 export const isArchived = (item?: { system_tags?: string[] } | null) => Boolean(item?.system_tags?.includes('archived'));

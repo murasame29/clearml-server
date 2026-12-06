@@ -37,6 +37,7 @@ export type ReportsQuery = {
   enabled?: boolean;
 };
 
+/** Loads report cards page by page. */
 export function useReportsPage(query: ReportsQuery) {
   const { archive, orderBy, desc, search, projectId, userIds, status, tags, tagsAll, hideExamples, enabled = true } = query;
   return useInfiniteQuery({
@@ -63,6 +64,7 @@ export function useReportsPage(query: ReportsQuery) {
   });
 }
 
+/** Lists report tags. */
 export function useReportTags() {
   return useQuery({
     queryKey: ['report-tags'],
@@ -71,6 +73,7 @@ export function useReportTags() {
   });
 }
 
+/** Loads one report. */
 export function useReportDetail(id?: string) {
   return useQuery({
     queryKey: ['report-detail', id],
@@ -85,6 +88,7 @@ export function useReportDetail(id?: string) {
   });
 }
 
+/** Returns a function that refreshes the report queries. */
 export function useInvalidateReports() {
   const client = useQueryClient();
   return () => Promise.all([
@@ -97,8 +101,11 @@ export function useInvalidateReports() {
   ]);
 }
 
+/** True when a report is archived. */
 export const isArchived = (report?: IReport | null) => Boolean(report?.system_tags?.includes('archived'));
+/** True for example reports, which have no company. */
 export const isExampleReport = (report?: IReport | null) => !report?.company?.id;
+/** Project path of a report without the hidden .reports folder. */
 export const projectPathName = (report: IReport) => (report.project?.name ?? '').replace(/\/?\.reports$/, '') || '';
 
 export const reportsApi = {

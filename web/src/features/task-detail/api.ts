@@ -17,6 +17,7 @@ export type Artifact = {
 };
 
 export type TaskModelRef = { name?: string; model?: string | { id?: string }; type?: string };
+/** Model id of a task model reference. */
 export const refModelId = (ref: TaskModelRef): string | undefined => (typeof ref.model === 'string' ? ref.model : ref.model?.id);
 
 export type TaskFull = {
@@ -65,7 +66,9 @@ export type TaskFull = {
   models?: { input?: TaskModelRef[]; output?: TaskModelRef[] };
 };
 
+/** True for example tasks, which have no company. */
 export const isExample = (task?: TaskFull) => Boolean(task?.company) && !task?.company?.id;
+/** True when a task is a draft the user may edit. */
 export const isEditable = (task?: TaskFull) => task?.status === 'created' && !isExample(task);
 
 export const TASK_INFO_FIELDS = [
@@ -75,6 +78,7 @@ export const TASK_INFO_FIELDS = [
   'last_worker', 'tags', 'active_duration', 'container', 'runtime', 'models', 'configuration', 'last_metrics',
 ];
 
+/** Loads a task with all its fields. */
 export function useTaskFull(id?: string) {
   return useQuery({
     queryKey: ['task-detail', id],
@@ -86,6 +90,7 @@ export function useTaskFull(id?: string) {
   });
 }
 
+/** Returns a function that refreshes a task's queries. */
 export function useRefreshTask(id?: string) {
   const client = useQueryClient();
   return () => Promise.all([
@@ -95,15 +100,19 @@ export function useRefreshTask(id?: string) {
   ]);
 }
 
+/** Mutation that edits a task and refreshes it. */
 export function useTaskMutation<T>(id: string | undefined, fn: (input: T) => Promise<unknown>) {
   const refresh = useRefreshTask(id);
   return useMutation({ mutationFn: fn, onSuccess: refresh });
 }
 
+/** Edits task fields. */
 export const tasksEdit = (task: string, changes: Record<string, unknown>) => api('tasks.edit', { task, ...changes });
 
+/** Requirements as text, joining line arrays. */
 export const requirementText = (value?: string | string[]) => (Array.isArray(value) ? value.join('\n') : value ?? '');
 
+/** Formats a timestamp like the official details view. */
 export function formatTime(value?: string | number) {
   if (value === undefined || value === null || value === '') return '';
   const d = new Date(value);
@@ -112,6 +121,7 @@ export function formatTime(value?: string | number) {
   return `${month} ${d.getDate()} ${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** Formats a run time like the official details view. */
 export function formatRunTime(seconds?: number) {
   if (!seconds && seconds !== 0) return '';
   const s = Math.round(seconds);

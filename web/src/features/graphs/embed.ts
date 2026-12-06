@@ -34,10 +34,12 @@ export function encodeEmbedSrc(conf: EmbedConf): string {
   return urlStr;
 }
 
+/** Report embed code of one chart. */
 export function embedSnippet(conf: EmbedConf): string {
   return `<iframe src="${encodeEmbedSrc(conf)}" name="${conf.name || randomName()}" width="100%" height="400"></iframe>`;
 }
 
+/** Report embed code of a group of charts. */
 export function embedGroupSnippet(conf: EmbedConf): string {
   const metrics = conf.metrics ?? [];
   const variants = conf.variants ?? [];
@@ -50,6 +52,7 @@ export function embedGroupSnippet(conf: EmbedConf): string {
   return `<h2>${metrics[0]}</h2>\n${variants.map((variant, i) => embedSnippet({ ...conf, group: false, variants: [variant], seriesName: [series[i]] })).join('\n')}`;
 }
 
+/** Copies text to the clipboard. */
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
@@ -67,6 +70,7 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/** Copies the embed code of charts and shows a toast. */
 export async function copyEmbedCode(conf: EmbedConf): Promise<void> {
   const code = conf.group ? embedGroupSnippet(conf) : embedSnippet(conf);
   if (await copyText(code)) toast('Resource embed code copied to clipboard.You can paste it in your Reports.');

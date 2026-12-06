@@ -11,6 +11,7 @@ import { errorMessage } from '../../lib/json';
 
 /* ---------- Tags menu (sm-tags-menu) ---------- */
 
+/** Tag picker for reports. */
 export function TagsMenuPanel({ existing, allTags, onSelect }: { existing: string[]; allTags: string[]; onSelect: (tag: string) => void }) {
   const [text, setText] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -34,6 +35,7 @@ export function TagsMenuPanel({ existing, allTags, onSelect }: { existing: strin
   );
 }
 
+/** "Add tag" menu entry with its picker. */
 export function AddTagMenu({ existing, allTags, onSelect, button }: {
   existing: string[];
   allTags: string[];
@@ -55,6 +57,7 @@ function MenuTagsInner({ existing, allTags, onSelect }: { existing: string[]; al
 
 /* ---------- Status label ---------- */
 
+/** Draft or published label of a report. */
 export function StatusLabel({ status }: { status?: string }) {
   const published = status === 'published';
   return (
@@ -65,12 +68,14 @@ export function StatusLabel({ status }: { status?: string }) {
   );
 }
 
+/** Project path without the hidden .reports folder. */
 export function cleanProjectPath(name?: string) {
   return (name ?? '').replace(/\/?\.reports$/, '') || 'Projects root';
 }
 
 /* ---------- Report card ---------- */
 
+/** Report card with status, tags and a menu. */
 export function ReportCard({
   report,
   allTags,
@@ -200,6 +205,7 @@ async function resolveProject(text: string, optionsList: Array<{ id: string | nu
   return { id: null, name: text, isNew: true };
 }
 
+/** Dialog to create a report. */
 export function NewReportDialog({ defaultProjectId, defaultProjectName, onClose }: { defaultProjectId?: string; defaultProjectName?: string; onClose: (created?: { id: string; project_id: string }) => void }) {
   const [name, setName] = useState('');
   const [touched, setTouched] = useState(false);
@@ -263,6 +269,7 @@ export function NewReportDialog({ defaultProjectId, defaultProjectName, onClose 
   );
 }
 
+/** Dialog to move a report to another project. */
 export function MoveReportDialog({ report, onClose }: { report: IReport; onClose: (moved?: { project_id: string; project_name: string }) => void }) {
   const current = projectPathName(report) || PROJECTS_ROOT;
   const [project, setProject] = useState(current);
@@ -322,6 +329,7 @@ export function MoveReportDialog({ report, onClose }: { report: IReport; onClose
   );
 }
 
+/** URL of a report. */
 export function reportRoute(report: IReport) {
   return routes.report(report.id, report.project?.id ?? '*');
 }

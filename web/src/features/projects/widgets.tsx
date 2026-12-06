@@ -8,6 +8,7 @@ import './projects.css';
 type MenuCtx = { close: () => void };
 const MenuContext = createContext<MenuCtx>({ close: () => undefined });
 
+/** Card menu. */
 export function Menu({
   button,
   children,
@@ -80,6 +81,7 @@ export function Menu({
   );
 }
 
+/** Card menu entry. */
 export function MenuItem({
   label,
   icon,
@@ -119,10 +121,12 @@ export function MenuItem({
   );
 }
 
+/** Card menu divider. */
 export function MenuDivider() {
   return <hr className="pr-menu-divider" />;
 }
 
+/** Closes the open card menu. */
 export function useMenuClose() {
   return useContext(MenuContext).close;
 }
@@ -133,12 +137,14 @@ type Toast = { id: number; message: string; severity: 'success' | 'error' | 'war
 const toastListeners = new Set<(toast: Toast) => void>();
 let toastId = 0;
 
+/** Shows a toast with an optional undo action. */
 export function toast(message: string, severity: Toast['severity'] = 'success', action?: Toast['action']) {
   toastId += 1;
   const item = { id: toastId, message, severity, action };
   toastListeners.forEach((listener) => listener(item));
 }
 
+/** Renders the project page toasts. */
 export function ToastHost() {
   const [items, setItems] = useState<Toast[]>([]);
   useEffect(() => {
@@ -168,6 +174,7 @@ export function ToastHost() {
 
 /* ---------- Confirm dialog (official ConfirmDialogComponent) ---------- */
 
+/** Confirmation dialog. */
 export function ConfirmDialog({
   title,
   body,
@@ -203,6 +210,7 @@ export function ConfirmDialog({
 
 /* ---------- Load-more sentinel (sm-dots-load-more) ---------- */
 
+/** "Load more" dots at the end of a card list. */
 export function DotsLoadMore({ loading, onLoadMore }: { loading: boolean; onLoadMore: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const callback = useRef(onLoadMore);
@@ -225,6 +233,7 @@ export function DotsLoadMore({ loading, onLoadMore }: { loading: boolean; onLoad
 
 /* ---------- Outlined field (mat-form-field outline) ---------- */
 
+/** Outlined form field with a floating label. */
 export function OutlinedField({
   label,
   required,
@@ -249,6 +258,7 @@ export function OutlinedField({
 
 /* ---------- Tag list (sm-tag-list) ---------- */
 
+/** Tag chips. */
 export function TagList({ tags, onRemove, onAdd }: { tags?: string[]; onRemove?: (tag: string) => void; onAdd?: () => void }) {
   return (
     <div className="pr-tag-list" onClick={(event) => event.stopPropagation()}>

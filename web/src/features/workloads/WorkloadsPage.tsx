@@ -79,6 +79,7 @@ function WorkloadGraph({ title, data, local }: { title: string; data?: Workloads
   );
 }
 
+/** Project workloads page. */
 export function WorkloadsPage() {
   const { projectId = '' } = useParams<{ projectId: string }>();
   const [local, setLocal] = useState(false);

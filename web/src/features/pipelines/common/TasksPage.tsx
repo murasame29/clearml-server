@@ -13,10 +13,10 @@ import {
 } from './ops';
 import { Checkbox, ContextMenu, MenuButton, ToggleGroup, tagColors, timeAgo, type MenuItem } from './ui';
 import { TagPicker } from './CardsPage';
-import { EMPTY_CLIENT_FILTERS, TaskTags, StatusLabel, columnsFor, hasClientFilters, matchesClient, TasksTable, type ClientFilters, type ColumnId } from './TasksTable';
+import { EMPTY_CLIENT_FILTERS, TaskTags, StatusLabel, columnsFor, hasClientFilters, matchesClient, TasksTable, type ClientFilters } from './TasksTable';
 import { fetchTasks, isArchived, isReadOnly, type TaskFilters, type TaskRow } from './tasksApi';
 import { errorMessage, parseJson } from '../../../lib/json';
-import { fireAndForget } from '../../../lib/async';
+import { fireAndForget, withFallback } from '../../../lib/async';
 
 
 const PAGE = 50;
@@ -34,6 +34,7 @@ function loadHidden(kind: Kind): Record<string, boolean> {
 
 type Toast = { message: string; action?: { label: string; run: () => void } };
 
+/** Pipeline runs or dataset versions list with the detail pane. */
 export function TasksPage({ kind }: { kind: Kind }) {
   const info = KINDS[kind];
   const { projectId, taskId } = useParams<{ projectId: string; taskId?: string }>();
@@ -162,7 +163,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
   });
   const askAbort = (items: TaskRow[]) => wrap(async () => {
     const list = items.filter((item) => ['queued', 'in_progress'].includes(item.status ?? '') && !isReadOnly(item));
-    const children = await runningChildren(list.map((item) => item.id)).catch(() => []);
+    const children = await withFallback(runningChildren(list.map((item) => item.id)), []);
     setAbort({ tasks: list, children });
   });
   const exportTask = (task: TaskRow) => {
@@ -255,9 +256,9 @@ export function TasksPage({ kind }: { kind: Kind }) {
   };
 
   const downloadTable = () => {
-    const rows = [visibleColumns.filter((col) => col.id !== 'selected').map((col) => col.header)];
-    tasks.forEach((task) => rows.push(visibleColumns.filter((col) => col.id !== 'selected').map((col) => {
-      switch (col.id as ColumnId) {
+    const columnsShown = visibleColumns.filter((col) => col.id !== 'selected');
+    const rows = [columnsShown.map((col) => col.header), ...tasks.map((task) => columnsShown.map((col) => {
+      switch (col.id) {
         case 'id': return task.id;
         case 'name': return task.name;
         case 'version': return task.hyperparams?.properties?.version?.value ?? '';
@@ -271,7 +272,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
         case 'description': return task.comment ?? '';
         default: return '';
       }
-    })));
+    }))];
     downloadCsv(`ClearML ${selectedProject.data?.basename?.substring(0, 60) ?? 'All'} ${kind === 'datasets' ? 'Datasets' : 'Pipelines'}.csv`, rows);
   };
 
@@ -610,7 +611,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
           name={remove[0]?.name ?? ''}
           numSelected={remove.length}
           message={kind === 'pipelines' ? 'This will also remove all captured logs, results, artifacts and debug samples.' : undefined}
-          onDelete={(artifacts) => (kind === 'pipelines' ? deleteRuns(remove.map((item) => item.id), remove[0]?.project?.id ?? (projectId as string)) : deleteVersions(remove.map((item) => item.id), artifacts))}
+          onDelete={(artifacts) => (kind === 'pipelines' ? deleteRuns(remove.map((item) => item.id), remove[0]?.project?.id ?? projectId ?? '') : deleteVersions(remove.map((item) => item.id), artifacts))}
           onClose={(deleted) => {
             setRemove(null);
             if (deleted) {

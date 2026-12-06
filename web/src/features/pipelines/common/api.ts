@@ -42,8 +42,10 @@ export type ListParams = {
   size: number;
 };
 
+/** True for example projects, which have no company. */
 export const isExample = (project?: { company?: { id?: string } }) => !project?.company?.id;
 
+/** Tag filter of a `get_all_ex` request. */
 export const tagsFilters = (and: boolean, tags: string[]) => ({
   [and ? 'all' : 'any']: {
     include: tags.filter((tag) => !tag.startsWith(EXCLUDE)),
@@ -75,6 +77,7 @@ function featureRequest(kind: Kind, nested: boolean, name: string | undefined, i
   };
 }
 
+/** Loads the name of a project. */
 export async function fetchProjectName(id: string): Promise<{ id: string; name: string; basename?: string } | undefined> {
   const res = await api<{ projects: { id: string; name: string; basename?: string }[] }>('projects.get_all_ex', {
     id: [id],
@@ -83,6 +86,7 @@ export async function fetchProjectName(id: string): Promise<{ id: string; name: 
   return res.projects?.[0];
 }
 
+/** Lists dataset or pipeline projects, with the selected project's own entry when nested. */
 export async function fetchFeatureProjects(params: ListParams): Promise<{ projects: FeatureProject[]; hasMore: boolean }> {
   const { kind, nested, projectId, projectName, orderBy, desc, search, tags, tagsAnd, users, size } = params;
   const info = KINDS[kind];
@@ -103,10 +107,9 @@ export async function fetchFeatureProjects(params: ListParams): Promise<{ projec
   };
   if (!nested && !search && tags.length === 0) body.shallow_search = false;
   const res = await api<{ projects: FeatureProject[] }>('projects.get_all_ex', body);
-  let projects = res.projects ?? [];
-  if (nested && selected && !search) {
+  const ownRoot = async (name: string): Promise<FeatureProject | undefined> => {
     const own = await api<{ projects: FeatureProject[] }>('projects.get_all_ex', {
-      name: `^${escapeRegex(selected)}/\\${info.hiddenFolder}$`,
+      name: `^${escapeRegex(name)}/\\${info.hiddenFolder}$`,
       search_hidden: true,
       children_type: info.childrenType,
       include_stats: true,
@@ -115,18 +118,16 @@ export async function fetchFeatureProjects(params: ListParams): Promise<{ projec
       check_own_contents: true,
       only_fields: ['name', 'company', 'user', 'created', 'default_output_destination'],
     });
-    const root = own.projects?.[0];
-    if (root) {
-      const base = selected.split('/').at(-1);
-      projects = [
-        { ...root, id: projectId as string, isRoot: true, sub_projects: null, name: `[${selected}]`, basename: `[${base}]` },
-        ...projects,
-      ];
-    }
-  }
+    return own.projects?.[0];
+  };
+  const fetched = res.projects ?? [];
+  const root = nested && selected && !search ? await ownRoot(selected) : undefined;
+  const base = selected?.split('/').at(-1);
+  const projects = root ? [{ ...root, id: projectId ?? '', isRoot: true, sub_projects: null, name: `[${selected}]`, basename: `[${base}]` }, ...fetched] : fetched;
   return { projects, hasMore: (res.projects?.length ?? 0) >= size && size >= PAGE_SIZE };
 }
 
+/** Lists the tags of dataset or pipeline projects. */
 export async function fetchProjectTags(kind: Kind, projectId?: string): Promise<string[]> {
   const res = await api<{ tags: string[] }>('projects.get_project_tags', {
     filter: { system_tags: [KINDS[kind].entity] },
@@ -135,11 +136,13 @@ export async function fetchProjectTags(kind: Kind, projectId?: string): Promise<
   return res.tags ?? [];
 }
 
+/** Lists users. */
 export async function fetchUsers(): Promise<{ id: string; name: string }[]> {
   const res = await api<{ users: { id: string; name: string }[] }>('projects.get_user_names', { projects: [] });
   return res.users ?? [];
 }
 
+/** Updates project fields. */
 export const updateProject = (id: string, changes: Record<string, unknown>) =>
   api('projects.update', { project: id, ...changes });
 
@@ -154,7 +157,9 @@ export type DeleteStats = {
   datasets: number;
 };
 
+/** Counts what deleting a project would remove. */
 export const validateDelete = (id: string) => api<DeleteStats>('projects.validate_delete', { project: id });
 
+/** Deletes a project. */
 export const deleteProject = (id: string, deleteArtifacts: boolean) =>
   api<{ urls?: Record<string, string[]> }>('projects.delete', { project: id, delete_contents: true, delete_external_artifacts: deleteArtifacts });
