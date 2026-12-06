@@ -91,11 +91,11 @@ func NewElasticTransport(ctx context.Context, auth ElasticAuth, addresses ...str
 type productHeaderTransport struct{ base http.RoundTripper }
 
 func (t productHeaderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	res, err := t.base.RoundTrip(req)
+	res, err := t.base.RoundTrip(req) //nolint:wrapcheck // round trippers must return transport errors unchanged
 	if err == nil && res.StatusCode >= 200 && res.StatusCode < 300 && res.Header.Get("X-Elastic-Product") == "" {
 		res.Header.Set("X-Elastic-Product", "Elasticsearch")
 	}
-	return res, err
+	return res, err //nolint:wrapcheck // see above
 }
 
 type basicAuthTransport struct {
@@ -105,11 +105,11 @@ type basicAuthTransport struct {
 
 func (t *basicAuthTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.Header.Get("Authorization") != "" || t.username == "" {
-		return t.base.RoundTrip(req)
+		return t.base.RoundTrip(req) //nolint:wrapcheck // round trippers return transport errors unchanged
 	}
 	clone := req.Clone(req.Context())
 	clone.SetBasicAuth(t.username, t.password)
-	return t.base.RoundTrip(clone)
+	return t.base.RoundTrip(clone) //nolint:wrapcheck // round trippers return transport errors unchanged
 }
 
 type sigV4Transport struct {
@@ -190,5 +190,5 @@ func (t *sigV4Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err := t.signer.SignHTTP(ctx, creds, clone, hex.EncodeToString(sum[:]), t.service, t.region, t.now()); err != nil {
 		return nil, fmt.Errorf("sign request: %w", err)
 	}
-	return t.base.RoundTrip(clone)
+	return t.base.RoundTrip(clone) //nolint:wrapcheck // round trippers return transport errors unchanged
 }

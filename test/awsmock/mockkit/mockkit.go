@@ -131,6 +131,41 @@ func hmacSHA256(key []byte, data string) []byte {
 // SecretLookup returns the secret key of an access key issued by the STS mock.
 type SecretLookup func(ctx context.Context, accessKeyID string) (string, error)
 
+// SessionTokenLookup returns the session token moto issued together with an access key.
+type SessionTokenLookup func(ctx context.Context, accessKeyID string) (string, error)
+
+// MotoSessionTokens reads issued session tokens from /moto-api/data.json (sts.AssumedRole).
+func MotoSessionTokens(baseURL string) SessionTokenLookup {
+	return func(ctx context.Context, accessKeyID string) (string, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(baseURL, "/")+"/moto-api/data.json", nil)
+		if err != nil {
+			return "", fmt.Errorf("build moto request: %w", err)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return "", fmt.Errorf("query moto: %w", err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		var data struct {
+			STS struct {
+				AssumedRole []struct {
+					ID    string `json:"access_key_id"`
+					Token string `json:"session_token"`
+				} `json:"AssumedRole"`
+			} `json:"sts"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+			return "", fmt.Errorf("decode moto data: %w", err)
+		}
+		for _, k := range data.STS.AssumedRole {
+			if k.ID == accessKeyID {
+				return k.Token, nil
+			}
+		}
+		return "", fmt.Errorf("unknown access key %s", accessKeyID)
+	}
+}
+
 // MotoSecrets reads issued secrets from moto's introspection endpoint (/moto-api/data.json).
 // Real AWS has no such endpoint; it exists so the test proxies can verify signatures without sharing state with the client.
 func MotoSecrets(baseURL string) SecretLookup {

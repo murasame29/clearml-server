@@ -1,6 +1,7 @@
 # Local AWS authentication mock stack. See test/awsmock/README.md.
 #   docker compose -f test/awsmock/compose.yaml up -d --build            # mocks only
 #   docker compose -f test/awsmock/compose.yaml --profile e2e up -d --build   # plus Go and Python ClearML stacks
+#   docker compose -f test/awsmock/compose.yaml --profile opensearch up -d --build   # Go on OpenSearch via SigV4, Python reference
 # Host ports 41000-41099 only; the project name is fixed to keep clear of other stacks.
 name: awsiam
 
@@ -37,7 +38,7 @@ x-go-env: &go-env
   CLEARML_SERVER_BUILD: "722"
 
 x-seed-env: &seed-env
-  CLEARML__apiserver__pre_populate__enabled: "true"
+  CLEARML__apiserver__pre_populate__enabled: "${PRE_POPULATE:-true}"
   CLEARML__apiserver__pre_populate__zip_files: /opt/clearml/db-pre-populate
   CLEARML__apiserver__pre_populate__artifacts_path: /mnt/fileserver
   CLEARML__secure__credentials__services_agent__user_key: ""
@@ -159,7 +160,7 @@ services:
       start_period: 20s
 
   es-ref:
-    profiles: [e2e]
+    profiles: [e2e, opensearch]
     image: elasticsearch:8.19.9
     networks: [mock]
     environment: *es-env
@@ -170,17 +171,17 @@ services:
       retries: 30
 
   mongo-ref:
-    profiles: [e2e]
+    profiles: [e2e, opensearch]
     image: mongo:8.0.15
     networks: [mock]
 
   redis-ref:
-    profiles: [e2e]
+    profiles: [e2e, opensearch]
     image: redis:8.2.3
     networks: [mock]
 
   apiserver-ref:
-    profiles: [e2e]
+    profiles: [e2e, opensearch]
     image: clearml/server:2.4.0
     command: [apiserver]
     networks: [mock]
@@ -198,6 +199,12 @@ services:
       es-ref: {condition: service_healthy}
       mongo-ref: {condition: service_started}
       redis-ref: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8008/debug.ping', timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      retries: 60
+      start_period: 30s
 
   # ---- profile baseline: the same Go image on plain backends, to tell IAM effects from other differences ----
   mongo-plain:
@@ -226,9 +233,131 @@ services:
     ports: ["127.0.0.1:41042:8008"]
     depends_on: [mongo-plain, redis-plain]
 
+  # ---- profile opensearch: Go apiserver on OpenSearch behind a SigV4 verifying proxy, IRSA credentials from moto ----
+  # The proxy checks signature, service, region, body hash and the session token moto issued; es-sigv4-short also
+  # drops a credential 5 s after first use, which test/awsmock/opensearch_test.go uses to check refresh.
+  opensearch:
+    profiles: [opensearch]
+    image: ${OPENSEARCH_IMAGE:-opensearchproject/opensearch:2}
+    networks: [mock]
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms1g -Xmx1g
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    ulimits:
+      nofile: {soft: 65536, hard: 65536}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:9200/_cluster/health"]
+      interval: 5s
+      timeout: 10s
+      retries: 40
+
+  es-sigv4:
+    profiles: [opensearch]
+    <<: *mock
+    command: sigv4proxy -listen :5003 -service es -region ap-northeast-1 -upstream http://opensearch:9200 -moto http://moto:5000 -check-session-token
+    ports: ["127.0.0.1:41013:5003"]
+    depends_on:
+      moto: {condition: service_started}
+      opensearch: {condition: service_healthy}
+
+  es-sigv4-short:
+    profiles: [opensearch]
+    <<: *mock
+    command: sigv4proxy -listen :5004 -service es -region ap-northeast-1 -upstream http://opensearch:9200 -moto http://moto:5000 -check-session-token -max-credential-age 5s
+    ports: ["127.0.0.1:41014:5004"]
+    depends_on:
+      moto: {condition: service_started}
+      opensearch: {condition: service_healthy}
+
+  mongo-os:
+    profiles: [opensearch]
+    image: mongo:8.0.15
+    command: --setParameter internalQueryMaxBlockingSortMemoryUsageBytes=196100200
+    networks: [mock]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok' | grep -c 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  redis-os:
+    profiles: [opensearch]
+    image: redis:8.2.3
+    networks: [mock]
+
+  apiserver-os:
+    profiles: [opensearch]
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile.server
+      target: apiserver
+    image: awsiam/apiserver:dev
+    networks:
+      mock: {aliases: [apiserver]}
+    environment:
+      <<: [*irsa, *seed-env]
+      CLEARML_ELASTIC_EVENTS_URL: ${ELASTIC_URL:-http://es-sigv4:5003}
+      CLEARML_ELASTIC_WORKERS_URL: ${ELASTIC_URL:-http://es-sigv4:5003}
+      CLEARML_ELASTIC_AUTH_MODE: ${ELASTIC_AUTH_MODE:-sigv4}
+      CLEARML_MONGODB_SERVICE_HOST: mongo-os
+      CLEARML_MONGODB_SERVICE_PORT: 27017
+      CLEARML_REDIS_SERVICE_HOST: redis-os
+      CLEARML_REDIS_SERVICE_PORT: 6379
+      CLEARML_SERVER_DEPLOYMENT_TYPE: linux
+      CLEARML_SERVER_VERSION: 2.4.0
+      CLEARML_SERVER_BUILD: "722"
+      CLEARML__services__async_urls_delete__enabled: "false"
+    volumes: [ca:/ca:ro, os-files:/mnt/fileserver]
+    ports: ["127.0.0.1:41043:8008"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      sts: {condition: service_started}
+      es-sigv4: {condition: service_started}
+      mongo-os: {condition: service_healthy}
+      redis-os: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthprobe", "http://127.0.0.1:8008/debug.ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 10s
+
+  fileserver-os:
+    profiles: [opensearch]
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile.server
+      target: fileserver
+    image: awsiam/fileserver:dev
+    networks:
+      mock: {aliases: [fileserver]}
+    environment:
+      CLEARML__fileserver__delete__allow_batch: "true"
+    volumes: [os-files:/mnt/fileserver]
+
+  web-os:
+    profiles: [opensearch]
+    build:
+      context: ../../web
+      dockerfile: Dockerfile
+    image: awsiam/web:dev
+    networks: [mock]
+    environment:
+      USER_KEY: EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP
+      USER_SECRET: XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes
+      COMPANY_ID: d1bd92a3b039400cbafc60a7a5b1e52b
+    ports: ["127.0.0.1:41080:8080"]
+    depends_on:
+      apiserver-os: {condition: service_healthy}
+      fileserver-os: {condition: service_started}
+
 networks:
   mock:
     driver: bridge
 
 volumes:
   ca:
+  os-files:
