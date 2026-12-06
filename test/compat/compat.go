@@ -10,7 +10,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -38,6 +40,9 @@ type Case struct {
 	Capture map[string]string
 	// ExpectStatus is the HTTP status the reference must return; 0 skips the check.
 	ExpectStatus int
+	// Contains maps array paths to a value both responses must include, for paths
+	// left out of the comparison because pre-existing data differs.
+	Contains map[string]any
 	// After runs sequentially once this case was sent, to check side effects.
 	After []Case
 	// CompareHeaders lists response headers compared in addition to Content-Type.
@@ -158,6 +163,14 @@ func (r *Runner) Run(ctx context.Context, c Case) ([]Mismatch, error) {
 			return out, fmt.Errorf("reference %s: %w", step.Name, err)
 		}
 		out = append(out, compareWith(step, a, b, refIDs, candIDs)...)
+		for path, want := range step.Contains {
+			if !containsValue(a.Body, path, want) {
+				return out, fmt.Errorf("reference %s: %s does not contain %v: %s", step.Name, path, want, describe(a.Body))
+			}
+			if !containsValue(b.Body, path, want) {
+				out = append(out, Mismatch{Case: step.Name, Path: path, Ref: fmt.Sprintf("contains %v", want), Cand: describe(b.Body)})
+			}
+		}
 		if err := r.capture(r.Ref, step, a); err != nil {
 			return out, err
 		}
@@ -166,6 +179,12 @@ func (r *Runner) Run(ctx context.Context, c Case) ([]Mismatch, error) {
 		}
 	}
 	return out, nil
+}
+
+func containsValue(body any, path string, want any) bool {
+	v, ok := LookupPath(body, path)
+	items, isList := v.([]any)
+	return ok && isList && slices.ContainsFunc(items, func(item any) bool { return reflect.DeepEqual(item, want) })
 }
 
 // checkExpected fails when the reference did not return the declared status

@@ -19,9 +19,10 @@ func withDefaultStatus(cases []Case, status int) []Case {
 	return cases
 }
 
+const compatFramework = "compat-framework"
+
 func scenarioCases() []Case {
-	// The two servers hold different pre-existing data, so these lists cannot match.
-	ignoredTypes := []string{"data.types"}
+	// The two servers hold different pre-existing models, so only the scenario's framework is checked.
 	ignoredFrameworks := []string{"data.frameworks"}
 	return []Case{
 		{
@@ -79,7 +80,7 @@ func scenarioCases() []Case {
 				{Name: "task get hyper params", Path: "/tasks.get_hyper_params", Body: map[string]any{
 					"tasks": []any{"{{tid}}"},
 				}},
-				{Name: "task get types", Path: "/tasks.get_types", Body: map[string]any{}, IgnorePaths: ignoredTypes},
+				{Name: "task get types", Path: "/tasks.get_types", Body: map[string]any{"projects": []any{"{{task_pid}}"}}},
 				{Name: "task started", Path: "/tasks.started", Body: map[string]any{"task": "{{tid}}"}},
 				{Name: "task stopped", Path: "/tasks.stopped", Body: map[string]any{"task": "{{tid}}"}},
 				{Name: "task close", Path: "/tasks.close", Body: map[string]any{"task": "{{tid}}"}},
@@ -94,6 +95,7 @@ func scenarioCases() []Case {
 			Path: "/models.create",
 			Body: map[string]any{
 				"name": "compat-model-{{run}}", "uri": "file:///tmp/model", "ready": false, "labels": map[string]any{"a": 1}, "tags": []any{"x"},
+				"framework": compatFramework,
 			},
 			Capture: map[string]string{"mid": "data.id"},
 			After: []Case{
@@ -108,7 +110,10 @@ func scenarioCases() []Case {
 						map[string]any{"key": "k", "value": "v", "type": "str"},
 					},
 				}},
-				{Name: "model get frameworks", Path: "/models.get_frameworks", Body: map[string]any{}, IgnorePaths: ignoredFrameworks},
+				{
+					Name: "model get frameworks", Path: "/models.get_frameworks", Body: map[string]any{},
+					IgnorePaths: ignoredFrameworks, Contains: map[string]any{"data.frameworks": compatFramework},
+				},
 				{Name: "model delete", Path: "/models.delete", Body: map[string]any{"model": "{{mid}}"}},
 			},
 		},
@@ -183,6 +188,9 @@ func scenarioCases() []Case {
 		},
 		{
 			Name: "server info", Path: "/server.info", Body: map[string]any{},
+		},
+		{
+			Name: "server set report stats option", Path: "/server.report_stats_option", Body: map[string]any{"enabled": false},
 		},
 		{
 			Name: "server report stats option", Path: "/server.report_stats_option", Body: map[string]any{},

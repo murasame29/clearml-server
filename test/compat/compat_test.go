@@ -78,6 +78,24 @@ func TestRunnerEqualAndMismatch(t *testing.T) {
 	}
 }
 
+func TestRunnerContainsChecksIgnoredLists(t *testing.T) {
+	with := server(`{"data":{"fw":["a","mine"]}}`, 200)
+	without := server(`{"data":{"fw":["b"]}}`, 200)
+	defer with.Close()
+	defer without.Close()
+	c := Case{Name: "c", Path: "/p", Body: map[string]any{}, IgnorePaths: []string{"data.fw"}, Contains: map[string]any{"data.fw": "mine"}}
+
+	if ms, err := NewRunner(Target{"py", with.URL}, Target{"go", with.URL}).Run(context.Background(), c); err != nil || len(ms) != 0 {
+		t.Fatalf("both contain: err=%v mismatches=%v", err, ms)
+	}
+	if ms, err := NewRunner(Target{"py", with.URL}, Target{"go", without.URL}).Run(context.Background(), c); err != nil || len(ms) != 1 {
+		t.Fatalf("candidate missing: err=%v mismatches=%v", err, ms)
+	}
+	if _, err := NewRunner(Target{"py", without.URL}, Target{"go", with.URL}).Run(context.Background(), c); err == nil {
+		t.Fatal("reference missing the value must fail the run")
+	}
+}
+
 func TestSeedCasesUniqueNames(t *testing.T) {
 	seen := map[string]bool{}
 	for _, c := range SeedCases() {
