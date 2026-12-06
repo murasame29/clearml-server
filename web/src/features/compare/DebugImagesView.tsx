@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { api } from '../../lib/api';
 import { GeneralData } from './CardList';
 import { useCompare } from './context';
@@ -8,6 +8,7 @@ import { DebugSampleViewer } from '../graphs/DebugSampleViewer';
 import { DebugSnippet } from '../graphs/DebugSnippet';
 import { copyEmbedCode } from '../graphs/embed';
 import type { DebugSampleRef } from '../graphs/debugMedia';
+import { fireAndForget } from '../../lib/async';
 
 const ALL_IMAGES = '-- All --';
 
@@ -39,9 +40,7 @@ function TaskColumn({ taskId, task, multi, first, last, bound, onToggleBound, ti
     return { iterations, scrollId: res.scroll_id };
   }, [taskId]);
 
-  useEffect(() => {
-    const scope = { cancelled: false };
-    void (async () => {
+  const loadMetrics = useEffectEvent(async (scope: { cancelled: boolean }) => {
       const res = await api<{ metrics: { task: string; metrics: string[] }[] }>('events.get_task_metrics', { tasks: [taskId], event_type: 'training_debug_image' });
       if (scope.cancelled) return;
       const metrics = res.metrics?.find((item) => item.task === taskId)?.metrics ?? [];
@@ -51,9 +50,12 @@ function TaskColumn({ taskId, task, multi, first, last, bound, onToggleBound, ti
         const images = await fetchImages(metric, 'refresh');
         if (!scope.cancelled) setState((prev) => ({ ...prev, metric, iterations: images.iterations, scrollId: images.scrollId, beginning: false, now: true }));
       }
-    })();
+  });
+  useEffect(() => {
+    const scope = { cancelled: false };
+    fireAndForget(() => loadMetrics(scope));
     return () => { scope.cancelled = true; };
-  }, [taskId, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [taskId, tick]);
 
   const go = async (mode: 'refresh' | 'older' | 'newer', metric = state.metric) => {
     if (bound && metric === state.metric) {

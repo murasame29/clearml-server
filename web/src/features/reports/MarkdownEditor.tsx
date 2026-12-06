@@ -48,7 +48,7 @@ function AceEditor({ value, onChange, onReady }: { value: string; onChange: (val
   const editor = useRef<AceApi | null>(null);
   const change = useRef(onChange);
   change.current = onChange;
-  useEffect(() => {
+  const createEditor = useEffectEvent(() => {
     if (!host.current) return undefined;
     const instance = ace.edit(host.current);
     const dark = () => document.documentElement.getAttribute('data-theme') === 'dark';
@@ -68,8 +68,9 @@ function AceEditor({ value, onChange, onReady }: { value: string; onChange: (val
     onReady(instance);
     instance.focus();
     return () => { observer.disconnect(); instance.destroy(); editor.current = null; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
+  // The editor is created once with the initial value; later values are applied by the effect below.
+  useEffect(() => createEditor(), []);
   useEffect(() => {
     if (editor.current && editor.current.getValue() !== value) editor.current.setValue(value, -1);
   }, [value]);

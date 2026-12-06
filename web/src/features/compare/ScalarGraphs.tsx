@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useCompare } from './context';
 import { useMultiTaskMetrics, useScalarHistogram, useSingleValues } from './data';
 import { buildScalarPlots, baseLayout, scalarTraces, X_LABEL, type ScalarPlot } from './graphs';
@@ -120,9 +120,10 @@ export default function ScalarGraphs() {
   }, [singles.data, names, colors]);
 
   const patch = (change: Partial<ScalarSettings>) => setCompareState({ scalar: { ...settings, ...change } });
-  useEffect(() => {
+  const selectDefaults = useEffectEvent(() => {
     if (settings.selected === null && defaults.length > 0) patch({ selected: defaults });
-  }, [defaults]); // eslint-disable-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => { selectDefaults(); }, [defaults]);
 
   const totalFor = (metric: string) => Object.keys(list[metric] ?? {}).length;
   const scrollTo = (id: string) => {

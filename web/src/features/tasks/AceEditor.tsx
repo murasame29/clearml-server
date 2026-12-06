@@ -7,7 +7,7 @@ import 'ace-builds/src-noconflict/ext-language_tools';
 import 'ace-builds/src-noconflict/snippets/python';
 import 'ace-builds/src-noconflict/snippets/sh';
 import 'ace-builds/src-noconflict/ext-searchbox';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import type { Ace } from 'ace-builds';
 
 type Props = {
@@ -33,7 +33,7 @@ export function AceEditor({ code, mode, onChange, startPosition, readonly = fals
   onChangeRef.current = onChange;
   const setting = useRef(false);
 
-  useEffect(() => {
+  const createEditor = useEffectEvent(() => {
     if (!host.current) return undefined;
     const instance = ace.edit(host.current);
     editor.current = instance;
@@ -81,9 +81,9 @@ export function AceEditor({ code, mode, onChange, startPosition, readonly = fals
     const observer = new MutationObserver(() => instance.setTheme(themeName()));
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => { document.removeEventListener('keyup', onKeyUp); observer.disconnect(); instance.destroy(); editor.current = null; };
+  });
   // The editor is created once; code and mode changes are applied by the effects below.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useEffect(() => createEditor(), []);
 
   useEffect(() => { editor.current?.session.setMode(`ace/mode/${mode}`); }, [mode]);
   return (

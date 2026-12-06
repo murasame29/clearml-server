@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { hexToRgb, rgbaToHex } from './colorPrefs';
 
@@ -60,7 +60,8 @@ export function ColorPicker({ top, left, color, onChange, onClose, onApply }: Pr
   const sl = useDrag((x, y) => setHsv((state) => ({ ...state, s: x, v: 1 - y })));
   const hue = useDrag((x) => setHsv((state) => ({ ...state, h: x * 360 })));
 
-  useEffect(() => { onChange(hex); }, [hex]); // eslint-disable-line react-hooks/exhaustive-deps
+  const notifyChange = useEffectEvent((value: string) => onChange(value));
+  useEffect(() => { notifyChange(hex); }, [hex]);
 
   return createPortal(
     <div className="cp-wrapper" style={{ top: areaTop, left: areaLeft }} data-id="colorPicker">

@@ -249,7 +249,9 @@ export function ComparePage() {
   }, []);
 
   const projectId = parsed?.projectId ?? '*';
-  const ids = useMemo(() => parsed?.ids ?? [], [parsed?.ids.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Keyed by the joined ids so a new URL with the same tasks keeps the same array.
+  const idsKey = parsed?.ids.join(',') ?? '';
+  const ids = useMemo(() => (idsKey ? idsKey.split(',') : []), [idsKey]);
   const view = normalizeView(parsed?.view ?? '');
   const { prefs, saveColor } = useColorPreferences();
   const [preview, setPreview] = useState<Record<string, string>>({});
