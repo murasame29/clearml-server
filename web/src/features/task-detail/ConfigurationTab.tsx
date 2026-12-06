@@ -197,7 +197,7 @@ export function ConfigurationTab({ task, segments }: { task: TaskFull; segments:
     if (!kind) navigate(`${basePath}/hyper-params/hyper-param/${encodeURIComponent(first)}`, { replace: true });
   }, [kind, first, basePath, navigate]);
 
-  const go = (path: string) => navigate(`${basePath}/hyper-params/${path}`);
+  const go = (path: string) => { navigate(`${basePath}/hyper-params/${path}`); };
   const item = (key: string, text: string, path: string, active: boolean) => (
     <button type="button" key={key} className={`td-nav-item ${active ? 'is-selected' : ''}`} onClick={() => go(path)} data-id={key}>
       <Icon name="data-audit" />

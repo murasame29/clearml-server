@@ -134,7 +134,7 @@ export function ReportsPage({ nested = false }: { nested?: boolean }) {
     };
     void run(report, toArchive, false);
   };
-  const open = (report: IReport) => navigate(`/reports/${report.project?.id ?? '*'}/${report.id}${archive ? '?archive=true' : ''}`);
+  const open = (report: IReport) => { navigate(`/reports/${report.project?.id ?? '*'}/${report.id}${archive ? '?archive=true' : ''}`); };
 
   const loading = nested ? nestedList.isLoading : flat.isLoading;
   const error = nested ? nestedList.error : flat.error;

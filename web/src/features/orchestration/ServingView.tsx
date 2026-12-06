@@ -171,8 +171,8 @@ export function ServingView({ mode, endpointId, subTab }: { mode: 'active' | 'lo
   };
 
   const refetch = () => (mode === 'active' ? active.refetch() : loading.refetch());
-  const selectEndpoint = (endpoint: Endpoint) => navigate(`/endpoints/active/${endpoint.id}/${subTab || 'general'}${params.toString() ? `?${params}` : ''}`);
-  const closePanel = () => navigate(`/endpoints/active${params.toString() ? `?${params}` : ''}`);
+  const selectEndpoint = (endpoint: Endpoint) => { navigate(`/endpoints/active/${endpoint.id}/${subTab || 'general'}${params.toString() ? `?${params}` : ''}`); };
+  const closePanel = () => { navigate(`/endpoints/active${params.toString() ? `?${params}` : ''}`); };
 
   const emptyNode = isLoading ? null : anyFilter && !noData ? (
     <span>No matching results. <a className="link" href="#clear" onClick={(event) => { event.preventDefault(); setFilters({}); setSearch(''); }}>Clear filters</a></span>

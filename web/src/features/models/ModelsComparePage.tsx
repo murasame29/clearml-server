@@ -238,7 +238,7 @@ export function ModelsComparePage() {
     const t = window.setInterval(() => setRefreshKey((k) => k + 1), 10000);
     return () => window.clearInterval(t);
   }, [auto]);
-  const go = (nextIds: string[], nextTab = tab) => navigate(`${routes.compareModels(projectId, nextIds)}/${nextTab}`);
+  const go = (nextIds: string[], nextTab = tab) => { navigate(`${routes.compareModels(projectId, nextIds)}/${nextTab}`); };
   const prevProjects = useRef(false);
   useEffect(() => { if (!prevProjects.current) { prevProjects.current = true; void getProjectsList().catch(() => undefined); } }, []);
   return (

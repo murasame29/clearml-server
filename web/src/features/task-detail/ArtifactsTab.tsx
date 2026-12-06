@@ -135,7 +135,7 @@ export function ArtifactsTab({ task, segments }: { task: TaskFull; segments: str
   const kind = segments[0] as 'input-model' | 'output-model' | 'artifact' | 'other' | undefined;
   const key = segments[1] ? decodeURIComponent(segments[1]) : '';
   const mode = segments[2] ? decodeURIComponent(segments[2]) : '';
-  const go = (path: string) => navigate(`${basePath}/artifacts/${path}`);
+  const go = (path: string) => { navigate(`${basePath}/artifacts/${path}`); };
 
   useEffect(() => {
     if (kind) return;
