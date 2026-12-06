@@ -275,7 +275,7 @@ func (s *Service) deleteModels(ctx context.Context, company, user string, projec
 		}
 	}
 	err = s.repo.DetachDeletedModels(ctx, domain.DetachModelsParams{
-		Projects: projects, ModelIDs: ids, TaskIDs: uniqueStrings(taskIDs), User: user, Now: utcMillis(s.now()), Tombstone: deletedModelTombstone,
+		Projects: projects, ModelIDs: ids, TaskIDs: uniqueStrings(taskIDs), User: user, Tombstone: deletedModelTombstone,
 	})
 	if err != nil {
 		return 0, nil, nil, err

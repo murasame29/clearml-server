@@ -106,7 +106,7 @@ func (s *Service) create(ctx context.Context, req *model.Request) (any, error) {
 	if aerr != nil {
 		return nil, aerr
 	}
-	doc := s.newProjectDoc(company, req.Identity.UserID, name, base, now)
+	doc := s.newProjectDoc(company, req.Identity.UserID, name, base)
 	doc["description"] = ""
 	if v, ok := fields["description"]; ok {
 		doc["description"] = v

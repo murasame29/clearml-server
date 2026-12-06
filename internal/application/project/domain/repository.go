@@ -87,7 +87,6 @@ type DetachModelsParams struct {
 	ModelIDs  []string
 	TaskIDs   []string
 	User      string
-	Now       time.Time
 	Tombstone string
 }
 

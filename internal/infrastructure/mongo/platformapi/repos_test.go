@@ -204,7 +204,7 @@ func TestServerRepositoryExperimentStats(t *testing.T) {
 
 func TestWorkerDirectory(t *testing.T) {
 	fake, client := newFakeMongo(t)
-	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"))
+	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"), nil)
 
 	fake.on("find", func(cmd bson.M) bson.M {
 		switch cmd["find"] {
@@ -243,7 +243,7 @@ func TestWorkerDirectory(t *testing.T) {
 
 func TestWorkerDirectoryMissingDocuments(t *testing.T) {
 	_, client := newFakeMongo(t)
-	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"))
+	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"), nil)
 	if user, err := dir.User(t.Context(), "c1", "nope"); err != nil || user != nil {
 		t.Fatalf("user %v, %v", user, err)
 	}
@@ -257,7 +257,7 @@ func TestWorkerDirectoryMissingDocuments(t *testing.T) {
 
 func TestWorkerDirectoryTouchTask(t *testing.T) {
 	fake, client := newFakeMongo(t)
-	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"))
+	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"), nil)
 	fake.on("findAndModify", func(bson.M) bson.M {
 		return bson.M{"ok": 1.0, "value": bson.M{"_id": "t1", "name": "train", "project": "p1", "active_duration": int32(3)}}
 	})
@@ -286,7 +286,7 @@ func TestWorkerDirectoryTouchTask(t *testing.T) {
 func TestWorkerDirectorySetQueueResources(t *testing.T) {
 	fake, client := newFakeMongo(t)
 	fake.on("update", func(bson.M) bson.M { return bson.M{"ok": 1.0, "n": int32(2), "nModified": int32(2)} })
-	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"))
+	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"), nil)
 	cpu := 2.5
 	if err := dir.SetQueueResources(t.Context(), "c1", []string{"q1"}, port.WorkerResources{CPUUsage: &cpu}); err != nil {
 		t.Fatal(err)
@@ -305,7 +305,7 @@ func TestWorkerDirectoryQueues(t *testing.T) {
 			bson.M{"_id": "q1", "name": "default", "display_name": "Default", "num_entries": int32(2), "next_entry": bson.M{"task": "t9"}},
 			bson.M{"_id": "q2", "name": "empty", "num_entries": int32(0)})
 	})
-	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"))
+	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"), nil)
 	queues, err := dir.Queues(t.Context(), []string{"q1", "q2"})
 	if err != nil {
 		t.Fatal(err)

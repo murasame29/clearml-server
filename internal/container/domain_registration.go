@@ -177,7 +177,7 @@ func registerProject(registry model.Registry, deps model.Dependencies, cleaner p
 	var opts []project.Option
 	var repo projectdomain.Repository
 	if deps.Mongo != nil {
-		repo = mongoproject.New(deps.Mongo, deps.Config.Mongo.BackendURI)
+		repo = mongoproject.New(deps.Mongo, deps.Config.Mongo.BackendURI, clock.NowFunc(deps.Now))
 	}
 	if deps.Redis != nil {
 		opts = append(opts, project.WithKV(project.NewRedisKV(deps.Redis)))
