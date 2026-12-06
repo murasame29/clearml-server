@@ -75,18 +75,18 @@ type handlerFunc func(ctx context.Context, repo Repository, req *model.Request, 
 func (s *Service) handle(fn handlerFunc) model.Handler {
 	return func(ctx context.Context, req *model.Request) *model.Response {
 		if req.Identity == nil {
-			return org.ErrorResponse(apierr.InvalidCredentials.New(""))
+			return apierr.Respond(apierr.InvalidCredentials.New(""))
 		}
 		if req.Data == nil {
 			req.Data = map[string]any{}
 		}
 		repo, err := s.repo()
 		if err != nil {
-			return org.ErrorResponse(err)
+			return apierr.Respond(err)
 		}
 		data, err := fn(ctx, repo, req, req.Identity.CompanyID, req.Identity.UserID)
 		if err != nil {
-			return org.ErrorResponse(err)
+			return apierr.Respond(err)
 		}
 		return model.OK(data)
 	}

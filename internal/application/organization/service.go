@@ -1,3 +1,4 @@
+// Package organization implements the organization.* API endpoints.
 package organization
 
 import (
@@ -81,7 +82,7 @@ func (s *Service) repo() (Repository, error) {
 func (s *Service) handle(fn func(ctx context.Context, req *model.Request, company string) (*model.Response, error)) model.Handler {
 	return func(ctx context.Context, req *model.Request) *model.Response {
 		if req.Identity == nil {
-			return ErrorResponse(apierr.InvalidCredentials.New(""))
+			return apierr.Respond(apierr.InvalidCredentials.New(""))
 		}
 		data := req.Data
 		if data == nil {
@@ -89,7 +90,7 @@ func (s *Service) handle(fn func(ctx context.Context, req *model.Request, compan
 		}
 		resp, err := fn(ctx, req, req.Identity.CompanyID)
 		if err != nil {
-			return ErrorResponse(err)
+			return apierr.Respond(err)
 		}
 		return resp
 	}

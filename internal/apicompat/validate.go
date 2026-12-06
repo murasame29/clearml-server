@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 // ValidateRequest reproduces the Python jsonmodels request validation for the
@@ -29,7 +30,7 @@ func ValidateRequest(endpoint string, actual model.Version, data map[string]any)
 		}
 		if len(missing) > 0 {
 			msg := "Missing required fields: missing=(" + strings.Join(missing, ", ") + ")"
-			return model.Error(400, 11, msg, map[string]any{})
+			return apierr.MissingRequiredFields.WithMessage(msg, "").Response()
 		}
 	}
 	if meta.SchemaValidated {
@@ -37,7 +38,7 @@ func ValidateRequest(endpoint string, actual model.Version, data map[string]any)
 		// OrderedDict without importing it, so any schema violation surfaces
 		// as a 500 NameError. Match that observable behavior.
 		if schemaInvalid(meta.Schema, data) {
-			return model.Error(500, 0, "name 'OrderedDict' is not defined", map[string]any{})
+			return apierr.GeneralError.WithMessage("name 'OrderedDict' is not defined", "").Response()
 		}
 		return nil
 	}
@@ -45,7 +46,7 @@ func ValidateRequest(endpoint string, actual model.Version, data map[string]any)
 		return nil
 	}
 	if detail := validateModel(meta.Model, data); detail != "" {
-		return model.Error(400, 12, "Validation error ("+strings.ToLower(detail)+")", map[string]any{})
+		return apierr.ValidationError.WithMessage("Validation error", strings.ToLower(detail)).Response()
 	}
 	return nil
 }
