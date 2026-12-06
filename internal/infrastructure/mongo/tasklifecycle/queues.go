@@ -12,11 +12,13 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"github.com/clearml/clearml-server/internal/application/tasklifecycle/domain"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 )
 
 // QueueRepository implements domain.QueueRepository.
 type QueueRepository struct {
 	coll *mongo.Collection
+	now  clock.NowFunc
 }
 
 type queueDoc struct {
@@ -88,7 +90,8 @@ func NewID() (string, error) {
 	return hex.EncodeToString(b[:]), nil
 }
 
-func (r *QueueRepository) Create(ctx context.Context, company, name string, at time.Time) (*domain.Queue, error) {
+func (r *QueueRepository) Create(ctx context.Context, company, name string) (*domain.Queue, error) {
+	at := r.now.Now()
 	id, err := NewID()
 	if err != nil {
 		return nil, err
@@ -109,7 +112,8 @@ func (r *QueueRepository) Create(ctx context.Context, company, name string, at t
 	return &domain.Queue{ID: id, Name: name}, nil
 }
 
-func (r *QueueRepository) PushEntry(ctx context.Context, company, queueID, taskID string, at time.Time) (int64, error) {
+func (r *QueueRepository) PushEntry(ctx context.Context, company, queueID, taskID string) (int64, error) {
+	at := r.now.Now()
 	res, err := r.coll.UpdateOne(ctx,
 		bson.M{"_id": queueID, "company": company, "entries.task": bson.M{"$ne": taskID}},
 		bson.M{
@@ -122,7 +126,8 @@ func (r *QueueRepository) PushEntry(ctx context.Context, company, queueID, taskI
 	return res.MatchedCount, nil
 }
 
-func (r *QueueRepository) PullEntries(ctx context.Context, company, queueID, taskID string, at time.Time) (int64, error) {
+func (r *QueueRepository) PullEntries(ctx context.Context, company, queueID, taskID string) (int64, error) {
+	at := r.now.Now()
 	res, err := r.coll.UpdateOne(ctx,
 		bson.M{"_id": queueID, "company": company, "entries.task": taskID},
 		bson.M{
@@ -135,7 +140,8 @@ func (r *QueueRepository) PullEntries(ctx context.Context, company, queueID, tas
 	return res.MatchedCount, nil
 }
 
-func (r *QueueRepository) PullFromAll(ctx context.Context, company, taskID, excludeQueueID string, at time.Time) (int64, error) {
+func (r *QueueRepository) PullFromAll(ctx context.Context, company, taskID, excludeQueueID string) (int64, error) {
+	at := r.now.Now()
 	filter := bson.M{"company": company, "entries.task": taskID}
 	if excludeQueueID != "" {
 		filter["_id"] = bson.M{"$ne": excludeQueueID}

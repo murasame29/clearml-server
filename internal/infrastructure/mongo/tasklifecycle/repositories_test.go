@@ -78,7 +78,7 @@ func TestNewID(t *testing.T) {
 }
 
 func TestURLStorageAndFolders(t *testing.T) {
-	s := NewURLScheduler(nil, nil)
+	s := NewURLScheduler(nil, nil, nil)
 	cases := map[string]string{
 		"s3://b/k": "s3", "gs://b/k": "gs", "azure://c/b": "azure",
 		"https://files/x/y.bin": "fileserver", "ftp://x": "",

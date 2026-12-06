@@ -127,7 +127,6 @@ func (s *Service) cleanupTaskForReset(ctx context.Context, a Actor, task *Task, 
 	}
 
 	res := &CleanupResult{ModelURLs: sortedKeys(modelURLs), ArtifactURLs: sortedKeys(artifactURLs)}
-	now := s.now()
 	deleted := map[string]bool{}
 	groups := []struct {
 		models      []ModelRef
@@ -157,7 +156,7 @@ func (s *Service) cleanupTaskForReset(ctx context.Context, a Actor, task *Task, 
 				}
 			}
 			if len(inUse) > 0 {
-				if err := s.models.UnsetTask(ctx, sortedKeys(inUse), a.UserID, now); err != nil {
+				if err := s.models.UnsetTask(ctx, sortedKeys(inUse), a.UserID); err != nil {
 					return nil, err
 				}
 			}
@@ -167,7 +166,7 @@ func (s *Service) cleanupTaskForReset(ctx context.Context, a Actor, task *Task, 
 		for i, m := range g.models {
 			ids[i] = m.ID
 		}
-		if err := s.models.UnsetTask(ctx, ids, a.UserID, now); err != nil {
+		if err := s.models.UnsetTask(ctx, ids, a.UserID); err != nil {
 			return nil, err
 		}
 	}

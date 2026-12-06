@@ -11,6 +11,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"github.com/clearml/clearml-server/internal/application/tasklifecycle/domain"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 )
 
 const databaseName = "backend"
@@ -25,14 +26,14 @@ type Repositories struct {
 }
 
 // NewRepositories builds the repositories on the backend database.
-func NewRepositories(client *mongo.Client) Repositories {
+func NewRepositories(client *mongo.Client, now clock.NowFunc) Repositories {
 	db := client.Database(databaseName)
 	return Repositories{
-		Tasks:    &TaskRepository{coll: db.Collection("task")},
-		Queues:   &QueueRepository{coll: db.Collection("queue")},
-		Models:   &ModelRepository{coll: db.Collection("model")},
-		Projects: &ProjectRepository{coll: db.Collection("project")},
-		URLs:     NewURLScheduler(db.Collection("url_to_delete"), nil),
+		Tasks:    &TaskRepository{coll: db.Collection("task"), now: now},
+		Queues:   &QueueRepository{coll: db.Collection("queue"), now: now},
+		Models:   &ModelRepository{coll: db.Collection("model"), now: now},
+		Projects: &ProjectRepository{coll: db.Collection("project"), now: now},
+		URLs:     NewURLScheduler(db.Collection("url_to_delete"), nil, now),
 	}
 }
 
@@ -123,6 +124,7 @@ func (d taskDoc) toDomain() domain.Task {
 // TaskRepository implements domain.TaskRepository.
 type TaskRepository struct {
 	coll *mongo.Collection
+	now  clock.NowFunc
 }
 
 func (r *TaskRepository) findOne(ctx context.Context, filter bson.M) (*domain.Task, error) {
@@ -170,7 +172,8 @@ func (r *TaskRepository) SetStatus(ctx context.Context, id, status string) error
 	return nil
 }
 
-func (r *TaskRepository) Touch(ctx context.Context, company string, ids []string, userID string, at time.Time) (int64, error) {
+func (r *TaskRepository) Touch(ctx context.Context, company string, ids []string, userID string) (int64, error) {
+	at := r.now.Now()
 	cur, err := r.coll.Find(ctx, bson.M{"_id": bson.M{"$in": ids}, "company": company})
 	if err != nil {
 		return 0, fmt.Errorf("touch: find: %w", err)
@@ -258,6 +261,7 @@ func (r *TaskRepository) TasksUsingInputModels(ctx context.Context, modelIDs []s
 // ProjectRepository implements domain.ProjectRepository.
 type ProjectRepository struct {
 	coll *mongo.Collection
+	now  clock.NowFunc
 }
 
 func (r *ProjectRepository) Get(ctx context.Context, company, id string) (*domain.ProjectRef, error) {
@@ -275,7 +279,8 @@ func (r *ProjectRepository) Get(ctx context.Context, company, id string) (*domai
 	return &domain.ProjectRef{ID: doc.ID, Company: doc.Company}, nil
 }
 
-func (r *ProjectRepository) Touch(ctx context.Context, ids []string, at time.Time) error {
+func (r *ProjectRepository) Touch(ctx context.Context, ids []string) error {
+	at := r.now.Now()
 	_, err := r.coll.UpdateMany(ctx, bson.M{"_id": bson.M{"$in": ids}}, bson.M{"$set": bson.M{"last_update": at}})
 	if err != nil {
 		return fmt.Errorf("touch: update many: %w", err)
@@ -286,6 +291,7 @@ func (r *ProjectRepository) Touch(ctx context.Context, ids []string, at time.Tim
 // ModelRepository implements domain.ModelRepository.
 type ModelRepository struct {
 	coll *mongo.Collection
+	now  clock.NowFunc
 }
 
 type modelDoc struct {
@@ -338,7 +344,8 @@ func (r *ModelRepository) GetOwned(ctx context.Context, company, id string) (*do
 	return &models[0], nil
 }
 
-func (r *ModelRepository) MarkReady(ctx context.Context, id, userID string, at time.Time) error {
+func (r *ModelRepository) MarkReady(ctx context.Context, id, userID string) error {
+	at := r.now.Now()
 	_, err := r.coll.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{
 		"ready": true, "last_update": at, "last_change": at, "last_changed_by": userID,
 	}})
@@ -356,7 +363,8 @@ func (r *ModelRepository) Delete(ctx context.Context, ids []string) (int64, erro
 	return res.DeletedCount, nil
 }
 
-func (r *ModelRepository) UnsetTask(ctx context.Context, ids []string, userID string, at time.Time) error {
+func (r *ModelRepository) UnsetTask(ctx context.Context, ids []string, userID string) error {
+	at := r.now.Now()
 	_, err := r.coll.UpdateMany(ctx, bson.M{"_id": bson.M{"$in": ids}}, bson.M{
 		"$unset": bson.M{"task": 1},
 		"$set":   bson.M{"last_change": at, "last_changed_by": userID},

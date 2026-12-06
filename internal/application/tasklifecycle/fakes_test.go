@@ -133,7 +133,7 @@ func (f *fakeTasks) SetStatus(_ context.Context, id, status string) error {
 	return nil
 }
 
-func (f *fakeTasks) Touch(_ context.Context, _ string, ids []string, _ string, _ time.Time) (int64, error) {
+func (f *fakeTasks) Touch(_ context.Context, _ string, ids []string, _ string) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.touched = append(f.touched, ids...)
@@ -246,7 +246,7 @@ func (f *fakeQueues) FindDefaults(context.Context, string) ([]Queue, error) {
 	return f.defaults, nil
 }
 
-func (f *fakeQueues) Create(_ context.Context, _, name string, _ time.Time) (*Queue, error) {
+func (f *fakeQueues) Create(_ context.Context, _, name string) (*Queue, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.nextID++
@@ -255,7 +255,7 @@ func (f *fakeQueues) Create(_ context.Context, _, name string, _ time.Time) (*Qu
 	return f.copyOf(q), nil
 }
 
-func (f *fakeQueues) PushEntry(_ context.Context, _, queueID, taskID string, at time.Time) (int64, error) {
+func (f *fakeQueues) PushEntry(_ context.Context, _, queueID, taskID string) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.addErr != nil {
@@ -265,11 +265,11 @@ func (f *fakeQueues) PushEntry(_ context.Context, _, queueID, taskID string, at 
 	if q == nil || f.has(queueID, taskID) {
 		return 0, nil
 	}
-	q.Entries = append(q.Entries, QueueEntry{Task: taskID, Added: at})
+	q.Entries = append(q.Entries, QueueEntry{Task: taskID, Added: testNow})
 	return 1, nil
 }
 
-func (f *fakeQueues) PullEntries(_ context.Context, _, queueID, taskID string, _ time.Time) (int64, error) {
+func (f *fakeQueues) PullEntries(_ context.Context, _, queueID, taskID string) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !f.has(queueID, taskID) {
@@ -290,7 +290,7 @@ func (f *fakeQueues) pull(queueID, taskID string) {
 	q.Entries = kept
 }
 
-func (f *fakeQueues) PullFromAll(_ context.Context, _, taskID, exclude string, _ time.Time) (int64, error) {
+func (f *fakeQueues) PullFromAll(_ context.Context, _, taskID, exclude string) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var n int64
@@ -354,7 +354,7 @@ func (f *fakeModels) GetOwned(_ context.Context, _, id string) (*ModelRef, error
 	return &m, nil
 }
 
-func (f *fakeModels) MarkReady(_ context.Context, id, _ string, _ time.Time) error {
+func (f *fakeModels) MarkReady(_ context.Context, id, _ string) error {
 	f.ready = append(f.ready, id)
 	return nil
 }
@@ -364,7 +364,7 @@ func (f *fakeModels) Delete(_ context.Context, ids []string) (int64, error) {
 	return int64(len(ids)), nil
 }
 
-func (f *fakeModels) UnsetTask(_ context.Context, ids []string, _ string, _ time.Time) error {
+func (f *fakeModels) UnsetTask(_ context.Context, ids []string, _ string) error {
 	f.unset = append(f.unset, ids...)
 	return nil
 }
@@ -382,7 +382,7 @@ func (f *fakeProjects) Get(_ context.Context, _, id string) (*ProjectRef, error)
 	return &p, nil
 }
 
-func (f *fakeProjects) Touch(_ context.Context, ids []string, _ time.Time) error {
+func (f *fakeProjects) Touch(_ context.Context, ids []string) error {
 	f.touched = append(f.touched, ids...)
 	return nil
 }

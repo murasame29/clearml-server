@@ -28,7 +28,7 @@ func (s *Service) removeTaskFromQueue(ctx context.Context, company, queueID, tas
 			count++
 		}
 	}
-	matched, err := s.queues.PullEntries(ctx, company, queueID, taskID, s.now())
+	matched, err := s.queues.PullEntries(ctx, company, queueID, taskID)
 	if err != nil {
 		return 0, err
 	}
@@ -53,7 +53,7 @@ func (s *Service) addTaskToQueue(ctx context.Context, company, queueID, taskID s
 			return errTaskAlreadyQueued("task", taskID)
 		}
 	}
-	matched, err := s.queues.PushEntry(ctx, company, queueID, taskID, s.now())
+	matched, err := s.queues.PushEntry(ctx, company, queueID, taskID)
 	if err != nil {
 		return err
 	}
@@ -83,7 +83,7 @@ func (s *Service) defaultQueue(ctx context.Context, company string) (*Queue, err
 }
 
 func (s *Service) removeTaskFromAllQueues(ctx context.Context, company, taskID, exclude string) error {
-	_, err := s.queues.PullFromAll(ctx, company, taskID, exclude, s.now())
+	_, err := s.queues.PullFromAll(ctx, company, taskID, exclude)
 	return err
 }
 
@@ -209,7 +209,7 @@ func (s *Service) enqueueTask(ctx context.Context, a Actor, taskID string, p enq
 			if len(p.QueueName) < 3 {
 				return nil, errDataValidation("name: String value is too short")
 			}
-			queue, err = s.queues.Create(ctx, a.Company, p.QueueName, s.now())
+			queue, err = s.queues.Create(ctx, a.Company, p.QueueName)
 			if err != nil {
 				return nil, err
 			}

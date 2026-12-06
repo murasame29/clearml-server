@@ -247,7 +247,7 @@ func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
 			Metrics: metrics,
 		}
 		if deps.Mongo != nil {
-			repos := mongotasklifecycle.NewRepositories(deps.Mongo)
+			repos := mongotasklifecycle.NewRepositories(deps.Mongo, clock.NowFunc(deps.Now))
 			d.Tasks, d.Queues, d.Models, d.Projects, d.URLs = repos.Tasks, repos.Queues, repos.Models, repos.Projects, repos.URLs
 		}
 		return tasklifecycle.RegisterWithDeps(registry, d)

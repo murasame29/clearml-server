@@ -137,7 +137,7 @@ func (s *Service) Completed(ctx context.Context, a Actor, req completedRequest) 
 
 // Ping implements tasks.ping.
 func (s *Service) Ping(ctx context.Context, a Actor, taskID string) error {
-	_, err := s.tasks.Touch(ctx, a.Company, []string{taskID}, a.UserID, s.now())
+	_, err := s.tasks.Touch(ctx, a.Company, []string{taskID}, a.UserID)
 	return err
 }
 
@@ -205,5 +205,5 @@ func (s *Service) publishModel(ctx context.Context, a Actor, modelID string) err
 	if m.Ready {
 		return errModelIsReady("company", a.Company, "model", modelID)
 	}
-	return s.models.MarkReady(ctx, modelID, a.UserID, s.now())
+	return s.models.MarkReady(ctx, modelID, a.UserID)
 }

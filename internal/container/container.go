@@ -14,6 +14,7 @@ import (
 	"github.com/clearml/clearml-server/internal/application/registry"
 	"github.com/clearml/clearml-server/internal/config"
 	infraauth "github.com/clearml/clearml-server/internal/infrastructure/auth"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/clearml/clearml-server/internal/infrastructure/database"
 	esbootstrap "github.com/clearml/clearml-server/internal/infrastructure/elastic/bootstrap"
 	esevent "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventingest"
@@ -104,7 +105,7 @@ func newURLScheduler(deps model.Dependencies) *tasklifecyclemongo.URLScheduler {
 	if deps.Mongo == nil {
 		return nil
 	}
-	return tasklifecyclemongo.NewRepositories(deps.Mongo).URLs
+	return tasklifecyclemongo.NewRepositories(deps.Mongo, clock.NowFunc(deps.Now)).URLs
 }
 
 func newEventAdapter(deps model.Dependencies) *eventadapter.EventService {
