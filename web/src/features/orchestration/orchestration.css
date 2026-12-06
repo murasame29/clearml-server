@@ -1,0 +1,1192 @@
+/* Workers & Queues and Model Endpoints (orchestration area). */
+.orch-content {
+  height: 100%;
+  padding-top: 24px;
+  overflow: auto;
+}
+
+.orch-content.serving-content {
+  padding-top: 0;
+  overflow: hidden;
+}
+
+.orch-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.orch-workers {
+  gap: 24px;
+}
+
+.orch-workers__graph {
+  margin: 0 48px;
+}
+
+.orch-queues {
+  gap: 12px;
+}
+
+.orch-queues__stats {
+  margin: 0 24px;
+}
+
+.orch-queue-stats {
+  display: flex;
+}
+
+.orch-queue-stats > .orch-stats {
+  width: 50%;
+}
+
+.orch-queue-stats > .orch-stats.right {
+  margin-left: 20px;
+}
+
+.queues-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 24px 0;
+}
+
+/* ---------- Charts ---------- */
+.orch-stats {
+  display: block;
+  height: 364px;
+  min-height: 364px;
+  padding: 20px 20px 0;
+  overflow: hidden;
+  background: var(--color-surface-container-lowest);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 4px;
+}
+
+.orch-stats__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  margin-bottom: 12px;
+  padding: 0 30px;
+  white-space: nowrap;
+}
+
+.orch-queue-stats .orch-stats__header,
+.serving-stats .orch-stats__header {
+  padding: 0;
+}
+
+.orch-stats__left,
+.orch-stats__title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-right: 16px;
+  overflow: hidden;
+  color: var(--color-primary);
+  font-size: 15px;
+  text-transform: uppercase;
+}
+
+.orch-stats__chart {
+  height: calc(100% - 48px);
+  position: relative;
+}
+
+.orch-warning {
+  margin-left: 10px;
+  color: var(--color-warning);
+}
+
+.orch-chart {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.orch-chart__plot {
+  width: 100%;
+  height: 100%;
+}
+
+.orch-chart__overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--color-surface-container-lowest) 60%, transparent);
+}
+
+.workers-stats .orch-stats__header .param-selector {
+  width: 210px;
+}
+
+.orch-stats .time-selector {
+  width: 180px;
+  flex-shrink: 0;
+}
+
+.orch-queue-stats .time-selector {
+  width: 150px;
+}
+
+/* ---------- Select ---------- */
+.orch-select {
+  position: relative;
+  display: inline-block;
+}
+
+.orch-select select {
+  width: 100%;
+  height: 36px;
+  padding: 0 32px 0 12px;
+  color: var(--color-on-surface);
+  font-size: 14px;
+  background: var(--color-surface-container-lowest);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 4px;
+  cursor: pointer;
+  appearance: none;
+}
+
+.orch-select select:focus {
+  border-color: var(--color-primary);
+  outline: none;
+}
+
+.orch-select__arrow {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 0;
+  height: 0;
+  border-top: 5px solid var(--color-on-surface);
+  border-right: 5px solid transparent;
+  border-left: 5px solid transparent;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* ---------- Search ---------- */
+.orch-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 304px;
+  height: 36px;
+  padding: 0 8px 0 18px;
+  background: transparent;
+  border: 1px solid var(--color-outline);
+  border-radius: 18px;
+}
+
+.orch-search.small {
+  width: 240px;
+}
+
+.orch-search:focus-within {
+  border-color: var(--color-primary);
+}
+
+.orch-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  color: var(--color-on-surface);
+  font-size: 14px;
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.orch-search__btn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 700;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.orch-search__btn.reg {
+  opacity: 0.7;
+}
+
+.orch-search__btn.reg.on {
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  opacity: 1;
+}
+
+.orch-search__icon {
+  width: 24px;
+  margin-left: 4px;
+  color: var(--color-primary);
+  font-size: 16px;
+  text-align: center;
+}
+
+.orch-new-queue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 20px 0 16px;
+  color: var(--color-on-primary);
+  font-size: 12.25px;
+  font-weight: 500;
+  letter-spacing: 0.084px;
+  background: var(--color-primary);
+  border: 0;
+  border-radius: 18px;
+  cursor: pointer;
+}
+
+.orch-new-queue:hover {
+  background: color-mix(in srgb, var(--color-primary) 88%, var(--color-on-primary));
+}
+
+.orch-new-queue .al-icon {
+  font-size: 16px;
+}
+
+/* ---------- Table ---------- */
+.orch-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.orch-split__main {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: auto;
+}
+
+.orch-split__side {
+  flex: 0 0 50%;
+  min-width: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--color-outline-variant);
+}
+
+.orch-table {
+  position: relative;
+  min-height: 100%;
+}
+
+.orch-table table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.orch-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 40px;
+  padding: 0 8px;
+  color: var(--color-on-surface);
+  font-weight: 400;
+  text-align: left;
+  background: var(--color-surface-container-high);
+}
+
+.orch-table th.first,
+.orch-table td.first {
+  padding-left: 24px;
+}
+
+.orch-table td {
+  height: 40px;
+  padding: 0 8px;
+  overflow: hidden;
+  color: var(--color-on-surface);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.orch-table tbody tr {
+  background: var(--color-surface-container-lowest);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-outline-variant) 40%, transparent);
+  cursor: pointer;
+}
+
+.orch-table tbody tr:hover {
+  background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface-container-lowest));
+}
+
+.orch-table tbody tr.selected,
+.orch-table tbody tr.context {
+  background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-container-lowest));
+}
+
+.orch-table .ellipsis {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orch-table__empty {
+  position: absolute;
+  inset: 40px 0 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-outline);
+  pointer-events: none;
+}
+
+.orch-table__empty > * {
+  margin: 0;
+  color: var(--color-outline);
+  font-size: 14px;
+  font-weight: 400;
+  pointer-events: auto;
+}
+
+.orch-serving .orch-table__empty {
+  inset: 48px 0 0;
+}
+
+.orch-serving .orch-table__empty a {
+  pointer-events: auto;
+}
+
+.orch-sort {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.orch-sort__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 20px;
+  margin-right: 6px;
+  margin-left: 0;
+  padding: 0;
+  color: var(--color-on-surface);
+  font-size: 12px;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  overflow: visible;
+  cursor: pointer;
+}
+
+.orch-sort__btn:hover {
+  background: color-mix(in srgb, var(--color-on-surface) 8%, transparent);
+}
+
+.orch-sort__btn.filter {
+  width: 20px;
+  margin: 0 0 0 4px;
+}
+
+.orch-sort__btn.filter.on {
+  color: var(--color-primary);
+}
+
+.orch-sort__label {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orch-sort__label.orch-pointer {
+  cursor: pointer;
+}
+
+.id-cell {
+  display: flex;
+  align-items: center;
+}
+
+.id-cell .queue-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.id-cell .copy-btn {
+  min-width: 30px;
+  margin-left: auto;
+  visibility: hidden;
+}
+
+.id-cell:hover .copy-btn,
+.orch-simple-table__row:hover .copy-btn {
+  visibility: visible;
+}
+
+.orch-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--color-primary);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.orch-icon-btn:hover {
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+.orch-empty-text {
+  color: var(--color-outline);
+}
+
+/* ---------- Side info panel ---------- */
+.orch-info {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-surface-container-lowest);
+}
+
+.orch-info__close {
+  position: absolute;
+  top: 2px;
+  right: 12px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--color-primary);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.orch-info__close:hover {
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+.orch-info__tabs {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  height: 40px;
+  background: var(--color-surface-container-high);
+}
+
+.orch-info__tabs button {
+  position: relative;
+  min-width: 90px;
+  padding: 0 24px;
+  color: var(--color-on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.orch-info__tabs button.active {
+  color: var(--color-primary);
+}
+
+.orch-info__tabs button.active::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--color-primary);
+  content: '';
+}
+
+.orch-info__empty {
+  display: flex;
+  flex-grow: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--color-outline);
+  text-align: center;
+}
+
+.worker-info-container {
+  display: grid;
+  grid-template-columns: minmax(100px, 2fr) minmax(100px, 1fr);
+  gap: 12px;
+  padding: 12px 24px;
+}
+
+.orch-labeled-row {
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.orch-labeled-row__label {
+  color: var(--color-outline);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.orch-labeled-row__value {
+  min-height: 24px;
+  overflow: hidden;
+  color: var(--color-on-surface);
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orch-simple-table {
+  flex: 1;
+  overflow: auto;
+}
+
+.orch-simple-table__head,
+.orch-simple-table__row {
+  display: grid;
+  align-items: center;
+  height: 40px;
+  padding: 0 12px;
+  gap: 12px;
+  border-bottom: 1px solid var(--color-surface-container-high);
+}
+
+.orch-simple-table__head {
+  height: 39px;
+  font-size: 12px;
+  font-weight: 500;
+  border-bottom-color: var(--color-outline-variant);
+}
+
+.worker-queues .orch-simple-table__head,
+.worker-queues .orch-simple-table__row {
+  grid-template-columns: 30% 50% 15%;
+}
+
+.queue-workers .orch-simple-table__head,
+.queue-workers .orch-simple-table__row {
+  grid-template-columns: repeat(3, minmax(150px, 1fr));
+  padding: 0 18px;
+}
+
+.experiments-table .orch-simple-table__row {
+  grid-template-columns: 30px minmax(30px, auto) minmax(150px, 1fr) 36px;
+  padding: 0 18px;
+  cursor: grab;
+}
+
+.experiments-table .orch-simple-table__row:hover {
+  background: color-mix(in srgb, var(--color-primary) 6%, transparent);
+}
+
+.experiments-table .orch-simple-table__row.drop-before {
+  box-shadow: inset 0 2px 0 var(--color-primary);
+}
+
+.experiments-table .orch-simple-table__row.drop-after {
+  box-shadow: inset 0 -2px 0 var(--color-primary);
+}
+
+.experiments-table .menu {
+  color: var(--color-outline);
+  visibility: hidden;
+}
+
+.experiments-table .orch-simple-table__row:hover .menu {
+  visibility: visible;
+}
+
+.orch-simple-table .ellipsis {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orch-simple-table .id-cell .link {
+  flex: 1;
+  min-width: 0;
+}
+
+.orch-simple-table .id-cell .copy-btn {
+  min-width: 30px;
+  margin-left: 5px;
+}
+
+/* ---------- Context menu ---------- */
+.orch-menu {
+  position: fixed;
+  z-index: 3000;
+  min-width: 160px;
+  padding: 8px 0;
+  color: var(--color-on-surface);
+  background: var(--color-surface-container-lowest);
+  border-radius: 4px;
+  box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.2), 0 8px 10px 1px rgba(0, 0, 0, 0.14), 0 3px 14px 2px rgba(0, 0, 0, 0.12);
+}
+
+.orch-menu.dark {
+  color: #fff;
+  background: #1f2433;
+}
+
+.orch-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 40px;
+  padding: 0 16px;
+  color: inherit;
+  font-size: 14px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.orch-menu__item:hover:not(:disabled) {
+  background: color-mix(in srgb, currentcolor 8%, transparent);
+}
+
+.orch-menu__item:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+/* ---------- Dialogs ---------- */
+.orch-dialog-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.orch-dialog-buttons .btn--flat.orch-danger {
+  background: var(--color-error);
+  color: var(--color-on-primary);
+}
+
+.orch-dialog-body {
+  max-width: 460px;
+  color: var(--color-on-surface);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.orch-dialog-body .centered {
+  text-align: center;
+}
+
+.modal__icon.al-ico-alert {
+  color: var(--color-warning);
+}
+
+.orch-form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 330px;
+  padding-top: 0;
+  text-align: left;
+}
+
+.orch-form p {
+  margin: 0;
+  text-align: center;
+}
+
+.orch-field,
+.orch-field-wrap {
+  position: relative;
+  display: block;
+}
+
+.orch-field > span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--color-on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.4px;
+}
+
+.orch-field:focus-within > span {
+  color: var(--color-primary);
+}
+
+.orch-field > input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  color: var(--color-on-surface);
+  font-size: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 4px;
+}
+
+.orch-field > input:focus {
+  border-color: var(--color-primary);
+  outline: 1px solid var(--color-primary);
+}
+
+.orch-field.invalid > input {
+  border-color: var(--color-error);
+  outline-color: var(--color-error);
+}
+
+.orch-field.invalid > span {
+  color: var(--color-error);
+}
+
+.orch-field__error {
+  display: block;
+  margin: 4px 16px 0;
+  color: var(--color-error);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.orch-autocomplete {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 10;
+  max-height: 240px;
+  margin: 4px 0 0;
+  padding: 8px 0;
+  overflow: auto;
+  list-style: none;
+  background: var(--color-surface-container-lowest);
+  border-radius: 4px;
+  box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.2), 0 8px 10px 1px rgba(0, 0, 0, 0.14), 0 3px 14px 2px rgba(0, 0, 0, 0.12);
+}
+
+.orch-autocomplete li {
+  height: 48px;
+  padding: 0 16px;
+  overflow: hidden;
+  line-height: 48px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.orch-autocomplete li:hover,
+.orch-autocomplete li[aria-selected='true'] {
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+/* ---------- Toasts ---------- */
+.orch-toasts {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 4000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.orch-toast {
+  max-width: 420px;
+  padding: 12px 16px;
+  color: #fff;
+  background: #2e3140;
+  border-radius: 4px;
+  box-shadow: var(--shadow-2);
+}
+
+.orch-toast.error {
+  background: var(--color-error);
+}
+
+/* ---------- Model endpoints ---------- */
+.orch-serving {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.orch-entity-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  padding: 0 24px;
+}
+
+.orch-entity-header .left,
+.orch-entity-header .right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.orch-toggle {
+  display: flex;
+  height: 36px;
+  border: 1px solid var(--color-outline);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.orch-toggle button {
+  width: 44px;
+  height: 34px;
+  padding: 0;
+  color: var(--color-on-surface-variant);
+  font-size: 20px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.orch-toggle button.active {
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+
+.orch-toggle button:disabled {
+  color: color-mix(in srgb, var(--color-on-surface) 38%, transparent);
+  cursor: default;
+}
+
+.orch-round-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--color-primary);
+  font-size: 20px;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.orch-round-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+.orch-round-btn:disabled {
+  color: color-mix(in srgb, var(--color-on-surface) 38%, transparent);
+  cursor: default;
+}
+
+.orch-serving .orch-table th {
+  height: 48px;
+}
+
+.orch-serving .orch-table td {
+  height: 48px;
+}
+
+.serving-body.minimized .orch-split__main {
+  flex: 0 0 35%;
+}
+
+.serving-body.minimized .orch-split__side {
+  flex: 1 1 0;
+}
+
+.serving-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-outline);
+  transform: translate(-50%, calc(-50% - 17px));
+  pointer-events: auto;
+}
+
+.serving-empty .xxl {
+  margin-bottom: 11px;
+  color: color-mix(in srgb, var(--color-on-surface) 38%, transparent);
+  font-size: 64px;
+}
+
+.serving-empty .message {
+  font-size: 16px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.serving-empty .sub-message {
+  margin-top: 12px;
+  color: var(--color-on-surface);
+}
+
+.serving-empty a {
+  color: var(--color-primary);
+}
+
+.serving-cards__title {
+  height: 40px;
+  padding: 0 24px;
+  color: var(--color-on-surface);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 40px;
+  background: var(--color-surface-container-high);
+}
+
+.serving-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 84px;
+  padding: 12px 24px;
+  color: var(--color-on-surface);
+  text-align: left;
+  background: var(--color-surface-container-lowest);
+  border: 0;
+  border-bottom: 1px solid var(--color-surface-container-high);
+  cursor: pointer;
+}
+
+.serving-card:hover {
+  background: color-mix(in srgb, var(--color-primary) 6%, var(--color-surface-container-lowest));
+}
+
+.serving-card.selected {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+}
+
+.serving-card__name {
+  font-weight: 500;
+}
+
+.serving-card__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.serving-card .model-name {
+  color: var(--color-primary);
+}
+
+.serving-card.selected .model-name {
+  color: var(--color-on-primary);
+}
+
+.serving-card .ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.serving-info__header {
+  position: relative;
+  flex: none;
+}
+
+.serving-info__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.serving-general {
+  display: flex;
+  flex-direction: column;
+  padding: 24px 16px 24px 24px;
+}
+
+.serving-general .info-value {
+  display: flex;
+  align-items: center;
+  height: 36px;
+}
+
+.serving-general .info-value .copy {
+  margin-left: 6px;
+  visibility: hidden;
+}
+
+.serving-general .info-value:hover .copy {
+  visibility: visible;
+}
+
+.serving-general .mid-title {
+  padding: 32px 0 12px;
+  color: var(--color-primary);
+}
+
+.instances-table {
+  max-height: 400px;
+  overflow: auto;
+}
+
+.instances-table td {
+  height: 48px;
+}
+
+.serving-monitor {
+  position: relative;
+  display: flex;
+  height: 100%;
+  padding-top: 24px;
+}
+
+.serving-monitor__drawer {
+  position: relative;
+  flex: 0 0 260px;
+  padding: 40px 16px 16px;
+  overflow: auto;
+  border-right: 1px solid var(--color-outline-variant);
+}
+
+.serving-monitor__drawer .close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+}
+
+.orch-drawer-search,
+.orch-filter__list input:not([type='checkbox']),
+.orch-filter__range input {
+  width: 100%;
+  height: 32px;
+  margin-bottom: 8px;
+  padding: 0 8px;
+  color: var(--color-on-surface);
+  background: transparent;
+  border: 1px solid var(--color-outline-variant);
+  border-radius: 4px;
+}
+
+.serving-monitor__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.serving-monitor__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px 12px;
+}
+
+.orch-flat-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--color-on-primary);
+  font-size: 20px;
+  background: var(--color-primary);
+  border: 0;
+  border-radius: 18px;
+  cursor: pointer;
+}
+
+.serving-monitor__charts {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.serving-monitor .orch-stats {
+  height: 364px;
+  border: 0;
+  border-bottom: 1px solid var(--color-surface-container-high);
+  border-radius: 0;
+}
+
+.chart-placeholder {
+  height: 364px;
+}
+
+.orch-stats__title.primary {
+  color: var(--color-primary);
+}
+
+/* ---------- Column filters ---------- */
+.orch-filter {
+  position: relative;
+}
+
+.orch-filter__panel {
+  position: absolute;
+  top: 28px;
+  left: 0;
+  z-index: 20;
+  width: 240px;
+  padding: 12px;
+  color: var(--color-on-surface);
+  background: var(--color-surface-container-lowest);
+  border-radius: 4px;
+  box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.2), 0 8px 10px 1px rgba(0, 0, 0, 0.14), 0 3px 14px 2px rgba(0, 0, 0, 0.12);
+  font-weight: 400;
+  text-transform: none;
+}
+
+.orch-filter__options {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.orch-filter__options label,
+.orch-filter__range label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 13px;
+}
+
+.orch-filter__range label {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.orch-filter__none {
+  padding: 8px 0;
+  color: var(--color-outline);
+}
+
+.orch-pointer {
+  cursor: pointer;
+}

@@ -1,0 +1,61 @@
+name: go-ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:8.0.15
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping: 1}).ok'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:8.2.3
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      CLEARML_TEST_MONGO_URI: mongodb://127.0.0.1:27017
+      CLEARML_TEST_REDIS_ADDR: 127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: make fmt-check
+      - name: go fix
+        run: make fix-check
+      - name: go vet
+        run: make vet
+      - name: golangci-lint
+        run: make golangci-lint
+      - name: go test
+        run: make test
+      - name: integration tests must not skip
+        run: |
+          go test -count=1 -v -run 'TestEnsureIndexes|TestWithDistributedLock' ./internal/infrastructure/... > "$RUNNER_TEMP/integration.log" 2>&1 || { cat "$RUNNER_TEMP/integration.log"; exit 1; }
+          grep -E -- '--- (PASS|SKIP)' "$RUNNER_TEMP/integration.log"
+          if grep -- '--- SKIP' "$RUNNER_TEMP/integration.log"; then exit 1; fi
+      - name: build
+        run: make build
+
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: build apiserver image
+        run: docker build -f docker/Dockerfile.server --target apiserver -t clearml-go/apiserver:ci .
+      - name: startup and upgrade checks
+        run: GO_IMAGE=clearml-go/apiserver:ci test/upgrade/run.sh

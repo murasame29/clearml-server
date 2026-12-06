@@ -1,0 +1,85 @@
+package tasklifecycle
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/clearml/clearml-server/internal/model"
+)
+
+// endpointVersions lists the schema versions of each endpoint (schema/services/tasks.conf).
+var endpointVersions = []struct {
+	name     string
+	versions []string
+}{
+	{"tasks.stop", []string{"2.1", "2.30"}},
+	{"tasks.stop_many", []string{"2.13", "2.30"}},
+	{"tasks.stopped", []string{"2.1"}},
+	{"tasks.started", []string{"2.1"}},
+	{"tasks.failed", []string{"2.1"}},
+	{"tasks.close", []string{"2.1"}},
+	{"tasks.enqueue", []string{"1.5", "2.19", "2.22", "2.31"}},
+	{"tasks.enqueue_many", []string{"2.13", "2.19", "2.22"}},
+	{"tasks.dequeue", []string{"1.5", "2.25", "2.26"}},
+	{"tasks.dequeue_many", []string{"2.13", "2.25", "2.26"}},
+	{"tasks.reset", []string{"2.1", "2.13", "2.21"}},
+	{"tasks.reset_many", []string{"2.13", "2.21"}},
+	{"tasks.completed", []string{"2.2", "2.20"}},
+	{"tasks.ping", []string{"2.1"}},
+}
+
+// RegisterWithDeps registers the endpoints on top of the given dependencies.
+func RegisterWithDeps(registry model.Registry, d Deps) error {
+	return NewService(d).register(registry)
+}
+
+func (s *Service) register(registry model.Registry) error {
+	handlers := map[string]endpointFunc{
+		"tasks.stop":         s.stopHandler,
+		"tasks.stop_many":    s.stopManyHandler,
+		"tasks.stopped":      s.simpleHandler(s.Stopped),
+		"tasks.started":      s.startedHandler,
+		"tasks.failed":       s.simpleHandler(s.Failed),
+		"tasks.close":        s.simpleHandler(s.Close),
+		"tasks.enqueue":      s.enqueueHandler,
+		"tasks.enqueue_many": s.enqueueManyHandler,
+		"tasks.dequeue":      s.dequeueHandler,
+		"tasks.dequeue_many": s.dequeueManyHandler,
+		"tasks.reset":        s.resetHandler,
+		"tasks.reset_many":   s.resetManyHandler,
+		"tasks.completed":    s.completedHandler,
+		"tasks.ping":         s.pingHandler,
+	}
+	for _, ep := range endpointVersions {
+		for _, v := range ep.versions {
+			version, err := parseVersion(v)
+			if err != nil {
+				return err
+			}
+			err = registry.Register(model.Endpoint{
+				Name:       ep.name,
+				MinVersion: version,
+				Handler:    s.handler(handlers[ep.name]),
+				Authorize:  true,
+			})
+			if err != nil {
+				return fmt.Errorf("register %s %s: %w", ep.name, v, err)
+			}
+		}
+	}
+	return nil
+}
+
+func parseVersion(v string) (model.Version, error) {
+	major, minor, ok := strings.Cut(v, ".")
+	if !ok {
+		return model.Version{}, fmt.Errorf("invalid version %q", v)
+	}
+	maj, err1 := strconv.Atoi(major)
+	min, err2 := strconv.Atoi(minor)
+	if err1 != nil || err2 != nil {
+		return model.Version{}, fmt.Errorf("invalid version %q", v)
+	}
+	return model.Version{Major: maj, Minor: min}, nil
+}

@@ -1,0 +1,7192 @@
+{
+  "endpoints": [
+    {
+      "action": "create_credentials",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "auth.create_credentials",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/auth.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "CreateCredentialsResponse"
+      ],
+      "schema_file": "apiserver/schema/services/auth.conf",
+      "service": "auth",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.17"
+        }
+      ]
+    },
+    {
+      "action": "create_user",
+      "allow_roles": [
+        "system",
+        "root"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "auth.create_user",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/auth.py"
+      ],
+      "request_models": [
+        "CreateUserRequest"
+      ],
+      "response_models": [
+        "CreateUserResponse"
+      ],
+      "schema_file": "apiserver/schema/services/auth.conf",
+      "service": "auth",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "edit_credentials",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "auth.edit_credentials",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/auth.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/auth.conf",
+      "service": "auth",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.19"
+        }
+      ]
+    },
+    {
+      "action": "edit_user",
+      "allow_roles": [
+        "system",
+        "root",
+        "admin"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "auth.edit_user",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/auth.py"
+      ],
+      "request_models": [
+        "EditUserReq"
+      ],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/auth.conf",
+      "service": "auth",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "fixed_users_mode",
+      "allow_roles": [
+        "system",
+        "root"
+      ],
+      "authorize": false,
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "auth.fixed_users_mode",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/auth.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/auth.conf",
+      "service": "auth",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_credentials",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "auth.get_credentials",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/auth.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "GetCredentialsResponse"
+      ],
+      "schema_file": "apiserver/schema/services/auth.conf",
+      "service": "auth",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_token_for_user",
+      "allow_roles": [
+        "system",
+        "root"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "auth.get_token_for_user",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/auth.py"
+      ],
+      "request_models": [
+        "GetTokenForUserRequest"
+      ],
+      "response_models": [
+        "GetTokenResponse"
+      ],
+      "schema_file": "apiserver/schema/services/auth.conf",
+      "service": "auth",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "login",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/auth/contract/settings.go",
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "auth.login",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/auth.py"
+      ],
+      "request_models": [
+        "GetTokenRequest"
+      ],
+      "response_models": [
+        "GetTokenResponse"
+      ],
+      "schema_file": "apiserver/schema/services/auth.conf",
+      "service": "auth",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "logout",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "auth.logout",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/auth.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/auth.conf",
+      "service": "auth",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.2"
+        }
+      ]
+    },
+    {
+      "action": "revoke_credentials",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "auth.revoke_credentials",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/auth.py"
+      ],
+      "request_models": [
+        "RevokeCredentialsRequest"
+      ],
+      "response_models": [
+        "RevokeCredentialsResponse"
+      ],
+      "schema_file": "apiserver/schema/services/auth.conf",
+      "service": "auth",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "validate_token",
+      "allow_roles": [
+        "system",
+        "root"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/auth/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "auth.validate_token",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/auth.py"
+      ],
+      "request_models": [
+        "ValidateTokenRequest"
+      ],
+      "response_models": [
+        "ValidateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/auth.conf",
+      "service": "auth",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "ping",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": false,
+      "go_sources": [
+        "internal/application/debug/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "debug.ping",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/debug.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/debug.conf",
+      "service": "debug",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "add",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.add",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "add_batch",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.add_batch",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": true,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": true,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "clear_scroll",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.clear_scroll",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.18"
+        }
+      ]
+    },
+    {
+      "action": "clear_task_log",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.clear_task_log",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.19"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.30"
+        }
+      ]
+    },
+    {
+      "action": "debug_images",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.debug_images",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [
+        "MetricEventsRequest"
+      ],
+      "response_models": [
+        "MetricEventsResponse"
+      ],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "debug_images_response",
+          "version": "2.7"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "debug_images_response",
+          "version": "2.14"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "debug_images_response",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "delete_for_model",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.delete_for_model",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "delete_for_task",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.delete_for_task",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "download_task_log",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.download_task_log",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_debug_image_sample",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.get_debug_image_sample",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [
+        "GetVariantSampleRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "debug_image_sample_response",
+          "version": "2.12"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "debug_image_sample_response",
+          "version": "2.20"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "debug_image_sample_response",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "get_multi_task_metrics",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.get_multi_task_metrics",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.28"
+        }
+      ]
+    },
+    {
+      "action": "get_multi_task_plots",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.get_multi_task_plots",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.16"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.28"
+        }
+      ]
+    },
+    {
+      "action": "get_plot_sample",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.get_plot_sample",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [
+        "GetMetricSamplesRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "plot_sample_response",
+          "version": "2.20"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "plot_sample_response",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "get_scalar_metric_data",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.get_scalar_metric_data",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.16"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "get_scalar_metrics_and_variants",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.get_scalar_metrics_and_variants",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "get_task_events",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.get_task_events",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [
+        "TaskEventsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "get_task_latest_scalar_values",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.get_task_latest_scalar_values",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_task_log",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventingest/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.get_task_log",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [
+        "LogEventsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "1.5"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "1.7"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.30"
+        }
+      ]
+    },
+    {
+      "action": "get_task_metrics",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.get_task_metrics",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [
+        "TaskMetricsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.7"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "get_task_plots",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.get_task_plots",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [
+        "TaskPlotsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.14"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.16"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "get_task_single_value_metrics",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.get_task_single_value_metrics",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "single_value_metrics_response",
+          "version": "2.20"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "single_value_metrics_response",
+          "version": "2.22"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "single_value_metrics_response",
+          "version": "2.28"
+        }
+      ]
+    },
+    {
+      "action": "get_vector_metrics_and_variants",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.get_vector_metrics_and_variants",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "multi_task_scalar_metrics_iter_histogram",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.multi_task_scalar_metrics_iter_histogram",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [
+        "MultiTaskScalarMetricsIterHistogramRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.28"
+        }
+      ]
+    },
+    {
+      "action": "next_debug_image_sample",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.next_debug_image_sample",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [
+        "NextHistorySampleRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "debug_image_sample_response",
+          "version": "2.12"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "debug_image_sample_response",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "next_plot_sample",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.next_plot_sample",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [
+        "NextHistorySampleRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "plot_sample_response",
+          "version": "2.20"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "plot_sample_response",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "plots",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.plots",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [
+        "MetricEventsRequest"
+      ],
+      "response_models": [
+        "MetricEventsResponse"
+      ],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "plots_response",
+          "version": "2.20"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "plots_response",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "scalar_metrics_iter_histogram",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.scalar_metrics_iter_histogram",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [
+        "ScalarMetricsIterHistogramRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.14"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "scalar_metrics_iter_raw",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.scalar_metrics_iter_raw",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.16"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "vector_metrics_iter_histogram",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/eventmetric/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "events.vector_metrics_iter_histogram",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/events.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/events.conf",
+      "service": "events",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "logout",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": false,
+      "go_sources": [
+        "internal/application/platformapi/login/login.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "login.logout",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/login/__init__.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/login.conf",
+      "service": "login",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "supported_modes",
+      "allow_roles": [
+        "system",
+        "root",
+        "admin"
+      ],
+      "authorize": false,
+      "go_sources": [
+        "internal/application/platformapi/login/login.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "login.supported_modes",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/login/__init__.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "GetSupportedModesResponse"
+      ],
+      "schema_file": "apiserver/schema/services/login.conf",
+      "service": "login",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "add_or_update_metadata",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.add_or_update_metadata",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "archive_many",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.archive_many",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [
+        "BatchRequest"
+      ],
+      "response_models": [
+        "BatchResponse"
+      ],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.create",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [
+        "CreateModelRequest"
+      ],
+      "response_models": [
+        "CreateModelResponse"
+      ],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "delete",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.delete",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [
+        "DeleteModelRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "delete_many",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.delete_many",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [
+        "ModelsDeleteManyRequest"
+      ],
+      "response_models": [
+        "BatchResponse"
+      ],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "delete_metadata",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.delete_metadata",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "edit",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.edit",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "get_all",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.get_all",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.15"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        }
+      ]
+    },
+    {
+      "action": "get_all_ex",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "models.get_all_ex",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [
+        "ModelsGetRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.15"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.20"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.27"
+        }
+      ]
+    },
+    {
+      "action": "get_by_id",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.get_by_id",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_by_id_ex",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "models.get_by_id_ex",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.11"
+        }
+      ]
+    },
+    {
+      "action": "get_by_task_id",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.get_by_task_id",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_frameworks",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.get_frameworks",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [
+        "GetFrameworksRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.8"
+        }
+      ]
+    },
+    {
+      "action": "make_private",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.make_private",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [
+        "MakePublicRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "make_public",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.make_public",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [
+        "MakePublicRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "move",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.move",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [
+        "MoveRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.12"
+        }
+      ]
+    },
+    {
+      "action": "publish_many",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.publish_many",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [
+        "ModelsPublishManyRequest"
+      ],
+      "response_models": [
+        "BatchResponse"
+      ],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "set_ready",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.set_ready",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [
+        "PublishModelRequest"
+      ],
+      "response_models": [
+        "PublishModelResponse"
+      ],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "unarchive_many",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.unarchive_many",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [
+        "BatchRequest"
+      ],
+      "response_models": [
+        "BatchResponse"
+      ],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "update",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.update",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "update_for_task",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.update_for_task",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "update_tags",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/modelfamily/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "models.update_tags",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/models.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/models.conf",
+      "service": "models",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.27"
+        }
+      ]
+    },
+    {
+      "action": "download_for_get_all",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/organization/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "organization.download_for_get_all",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/organization.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/organization.conf",
+      "service": "organization",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        }
+      ]
+    },
+    {
+      "action": "get_entities_count",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/organization/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "organization.get_entities_count",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/organization.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/organization.conf",
+      "service": "organization",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.20"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.33"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.34"
+        }
+      ]
+    },
+    {
+      "action": "get_project_workloads",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/organization/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "organization.get_project_workloads",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/organization.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/organization.conf",
+      "service": "organization",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.34"
+        }
+      ]
+    },
+    {
+      "action": "get_tags",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/organization/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "organization.get_tags",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/organization.py"
+      ],
+      "request_models": [
+        "TagsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/organization.conf",
+      "service": "organization",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.8"
+        }
+      ]
+    },
+    {
+      "action": "get_user_companies",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/organization/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "organization.get_user_companies",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/organization.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/organization.conf",
+      "service": "organization",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.12"
+        }
+      ]
+    },
+    {
+      "action": "prepare_download_for_get_all",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/organization/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "organization.prepare_download_for_get_all",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/organization.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/organization.conf",
+      "service": "organization",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        }
+      ]
+    },
+    {
+      "action": "delete_runs",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/pipelines/pipelines.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "pipelines.delete_runs",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/pipelines.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/pipelines.conf",
+      "service": "pipelines",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        }
+      ]
+    },
+    {
+      "action": "start_pipeline",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/pipelines/pipelines.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "pipelines.start_pipeline",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/pipelines.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/pipelines.conf",
+      "service": "pipelines",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.17"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.28"
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.create",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "IdResponse"
+      ],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "delete",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.delete",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [
+        "DeleteRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        }
+      ]
+    },
+    {
+      "action": "get_all",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.get_all",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.14"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.15"
+        }
+      ]
+    },
+    {
+      "action": "get_all_ex",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "projects.get_all_ex",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.14"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.15"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.16"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.17"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.20"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.24"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.25"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.27"
+        }
+      ]
+    },
+    {
+      "action": "get_by_id",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.get_by_id",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_hyper_parameters",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.get_hyper_parameters",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [
+        "GetParamsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "get_hyperparam_values",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.get_hyperparam_values",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [
+        "ProjectHyperparamValuesRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.27"
+        }
+      ]
+    },
+    {
+      "action": "get_model_metadata_keys",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.get_model_metadata_keys",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.17"
+        }
+      ]
+    },
+    {
+      "action": "get_model_metadata_values",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.get_model_metadata_values",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.17"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        }
+      ]
+    },
+    {
+      "action": "get_model_tags",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.get_model_tags",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [
+        "ProjectTagsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.8"
+        }
+      ]
+    },
+    {
+      "action": "get_project_tags",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.get_project_tags",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.17"
+        }
+      ]
+    },
+    {
+      "action": "get_task_parents",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.get_task_parents",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [
+        "ProjectTaskParentsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.12"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.25"
+        }
+      ]
+    },
+    {
+      "action": "get_task_tags",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.get_task_tags",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [
+        "ProjectTagsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.8"
+        }
+      ]
+    },
+    {
+      "action": "get_unique_metric_variants",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.get_unique_metric_variants",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [
+        "GetUniqueMetricsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.25"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.28"
+        }
+      ]
+    },
+    {
+      "action": "get_user_names",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.get_user_names",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        }
+      ]
+    },
+    {
+      "action": "make_private",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.make_private",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [
+        "MakePublicRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "make_public",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.make_public",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [
+        "MakePublicRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "merge",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.merge",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [
+        "MergeRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "move",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.move",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [
+        "MoveRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "update",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.update",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "validate_delete",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/project/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "projects.validate_delete",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/projects.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/projects.conf",
+      "service": "projects",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.14"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        }
+      ]
+    },
+    {
+      "action": "add_or_update_metadata",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.add_or_update_metadata",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "add_task",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.add_task",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "clear_queue",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.clear_queue",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.create",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "delete",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.delete",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        }
+      ]
+    },
+    {
+      "action": "delete_metadata",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.delete_metadata",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "get_all",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.get_all",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.15"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.20"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.21"
+        }
+      ]
+    },
+    {
+      "action": "get_all_ex",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "queues.get_all_ex",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.15"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.20"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.21"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.27"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.35"
+        }
+      ]
+    },
+    {
+      "action": "get_by_id",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.get_by_id",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.20"
+        }
+      ]
+    },
+    {
+      "action": "get_default",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.get_default",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "GetDefaultResp"
+      ],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        }
+      ]
+    },
+    {
+      "action": "get_next_task",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.get_next_task",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.14"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.21"
+        }
+      ]
+    },
+    {
+      "action": "get_num_entries",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.get_num_entries",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.15"
+        }
+      ]
+    },
+    {
+      "action": "get_queue_metrics",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.get_queue_metrics",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "GetMetricsResponse"
+      ],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.20"
+        }
+      ]
+    },
+    {
+      "action": "move_task_backward",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.move_task_backward",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "MoveTaskResponse"
+      ],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        }
+      ]
+    },
+    {
+      "action": "move_task_forward",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.move_task_forward",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "MoveTaskResponse"
+      ],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        }
+      ]
+    },
+    {
+      "action": "move_task_to_back",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.move_task_to_back",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "MoveTaskResponse"
+      ],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        }
+      ]
+    },
+    {
+      "action": "move_task_to_front",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.move_task_to_front",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "MoveTaskResponse"
+      ],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        }
+      ]
+    },
+    {
+      "action": "move_task_to_queue",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.move_task_to_queue",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.35"
+        }
+      ]
+    },
+    {
+      "action": "peek_task",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.peek_task",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.15"
+        }
+      ]
+    },
+    {
+      "action": "remove_task",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.remove_task",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "update",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/queue/handlers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "queues.update",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/queues.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/queues.conf",
+      "service": "queues",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "archive",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "reports.archive",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/reports.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/reports.conf",
+      "service": "reports",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "reports.create",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/reports.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/reports.conf",
+      "service": "reports",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.24"
+        }
+      ]
+    },
+    {
+      "action": "delete",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "reports.delete",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/reports.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/reports.conf",
+      "service": "reports",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        }
+      ]
+    },
+    {
+      "action": "get_all_ex",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "reports.get_all_ex",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/reports.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/reports.conf",
+      "service": "reports",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.27"
+        }
+      ]
+    },
+    {
+      "action": "get_tags",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "reports.get_tags",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/reports.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/reports.conf",
+      "service": "reports",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        }
+      ]
+    },
+    {
+      "action": "get_task_data",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "reports.get_task_data",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/reports.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/reports.conf",
+      "service": "reports",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.25"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        }
+      ]
+    },
+    {
+      "action": "move",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "reports.move",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/reports.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/reports.conf",
+      "service": "reports",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        }
+      ]
+    },
+    {
+      "action": "publish",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "reports.publish",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/reports.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/reports.conf",
+      "service": "reports",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        }
+      ]
+    },
+    {
+      "action": "unarchive",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "reports.unarchive",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/reports.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/reports.conf",
+      "service": "reports",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        }
+      ]
+    },
+    {
+      "action": "update",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/report/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "reports.update",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/reports.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/reports.conf",
+      "service": "reports",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.24"
+        }
+      ]
+    },
+    {
+      "action": "config",
+      "allow_roles": [
+        "root",
+        "system"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/server/server.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "server.config",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/server/__init__.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/server.conf",
+      "service": "server",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "endpoints",
+      "allow_roles": [
+        "root",
+        "system"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/server/server.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "server.endpoints",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/server/__init__.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/server.conf",
+      "service": "server",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_stats",
+      "allow_roles": [
+        "root",
+        "system"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/server/server.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "server.get_stats",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/server/__init__.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/server.conf",
+      "service": "server",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "info",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/server/server.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "server.info",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/server/__init__.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/server.conf",
+      "service": "server",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.8"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.12"
+        }
+      ]
+    },
+    {
+      "action": "report_stats_option",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/server/server.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "server.report_stats_option",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/server/__init__.py"
+      ],
+      "request_models": [
+        "ReportStatsOptionRequest"
+      ],
+      "response_models": [
+        "ReportStatsOptionResponse"
+      ],
+      "schema_file": "apiserver/schema/services/server.conf",
+      "service": "server",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        }
+      ]
+    },
+    {
+      "action": "container_status_report",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "serving.container_status_report",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/serving.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/serving.conf",
+      "service": "serving",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "get_endpoint_details",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "serving.get_endpoint_details",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/serving.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/serving.conf",
+      "service": "serving",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "get_endpoint_metrics_history",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "serving.get_endpoint_metrics_history",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/serving.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/serving.conf",
+      "service": "serving",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "get_endpoints",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "serving.get_endpoints",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/serving.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/serving.conf",
+      "service": "serving",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "get_loading_instances",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "serving.get_loading_instances",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/serving.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/serving.conf",
+      "service": "serving",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "register_container",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "serving.register_container",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/serving.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/serving.conf",
+      "service": "serving",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "unregister_container",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/serving/serving.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "serving.unregister_container",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/serving.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/serving.conf",
+      "service": "serving",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "get_settings",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/storage/storage.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "storage.get_settings",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/storage.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/storage.conf",
+      "service": "storage",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "reset_settings",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/storage/storage.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "storage.reset_settings",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/storage.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/storage.conf",
+      "service": "storage",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "set_settings",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/storage/storage.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "storage.set_settings",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/storage.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/storage.conf",
+      "service": "storage",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "add_or_update_artifacts",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.add_or_update_artifacts",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "AddOrUpdateArtifactsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.10"
+        }
+      ]
+    },
+    {
+      "action": "add_or_update_model",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.add_or_update_model",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "archive",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.archive",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "ArchiveRequest"
+      ],
+      "response_models": [
+        "ArchiveResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.12"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.30"
+        }
+      ]
+    },
+    {
+      "action": "archive_many",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.archive_many",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "BatchResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.30"
+        }
+      ]
+    },
+    {
+      "action": "clone",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/taskops/taskops.go",
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.clone",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "CloneRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.5"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.12"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.35"
+        }
+      ]
+    },
+    {
+      "action": "close",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.close",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "UpdateRequest"
+      ],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "completed",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.completed",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "CompletedRequest"
+      ],
+      "response_models": [
+        "CompletedResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.2"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.20"
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.create",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "CreateRequest"
+      ],
+      "response_models": [
+        "IdResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "delete",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/taskops/taskops.go",
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.delete",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "DeleteRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.21"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.30"
+        }
+      ]
+    },
+    {
+      "action": "delete_artifacts",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.delete_artifacts",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "DeleteArtifactsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.10"
+        }
+      ]
+    },
+    {
+      "action": "delete_configuration",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.delete_configuration",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "DeleteConfigurationRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "delete_hyper_params",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.delete_hyper_params",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "DeleteHyperParamsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "delete_many",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.delete_many",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "DeleteManyRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.21"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.30"
+        }
+      ]
+    },
+    {
+      "action": "delete_models",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.delete_models",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "dequeue",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.dequeue",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "DequeueResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "1.5"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.25"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        }
+      ]
+    },
+    {
+      "action": "dequeue_many",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.dequeue_many",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "DequeueManyResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.25"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        }
+      ]
+    },
+    {
+      "action": "edit",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.edit",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "UpdateRequest"
+      ],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "edit_configuration",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.edit_configuration",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "EditConfigurationRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "edit_hyper_params",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.edit_hyper_params",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "EditHyperParamsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "edit_runtime",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.edit_runtime",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "EditRuntimeRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.34"
+        }
+      ]
+    },
+    {
+      "action": "enqueue",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/taskops/taskops.go",
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.enqueue",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "EnqueueRequest"
+      ],
+      "response_models": [
+        "EnqueueResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "1.5"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.19"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "enqueue_many",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.enqueue_many",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "EnqueueManyRequest"
+      ],
+      "response_models": [
+        "EnqueueManyResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.19"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "failed",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.failed",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "UpdateRequest"
+      ],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_all",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.get_all",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.14"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.15"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        }
+      ]
+    },
+    {
+      "action": "get_all_ex",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "tasks.get_all_ex",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.14"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.15"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.23"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.27"
+        }
+      ]
+    },
+    {
+      "action": "get_by_id",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/taskops/taskops.go",
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.get_by_id",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "TaskRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_by_id_ex",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "tasks.get_by_id_ex",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.11"
+        }
+      ]
+    },
+    {
+      "action": "get_configuration_names",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.get_configuration_names",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "GetConfigurationNamesRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "get_configurations",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.get_configurations",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "GetConfigurationsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "get_hyper_params",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.get_hyper_params",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "GetHyperParamsRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "get_types",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskread/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.get_types",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "GetTypesRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.8"
+        }
+      ]
+    },
+    {
+      "action": "make_private",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.make_private",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "MakePublicRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "make_public",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.make_public",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "MakePublicRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.9"
+        }
+      ]
+    },
+    {
+      "action": "move",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.move",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "MoveRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.12"
+        }
+      ]
+    },
+    {
+      "action": "ping",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.ping",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "PingRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "publish",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.publish",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "PublishRequest"
+      ],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "publish_many",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.publish_many",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "PublishManyRequest"
+      ],
+      "response_models": [
+        "UpdateBatchResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.reset",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "ResetRequest"
+      ],
+      "response_models": [
+        "ResetResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.21"
+        }
+      ]
+    },
+    {
+      "action": "reset_many",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.reset_many",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "ResetManyRequest"
+      ],
+      "response_models": [
+        "ResetManyResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.21"
+        }
+      ]
+    },
+    {
+      "action": "set_requirements",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.set_requirements",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "SetRequirementsRequest"
+      ],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "started",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.started",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "UpdateRequest"
+      ],
+      "response_models": [
+        "StartedResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "stop",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.stop",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.30"
+        }
+      ]
+    },
+    {
+      "action": "stop_many",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.stop_many",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "StopManyRequest"
+      ],
+      "response_models": [
+        "UpdateBatchResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.30"
+        }
+      ]
+    },
+    {
+      "action": "stopped",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/tasklifecycle/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.stopped",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "UpdateRequest"
+      ],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "unarchive_many",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.unarchive_many",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "BatchResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.30"
+        }
+      ]
+    },
+    {
+      "action": "update",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.update",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "UpdateRequest"
+      ],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "update_batch",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.update_batch",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": true,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "update_tags",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.update_tags",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.27"
+        }
+      ]
+    },
+    {
+      "action": "validate",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/taskedit/service.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "tasks.validate",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/tasks.py"
+      ],
+      "request_models": [
+        "CreateRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/tasks.conf",
+      "service": "tasks",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.13"
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "allow_roles": [
+        "system",
+        "root"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "users.create",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/users.py"
+      ],
+      "request_models": [
+        "CreateRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/users.conf",
+      "service": "users",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "delete",
+      "allow_roles": [
+        "system",
+        "root"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "users.delete",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/users.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/users.conf",
+      "service": "users",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_all",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "users.get_all",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/users.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/users.conf",
+      "service": "users",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_all_ex",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": true,
+      "name": "users.get_all_ex",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/users.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/users.conf",
+      "service": "users",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.8"
+        }
+      ]
+    },
+    {
+      "action": "get_by_id",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "users.get_by_id",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/users.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/users.conf",
+      "service": "users",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_current_user",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "users.get_current_user",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/users.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/users.conf",
+      "service": "users",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.20"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.31"
+        }
+      ]
+    },
+    {
+      "action": "get_preferences",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "users.get_preferences",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/users.py"
+      ],
+      "request_models": [],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/users.conf",
+      "service": "users",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "set_preferences",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "users.set_preferences",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/users.py"
+      ],
+      "request_models": [
+        "SetPreferencesRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/users.conf",
+      "service": "users",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.33"
+        }
+      ]
+    },
+    {
+      "action": "update",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/user/register.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "users.update",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/users.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "UpdateResponse"
+      ],
+      "schema_file": "apiserver/schema/services/users.conf",
+      "service": "users",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.1"
+        }
+      ]
+    },
+    {
+      "action": "get_activity_report",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "workers.get_activity_report",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/workers.py"
+      ],
+      "request_models": [
+        "GetActivityReportRequest"
+      ],
+      "response_models": [
+        "GetActivityReportResponse"
+      ],
+      "schema_file": "apiserver/schema/services/workers.conf",
+      "service": "workers",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        }
+      ]
+    },
+    {
+      "action": "get_all",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "workers.get_all",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/workers.py"
+      ],
+      "request_models": [
+        "GetAllRequest"
+      ],
+      "response_models": [
+        "GetAllResponse"
+      ],
+      "schema_file": "apiserver/schema/services/workers.conf",
+      "service": "workers",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.20"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.30"
+        }
+      ]
+    },
+    {
+      "action": "get_count",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "workers.get_count",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/workers.py"
+      ],
+      "request_models": [
+        "GetCountRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/workers.conf",
+      "service": "workers",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.26"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.30"
+        }
+      ]
+    },
+    {
+      "action": "get_metric_keys",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "workers.get_metric_keys",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/workers.py"
+      ],
+      "request_models": [
+        "GetMetricKeysRequest"
+      ],
+      "response_models": [
+        "GetMetricKeysResponse"
+      ],
+      "schema_file": "apiserver/schema/services/workers.conf",
+      "service": "workers",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        }
+      ]
+    },
+    {
+      "action": "get_stats",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "workers.get_stats",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/workers.py"
+      ],
+      "request_models": [],
+      "response_models": [
+        "GetStatsResponse"
+      ],
+      "schema_file": "apiserver/schema/services/workers.conf",
+      "service": "workers",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.32"
+        }
+      ]
+    },
+    {
+      "action": "register",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "workers.register",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/workers.py"
+      ],
+      "request_models": [
+        "RegisterRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/workers.conf",
+      "service": "workers",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.34"
+        }
+      ]
+    },
+    {
+      "action": "status_report",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "workers.status_report",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/workers.py"
+      ],
+      "request_models": [
+        "StatusReportRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/workers.conf",
+      "service": "workers",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        },
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.22"
+        }
+      ]
+    },
+    {
+      "action": "unregister",
+      "allow_roles": [
+        "*"
+      ],
+      "authorize": true,
+      "go_sources": [
+        "internal/application/platformapi/workers/workers.go"
+      ],
+      "go_status": "implemented",
+      "internal": false,
+      "name": "workers.unregister",
+      "python_implemented": true,
+      "python_sources": [
+        "apiserver/services/workers.py"
+      ],
+      "request_models": [
+        "WorkerRequest"
+      ],
+      "response_models": [],
+      "schema_file": "apiserver/schema/services/workers.conf",
+      "service": "workers",
+      "versions": [
+        {
+          "batch": false,
+          "request_schema": "inline",
+          "response_schema": "inline",
+          "version": "2.4"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "endpoints": 205,
+    "go_implemented": 205,
+    "go_missing": 0,
+    "python_decorated_without_schema": [],
+    "versions": 359
+  }
+}

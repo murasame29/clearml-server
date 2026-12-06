@@ -1,0 +1,14 @@
+/* Task detail PLOTS: layout of the official experiment-graphs component. */
+.td-plot-group { margin-bottom: 0; }
+.td-plot-group__body { display: flex; flex-wrap: wrap; padding: 0 0 20px; }
+.td-plot-group .td-chart--plot { position: relative; box-sizing: border-box; width: 100%; min-height: 250px; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--td-surface-high); }
+.td-plot-group .td-chart--half { width: 50%; }
+.td-plot-group .td-chart--half:nth-child(2n) { border-left: 1px solid var(--td-surface-high); }
+.td-plot-header { display: flex; align-items: center; text-align: center; padding: 6px 12px; font-size: 18px; color: var(--td-primary); background: var(--td-surface-low); border-bottom: 1px solid var(--td-surface-high); cursor: pointer; }
+.td-plot-group + .td-plot-group .td-plot-header { margin-top: 20px; border-top: 1px solid var(--td-surface-high); }
+.td-plot-header__placeholder { width: 77px; }
+.td-plot-header__text { flex: 1; }
+.td-plot-header__counter { color: var(--td-text-variant, #43474e); font-size: 14px; }
+.td-plot-header__actions { display: flex; gap: 12px; margin-left: auto; }
+.td-plot-header__chevron .al-icon { transition: transform 0.3s; transform: rotate(0); }
+.td-plot-header__chevron .al-icon.is-open { transform: rotate(-180deg); }

@@ -1,0 +1,626 @@
+{
+ "auth.create_credentials": [
+  "1.0"
+ ],
+ "auth.create_user": [
+  "1.0"
+ ],
+ "auth.edit_credentials": [
+  "1.0"
+ ],
+ "auth.edit_user": [
+  "1.0"
+ ],
+ "auth.fixed_users_mode": [
+  "1.0"
+ ],
+ "auth.get_credentials": [
+  "1.0"
+ ],
+ "auth.get_token_for_user": [
+  "1.0"
+ ],
+ "auth.login": [
+  "1.0"
+ ],
+ "auth.logout": [
+  "2.2"
+ ],
+ "auth.revoke_credentials": [
+  "1.0"
+ ],
+ "auth.validate_token": [
+  "1.0"
+ ],
+ "debug.ping": [
+  "1.0"
+ ],
+ "events.add": [
+  "1.0"
+ ],
+ "events.add_batch": [
+  "1.0"
+ ],
+ "events.clear_scroll": [
+  "2.18"
+ ],
+ "events.clear_task_log": [
+  "1.0"
+ ],
+ "events.debug_images": [
+  "2.7",
+  "1.8",
+  "1.0"
+ ],
+ "events.delete_for_model": [
+  "1.0"
+ ],
+ "events.delete_for_task": [
+  "1.0"
+ ],
+ "events.download_task_log": [
+  "1.0"
+ ],
+ "events.get_debug_image_sample": [
+  "2.12"
+ ],
+ "events.get_multi_task_metrics": [
+  "1.0"
+ ],
+ "events.get_multi_task_plots": [
+  "1.8",
+  "1.0"
+ ],
+ "events.get_plot_sample": [
+  "1.0"
+ ],
+ "events.get_scalar_metric_data": [
+  "1.0"
+ ],
+ "events.get_scalar_metrics_and_variants": [
+  "1.0"
+ ],
+ "events.get_task_events": [
+  "1.0"
+ ],
+ "events.get_task_latest_scalar_values": [
+  "1.0"
+ ],
+ "events.get_task_log": [
+  "2.9",
+  "1.7",
+  "1.0"
+ ],
+ "events.get_task_metrics": [
+  "1.0"
+ ],
+ "events.get_task_plots": [
+  "1.8",
+  "1.0"
+ ],
+ "events.get_task_single_value_metrics": [
+  "1.0"
+ ],
+ "events.get_vector_metrics_and_variants": [
+  "1.0"
+ ],
+ "events.multi_task_scalar_metrics_iter_histogram": [
+  "1.0"
+ ],
+ "events.next_debug_image_sample": [
+  "2.12"
+ ],
+ "events.next_plot_sample": [
+  "1.0"
+ ],
+ "events.plots": [
+  "1.0"
+ ],
+ "events.scalar_metrics_iter_histogram": [
+  "1.0"
+ ],
+ "events.scalar_metrics_iter_raw": [
+  "2.16"
+ ],
+ "events.vector_metrics_iter_histogram": [
+  "1.0"
+ ],
+ "login.logout": [
+  "2.13"
+ ],
+ "login.supported_modes": [
+  "1.0"
+ ],
+ "models.add_or_update_metadata": [
+  "2.13"
+ ],
+ "models.archive_many": [
+  "1.0"
+ ],
+ "models.create": [
+  "1.0"
+ ],
+ "models.delete": [
+  "1.0"
+ ],
+ "models.delete_many": [
+  "1.0"
+ ],
+ "models.delete_metadata": [
+  "2.13"
+ ],
+ "models.edit": [
+  "1.0"
+ ],
+ "models.get_all": [
+  "1.0"
+ ],
+ "models.get_all_ex": [
+  "1.0"
+ ],
+ "models.get_by_id": [
+  "1.0"
+ ],
+ "models.get_by_id_ex": [
+  "1.0"
+ ],
+ "models.get_by_task_id": [
+  "1.0"
+ ],
+ "models.get_frameworks": [
+  "1.0"
+ ],
+ "models.make_private": [
+  "2.9"
+ ],
+ "models.make_public": [
+  "2.9"
+ ],
+ "models.move": [
+  "1.0"
+ ],
+ "models.publish_many": [
+  "1.0"
+ ],
+ "models.set_ready": [
+  "1.0"
+ ],
+ "models.unarchive_many": [
+  "1.0"
+ ],
+ "models.update": [
+  "1.0"
+ ],
+ "models.update_for_task": [
+  "1.0"
+ ],
+ "models.update_tags": [
+  "1.0"
+ ],
+ "organization.download_for_get_all": [
+  "1.0"
+ ],
+ "organization.get_entities_count": [
+  "1.0"
+ ],
+ "organization.get_project_workloads": [
+  "1.0"
+ ],
+ "organization.get_tags": [
+  "1.0"
+ ],
+ "organization.get_user_companies": [
+  "1.0"
+ ],
+ "organization.prepare_download_for_get_all": [
+  "1.0"
+ ],
+ "pipelines.delete_runs": [
+  "1.0"
+ ],
+ "pipelines.start_pipeline": [
+  "1.0"
+ ],
+ "projects.create": [
+  "1.0"
+ ],
+ "projects.delete": [
+  "1.0"
+ ],
+ "projects.get_all": [
+  "1.0"
+ ],
+ "projects.get_all_ex": [
+  "1.0"
+ ],
+ "projects.get_by_id": [
+  "1.0"
+ ],
+ "projects.get_hyper_parameters": [
+  "2.9"
+ ],
+ "projects.get_hyperparam_values": [
+  "2.13"
+ ],
+ "projects.get_model_metadata_keys": [
+  "1.0"
+ ],
+ "projects.get_model_metadata_values": [
+  "1.0"
+ ],
+ "projects.get_model_tags": [
+  "2.8"
+ ],
+ "projects.get_project_tags": [
+  "1.0"
+ ],
+ "projects.get_task_parents": [
+  "2.12"
+ ],
+ "projects.get_task_tags": [
+  "2.8"
+ ],
+ "projects.get_unique_metric_variants": [
+  "1.0"
+ ],
+ "projects.get_user_names": [
+  "1.0"
+ ],
+ "projects.make_private": [
+  "2.9"
+ ],
+ "projects.make_public": [
+  "2.9"
+ ],
+ "projects.merge": [
+  "1.0"
+ ],
+ "projects.move": [
+  "1.0"
+ ],
+ "projects.update": [
+  "1.0"
+ ],
+ "projects.validate_delete": [
+  "1.0"
+ ],
+ "queues.add_or_update_metadata": [
+  "2.13"
+ ],
+ "queues.add_task": [
+  "2.4"
+ ],
+ "queues.clear_queue": [
+  "1.0"
+ ],
+ "queues.create": [
+  "2.4"
+ ],
+ "queues.delete": [
+  "2.4"
+ ],
+ "queues.delete_metadata": [
+  "2.13"
+ ],
+ "queues.get_all": [
+  "2.4"
+ ],
+ "queues.get_all_ex": [
+  "2.4"
+ ],
+ "queues.get_by_id": [
+  "2.4"
+ ],
+ "queues.get_default": [
+  "2.4"
+ ],
+ "queues.get_next_task": [
+  "1.0"
+ ],
+ "queues.get_num_entries": [
+  "2.15"
+ ],
+ "queues.get_queue_metrics": [
+  "2.4"
+ ],
+ "queues.move_task_backward": [
+  "2.4"
+ ],
+ "queues.move_task_forward": [
+  "2.4"
+ ],
+ "queues.move_task_to_back": [
+  "2.4"
+ ],
+ "queues.move_task_to_front": [
+  "2.4"
+ ],
+ "queues.move_task_to_queue": [
+  "1.0"
+ ],
+ "queues.peek_task": [
+  "2.15"
+ ],
+ "queues.remove_task": [
+  "2.4"
+ ],
+ "queues.update": [
+  "2.4"
+ ],
+ "reports.archive": [
+  "1.0"
+ ],
+ "reports.create": [
+  "1.0"
+ ],
+ "reports.delete": [
+  "1.0"
+ ],
+ "reports.get_all_ex": [
+  "1.0"
+ ],
+ "reports.get_tags": [
+  "1.0"
+ ],
+ "reports.get_task_data": [
+  "1.0"
+ ],
+ "reports.move": [
+  "1.0"
+ ],
+ "reports.publish": [
+  "1.0"
+ ],
+ "reports.unarchive": [
+  "1.0"
+ ],
+ "reports.update": [
+  "1.0"
+ ],
+ "server.config": [
+  "1.0"
+ ],
+ "server.endpoints": [
+  "1.0"
+ ],
+ "server.get_stats": [
+  "1.0"
+ ],
+ "server.info": [
+  "2.12",
+  "2.8",
+  "1.0"
+ ],
+ "server.report_stats_option": [
+  "1.0"
+ ],
+ "serving.container_status_report": [
+  "1.0"
+ ],
+ "serving.get_endpoint_details": [
+  "1.0"
+ ],
+ "serving.get_endpoint_metrics_history": [
+  "1.0"
+ ],
+ "serving.get_endpoints": [
+  "1.0"
+ ],
+ "serving.get_loading_instances": [
+  "1.0"
+ ],
+ "serving.register_container": [
+  "1.0"
+ ],
+ "serving.unregister_container": [
+  "1.0"
+ ],
+ "storage.get_settings": [
+  "1.0"
+ ],
+ "storage.reset_settings": [
+  "1.0"
+ ],
+ "storage.set_settings": [
+  "1.0"
+ ],
+ "tasks.add_or_update_artifacts": [
+  "2.10"
+ ],
+ "tasks.add_or_update_model": [
+  "2.13"
+ ],
+ "tasks.archive": [
+  "1.0"
+ ],
+ "tasks.archive_many": [
+  "1.0"
+ ],
+ "tasks.clone": [
+  "1.0"
+ ],
+ "tasks.close": [
+  "1.0"
+ ],
+ "tasks.completed": [
+  "2.2"
+ ],
+ "tasks.create": [
+  "1.0"
+ ],
+ "tasks.delete": [
+  "1.0"
+ ],
+ "tasks.delete_artifacts": [
+  "2.10"
+ ],
+ "tasks.delete_configuration": [
+  "1.0"
+ ],
+ "tasks.delete_hyper_params": [
+  "1.0"
+ ],
+ "tasks.delete_many": [
+  "1.0"
+ ],
+ "tasks.delete_models": [
+  "2.13"
+ ],
+ "tasks.dequeue": [
+  "1.0"
+ ],
+ "tasks.dequeue_many": [
+  "1.0"
+ ],
+ "tasks.edit": [
+  "1.0"
+ ],
+ "tasks.edit_configuration": [
+  "1.0"
+ ],
+ "tasks.edit_hyper_params": [
+  "1.0"
+ ],
+ "tasks.edit_runtime": [
+  "1.0"
+ ],
+ "tasks.enqueue": [
+  "1.0"
+ ],
+ "tasks.enqueue_many": [
+  "1.0"
+ ],
+ "tasks.failed": [
+  "1.0"
+ ],
+ "tasks.get_all": [
+  "1.0"
+ ],
+ "tasks.get_all_ex": [
+  "1.0"
+ ],
+ "tasks.get_by_id": [
+  "1.0"
+ ],
+ "tasks.get_by_id_ex": [
+  "1.0"
+ ],
+ "tasks.get_configuration_names": [
+  "1.0"
+ ],
+ "tasks.get_configurations": [
+  "1.0"
+ ],
+ "tasks.get_hyper_params": [
+  "1.0"
+ ],
+ "tasks.get_types": [
+  "1.0"
+ ],
+ "tasks.make_private": [
+  "2.9"
+ ],
+ "tasks.make_public": [
+  "2.9"
+ ],
+ "tasks.move": [
+  "1.0"
+ ],
+ "tasks.ping": [
+  "1.0"
+ ],
+ "tasks.publish": [
+  "1.0"
+ ],
+ "tasks.publish_many": [
+  "1.0"
+ ],
+ "tasks.reset": [
+  "1.0"
+ ],
+ "tasks.reset_many": [
+  "1.0"
+ ],
+ "tasks.set_requirements": [
+  "1.0"
+ ],
+ "tasks.started": [
+  "1.0"
+ ],
+ "tasks.stop": [
+  "1.0"
+ ],
+ "tasks.stop_many": [
+  "1.0"
+ ],
+ "tasks.stopped": [
+  "1.0"
+ ],
+ "tasks.unarchive_many": [
+  "1.0"
+ ],
+ "tasks.update": [
+  "1.0"
+ ],
+ "tasks.update_batch": [
+  "1.0"
+ ],
+ "tasks.update_tags": [
+  "1.0"
+ ],
+ "tasks.validate": [
+  "1.0"
+ ],
+ "users.create": [
+  "1.0"
+ ],
+ "users.delete": [
+  "1.0"
+ ],
+ "users.get_all": [
+  "1.0"
+ ],
+ "users.get_all_ex": [
+  "2.8",
+  "1.0"
+ ],
+ "users.get_by_id": [
+  "1.0"
+ ],
+ "users.get_current_user": [
+  "1.0"
+ ],
+ "users.get_preferences": [
+  "1.0"
+ ],
+ "users.set_preferences": [
+  "1.0"
+ ],
+ "users.update": [
+  "1.0"
+ ],
+ "workers.get_activity_report": [
+  "2.4"
+ ],
+ "workers.get_all": [
+  "2.4"
+ ],
+ "workers.get_count": [
+  "1.0"
+ ],
+ "workers.get_metric_keys": [
+  "2.4"
+ ],
+ "workers.get_stats": [
+  "2.4"
+ ],
+ "workers.register": [
+  "2.4"
+ ],
+ "workers.status_report": [
+  "2.4"
+ ],
+ "workers.unregister": [
+  "2.4"
+ ]
+}
