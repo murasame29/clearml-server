@@ -48,12 +48,19 @@ export function matchesClient(task: TaskRow, filters: ClientFilters): boolean {
 
 export const hasClientFilters = (filters: ClientFilters) => Boolean(filters.version || filters.started != null || filters.updated != null || filters.run_time != null);
 
-export function StatusLabel({ status, kind }: { status?: string; kind: Kind }) {
+const STATUS_ICONS: Record<string, string> = {
+  created: 'al-ico-status-draft', draft: 'al-ico-status-draft',
+  completed: 'al-ico-completed', stopped: 'al-ico-completed', closed: 'al-ico-completed',
+  in_progress: 'al-ico-running', failed: 'al-ico-dialog-x', queued: 'al-ico-pending', pending: 'al-ico-pending', published: 'al-ico-published',
+};
+
+export function StatusLabel({ status, kind, card, hideLabel }: { status?: string; kind: Kind; card?: boolean; hideLabel?: boolean }) {
   const label = (kind === 'datasets' && DATASET_STATUS_LABELS[status ?? '']) || STATUS_LABELS[status ?? ''] || status || '';
   return (
-    <div className={`dp-status ${status ?? ''}`} data-id="taskStatus">
-      <span className={`al-icon al-ico-status-${status === 'closed' ? 'completed' : status}`} />
-      <div className="ellipsis label">{label}</div>
+    <div className={`dp-status ${status ?? ''}${hideLabel ? ' hide-label' : ''}`} data-id="taskStatus">
+      <span className={`al-icon ${STATUS_ICONS[status ?? ''] ?? ''}`} />
+      {hideLabel ? null : <div className="ellipsis label">{label}</div>}
+      {card ? <div /> : null}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { RefreshButton } from './RefreshButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -10,7 +11,7 @@ import { RunPipelineDialog, type RunResult } from './RunDialog';
 import {
   archiveMany, deleteRuns, deleteVersions, downloadCsv, enqueueMany, publishMany, runningChildren, startPipeline, stopMany, unarchiveMany, updateTags,
 } from './ops';
-import { Checkbox, ContextMenu, MenuButton, ToggleGroup, timeAgo, type MenuItem } from './ui';
+import { Checkbox, ContextMenu, MenuButton, ToggleGroup, tagColors, timeAgo, type MenuItem } from './ui';
 import { TagPicker } from './CardsPage';
 import { EMPTY_CLIENT_FILTERS, TaskTags, StatusLabel, columnsFor, hasClientFilters, matchesClient, TasksTable, type ClientFilters, type ColumnId } from './TasksTable';
 import { fetchTasks, isArchived, isReadOnly, type TaskFilters, type TaskRow } from './tasksApi';
@@ -51,6 +52,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [cardsCollapsed, setCardsCollapsed] = useState(false);
   const [splitSize, setSplitSize] = useState(70);
   const [run, setRun] = useState<{ task: TaskRow | null; createNew: boolean } | null>(null);
   const [abort, setAbort] = useState<{ tasks: TaskRow[]; children: { id: string; name: string }[] } | null>(null);
@@ -327,63 +329,84 @@ export function TasksPage({ kind }: { kind: Kind }) {
           testId="selectAll"
         />
         <MenuButton className="dp-th-arrow al-icon al-ico-dropdown-arrow" items={selectAllMenu} title="Selection options" />
-        <span className="dp-cards__title">{kind === 'datasets' ? 'VERSIONS LIST' : 'RUNS LIST'}</span>
-        <MenuButton
-          className="dp-cards__sort"
-          items={[
-            { label: 'Recent', selectable: true, checked: sortLabel === 'RECENT', onClick: () => setSort({ field: 'last_update', desc: true }) },
-            { label: 'Name', selectable: true, checked: sortLabel === 'NAME', onClick: () => setSort({ field: 'name', desc: false }) },
-            { label: 'Started', selectable: true, checked: sortLabel === 'STARTED', onClick: () => setSort({ field: 'started', desc: true }) },
-          ]}
-        >
-          SORTED BY <span className="al-icon al-ico-dropdown-arrow" />
-        </MenuButton>
-        <MenuButton className="dp-th-filter" title="Filter" items={[
-          ...['status'].map((): MenuItem => ({
-            label: 'Status',
-            selectable: true,
-            checked: filters.status.length > 0,
-            children: ['created', 'queued', 'in_progress', 'completed', 'published', 'failed', 'stopped'].map((status) => ({
-              label: status,
+        <span className="dp-cards__title" data-id="tableHeader">{kind === 'datasets' ? 'VERSIONS LIST' : 'RUNS LIST'}</span>
+        <span className={`dp-cards__collapse al-icon al-ico-compact-view${cardsCollapsed ? ' active' : ''}`} data-id="collapseButton" onClick={() => setCardsCollapsed((value) => !value)} />
+        <div className="dp-cards__actions">
+          <MenuButton
+            className="dp-cards__sort"
+            items={[
+              { label: 'Recent', selectable: true, checked: sortLabel === 'RECENT', onClick: () => setSort({ field: 'last_update', desc: true }) },
+              { label: 'Name', selectable: true, checked: sortLabel === 'NAME', onClick: () => setSort({ field: 'name', desc: false }) },
+              { label: 'Started', selectable: true, checked: sortLabel === 'STARTED', onClick: () => setSort({ field: 'started', desc: true }) },
+            ]}
+          >
+            SORTED BY<span className="al-icon al-ico-dropdown-arrow" />
+          </MenuButton>
+          <MenuButton className="dp-th-filter" title="Filter" items={[
+            ...['status'].map((): MenuItem => ({
+              label: 'Status',
               selectable: true,
-              checked: filters.status.includes(status),
-              keepOpen: true,
-              onClick: () => setFilters((current) => ({ ...current, status: current.status.includes(status) ? current.status.filter((item) => item !== status) : [...current.status, status] })),
+              checked: filters.status.length > 0,
+              children: ['created', 'queued', 'in_progress', 'completed', 'published', 'failed', 'stopped'].map((status) => ({
+                label: status,
+                selectable: true,
+                checked: filters.status.includes(status),
+                keepOpen: true,
+                onClick: () => setFilters((current) => ({ ...current, status: current.status.includes(status) ? current.status.filter((item) => item !== status) : [...current.status, status] })),
+              })),
             })),
-          })),
-          { divider: true },
-          { label: 'Clear all', disabled: !hasFilters, onClick: () => { setFilters(DEFAULT_FILTERS); setClientFilters(EMPTY_CLIENT_FILTERS); } },
-        ]}>
-          <span className={`al-icon ${hasFilters ? 'al-ico-filter-on' : 'al-ico-filter-off'}`} />
-        </MenuButton>
+            { divider: true },
+            { label: 'Clear all', disabled: !hasFilters, onClick: () => { setFilters(DEFAULT_FILTERS); setClientFilters(EMPTY_CLIENT_FILTERS); } },
+          ]}>
+            <span className={`al-icon ${hasFilters ? 'al-ico-filter-on' : 'al-ico-filter-off'}`} />
+          </MenuButton>
+        </div>
       </div>
       <div className="dp-cards__list">
-        {tasks.map((task) => (
-          <div
-            key={task.id}
-            className={`dp-task-card${taskId === task.id ? ' selected' : ''}`}
-            data-id="taskCard"
-            onClick={() => navigate(kindRoutes.tasks(kind, projectId, task.id))}
-            onContextMenu={(event) => { event.preventDefault(); setContext({ task, x: event.clientX, y: event.clientY }); }}
-          >
-            <Checkbox checked={checked.has(task.id)} onChange={(value) => {
-              const next = new Set(checked);
-              if (value) next.add(task.id); else next.delete(task.id);
-              setChecked(next);
-            }} />
-            <div className="dp-task-card__main">
-              <div className="dp-task-card__top">
-                <div className="dp-task-card__name" title={task.name}>{task.name}{kind === 'datasets' && task.hyperparams?.properties?.version?.value ? ` v${task.hyperparams.properties.version.value}` : ''}</div>
-                <StatusLabel status={task.status} kind={kind} />
-              </div>
-              <TaskTags task={task} />
-              <div className="dp-task-card__meta">
-                Updated {timeAgo(task.last_update)}<span className="dot" />Created by {task.user?.name}
+        {tasks.map((task) => {
+          const version = task.runtime?.version || task.hyperparams?.properties?.version?.value;
+          const tags = task.tags ?? [];
+          return (
+            <div
+              key={task.id}
+              className={`dp-task-card${taskId === task.id ? ' selected' : ''}${checked.has(task.id) && taskId !== task.id ? ' checked' : ''}${cardsCollapsed ? ' collapsed' : ''}`}
+              data-id="cardPanel"
+              onClick={() => navigate(kindRoutes.tasks(kind, projectId, task.id))}
+              onContextMenu={(event) => { event.preventDefault(); setContext({ task, x: event.clientX, y: event.clientY }); }}
+            >
+              <div className="dp-task-card__inner">
+                <div className="dp-task-card__cbx">
+                  <Checkbox checked={checked.has(task.id)} onChange={(value) => {
+                    const next = new Set(checked);
+                    if (value) next.add(task.id); else next.delete(task.id);
+                    setChecked(next);
+                  }} />
+                </div>
+                <div className="dp-task-card__name-row">
+                  <div className="dp-task-card__name-container">
+                    <div className="dp-task-card__name" title={task.name}>{task.name}</div>
+                    {version ? <div className="dp-task-card__version"><span className="dot">●</span>{' '}v {version}</div> : null}
+                  </div>
+                  <div className="dp-task-card__right">
+                    {cardsCollapsed && tags.length > 0 ? (
+                      <div className="dp-task-card__mini-tags">
+                        {tags.slice(0, 10).map((tag) => <span key={tag} className="dp-task-card__mini-tag" title={tag} style={{ ['--tag-bg' as string]: tagColors(tag).background }} />)}
+                        {tags.length > 10 ? <span>+{tags.length - 10}</span> : null}
+                      </div>
+                    ) : null}
+                    <StatusLabel status={task.status} kind={kind} card hideLabel={cardsCollapsed} />
+                  </div>
+                </div>
+                {!cardsCollapsed ? <div className="dp-task-card__tags"><TaskTags task={task} /></div> : null}
+                {!cardsCollapsed ? (
+                  <div className="dp-task-card__data">
+                    <span className="ellipsis">Updated {timeAgo(task.last_update)}<span className="dot">●</span>Created by {task.user?.name || 'Unknown User'}</span>
+                  </div>
+                ) : null}
               </div>
             </div>
-            <MenuButton className="dp-row-menu__button al-icon al-ico-dots-v-menu dp-task-card__menu" items={menuFor(task, false)} title="Card menu" align="end">{null}</MenuButton>
-          </div>
-        ))}
+          );
+        })}
         {tasks.length === 0 && !tasksQuery.isLoading ? <div className="dp-table-empty">No data to show</div> : null}
         {tasksQuery.data?.hasMore ? <div className="dp-table-more"><button type="button" className="btn btn--outlined" onClick={() => setSize((value) => value + PAGE)}>LOAD MORE</button></div> : null}
       </div>
@@ -485,19 +508,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
               <span className="al-icon al-ico-settings" />
             </MenuButton>
           ) : null}
-          <button
-            type="button"
-            className={`dp-icon-button dp-refresh${autoRefresh ? ' auto' : ''}`}
-            title={autoRefresh ? 'Auto refresh on (click to refresh, shift+click to toggle)' : 'Refresh'}
-            aria-label="Refresh"
-            data-id="refresh"
-            onClick={(event) => {
-              if (event.shiftKey) setAutoRefresh((value) => !value);
-              else refresh();
-            }}
-          >
-            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a7 7 0 1 0 6.7 9h-1.9A5.2 5.2 0 1 1 10 4.8c1 0 1.9.3 2.7.8L11 7.2h5.5V1.7l-1.9 1.9A7 7 0 0 0 10 3z" fill="currentColor" /></svg>
-          </button>
+          <RefreshButton auto={autoRefresh} onAuto={setAutoRefresh} onRefresh={refresh} />
         </div>
       </div>
       {error ? <div className="error-banner dp-tasks__error" role="alert">{error}</div> : null}

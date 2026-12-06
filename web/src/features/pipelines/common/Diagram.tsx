@@ -12,7 +12,7 @@ function formatSize(bytes?: number | null): string {
     value /= 1024;
     unit += 1;
   }
-  return `${Number(value.toFixed(1))}${units[unit]}`;
+  return `${Math.round(value * 100) / 100} ${units[unit]}`;
 }
 
 function PipelineStep({ item, selected, onOpenConsole, onExpand }: { item: DagItem; selected: boolean; onOpenConsole: () => void; onExpand: () => void }) {
