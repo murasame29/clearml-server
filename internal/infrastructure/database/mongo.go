@@ -9,10 +9,27 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"go.mongodb.org/mongo-driver/v2/mongo/readpref"
+
+	"github.com/clearml/clearml-server/internal/config"
+	"github.com/clearml/clearml-server/internal/infrastructure/awsiam"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/dialect"
 )
 
+// ConfigureMongo applies process-wide MongoDB settings; call it before any repository is used.
+func ConfigureMongo(cfg config.Mongo) { dialect.UseDocumentDB(cfg.DocumentDBCompat) }
+
+// ConnectMongo connects with the URI. A URI with authMechanism=MONGODB-AWS and no static key
+// authenticates through the AWS SDK credential chain (IRSA), see docs/aws/documentdb.md.
 func ConnectMongo(ctx context.Context, uri string) (*mongo.Client, error) {
-	client, err := mongo.Connect(options.Client().ApplyURI(uri))
+	opts := options.Client().ApplyURI(uri)
+	if auth := opts.Auth; auth != nil && auth.AuthMechanism == "MONGODB-AWS" && auth.AWSCredentialsProvider == nil {
+		awsCfg, err := awsiam.LoadConfig(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("connect mongodb: %w", err)
+		}
+		auth.AWSCredentialsProvider = awsiam.NewMongoCredentialsProvider(awsCfg.Credentials)
+	}
+	client, err := mongo.Connect(opts)
 	if err != nil {
 		return nil, fmt.Errorf("connect mongodb: %w", err)
 	}

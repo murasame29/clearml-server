@@ -170,6 +170,7 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, erro
 		Now:    time.Now,
 	}
 	var err error
+	database.ConfigureMongo(cfg.Mongo)
 	if deps.Mongo, err = database.ConnectMongo(ctx, cfg.Mongo.BackendURI); err != nil {
 		return Dependencies{}, err
 	}
@@ -179,12 +180,12 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, erro
 	}
 	deps.Backend = deps.Mongo.Database(database.BackendName(cfg.Mongo.BackendURI))
 	deps.Auth = deps.AuthMongo.Database(database.AuthName(cfg.Mongo.AuthURI))
-	if deps.Redis, err = database.ConnectRedis(ctx, cfg.Redis.Host, cfg.Redis.Port, cfg.Redis.APIServerDB); err != nil {
+	if deps.Redis, err = database.ConnectRedis(ctx, cfg.Redis, cfg.Redis.APIServerDB); err != nil {
 		_ = deps.Mongo.Disconnect(ctx)
 		_ = deps.AuthMongo.Disconnect(ctx)
 		return Dependencies{}, err
 	}
-	if deps.WorkersRedis, err = database.ConnectRedis(ctx, cfg.Redis.Host, cfg.Redis.Port, cfg.Redis.WorkersDB); err != nil {
+	if deps.WorkersRedis, err = database.ConnectRedis(ctx, cfg.Redis, cfg.Redis.WorkersDB); err != nil {
 		_ = deps.Mongo.Disconnect(ctx)
 		_ = deps.AuthMongo.Disconnect(ctx)
 		_ = deps.Redis.Close()

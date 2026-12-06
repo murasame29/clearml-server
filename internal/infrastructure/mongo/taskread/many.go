@@ -3,6 +3,7 @@ package taskread
 import (
 	"context"
 	"encoding/json"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/dialect"
 	"github.com/clearml/clearml-server/internal/model/apierr"
 	"sort"
 	"strings"
@@ -324,7 +325,10 @@ type findSpec struct {
 }
 
 func (r *Repository) find(ctx context.Context, spec *classSpec, f findSpec) ([]bson.M, error) {
-	opts := options.Find().SetAllowDiskUse(true)
+	opts := options.Find()
+	if !dialect.DocumentDB() { // DocumentDB find does not support allowDiskUse
+		opts.SetAllowDiskUse(true)
+	}
 	if len(f.sort) > 0 {
 		opts.SetSort(f.sort)
 	}
