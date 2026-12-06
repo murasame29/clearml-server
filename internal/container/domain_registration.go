@@ -130,7 +130,7 @@ func newTaskReadRegistration(deps Dependencies) model.Registration {
 
 func newTaskEditRegistration(deps Dependencies) model.Registration {
 	return model.Registration{Register: func(registry model.Registry) error {
-		svc := &taskedit.Service{Now: deps.Now, DisableAsyncURLsDelete: !deps.Config.AsyncDel.Enabled}
+		svc := &taskedit.Service{DisableAsyncURLsDelete: !deps.Config.AsyncDel.Enabled}
 		if repos := mongotaskedit.New(deps.Backend, deps.Redis, deps.Elastic, taskEditURLs(deps), clock.NowFunc(deps.Now)); repos != nil {
 			svc.Tasks, svc.Models, svc.Projects = repos.Tasks, repos.Models, repos.Projects
 			svc.Queues, svc.Tags, svc.Events = repos.Queues, repos.Tags, repos.Events

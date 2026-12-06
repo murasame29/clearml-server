@@ -185,17 +185,17 @@ func (s *Service) cleanupTask(ctx context.Context, c *call, task domain.Doc, for
 
 	id := docString(task, "_id")
 	deletedID := deletedPrefix + id
-	now := s.now()
 	if updateChildren {
-		res.updatedChildren, err = s.Tasks.Update(ctx, domain.Filter{Equals: map[string]any{"parent": id}}, domain.Update{
-			Set: map[string]any{"parent": deletedID, "last_change": now, "last_changed_by": c.user},
+		res.updatedChildren, _, err = s.Tasks.Update(ctx, domain.Filter{Equals: map[string]any{"parent": id}}, domain.Update{
+			Set: map[string]any{"parent": deletedID, "last_changed_by": c.user},
+			Now: []string{"last_change"},
 		})
 		if err != nil {
 			return res, err
 		}
 	}
 
-	touch := domain.Update{Set: map[string]any{"last_change": now, "last_changed_by": c.user}, Unset: []string{"task"}}
+	touch := domain.Update{Set: map[string]any{"last_changed_by": c.user}, Now: []string{"last_change"}, Unset: []string{"task"}}
 	for i, models := range [][]domain.Doc{drafts, published} {
 		if len(models) == 0 {
 			continue
@@ -223,7 +223,7 @@ func (s *Service) cleanupTask(ctx context.Context, c *call, task domain.Doc, for
 					ids = append(ids, mid)
 				}
 				sort.Strings(ids)
-				if _, err := s.Models.Update(ctx, domain.Filter{IDs: ids}, touch); err != nil {
+				if _, _, err := s.Models.Update(ctx, domain.Filter{IDs: ids}, touch); err != nil {
 					return res, err
 				}
 			}
@@ -234,14 +234,15 @@ func (s *Service) cleanupTask(ctx context.Context, c *call, task domain.Doc, for
 			ids = append(ids, docString(m, "_id"))
 		}
 		if updateChildren {
-			n, err := s.Models.Update(ctx, domain.Filter{IDs: ids}, domain.Update{
-				Set: map[string]any{"task": deletedID, "last_change": now, "last_changed_by": c.user},
+			n, _, err := s.Models.Update(ctx, domain.Filter{IDs: ids}, domain.Update{
+				Set: map[string]any{"task": deletedID, "last_changed_by": c.user},
+				Now: []string{"last_change"},
 			})
 			if err != nil {
 				return res, err
 			}
 			res.updatedModels += n
-		} else if _, err := s.Models.Update(ctx, domain.Filter{IDs: ids}, touch); err != nil {
+		} else if _, _, err := s.Models.Update(ctx, domain.Filter{IDs: ids}, touch); err != nil {
 			return res, err
 		}
 	}
@@ -344,7 +345,7 @@ func (s *Service) deleteTaskCore(ctx context.Context, c *call, id string, opts d
 		}
 		tid := docString(t, "_id")
 		if opts.moveToTrash {
-			_, err = s.Tasks.Update(ctx, domain.Filter{IDs: []string{tid}}, domain.Update{Set: map[string]any{"last_update": s.now()}})
+			_, _, err = s.Tasks.Update(ctx, domain.Filter{IDs: []string{tid}}, domain.Update{Now: []string{"last_update"}})
 		} else {
 			_, err = s.Tasks.Delete(ctx, []string{tid})
 		}

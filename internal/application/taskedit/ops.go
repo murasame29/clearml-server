@@ -60,13 +60,14 @@ func (s *Service) archiveTaskDoc(ctx context.Context, c *call, task domain.Doc, 
 		if err != nil && !isAPIError(err) {
 			return 0, err
 		}
-		return s.Tasks.Update(ctx, domain.Filter{IDs: []string{docString(t, "_id")}}, domain.Update{
+		n, _, err := s.Tasks.Update(ctx, domain.Filter{IDs: []string{docString(t, "_id")}}, domain.Update{
 			Set: map[string]any{
-				"status_message": opts.message, "status_reason": opts.reason,
-				"last_change": s.now(), "last_changed_by": c.user,
+				"status_message": opts.message, "status_reason": opts.reason, "last_changed_by": c.user,
 			},
+			Now:      []string{"last_change"},
 			AddToSet: map[string][]any{"system_tags": {systemTagArchived}},
 		})
+		return n, err
 	}
 	if opts.includeSteps {
 		steps, err := s.pipelineSteps(ctx, c.company, task)
@@ -88,13 +89,14 @@ func (s *Service) unarchiveTaskID(ctx context.Context, c *call, id string, opts 
 		return 0, err
 	}
 	core := func(t domain.Doc) (int64, error) {
-		return s.Tasks.Update(ctx, domain.Filter{IDs: []string{docString(t, "_id")}}, domain.Update{
+		n, _, err := s.Tasks.Update(ctx, domain.Filter{IDs: []string{docString(t, "_id")}}, domain.Update{
 			Set: map[string]any{
-				"status_message": opts.message, "status_reason": opts.reason,
-				"last_change": s.now(), "last_changed_by": c.user,
+				"status_message": opts.message, "status_reason": opts.reason, "last_changed_by": c.user,
 			},
+			Now:    []string{"last_change"},
 			PullIn: map[string][]any{"system_tags": {systemTagArchived}},
 		})
+		return n, err
 	}
 	if opts.includeSteps {
 		steps, err := s.pipelineSteps(ctx, c.company, task)
@@ -203,10 +205,10 @@ func (s *Service) publishModel(ctx context.Context, company, user, modelID strin
 	if truthy(docs[0]["ready"]) {
 		return domain.ModelIsReady("", domain.A("company", company), domain.A("model", modelID))
 	}
-	now := s.now()
-	_, err = s.Models.Update(ctx, domain.Filter{IDs: []string{modelID}}, domain.Update{Set: map[string]any{
-		"ready": true, "last_update": now, "last_change": now, "last_changed_by": user,
-	}})
+	_, _, err = s.Models.Update(ctx, domain.Filter{IDs: []string{modelID}}, domain.Update{
+		Set: map[string]any{"ready": true, "last_changed_by": user},
+		Now: []string{"last_update", "last_change"},
+	})
 	return err
 }
 
@@ -232,7 +234,7 @@ func (s *Service) publishTask(ctx context.Context, c *call, taskID string, opts 
 	}
 	id := docString(task, "_id")
 	setStatus := func(status string) error {
-		_, err := s.Tasks.Update(ctx, domain.Filter{IDs: []string{id}}, domain.Update{Set: map[string]any{"status": status}})
+		_, _, err := s.Tasks.Update(ctx, domain.Filter{IDs: []string{id}}, domain.Update{Set: map[string]any{"status": status}})
 		return err
 	}
 
@@ -258,7 +260,7 @@ func (s *Service) publishTask(ctx context.Context, c *call, taskID string, opts 
 		return s.changeStatus(ctx, statusChange{
 			task: task, newStatus: statusPublished, reason: opts.reason, message: opts.message,
 			force: opts.force, user: c.user,
-		}, map[string]any{"published": s.now(), "output": output}, nil)
+		}, map[string]any{"output": output}, []string{"published"}, nil)
 	}()
 	if err != nil {
 		if rerr := setStatus(previous); rerr != nil {
@@ -361,9 +363,9 @@ func (s *Service) setPublic(ctx context.Context, c *call, enabled bool) (any, er
 		}
 		return nil, domain.InvalidTaskID("", domain.A("ids", missing))
 	}
-	update.Set["last_change"] = s.now()
 	update.Set["last_changed_by"] = c.user
-	updated, err := s.Tasks.Update(ctx, domain.Filter{IDs: ids}, update)
+	update.Now = append(update.Now, "last_change")
+	updated, _, err := s.Tasks.Update(ctx, domain.Filter{IDs: ids}, update)
 	if err != nil {
 		return nil, err
 	}
@@ -406,9 +408,10 @@ func (s *Service) move(ctx context.Context, c *call) (any, error) {
 	if project != "" {
 		projectValue = project
 	}
-	_, err = s.Tasks.Update(ctx, domain.Filter{IDs: ids, Companies: []string{c.company}}, domain.Update{Set: map[string]any{
-		"project": projectValue, "last_change": s.now(), "last_changed_by": c.user,
-	}})
+	_, _, err = s.Tasks.Update(ctx, domain.Filter{IDs: ids, Companies: []string{c.company}}, domain.Update{
+		Set: map[string]any{"project": projectValue, "last_changed_by": c.user},
+		Now: []string{"last_change"},
+	})
 	projects = uniqueStrings(append(projects, project))
 	if err := s.resetCachedTags(ctx, c.company, projects); err != nil {
 		return nil, err
@@ -443,19 +446,17 @@ func (s *Service) updateTags(ctx context.Context, c *call) (any, error) {
 		return nil, domain.ValidationError("Either add tags or remove tags should be provided")
 	}
 	filter := domain.Filter{IDs: ids, Companies: []string{c.company}}
-	changed := func() map[string]any {
-		return map[string]any{"last_change": s.now(), "last_changed_by": c.user}
-	}
+	changed := func() map[string]any { return map[string]any{"last_changed_by": c.user} }
 	var updated int64
 	if len(add) > 0 {
-		n, err := s.Tasks.Update(ctx, filter, domain.Update{Set: changed(), AddToSet: map[string][]any{"tags": toAnyList(add)}})
+		n, _, err := s.Tasks.Update(ctx, filter, domain.Update{Set: changed(), Now: []string{"last_change"}, AddToSet: map[string][]any{"tags": toAnyList(add)}})
 		if err != nil {
 			return nil, err
 		}
 		updated += n
 	}
 	if len(remove) > 0 {
-		n, err := s.Tasks.Update(ctx, filter, domain.Update{Set: changed(), PullAll: map[string][]any{"tags": toAnyList(remove)}})
+		n, _, err := s.Tasks.Update(ctx, filter, domain.Update{Set: changed(), Now: []string{"last_change"}, PullAll: map[string][]any{"tags": toAnyList(remove)}})
 		if err != nil {
 			return nil, err
 		}

@@ -20,6 +20,7 @@ import (
 type memColl struct {
 	mu   sync.Mutex
 	docs map[string]domain.Doc
+	now  func() time.Time
 }
 
 func newMemColl() *memColl { return &memColl{docs: map[string]domain.Doc{}} }
@@ -124,9 +125,10 @@ func getList(doc map[string]any, path string) []any {
 	return l
 }
 
-func (m *memColl) update(f domain.Filter, u domain.Update) int64 {
+func (m *memColl) update(f domain.Filter, u domain.Update) (int64, time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	at := m.now()
 	var n int64
 	for _, doc := range m.docs {
 		if !m.match(doc, f) {
@@ -134,7 +136,13 @@ func (m *memColl) update(f domain.Filter, u domain.Update) int64 {
 		}
 		n++
 		for p, v := range u.Set {
-			setPath(doc, p, v)
+			setPath(doc, p, domain.ResolveNow(v, at))
+		}
+		for _, p := range u.Now {
+			setPath(doc, p, at)
+		}
+		for p, start := range u.ElapsedSince {
+			setPath(doc, p, int64(at.Sub(start).Seconds()))
 		}
 		for _, p := range u.Unset {
 			unsetPath(doc, p)
@@ -195,7 +203,7 @@ func (m *memColl) update(f domain.Filter, u domain.Update) int64 {
 			setPath(doc, p, append([]any{}, kept...))
 		}
 		for p, v := range u.Push {
-			setPath(doc, p, append(getList(doc, p), normalize(v)))
+			setPath(doc, p, append(getList(doc, p), normalize(domain.ResolveNow(v, at))))
 		}
 		for p, v := range u.Max {
 			cur, ok := nestedGet(doc, strings.Split(p, ".")...)
@@ -206,7 +214,7 @@ func (m *memColl) update(f domain.Filter, u domain.Update) int64 {
 			}
 		}
 	}
-	return n
+	return n, at
 }
 
 func (m *memColl) remove(ids []string) int64 {
@@ -225,7 +233,6 @@ func (m *memColl) remove(ids []string) int64 {
 type fakeTasks struct {
 	*memColl
 	trash []string
-	now   func() time.Time
 }
 
 func (f *fakeTasks) Find(_ context.Context, fl domain.Filter) ([]domain.Doc, error) {
@@ -233,12 +240,14 @@ func (f *fakeTasks) Find(_ context.Context, fl domain.Filter) ([]domain.Doc, err
 }
 func (f *fakeTasks) Insert(_ context.Context, doc domain.Doc) error {
 	now := f.now()
+	doc = domain.ResolveNow(doc, now).(map[string]any)
 	doc["created"], doc["last_update"], doc["last_change"] = now, now, now
 	f.put(doc)
 	return nil
 }
-func (f *fakeTasks) Update(_ context.Context, fl domain.Filter, u domain.Update) (int64, error) {
-	return f.update(fl, u), nil
+func (f *fakeTasks) Update(_ context.Context, fl domain.Filter, u domain.Update) (int64, time.Time, error) {
+	n, at := f.update(fl, u)
+	return n, at, nil
 }
 func (f *fakeTasks) UpdateModelItem(_ context.Context, id, kind, name string, item domain.Doc) (int64, error) {
 	f.mu.Lock()
@@ -247,7 +256,7 @@ func (f *fakeTasks) UpdateModelItem(_ context.Context, id, kind, name string, it
 	list := getList(doc, "models."+kind)
 	for i, e := range list {
 		if m, _ := e.(map[string]any); m["name"] == name {
-			list[i] = normalize(item)
+			list[i] = normalize(domain.ResolveNow(item, f.now()))
 			return 1, nil
 		}
 	}
@@ -256,7 +265,8 @@ func (f *fakeTasks) UpdateModelItem(_ context.Context, id, kind, name string, it
 func (f *fakeTasks) BulkSet(_ context.Context, ops []domain.SetOp) (int64, error) {
 	var n int64
 	for _, op := range ops {
-		n += f.update(domain.Filter{IDs: []string{op.ID}, Companies: []string{op.Company}}, domain.Update{Set: op.Set})
+		updated, _ := f.update(domain.Filter{IDs: []string{op.ID}, Companies: []string{op.Company}}, domain.Update{Set: op.Set, Now: op.Now})
+		n += updated
 	}
 	return n, nil
 }
@@ -288,11 +298,12 @@ type fakeModels struct {
 func (f *fakeModels) Find(_ context.Context, fl domain.Filter) ([]domain.Doc, error) {
 	return f.find(fl), nil
 }
-func (f *fakeModels) Update(_ context.Context, fl domain.Filter, u domain.Update) (int64, error) {
+func (f *fakeModels) Update(_ context.Context, fl domain.Filter, u domain.Update) (int64, time.Time, error) {
 	if f.updateErr != nil {
-		return 0, f.updateErr
+		return 0, time.Time{}, f.updateErr
 	}
-	return f.update(fl, u), nil
+	n, at := f.update(fl, u)
+	return n, at, nil
 }
 func (f *fakeModels) Delete(_ context.Context, ids []string) (int64, error) {
 	return f.remove(ids), nil
@@ -422,9 +433,9 @@ func newEnv(t *testing.T) *env {
 		now:      time.Date(2024, 5, 1, 12, 0, 0, 0, time.UTC),
 	}
 	e.tasks.now = func() time.Time { return e.now }
+	e.models.now = e.tasks.now
 	e.svc = &Service{
 		Tasks: e.tasks, Models: e.models, Projects: e.projects, Queues: e.queues, Tags: e.tags, Events: e.events,
-		Now: func() time.Time { return e.now },
 		NewID: func() string {
 			e.seq++
 			return fmt.Sprintf("id%03d", e.seq)

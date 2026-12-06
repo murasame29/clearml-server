@@ -486,8 +486,7 @@ func (s *Service) addOrUpdateModel(ctx context.Context, c *call) (any, error) {
 	if _, err := s.taskForUpdate(ctx, c.company, task, false, true); err != nil {
 		return nil, err
 	}
-	now := s.now()
-	item := domain.Doc{"name": name, "model": modelID, "updated": now}
+	item := domain.Doc{"name": name, "model": modelID, "updated": domain.NowStamp{}}
 	matched, err := s.Tasks.UpdateModelItem(ctx, task, kind, name, item)
 	if err != nil {
 		return nil, err
@@ -508,7 +507,6 @@ func (s *Service) updateStatistics(ctx context.Context, company, user, taskID st
 	if iterationMax != nil {
 		extra.Max = map[string]any{"last_iteration": *iterationMax}
 	}
-	now := s.now()
 	docs, err := s.Tasks.Find(ctx, domain.Filter{IDs: []string{taskID}, Companies: []string{company}})
 	if err != nil {
 		return 0, err
@@ -517,13 +515,12 @@ func (s *Service) updateStatistics(ctx context.Context, company, user, taskID st
 	for _, doc := range docs {
 		ops := extra
 		ops.Set = copyFields(extra.Set)
-		ops.Set["last_update"] = now
-		ops.Set["last_change"] = now
 		ops.Set["last_changed_by"] = user
+		ops.Now = []string{"last_update", "last_change"}
 		if started, ok := doc["started"].(time.Time); ok && docString(doc, "status") == statusInProgress {
-			ops.Set["active_duration"] = int64(now.Sub(started).Seconds())
+			ops.ElapsedSince = map[string]time.Time{"active_duration": started}
 		}
-		n, err := s.Tasks.Update(ctx, domain.Filter{IDs: []string{taskID}, Companies: []string{company}}, ops)
+		n, _, err := s.Tasks.Update(ctx, domain.Filter{IDs: []string{taskID}, Companies: []string{company}}, ops)
 		if err != nil {
 			return 0, err
 		}
@@ -557,9 +554,9 @@ func (s *Service) deleteModels(ctx context.Context, c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
 	ops := domain.Update{
-		Set:       map[string]any{"last_change": now, "last_changed_by": c.user},
+		Set:       map[string]any{"last_changed_by": c.user},
+		Now:       []string{"last_change"},
 		PullWhere: map[string]map[string][]any{},
 	}
 	for _, kind := range taskModelTypes {
@@ -567,7 +564,7 @@ func (s *Service) deleteModels(ctx context.Context, c *call) (any, error) {
 			ops.PullWhere["models."+kind] = map[string][]any{"name": names[kind]}
 		}
 	}
-	updated, err := s.Tasks.Update(ctx, domain.Filter{IDs: []string{docString(doc, "_id")}}, ops)
+	updated, _, err := s.Tasks.Update(ctx, domain.Filter{IDs: []string{docString(doc, "_id")}}, ops)
 	if err != nil {
 		return nil, err
 	}

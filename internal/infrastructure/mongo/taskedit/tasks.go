@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
@@ -23,6 +24,8 @@ func (r *tasks) Find(ctx context.Context, f domain.Filter) ([]domain.Doc, error)
 
 func (r *tasks) Insert(ctx context.Context, doc domain.Doc) error {
 	now := r.now.Now()
+	resolved, _ := domain.ResolveNow(doc, now).(map[string]any)
+	doc = resolved
 	for _, key := range []string{"created", "last_update", "last_change"} {
 		if _, ok := doc[key]; !ok {
 			doc[key] = now
@@ -35,14 +38,14 @@ func (r *tasks) Insert(ctx context.Context, doc domain.Doc) error {
 	return nil
 }
 
-func (r *tasks) Update(ctx context.Context, f domain.Filter, u domain.Update) (int64, error) {
-	return updateMany(ctx, r.coll, f, u)
+func (r *tasks) Update(ctx context.Context, f domain.Filter, u domain.Update) (int64, time.Time, error) {
+	return updateMany(ctx, r.coll, r.now, f, u)
 }
 
 func (r *tasks) UpdateModelItem(ctx context.Context, id, kind, name string, item domain.Doc) (int64, error) {
 	res, err := r.coll.UpdateOne(ctx,
 		bson.M{"_id": id, "models." + kind + ".name": name},
-		bson.M{"$set": bson.M{"models." + kind + ".$": item}})
+		bson.M{"$set": bson.M{"models." + kind + ".$": domain.ResolveNow(item, r.now.Now())}})
 	if err != nil {
 		return 0, fmt.Errorf("update model item: update one: %w", err)
 	}
@@ -51,10 +54,18 @@ func (r *tasks) UpdateModelItem(ctx context.Context, id, kind, name string, item
 
 func (r *tasks) BulkSet(ctx context.Context, ops []domain.SetOp) (int64, error) {
 	models := make([]mongo.WriteModel, 0, len(ops))
+	at := r.now.Now()
 	for _, op := range ops {
+		set := make(map[string]any, len(op.Set)+len(op.Now))
+		for k, v := range op.Set {
+			set[k] = domain.ResolveNow(v, at)
+		}
+		for _, k := range op.Now {
+			set[k] = at
+		}
 		models = append(models, mongo.NewUpdateOneModel().
 			SetFilter(bson.M{"_id": op.ID, "company": op.Company}).
-			SetUpdate(bson.M{"$set": orderedUpdateSet(op.Set)}))
+			SetUpdate(bson.M{"$set": orderedUpdateSet(set)}))
 	}
 	if len(models) == 0 {
 		return 0, nil
@@ -106,14 +117,17 @@ func (r *tasks) DistinctProjects(ctx context.Context, company string, ids []stri
 	return out, nil
 }
 
-type models struct{ coll *mongo.Collection }
+type models struct {
+	coll *mongo.Collection
+	now  clock.NowFunc
+}
 
 func (r *models) Find(ctx context.Context, f domain.Filter) ([]domain.Doc, error) {
 	return findDocs(ctx, r.coll, f)
 }
 
-func (r *models) Update(ctx context.Context, f domain.Filter, u domain.Update) (int64, error) {
-	return updateMany(ctx, r.coll, f, u)
+func (r *models) Update(ctx context.Context, f domain.Filter, u domain.Update) (int64, time.Time, error) {
+	return updateMany(ctx, r.coll, r.now, f, u)
 }
 
 func (r *models) Delete(ctx context.Context, ids []string) (int64, error) {

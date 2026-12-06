@@ -38,7 +38,7 @@ func New(db *mongo.Database, rds *redis.Client, es *elasticsearch.Client, urls U
 	}
 	repos := &Repositories{
 		Tasks:    &tasks{coll: db.Collection("task"), trash: "task__trash", now: now},
-		Models:   &models{coll: db.Collection("model")},
+		Models:   &models{coll: db.Collection("model"), now: now},
 		Projects: &projects{coll: db.Collection("project"), now: now},
 		Queues:   &queues{coll: db.Collection("queue"), now: now},
 		Tags:     noopTags{},
@@ -170,23 +170,47 @@ func buildUpdate(u domain.Update) (bson.D, error) {
 	return out, nil
 }
 
-func updateMany(ctx context.Context, coll *mongo.Collection, f domain.Filter, u domain.Update) (int64, error) {
+func updateMany(ctx context.Context, coll *mongo.Collection, now clock.NowFunc, f domain.Filter, u domain.Update) (int64, time.Time, error) {
+	at := now.Now()
 	filter, err := buildFilter(f)
 	if err != nil {
-		return 0, err
+		return 0, at, err
 	}
 	if len(filter) == 0 {
-		return 0, fmt.Errorf("refusing to update without a filter")
+		return 0, at, fmt.Errorf("refusing to update without a filter")
 	}
-	update, err := buildUpdate(u)
+	update, err := buildUpdate(stampUpdate(u, at))
 	if err != nil {
-		return 0, err
+		return 0, at, err
 	}
 	res, err := coll.UpdateMany(ctx, filter, update)
 	if err != nil {
-		return 0, fmt.Errorf("update many: %w", err)
+		return 0, at, fmt.Errorf("update many: %w", err)
 	}
-	return res.MatchedCount, nil
+	return res.MatchedCount, at, nil
+}
+
+// stampUpdate fills the Now, ElapsedSince and NowStamp parts of the update with the time at.
+func stampUpdate(u domain.Update, at time.Time) domain.Update {
+	set := make(map[string]any, len(u.Set)+len(u.Now)+len(u.ElapsedSince))
+	for k, v := range u.Set {
+		set[k] = domain.ResolveNow(v, at)
+	}
+	for _, k := range u.Now {
+		set[k] = at
+	}
+	for k, start := range u.ElapsedSince {
+		set[k] = int64(at.Sub(start).Seconds())
+	}
+	u.Set = set
+	if len(u.Push) > 0 {
+		push := make(map[string]any, len(u.Push))
+		for k, v := range u.Push {
+			push[k] = domain.ResolveNow(v, at)
+		}
+		u.Push = push
+	}
+	return u
 }
 
 func findDocs(ctx context.Context, coll *mongo.Collection, f domain.Filter) ([]domain.Doc, error) {

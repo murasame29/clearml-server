@@ -197,14 +197,14 @@ func (s *Service) update(ctx context.Context, c *call) (any, error) {
 	if len(updateDict) == 0 {
 		return map[string]any{"updated": 0, "fields": map[string]any{}}, nil
 	}
-	updateDict["last_change"] = s.now()
 	updateDict["last_changed_by"] = c.user
-	count, err := s.Tasks.Update(ctx,
+	count, at, err := s.Tasks.Update(ctx,
 		domain.Filter{IDs: []string{req.task}, Companies: []string{c.company}},
-		domain.Update{Set: storedSet(updateDict)})
+		domain.Update{Set: storedSet(updateDict), Now: []string{"last_change"}})
 	if err != nil {
 		return nil, err
 	}
+	updateDict = stampFields(updateDict, []string{"last_change"}, at)
 	if count > 0 {
 		if err := s.afterTaskUpdate(ctx, c.company, task, updateDict); err != nil {
 			return nil, err
@@ -284,7 +284,6 @@ func (s *Service) updateBatch(ctx context.Context, c *call) (any, error) {
 	for _, d := range docs {
 		tasks[docString(d, "_id")] = d
 	}
-	now := s.now()
 	var ops []domain.SetOp
 	projects := map[string]bool{}
 	for _, id := range order {
@@ -296,13 +295,12 @@ func (s *Service) updateBatch(ctx context.Context, c *call) (any, error) {
 		if len(partial) == 0 {
 			continue
 		}
-		partial["last_change"] = now
 		partial["last_changed_by"] = c.user
 		set := make(map[string]any, len(partial))
 		for k, val := range partial {
 			set[strings.ReplaceAll(k, "__", ".")] = val
 		}
-		ops = append(ops, domain.SetOp{ID: id, Company: c.company, Set: set})
+		ops = append(ops, domain.SetOp{ID: id, Company: c.company, Set: set, Now: []string{"last_change"}})
 
 		oldProject := docString(tasks[id], "project")
 		newProject := oldProject
@@ -384,25 +382,25 @@ func (s *Service) edit(ctx context.Context, c *call) (any, error) {
 		return map[string]any{"updated": 0}, nil
 	}
 
-	now := s.now()
-	fields["last_change"] = now
 	fields["last_changed_by"] = c.user
 	allowed := true
 	for k := range fields {
-		if k == "last_change" || k == "last_changed_by" {
+		if k == "last_changed_by" {
 			continue
 		}
 		if !containsString(userSetAllowed, k) {
 			allowed = false
 		}
 	}
+	stamped := []string{"last_change"}
 	if !allowed {
-		fields["last_update"] = now
+		stamped = append(stamped, "last_update")
 	}
-	updated, err := s.Tasks.Update(ctx, domain.Filter{IDs: []string{req.task}}, domain.Update{Set: storedSet(fields)})
+	updated, at, err := s.Tasks.Update(ctx, domain.Filter{IDs: []string{req.task}}, domain.Update{Set: storedSet(fields), Now: stamped})
 	if err != nil {
 		return nil, err
 	}
+	fields = stampFields(fields, stamped, at)
 	if updated > 0 {
 		if err := s.afterTaskUpdate(ctx, c.company, task, fields); err != nil {
 			return nil, err

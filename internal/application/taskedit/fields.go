@@ -7,7 +7,6 @@ import (
 	"maps"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
 	"github.com/clearml/clearml-server/internal/model"
@@ -515,7 +514,7 @@ func paramsUnprepareFromSaved(fields map[string]any, copyToLegacy bool) {
 
 var taskModelNames = map[string]string{"input": "Input Model", "output": "Output Model"}
 
-func modelsPrepareForSave(c *call, fields map[string]any, now time.Time) {
+func modelsPrepareForSave(c *call, fields map[string]any) {
 	if c.version.Compare(v213) >= 0 {
 		return
 	}
@@ -530,7 +529,7 @@ func modelsPrepareForSave(c *call, fields map[string]any, now time.Time) {
 		}
 		val := []any{}
 		if truthy(value) {
-			val = []any{map[string]any{"name": taskModelNames[mode], "model": value, "updated": now}}
+			val = []any{map[string]any{"name": taskModelNames[mode], "model": value, "updated": domain.NowStamp{}}}
 		}
 		nestedSet(fields, []string{"models", mode}, val)
 		nestedDelete(fields, path...)
@@ -596,7 +595,7 @@ func (s *Service) prepareForSave(c *call, fields map[string]any, previous map[st
 	if err := artifactsPrepareForSave(fields); err != nil {
 		return err
 	}
-	modelsPrepareForSave(c, fields, s.now())
+	modelsPrepareForSave(c, fields)
 	dockerCmdPrepareForSave(c, fields)
 	if err := escapeDictField(fields, "execution", "model_labels"); err != nil {
 		return err
@@ -677,12 +676,11 @@ func (s *Service) prepareCreateFields(ctx context.Context, c *call, data map[str
 		if !ok {
 			return nil, domain.InternalError("models should be an object")
 		}
-		now := s.now()
 		for _, kind := range []string{"input", "output"} {
 			items, _ := asList(mm[kind])
 			for _, item := range items {
 				if m, ok := item.(map[string]any); ok {
-					m["updated"] = now
+					m["updated"] = domain.NowStamp{}
 				}
 			}
 		}

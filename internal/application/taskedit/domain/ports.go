@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"time"
 )
 
 // Doc is a stored document with plain Go values (maps, slices, time.Time).
@@ -27,6 +28,35 @@ type Update struct {
 	Max      map[string]any
 	// PullWhere removes array items whose field is in the given values: path -> field -> values.
 	PullWhere map[string]map[string][]any
+	// Now names fields the repository sets to its own current time.
+	Now []string
+	// ElapsedSince names fields set to the whole seconds between the given start and the repository time.
+	ElapsedSince map[string]time.Time
+}
+
+// NowStamp marks a value inside Set, Push or inserted documents that the repository replaces with its current time.
+type NowStamp struct{}
+
+// ResolveNow returns v with every NowStamp replaced by at, copying the maps and slices it changes.
+func ResolveNow(v any, at time.Time) any {
+	switch t := v.(type) {
+	case NowStamp:
+		return at
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		for k, item := range t {
+			out[k] = ResolveNow(item, at)
+		}
+		return out
+	case []any:
+		out := make([]any, len(t))
+		for i, item := range t {
+			out[i] = ResolveNow(item, at)
+		}
+		return out
+	default:
+		return v
+	}
 }
 
 // SetOp is one bulk write of $set fields on a task of a company.
@@ -34,15 +64,18 @@ type SetOp struct {
 	ID      string
 	Company string
 	Set     map[string]any
+	// Now names fields the repository sets to its own current time.
+	Now []string
 }
 
 // TaskRepository stores task documents.
 type TaskRepository interface {
 	Find(ctx context.Context, f Filter) ([]Doc, error)
-	// Insert stores the task; the repository stamps created, last_update and last_change.
+	// Insert stores the task; the repository stamps created, last_update, last_change and any NowStamp.
 	Insert(ctx context.Context, doc Doc) error
-	Update(ctx context.Context, f Filter, u Update) (int64, error)
-	// UpdateModelItem replaces the models.<kind> item named name; returns matched count.
+	// Update returns the match count and the time stamped into the Now fields.
+	Update(ctx context.Context, f Filter, u Update) (int64, time.Time, error)
+	// UpdateModelItem replaces the models.<kind> item named name, resolving NowStamp; returns matched count.
 	UpdateModelItem(ctx context.Context, id, kind, name string, item Doc) (int64, error)
 	BulkSet(ctx context.Context, ops []SetOp) (int64, error)
 	Delete(ctx context.Context, ids []string) (int64, error)
@@ -54,7 +87,8 @@ type TaskRepository interface {
 // ModelRepository stores model documents.
 type ModelRepository interface {
 	Find(ctx context.Context, f Filter) ([]Doc, error)
-	Update(ctx context.Context, f Filter, u Update) (int64, error)
+	// Update returns the match count and the time stamped into the Now fields.
+	Update(ctx context.Context, f Filter, u Update) (int64, time.Time, error)
 	Delete(ctx context.Context, ids []string) (int64, error)
 }
 

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
 	"github.com/clearml/clearml-server/internal/model"
@@ -22,7 +21,6 @@ type Service struct {
 	Queues   domain.QueueRepository
 	Tags     domain.TagsCache
 	Events   domain.EventStore
-	Now      func() time.Time
 	NewID    func() string
 	// DisableAsyncURLsDelete turns off scheduling of external urls for deletion.
 	DisableAsyncURLsDelete bool
@@ -128,14 +126,6 @@ func errorResponse(err error) *model.Response {
 func jsonSafeMap(m map[string]any) map[string]any {
 	out, _ := jsonSafe(m).(map[string]any)
 	return out
-}
-
-func (s *Service) now() time.Time {
-	now := time.Now()
-	if s.Now != nil {
-		now = s.Now()
-	}
-	return now.UTC().Truncate(time.Millisecond)
 }
 
 func (s *Service) newID() string {
@@ -273,14 +263,14 @@ func (s *Service) taskForUpdate(ctx context.Context, company, id string, allowAl
 
 // updateTask applies ops to a task and stamps the change time and author.
 func (s *Service) updateTask(ctx context.Context, task domain.Doc, user string, ops domain.Update, setLastUpdate bool) (int64, error) {
-	now := s.now()
 	if ops.Set == nil {
 		ops.Set = map[string]any{}
 	}
-	ops.Set["last_change"] = now
 	ops.Set["last_changed_by"] = user
+	ops.Now = append(ops.Now, "last_change")
 	if setLastUpdate {
-		ops.Set["last_update"] = now
+		ops.Now = append(ops.Now, "last_update")
 	}
-	return s.Tasks.Update(ctx, domain.Filter{IDs: []string{docString(task, "_id")}}, ops)
+	n, _, err := s.Tasks.Update(ctx, domain.Filter{IDs: []string{docString(task, "_id")}}, ops)
+	return n, err
 }

@@ -269,6 +269,9 @@ func checkTime(v *validationErrors, field string, value any, required bool) {
 		}
 		return
 	}
+	if _, ok := value.(domain.NowStamp); ok {
+		return
+	}
 	if _, ok := value.(time.Time); !ok {
 		v.add(field, "cannot parse date")
 	}

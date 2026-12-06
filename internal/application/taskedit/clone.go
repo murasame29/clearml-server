@@ -107,8 +107,6 @@ func (s *Service) cloneTask(ctx context.Context, c *call) (any, error) {
 	}
 	src := copyMap(docs[0])
 	applyTaskDefaults(src)
-	now := s.now()
-
 	params := map[string]any{}
 	if len(req.hyperparams) > 0 {
 		params["hyperparams"] = req.hyperparams
@@ -119,7 +117,7 @@ func (s *Service) cloneTask(ctx context.Context, c *call) (any, error) {
 
 	var inputModels []any
 	for _, m := range req.inputModels {
-		inputModels = append(inputModels, map[string]any{"model": m["model"], "name": m["name"], "updated": now})
+		inputModels = append(inputModels, map[string]any{"model": m["model"], "name": m["name"], "updated": domain.NowStamp{}})
 	}
 
 	script, _ := src["script"].(map[string]any)
@@ -143,7 +141,7 @@ func (s *Service) cloneTask(ctx context.Context, c *call) (any, error) {
 		model := overrides["model"]
 		delete(overrides, "model")
 		if len(inputModels) == 0 && truthy(model) {
-			inputModels = []any{map[string]any{"model": model, "name": taskModelNames["input"], "updated": now}}
+			inputModels = []any{map[string]any{"model": model, "name": taskModelNames["input"], "updated": domain.NowStamp{}}}
 		}
 		dockerCmd, _ := overrides["docker_cmd"].(string)
 		delete(overrides, "docker_cmd")

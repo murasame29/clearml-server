@@ -380,3 +380,12 @@ func sortedTags(v any) []any {
 	}
 	return safeSort(items)
 }
+
+// stampFields resolves NowStamp values and sets the named fields to the repository time at.
+func stampFields(fields map[string]any, names []string, at time.Time) map[string]any {
+	out, _ := domain.ResolveNow(fields, at).(map[string]any)
+	for _, name := range names {
+		out[name] = at
+	}
+	return out
+}

@@ -48,7 +48,7 @@ type statusChange struct {
 }
 
 // changeStatus atomically moves a task to a new status and returns the updated fields.
-func (s *Service) changeStatus(ctx context.Context, sc statusChange, extraSet map[string]any, extraUnset []string) (map[string]any, error) {
+func (s *Service) changeStatus(ctx context.Context, sc statusChange, extraSet map[string]any, extraNow, extraUnset []string) (map[string]any, error) {
 	current := sc.currentOverride
 	if current == "" {
 		current = docString(sc.task, "status")
@@ -58,26 +58,24 @@ func (s *Service) changeStatus(ctx context.Context, sc statusChange, extraSet ma
 			return nil, err
 		}
 	}
-	now := s.now()
 	fields := map[string]any{
 		"status":          sc.newStatus,
 		"status_reason":   sc.reason,
 		"status_message":  sc.message,
-		"status_changed":  now,
-		"last_update":     now,
-		"last_change":     now,
 		"last_changed_by": sc.user,
 	}
 	maps.Copy(fields, extraSet)
-	update := domain.Update{Set: copyFields(fields), Unset: extraUnset}
+	stamped := append([]string{"status_changed", "last_update", "last_change"}, extraNow...)
+	update := domain.Update{Set: copyFields(fields), Now: stamped, Unset: extraUnset}
 	if sc.newStatus == statusQueued {
 		update.PullIn = map[string][]any{"system_tags": {systemTagDevelopment}}
 	}
 	id := docString(sc.task, "_id")
-	updated, err := s.Tasks.Update(ctx, domain.Filter{IDs: []string{id}, Equals: map[string]any{"status": current}}, update)
+	updated, at, err := s.Tasks.Update(ctx, domain.Filter{IDs: []string{id}, Equals: map[string]any{"status": current}}, update)
 	if err != nil {
 		return nil, err
 	}
+	fields = stampFields(fields, stamped, at)
 	if updated == 0 {
 		return nil, domain.FailedChangingTaskStatus("", domain.A("task_id", id),
 			domain.A("current_status", current), domain.A("new_status", sc.newStatus))
@@ -145,5 +143,5 @@ func (s *Service) dequeueAndChangeStatus(ctx context.Context, company, user stri
 	}
 	return s.changeStatus(ctx, statusChange{
 		task: task, newStatus: newStatus, reason: reason, message: message, force: true, user: user,
-	}, nil, []string{"enqueue_status"})
+	}, nil, nil, []string{"enqueue_status"})
 }
