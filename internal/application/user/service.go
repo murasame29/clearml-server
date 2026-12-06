@@ -63,8 +63,6 @@ func (s *Service) Create(ctx context.Context, u *infra.BackendUser) error {
 	if exists {
 		return infra.UserIDExists("", "id", u.ID)
 	}
-	now := s.now()
-	u.Created = &now
 	u.CreatedInVersion = s.ServerVersion
 	if err := s.Backend.Insert(ctx, u); err != nil {
 		if errors.Is(err, model.ErrDuplicate) {

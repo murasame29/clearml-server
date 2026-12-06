@@ -38,16 +38,16 @@ func TestCredentialRoundTrip(t *testing.T) {
 
 func TestUnconfiguredStoresFail(t *testing.T) {
 	ctx := context.Background()
-	if _, err := NewUsers(nil).Get(ctx, "u", ""); !errors.Is(err, errNotConfigured) {
+	if _, err := NewUsers(nil, nil).Get(ctx, "u", ""); !errors.Is(err, errNotConfigured) {
 		t.Fatalf("users err = %v", err)
 	}
 	if _, err := NewCompanies(nil).Get(ctx, "c"); !errors.Is(err, errNotConfigured) {
 		t.Fatalf("companies err = %v", err)
 	}
-	if _, err := NewBackendUsers(nil).Exists(ctx, "u"); !errors.Is(err, errNotConfigured) {
+	if _, err := NewBackendUsers(nil, nil).Exists(ctx, "u"); !errors.Is(err, errNotConfigured) {
 		t.Fatalf("backend err = %v", err)
 	}
-	if _, err := NewBackendUsers(nil).ActiveUserIDs(ctx, "c", nil, nil); !errors.Is(err, errNotConfigured) {
+	if _, err := NewBackendUsers(nil, nil).ActiveUserIDs(ctx, "c", nil, nil); !errors.Is(err, errNotConfigured) {
 		t.Fatalf("active err = %v", err)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	infra "github.com/clearml/clearml-server/internal/infrastructure/auth"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -62,14 +63,17 @@ func (d authUserDoc) toUser() *infra.User {
 }
 
 // Users implements infra.UserStore on the auth database.
-type Users struct{ coll *mongo.Collection }
+type Users struct {
+	coll *mongo.Collection
+	now  clock.NowFunc
+}
 
 // NewUsers returns the auth user store; a nil client yields a store that fails on use.
-func NewUsers(client *mongo.Client) *Users {
+func NewUsers(client *mongo.Client, now clock.NowFunc) *Users {
 	if client == nil {
 		return &Users{}
 	}
-	return &Users{coll: client.Database(AuthDatabase).Collection("user")}
+	return &Users{coll: client.Database(AuthDatabase).Collection("user"), now: now}
 }
 
 func (s *Users) ready() error {
@@ -124,8 +128,9 @@ func (s *Users) Insert(ctx context.Context, u *infra.User) error {
 	if err := s.ready(); err != nil {
 		return err
 	}
+	created := s.now.Now()
 	doc := authUserDoc{
-		ID: u.ID, Name: u.Name, Created: u.Created, Validated: u.Validated, Role: u.Role,
+		ID: u.ID, Name: u.Name, Created: &created, Validated: u.Validated, Role: u.Role,
 		Company: u.Company, Email: u.Email, Autocreated: u.Autocreated, Credentials: []credentialDoc{},
 	}
 	for _, c := range u.Credentials {
@@ -252,13 +257,16 @@ type backendUserDoc struct {
 }
 
 // BackendUsers implements infra.BackendUserStore.
-type BackendUsers struct{ db *mongo.Database }
+type BackendUsers struct {
+	db  *mongo.Database
+	now clock.NowFunc
+}
 
-func NewBackendUsers(client *mongo.Client) *BackendUsers {
+func NewBackendUsers(client *mongo.Client, now clock.NowFunc) *BackendUsers {
 	if client == nil {
 		return &BackendUsers{}
 	}
-	return &BackendUsers{db: client.Database(BackendDatabase)}
+	return &BackendUsers{db: client.Database(BackendDatabase), now: now}
 }
 
 func (s *BackendUsers) users() (*mongo.Collection, error) {
@@ -273,9 +281,10 @@ func (s *BackendUsers) Insert(ctx context.Context, u *infra.BackendUser) error {
 	if err != nil {
 		return err
 	}
+	created := s.now.Now()
 	_, err = coll.InsertOne(ctx, backendUserDoc{
 		ID: u.ID, Company: u.Company, Name: u.Name, FamilyName: u.FamilyName, GivenName: u.GivenName,
-		Avatar: u.Avatar, Preferences: u.Preferences, CreatedInVersion: u.CreatedInVersion, Created: u.Created,
+		Avatar: u.Avatar, Preferences: u.Preferences, CreatedInVersion: u.CreatedInVersion, Created: &created,
 	})
 	if mongo.IsDuplicateKeyError(err) {
 		return model.ErrDuplicate

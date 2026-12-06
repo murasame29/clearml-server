@@ -69,9 +69,9 @@ func newAuthService(deps model.Dependencies) (*auth.Service, error) {
 		cookie = "clearml_token_basic"
 	}
 	return &auth.Service{
-		Users:     authmongo.NewUsers(deps.AuthMongo),
+		Users:     authmongo.NewUsers(deps.AuthMongo, clock.NowFunc(deps.Now)),
 		Companies: authmongo.NewCompanies(deps.Mongo),
-		Backend:   authmongo.NewBackendUsers(deps.Mongo),
+		Backend:   authmongo.NewBackendUsers(deps.Mongo, clock.NowFunc(deps.Now)),
 		Tokens: &infraauth.Tokens{
 			Settings: settings, Revocations: infraauth.RedisRevocations{Client: deps.Redis},
 			APIVersion: deps.Config.APIServer.MaxVersion, Now: deps.Now,
@@ -103,8 +103,8 @@ func newUserRegistration(deps model.Dependencies) model.Registration {
 			return err
 		}
 		svc := &userapp.Service{
-			Backend:         authmongo.NewBackendUsers(deps.Mongo),
-			Auth:            authmongo.NewUsers(deps.AuthMongo),
+			Backend:         authmongo.NewBackendUsers(deps.Mongo, clock.NowFunc(deps.Now)),
+			Auth:            authmongo.NewUsers(deps.AuthMongo, clock.NowFunc(deps.Now)),
 			Companies:       authmongo.NewCompanies(deps.Mongo),
 			ServerVersion:   settings.ServerVersion,
 			MaxDownloadRows: settings.MaxDownloadItems,

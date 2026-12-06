@@ -77,8 +77,7 @@ func (s *Service) CreateUser(ctx context.Context, name, company, role, email, fa
 	if err != nil {
 		return "", err
 	}
-	now := s.now()
-	err = s.Users.Insert(ctx, &infra.User{ID: id, Name: name, Company: company, Role: role, Email: email, Created: &now})
+	err = s.Users.Insert(ctx, &infra.User{ID: id, Name: name, Company: company, Role: role, Email: email})
 	if errors.Is(err, model.ErrDuplicate) {
 		return "", infra.ExpectedUniqueData("", "email", email)
 	}
@@ -92,7 +91,7 @@ func (s *Service) CreateUser(ctx context.Context, name, company, role, email, fa
 	if err == nil {
 		err = s.Backend.Insert(ctx, &infra.BackendUser{
 			ID: id, Company: company, Name: name, FamilyName: family, GivenName: given, Avatar: avatar,
-			Created: &now, CreatedInVersion: s.Settings.ServerVersion,
+			CreatedInVersion: s.Settings.ServerVersion,
 		})
 	}
 	if err != nil {
