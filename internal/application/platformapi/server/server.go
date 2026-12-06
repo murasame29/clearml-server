@@ -9,15 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
-	"github.com/clearml/clearml-server/internal/application/platformapi/elasticstats"
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
-
-func NewRegistration() model.Registration { return model.Registration{Register: Register} }
 
 // ResourceSampler reports the server resource usage since the previous call.
 type ResourceSampler interface {
@@ -33,14 +30,6 @@ type Service struct {
 	Now      func() time.Time
 
 	registry model.Registry
-}
-
-func Register(registry model.Registry, deps model.Dependencies) error {
-	svc := &Service{Settings: settings.Load(deps.Config, nil), Now: deps.Now, Sampler: NewProcSampler()}
-	if deps.WorkersElastic != nil {
-		svc.Agents = elasticstats.New(deps.WorkersElastic, elasticstats.Options{Now: deps.Now}).Agents()
-	}
-	return svc.Register(registry)
 }
 
 // Register adds the server endpoints to the registry.
@@ -89,24 +78,24 @@ func (s *Service) getStats(ctx context.Context, req *model.Request) (any, error)
 		return nil, err
 	}
 	if s.Repo == nil || s.Agents == nil {
-		return nil, apierr.Internal("statistics storage is not configured")
+		return nil, apierr.InternalError.New("statistics storage is not configured")
 	}
 	company := identity.CompanyID
 	queues, err := s.Repo.QueueCount(ctx, company)
 	if err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	users, err := s.Repo.UserCount(ctx, company)
 	if err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	uuid, err := s.Repo.ServerUUID(ctx)
 	if err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	overall, order, err := s.Repo.ExperimentStats(ctx, company, nil)
 	if err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	experiments := map[string]any{}
 	if len(order) > 0 {
@@ -156,7 +145,7 @@ func (s *Service) agents(ctx context.Context, company string) ([]map[string]any,
 	interval := s.Settings.ReportInterval().Seconds()
 	resources, err := s.Agents.ResourceStats(ctx, company, interval)
 	if err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	byAgent := map[string]map[string]any{}
 	var order []string
@@ -169,7 +158,7 @@ func (s *Service) agents(ctx context.Context, company string) ([]map[string]any,
 	threshold := int64(time.Duration(s.Settings.AgentRelevantThresholdDays) * 24 * time.Hour / time.Second)
 	active, err := s.Agents.ActiveWorkers(ctx, company, now-threshold, now)
 	if err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	if len(active) > 0 {
 		ids := make([]string, len(active))
@@ -178,7 +167,7 @@ func (s *Service) agents(ctx context.Context, company string) ([]map[string]any,
 		}
 		stats, _, err := s.Repo.ExperimentStats(ctx, company, ids)
 		if err != nil {
-			return nil, apierr.DataError(err.Error())
+			return nil, apierr.DataError.New(err.Error())
 		}
 		for _, worker := range active {
 			stat, ok := stats[worker.ID]
@@ -221,16 +210,16 @@ func (s *Service) getConfig(_ context.Context, req *model.Request) (any, error) 
 	for part := range strings.SplitSeq(request.Path, ".") {
 		m, ok := current.(map[string]any)
 		if !ok {
-			return nil, apierr.General(fmt.Sprintf("Unable to find value for key '%s'", request.Path))
+			return nil, apierr.GeneralError.New(fmt.Sprintf("Unable to find value for key '%s'", request.Path))
 		}
 		current, ok = m[part]
 		if !ok {
-			return nil, apierr.General(fmt.Sprintf("Unable to find value for key '%s'", request.Path))
+			return nil, apierr.GeneralError.New(fmt.Sprintf("Unable to find value for key '%s'", request.Path))
 		}
 	}
 	section, ok := current.(map[string]any)
 	if !ok {
-		return nil, apierr.General(fmt.Sprintf("Value for key '%s' is not a dictionary", request.Path))
+		return nil, apierr.GeneralError.New(fmt.Sprintf("Value for key '%s' is not a dictionary", request.Path))
 	}
 	return section, nil
 }
@@ -291,7 +280,7 @@ func (s *Service) info28(ctx context.Context, _ *model.Request) (any, error) {
 	if s.Repo != nil {
 		uuid, err := s.Repo.ServerUUID(ctx)
 		if err != nil {
-			return nil, apierr.DataError(err.Error())
+			return nil, apierr.DataError.New(err.Error())
 		}
 		if uuid != "" {
 			data["uid"] = uuid
@@ -311,7 +300,7 @@ func (s *Service) info212(ctx context.Context, req *model.Request) (any, error) 
 }
 
 func (s *Service) maxEndpointVersion() model.Version {
-	if configured, err := model.ParseVersion(s.Settings.Config.APIServer.MaxVersion); err == nil {
+	if configured, err := model.ParseVersion(s.Settings.APIServer.MaxVersion); err == nil {
 		return configured
 	}
 	var highest model.Version
@@ -331,7 +320,7 @@ func (s *Service) reportStatsOption(ctx context.Context, req *model.Request) (an
 		return map[string]any{"supported": false}, nil
 	}
 	if s.Repo == nil {
-		return nil, apierr.Internal("statistics storage is not configured")
+		return nil, apierr.InternalError.New("statistics storage is not configured")
 	}
 	var request struct {
 		Enabled *bool `json:"enabled"`
@@ -343,7 +332,7 @@ func (s *Service) reportStatsOption(ctx context.Context, req *model.Request) (an
 	if request.Enabled == nil {
 		option, err = s.Repo.StatsOption(ctx, identity.CompanyID)
 		if err != nil {
-			return nil, apierr.DataError(err.Error())
+			return nil, apierr.DataError.New(err.Error())
 		}
 	} else {
 		now := s.now()
@@ -354,7 +343,7 @@ func (s *Service) reportStatsOption(ctx context.Context, req *model.Request) (an
 			EnabledUser:    identity.UserID,
 		}
 		if err := s.Repo.SetStatsOption(ctx, identity.CompanyID, option); err != nil {
-			return nil, apierr.Internal(fmt.Sprintf("Failed setting report_stats to %v", *request.Enabled))
+			return nil, apierr.InternalError.New(fmt.Sprintf("Failed setting report_stats to %v", *request.Enabled))
 		}
 	}
 	var enabledTime any

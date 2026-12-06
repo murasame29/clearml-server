@@ -30,13 +30,13 @@ func run() error {
 	}
 
 	var server *httpapi.Server
-	var deps model.Dependencies
-	if err := di.Invoke(func(api *httpapi.Server, registrations container.Registrations, registry model.Registry, dependencies model.Dependencies) error {
+	var deps container.Dependencies
+	if err := di.Invoke(func(api *httpapi.Server, registrations container.Registrations, registry model.Registry, dependencies container.Dependencies) error {
 		for _, registration := range registrations.Items {
 			if registration.Register == nil {
 				continue
 			}
-			if err := registration.Register(registry, dependencies); err != nil {
+			if err := registration.Register(registry); err != nil {
 				return err
 			}
 		}

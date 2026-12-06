@@ -5,9 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"log/slog"
 	"maps"
-	"net/http"
 	"sort"
 
 	"github.com/clearml/clearml-server/internal/application/taskread/contract"
@@ -39,19 +39,8 @@ type service struct {
 	logger *slog.Logger
 }
 
-// NewRegistration returns the registration of the read-only task endpoints.
-func NewRegistration() model.Registration {
-	return model.Registration{Register: Register}
-}
-
-// Register wires the endpoints without a repository; callers that have storage use RegisterWithRepository.
-func Register(registry model.Registry, deps model.Dependencies) error {
-	return RegisterWithRepository(registry, deps, nil)
-}
-
 // RegisterWithRepository registers the endpoints on top of the given repository (nil is allowed).
-func RegisterWithRepository(registry model.Registry, deps model.Dependencies, repo contract.Repository) error {
-	logger := deps.Logger
+func RegisterWithRepository(registry model.Registry, logger *slog.Logger, repo contract.Repository) error {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -77,7 +66,7 @@ func RegisterWithRepository(registry model.Registry, deps model.Dependencies, re
 
 func (s *service) dispatch(ctx context.Context, req *model.Request, h handlerFunc, schema model.Version) *model.Response {
 	if s.repo == nil {
-		return toResponse(contract.NewError(http.StatusInternalServerError, 102, "database is temporarily unavailable", ""))
+		return toResponse(apierr.DatabaseUnavailable.New(""))
 	}
 	if req.Identity == nil {
 		return toResponse(contract.InternalError("missing identity"))

@@ -12,7 +12,6 @@ import (
 	"github.com/clearml/clearml-server/internal/application/debug"
 	"github.com/clearml/clearml-server/internal/application/registry"
 	"github.com/clearml/clearml-server/internal/config"
-	"github.com/clearml/clearml-server/internal/model"
 )
 
 func TestServer_DebugPing(t *testing.T) {
@@ -78,15 +77,15 @@ func newTestServer(t *testing.T) *Server {
 			CORSOrigins: "*",
 		},
 	}
-	deps := model.Dependencies{
+	opts := Options{
 		Config: cfg,
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	reg := registry.New()
-	if err := debug.Register(reg, deps); err != nil {
+	if err := debug.Register(reg); err != nil {
 		t.Fatalf("register debug endpoint: %v", err)
 	}
-	server, err := NewServer(reg, deps)
+	server, err := NewServer(reg, opts)
 	if err != nil {
 		t.Fatalf("new server: %v", err)
 	}

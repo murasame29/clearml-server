@@ -3,6 +3,7 @@ package modelfamily
 import (
 	"encoding/json"
 	"errors"
+	app "github.com/clearml/clearml-server/internal/application/modelfamily"
 	"reflect"
 	"strings"
 	"testing"
@@ -19,11 +20,11 @@ func d(kv ...any) bson.D {
 	return out
 }
 
-func wantAPIError(t *testing.T, err error, code, subcode int) *APIError {
+func wantAPIError(t *testing.T, err error, code, subcode int) *app.APIError {
 	t.Helper()
-	var apiErr *APIError
+	var apiErr *app.APIError
 	if !errors.As(err, &apiErr) {
-		t.Fatalf("want APIError, got %v", err)
+		t.Fatalf("want app.APIError, got %v", err)
 	}
 	if apiErr.Code != code || apiErr.Subcode != subcode {
 		t.Fatalf("got %d/%d %q, want %d/%d", apiErr.Code, apiErr.Subcode, apiErr.Msg, code, subcode)
@@ -166,7 +167,7 @@ func TestRangeAndDatetimeQueries(t *testing.T) {
 }
 
 func TestBuildFilter(t *testing.T) {
-	filter, err := buildFilter(ListParams{Company: "c1", AllowPublic: true, IDs: []string{"m1"}, Params: map[string]any{
+	filter, err := buildFilter(app.ListParams{Company: "c1", AllowPublic: true, IDs: []string{"m1"}, Params: map[string]any{
 		"name":        "res.*",
 		"ready":       true,
 		"tags":        []any{"a"},
@@ -208,11 +209,11 @@ func TestBuildFilter(t *testing.T) {
 		}
 	}
 
-	private, _ := buildFilter(ListParams{Company: "c1"}, "")
+	private, _ := buildFilter(app.ListParams{Company: "c1"}, "")
 	if !reflect.DeepEqual(private, d("company", "c1")) {
 		t.Fatalf("private filter = %v", private)
 	}
-	withText, _ := buildFilter(ListParams{Company: "c1"}, "hello")
+	withText, _ := buildFilter(app.ListParams{Company: "c1"}, "hello")
 	if !strings.Contains(bsonString(withText), "$text") {
 		t.Fatalf("text query missing: %v", withText)
 	}
@@ -227,7 +228,7 @@ func bsonString(v any) string {
 }
 
 func TestBuildFilterMultiFieldAndErrors(t *testing.T) {
-	filter, err := buildFilter(ListParams{Company: "c", Params: map[string]any{
+	filter, err := buildFilter(app.ListParams{Company: "c", Params: map[string]any{
 		"_any_": map[string]any{"fields": []any{"name", "comment"}, "pattern": "x"},
 	}}, "")
 	if err != nil {
@@ -238,18 +239,18 @@ func TestBuildFilterMultiFieldAndErrors(t *testing.T) {
 		t.Fatalf("got %v want %v", filter, want)
 	}
 
-	_, err = buildFilter(ListParams{Params: map[string]any{"_all_": map[string]any{"fields": []any{"name"}}}}, "")
+	_, err = buildFilter(app.ListParams{Params: map[string]any{"_all_": map[string]any{"fields": []any{"name"}}}}, "")
 	wantAPIError(t, err, 400, 12)
-	_, err = buildFilter(ListParams{Params: map[string]any{"name": "("}}, "")
+	_, err = buildFilter(app.ListParams{Params: map[string]any{"name": "("}}, "")
 	wantAPIError(t, err, 400, 21)
-	_, err = buildFilter(ListParams{Params: map[string]any{"filters": "bad"}}, "")
+	_, err = buildFilter(app.ListParams{Params: map[string]any{"filters": "bad"}}, "")
 	wantAPIError(t, err, 400, 16)
-	_, err = buildFilter(ListParams{Params: map[string]any{"last_update": []any{nil, "x"}}}, "")
+	_, err = buildFilter(app.ListParams{Params: map[string]any{"last_update": []any{nil, "x"}}}, "")
 	wantAPIError(t, err, 400, 16)
 }
 
 func TestLastMetricsValuesAreNumeric(t *testing.T) {
-	filter, err := buildFilter(ListParams{Params: map[string]any{"last_metrics.a.b.value": []any{"1.5", nil}}}, "")
+	filter, err := buildFilter(app.ListParams{Params: map[string]any{"last_metrics.a.b.value": []any{"1.5", nil}}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,14 +389,14 @@ func TestProjection(t *testing.T) {
 }
 
 func TestDefaultsAndDocConversion(t *testing.T) {
-	doc := Doc{}
+	doc := app.Doc{}
 	applyDefaults(doc)
 	for _, k := range []string{"tags", "system_tags", "uri", "design", "labels", "metadata", "last_metrics", "last_iteration"} {
 		if _, ok := doc[k]; !ok {
 			t.Errorf("default %s missing", k)
 		}
 	}
-	doc = Doc{"tags": []any{"x"}}
+	doc = app.Doc{"tags": []any{"x"}}
 	applyDefaults(doc)
 	if !reflect.DeepEqual(doc["tags"], []any{"x"}) {
 		t.Fatal("defaults must not override values")
@@ -413,11 +414,11 @@ func TestDefaultsAndDocConversion(t *testing.T) {
 	if out["nested"].(map[string]any)["when"] != "2024-03-04T05:06:07.123000+00:00" {
 		t.Fatalf("nested = %v", out["nested"])
 	}
-	if FormatTime(ts.Truncate(time.Second)) != "2024-03-04T05:06:07+00:00" {
+	if app.FormatTime(ts.Truncate(time.Second)) != "2024-03-04T05:06:07+00:00" {
 		t.Fatal("whole seconds have no fraction")
 	}
 
-	raw := toRaw(Doc{"id": "x", "n": float64(3), "f": 1.5, "when": ts, "m": map[string]any{"k": float64(2)}})
+	raw := toRaw(app.Doc{"id": "x", "n": float64(3), "f": 1.5, "when": ts, "m": map[string]any{"k": float64(2)}})
 	if raw["_id"] != "x" || raw["n"] != int64(3) || raw["f"] != 1.5 {
 		t.Fatalf("raw = %v", raw)
 	}
@@ -431,15 +432,15 @@ func TestDefaultsAndDocConversion(t *testing.T) {
 
 func TestUpdateOpsAndFilterBSON(t *testing.T) {
 	company := "c1"
-	f := UpdateFilter{Company: &company, IDs: []string{"a"}, Eq: map[string]any{"company_origin": "c1"}}
+	f := app.UpdateFilter{Company: &company, IDs: []string{"a"}, Eq: map[string]any{"company_origin": "c1"}}
 	got := updateFilterBSON(f)
 	if len(got) != 3 || got[0].Key != "_id" || got[1].Key != "company" || got[2].Key != "company_origin" {
 		t.Fatalf("filter = %v", got)
 	}
-	if len(updateFilterBSON(UpdateFilter{})) != 0 {
+	if len(updateFilterBSON(app.UpdateFilter{})) != 0 {
 		t.Fatal("empty filter must match everything")
 	}
-	ops := updateOpsBSON(UpdateOps{Set: map[string]any{"a": float64(1)}, Unset: []string{"b"}, AddToSet: map[string]any{"t": "x"}})
+	ops := updateOpsBSON(app.UpdateOps{Set: map[string]any{"a": float64(1)}, Unset: []string{"b"}, AddToSet: map[string]any{"t": "x"}})
 	keys := []string{}
 	for _, e := range ops {
 		keys = append(keys, e.Key)
@@ -447,27 +448,27 @@ func TestUpdateOpsAndFilterBSON(t *testing.T) {
 	if !reflect.DeepEqual(keys, []string{"$set", "$unset", "$addToSet"}) {
 		t.Fatalf("operators = %v", keys)
 	}
-	if len(updateOpsBSON(UpdateOps{})) != 0 {
+	if len(updateOpsBSON(app.UpdateOps{})) != 0 {
 		t.Fatal("empty ops must produce no update")
 	}
 }
 
 func TestAPIErrorFormatting(t *testing.T) {
-	e := InvalidModelID("no such public or company model", "id", "m1", "company", "c1")
+	e := app.InvalidModelID("no such public or company model", "id", "m1", "company", "c1")
 	if e.Msg != "invalid model id (no such public or company model): id=m1, company=c1" || e.Code != 400 || e.Subcode != 201 {
 		t.Fatalf("error = %+v", e)
 	}
 	if e.Data["id"] != "m1" {
 		t.Fatalf("data = %v", e.Data)
 	}
-	e = MissingRequiredFields("exactly one field is required", "fields", []string{"uri", "override_model_id"})
+	e = app.MissingRequiredFields("exactly one field is required", "fields", []string{"uri", "override_model_id"})
 	if !strings.HasSuffix(e.Msg, "fields=(uri, override_model_id)") {
 		t.Fatalf("msg = %q", e.Msg)
 	}
-	if e := NoWritePermission("cannot modify public task(s), ids=(t1,)"); e.Code != 403 || e.Subcode != 21 {
+	if e := app.NoWritePermission("cannot modify public task(s), ids=(t1,)"); e.Code != 403 || e.Subcode != 21 {
 		t.Fatalf("error = %+v", e)
 	}
-	if e := ModelIsReady("", "ok", true, "none", nil); !strings.HasSuffix(e.Msg, "ok=True, none=None") {
+	if e := app.ModelIsReady("", "ok", true, "none", nil); !strings.HasSuffix(e.Msg, "ok=True, none=None") {
 		t.Fatalf("msg = %q", e.Msg)
 	}
 	if len(newID()) != 32 || newID() == newID() {
@@ -477,11 +478,11 @@ func TestAPIErrorFormatting(t *testing.T) {
 
 func TestParseTime(t *testing.T) {
 	for _, in := range []string{"2024-01-02T03:04:05Z", "2024-01-02T03:04:05.5", "2024-01-02 03:04:05", "2024-01-02"} {
-		if _, err := ParseTime(in); err != nil {
-			t.Errorf("ParseTime(%q): %v", in, err)
+		if _, err := app.ParseTime(in); err != nil {
+			t.Errorf("app.ParseTime(%q): %v", in, err)
 		}
 	}
-	if _, err := ParseTime("yesterday"); err == nil {
+	if _, err := app.ParseTime("yesterday"); err == nil {
 		t.Error("invalid time must fail")
 	}
 }

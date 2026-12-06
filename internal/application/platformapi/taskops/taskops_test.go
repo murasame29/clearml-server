@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 type fakeRegistry struct{ endpoints map[string]model.Handler }

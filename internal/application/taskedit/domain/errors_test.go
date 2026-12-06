@@ -27,7 +27,4 @@ func TestForbiddenAndInternal(t *testing.T) {
 	if got := InternalError("", A("err", "x")); got.Code != 500 || got.Msg != "internal server error: err=x" {
 		t.Fatalf("internal = %d %q", got.Code, got.Msg)
 	}
-	if got := ValidationError("oops").WithReplacement("custom"); got.Msg != "custom" || got.Subcode != 12 {
-		t.Fatalf("replacement = %+v", got)
-	}
 }

@@ -3,31 +3,16 @@ package tasklifecycle
 import (
 	"context"
 	"maps"
-	"slices"
 	"time"
+
+	"github.com/clearml/clearml-server/internal/model/taskstatus"
 )
 
-var stateMachine = map[string][]string{
-	StatusCreated:    {StatusQueued, StatusInProgress},
-	StatusQueued:     {StatusCreated, StatusInProgress, StatusStopped},
-	StatusInProgress: {StatusStopped, StatusFailed, StatusCreated, StatusCompleted},
-	StatusStopped: {
-		StatusClosed, StatusCreated, StatusFailed, StatusQueued, StatusInProgress,
-		StatusPublished, StatusPublishing, StatusCompleted,
-	},
-	StatusClosed:     {StatusCreated, StatusFailed, StatusPublished, StatusPublishing, StatusStopped},
-	StatusFailed:     {StatusCreated, StatusStopped, StatusPublished, StatusQueued},
-	StatusPublishing: {StatusPublished},
-	StatusPublished:  {},
-	StatusCompleted:  {StatusPublished, StatusInProgress, StatusCreated},
-}
-
 func validateStatusChange(current, next string) error {
-	allowed, ok := stateMachine[current]
-	if !ok {
+	if !taskstatus.Known(current) {
 		return errInternal("Current status " + current + " not supported by state machine")
 	}
-	if slices.Contains(allowed, next) {
+	if taskstatus.CanChange(current, next) {
 		return nil
 	}
 	return errInvalidTaskStatus("Invalid status change", "current_status", current, "new_status", next)

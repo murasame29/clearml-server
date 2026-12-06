@@ -62,7 +62,7 @@ func (f *fakeRepo) ProjectsWithChildren(_ context.Context, ids []string) ([]stri
 func newTestRegistry(t *testing.T, repo contract.Repository) *registry.Registry {
 	t.Helper()
 	reg := registry.New()
-	if err := RegisterWithRepository(reg, model.Dependencies{}, repo); err != nil {
+	if err := RegisterWithRepository(reg, nil, repo); err != nil {
 		t.Fatalf("register: %v", err)
 	}
 	return reg
@@ -113,11 +113,8 @@ func TestRegistrationVersions(t *testing.T) {
 
 func TestRegistrationWithNilDatabases(t *testing.T) {
 	reg := registry.New()
-	if err := Register(reg, model.Dependencies{}); err != nil {
+	if err := RegisterWithRepository(reg, nil, nil); err != nil {
 		t.Fatalf("Register with nil clients: %v", err)
-	}
-	if NewRegistration().Register == nil {
-		t.Fatal("NewRegistration must expose Register")
 	}
 	resp := call(t, reg, "tasks.get_types", "2.20", nil)
 	if resp.Code != 500 || resp.Subcode != 102 {

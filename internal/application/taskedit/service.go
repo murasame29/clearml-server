@@ -28,23 +28,6 @@ type Service struct {
 	DisableAsyncURLsDelete bool
 }
 
-// NewRegistration returns the registration of the task editing endpoints.
-func NewRegistration() model.Registration {
-	return model.Registration{Register: Register}
-}
-
-// NewRegistrationWithService registers the endpoints against a prebuilt service.
-func NewRegistrationWithService(svc *Service) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
-		return RegisterService(registry, svc)
-	}}
-}
-
-// Register registers the endpoints without repositories; callers that have storage wire Service directly.
-func Register(registry model.Registry, deps model.Dependencies) error {
-	return RegisterService(registry, &Service{Now: deps.Now})
-}
-
 type endpointFunc func(s *Service, ctx context.Context, c *call) (any, error)
 
 type endpointDef struct {

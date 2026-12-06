@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"sort"
 	"strings"
 	"time"
@@ -33,18 +34,18 @@ type Repository struct {
 }
 
 // NewRepository builds a repository on top of the organization repository helpers.
-func NewRepository(client *mongo.Client, rc *redis.Client, now func() time.Time) *Repository {
+func NewRepository(db *mongo.Database, rc *redis.Client, now func() time.Time) *Repository {
 	if now == nil {
 		now = time.Now
 	}
-	return &Repository{db: client.Database(org.DatabaseName), orgs: org.NewRepository(client, rc, now), now: now}
+	return &Repository{db: db, orgs: org.NewRepository(db, rc, now), now: now}
 }
 
 func dbErr(err error) error {
 	if err == nil {
 		return nil
 	}
-	return org.DataError(err.Error())
+	return apierr.DataError.New(err.Error())
 }
 
 // GetTask returns the company or public task; nil when it does not exist.
@@ -66,7 +67,7 @@ func (r *Repository) GetTask(ctx context.Context, company, id string, only []str
 		return nil, dbErr(err)
 	}
 	if c, _ := doc["company"].(string); c == "" {
-		return nil, org.NoWritePermission(fmt.Sprintf("cannot modify public task(s), ids=('%s',)", id))
+		return nil, apierr.NoWritePermission.New(fmt.Sprintf("cannot modify public task(s), ids=('%s',)", id))
 	}
 	out := org.Normalize(doc).(map[string]any)
 	return out, nil
@@ -154,7 +155,7 @@ func (r *Repository) ProjectForWrite(ctx context.Context, company, id string) (s
 		return "", false, dbErr(err)
 	}
 	if c, _ := doc["company"].(string); c == "" {
-		return "", false, org.NoWritePermission(fmt.Sprintf("cannot modify public project(s), ids=('%s',)", id))
+		return "", false, apierr.NoWritePermission.New(fmt.Sprintf("cannot modify public project(s), ids=('%s',)", id))
 	}
 	name, _ := doc["name"].(string)
 	return name, true, nil
@@ -192,7 +193,7 @@ func (r *Repository) MoveTask(ctx context.Context, company, user, taskID, projec
 		return dbErr(err)
 	}
 	if n == 0 {
-		return org.InvalidProjectID("id", projectID)
+		return apierr.InvalidProjectID.New("", "id", projectID)
 	}
 	_, err = r.db.Collection("task").UpdateMany(ctx, bson.M{"company": company, "_id": bson.M{"$in": []string{taskID}}},
 		bson.M{"$set": bson.M{"project": projectID, "last_change": r.now().UTC(), "last_changed_by": user}})
@@ -319,7 +320,7 @@ func validateProjectName(name string, raiseIfEmpty bool) (full, location string,
 	}
 	if len(parts) == 0 {
 		if raiseIfEmpty {
-			return "", "", org.InvalidProjectName("name", name)
+			return "", "", apierr.InvalidProjectName.New("", "name", name)
 		}
 		return "", "", nil
 	}
@@ -363,14 +364,14 @@ func (r *Repository) writableProject(ctx context.Context, company, name string) 
 			return p, nil
 		}
 	}
-	return nil, org.NewAPIError(400, 414, "Cannot create project. Public project with the same name already exists", "", "name", name)
+	return nil, apierr.PublicProjectExists.New("", "name", name)
 }
 
 func basenameOf(name string) (string, error) {
 	parts := strings.Split(name, "/")
 	base := strings.TrimSpace(parts[len(parts)-1])
 	if len([]rune(base)) < minProjectName {
-		return "", org.ValidationError(fmt.Sprintf("Project name should be at least %d characters", minProjectName), "name", base)
+		return "", apierr.ValidationError.New(fmt.Sprintf("Project name should be at least %d characters", minProjectName), "name", base)
 	}
 	return base, nil
 }
@@ -393,12 +394,12 @@ func (r *Repository) saveProject(ctx context.Context, company, user, name, descr
 	proj := &projectDoc{ID: doc["_id"].(string), Name: name}
 	if parent == nil {
 		if location != "" {
-			return nil, org.DataError(fmt.Sprintf("Project location %s does not match empty parent name", location))
+			return nil, apierr.DataError.New(fmt.Sprintf("Project location %s does not match empty parent name", location))
 		}
 		doc["path"] = bson.A{}
 	} else {
 		if location != parent.Name {
-			return nil, org.DataError(fmt.Sprintf("Project location %s does not match parent name %s", location, parent.Name))
+			return nil, apierr.DataError.New(fmt.Sprintf("Project location %s does not match parent name %s", location, parent.Name))
 		}
 		doc["parent"] = parent.ID
 		proj.Path = append(append([]string(nil), parent.Path...), parent.ID)
@@ -464,14 +465,14 @@ func (r *Repository) EnsureReportsProject(ctx context.Context, company, user, na
 		return "", dbErr(err)
 	}
 	if projectDepth(name) > maxProjectDepth {
-		return "", org.NewAPIError(400, 409, "Project path exceed the maximum allowed depth", "", "max_depth", maxProjectDepth)
+		return "", apierr.ProjectPathExceedsMax.New("", "max_depth", maxProjectDepth)
 	}
 	existing, err := r.writableProject(ctx, company, name)
 	if err != nil {
 		return "", err
 	}
 	if existing != nil {
-		return "", org.NewAPIError(400, 801, "Project with the same name already exists", "", "name", name, "company", company)
+		return "", apierr.ExpectedUniqueData.WithMessage("Project with the same name already exists", "", "name", name, "company", company)
 	}
 	if _, err := basenameOf(name); err != nil {
 		return "", err

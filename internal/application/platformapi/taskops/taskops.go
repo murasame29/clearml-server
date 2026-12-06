@@ -8,9 +8,9 @@ import (
 	"maps"
 	"net/http"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 // Operations invokes task endpoints through the shared registry.
@@ -47,7 +47,7 @@ func (o *Operations) CloneTask(ctx context.Context, companyID, userID, taskID st
 	}
 	id, _ := response["id"].(string)
 	if id == "" {
-		return port.ClonedTask{}, apierr.Internal("clone response missing task id")
+		return port.ClonedTask{}, apierr.InternalError.New("clone response missing task id")
 	}
 	project := ""
 	if created, ok := response["new_project"].(map[string]any); ok {
@@ -154,7 +154,7 @@ func (o *Operations) call(ctx context.Context, name string, identity *model.Iden
 	version := model.Version{Major: 2, Minor: 35}
 	endpoint, ok := o.registry.Resolve(name, version)
 	if !ok {
-		return nil, apierr.Internal("endpoint is not registered", "endpoint", name)
+		return nil, apierr.InternalError.New("endpoint is not registered", "endpoint", name)
 	}
 	actual := endpoint.MinVersion
 	if provider, ok := o.registry.(interface {
@@ -174,7 +174,7 @@ func (o *Operations) call(ctx context.Context, name string, identity *model.Iden
 		ActualVersion:    actual,
 	})
 	if response == nil {
-		return nil, apierr.Internal("empty response", "endpoint", name)
+		return nil, apierr.InternalError.New("empty response", "endpoint", name)
 	}
 	if response.Code >= 300 {
 		return nil, apierr.New(response.Code, response.Subcode, response.Message, "")

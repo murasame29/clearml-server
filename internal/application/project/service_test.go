@@ -13,7 +13,7 @@ import (
 
 func TestRegisterWithoutDatabases(t *testing.T) {
 	reg := &captureRegistry{}
-	if err := Register(reg, model.Dependencies{}); err != nil {
+	if err := NewService(nil).Register(reg); err != nil {
 		t.Fatal(err)
 	}
 	if len(reg.byName) != 21 {
@@ -22,9 +22,6 @@ func TestRegisterWithoutDatabases(t *testing.T) {
 	resp := reg.byName["projects.get_all"].Handler(t.Context(), &model.Request{Identity: &model.Identity{CompanyID: "c1"}})
 	if resp.Code != 500 {
 		t.Fatalf("handler without repository returned %d", resp.Code)
-	}
-	if NewRegistration().Register == nil {
-		t.Fatal("registration has no Register func")
 	}
 }
 

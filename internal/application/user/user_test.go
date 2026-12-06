@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"encoding/json"
+	contract "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"reflect"
 	"testing"
 	"time"
@@ -22,12 +23,12 @@ type env struct {
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	mem := infra.NewMemory()
-	mem.Companies["c1"] = &infra.Company{ID: "c1", Name: "Acme"}
-	mem.Companies["c2"] = &infra.Company{ID: "c2", Name: "Other"}
-	mem.Users["u1"] = &infra.User{ID: "u1", Name: "Bob", Company: "c1", Role: infra.RoleUser}
-	mem.Backend["u1"] = &infra.BackendUser{ID: "u1", Company: "c1", Name: "Bob", GivenName: "Robert"}
-	mem.Backend["u2"] = &infra.BackendUser{ID: "u2", Company: "c1", Name: "Alice"}
-	mem.Backend["u3"] = &infra.BackendUser{ID: "u3", Company: "c2", Name: "Carol"}
+	mem.Companies["c1"] = &contract.Company{ID: "c1", Name: "Acme"}
+	mem.Companies["c2"] = &contract.Company{ID: "c2", Name: "Other"}
+	mem.Users["u1"] = &contract.User{ID: "u1", Name: "Bob", Company: "c1", Role: contract.RoleUser}
+	mem.Backend["u1"] = &contract.BackendUser{ID: "u1", Company: "c1", Name: "Bob", GivenName: "Robert"}
+	mem.Backend["u2"] = &contract.BackendUser{ID: "u2", Company: "c1", Name: "Alice"}
+	mem.Backend["u3"] = &contract.BackendUser{ID: "u3", Company: "c2", Name: "Carol"}
 	svc := &Service{
 		Backend: mem.BackendStore(), Auth: mem, Companies: mem.CompanyStore(), ServerVersion: "9.9.9-test",
 		MaxDownloadRows: 123, Now: func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) },
@@ -49,7 +50,7 @@ func (e *env) call(t *testing.T, name string, v model.Version, id *model.Identit
 }
 
 func me() *model.Identity {
-	return &model.Identity{UserID: "u1", CompanyID: "c1", Role: infra.RoleUser}
+	return &model.Identity{UserID: "u1", CompanyID: "c1", Role: contract.RoleUser}
 }
 
 func asMap(t *testing.T, v any) map[string]any {
@@ -63,7 +64,7 @@ func asMap(t *testing.T, v any) map[string]any {
 
 func TestRegisterWithNilClients(t *testing.T) {
 	reg := registry.New()
-	if err := Register(reg, model.Dependencies{}); err != nil {
+	if err := RegisterWithService(reg, &Service{}); err != nil {
 		t.Fatal(err)
 	}
 	counts := map[string]int{}
@@ -77,9 +78,6 @@ func TestRegisterWithNilClients(t *testing.T) {
 	if !reflect.DeepEqual(counts, want) {
 		t.Fatalf("registered %v, want %v", counts, want)
 	}
-	if NewRegistration().Register == nil {
-		t.Fatal("registration has no Register func")
-	}
 }
 
 func TestGetByID(t *testing.T) {
@@ -92,7 +90,7 @@ func TestGetByID(t *testing.T) {
 	if resp := e.call(t, "users.get_by_id", latest, me(), map[string]any{"user": "u3"}); resp.Code != 400 || resp.Subcode != 301 {
 		t.Fatalf("other company resp = %+v", resp)
 	}
-	sys := &model.Identity{UserID: "s", CompanyID: "c1", Role: infra.RoleSystem}
+	sys := &model.Identity{UserID: "s", CompanyID: "c1", Role: contract.RoleSystem}
 	if resp := e.call(t, "users.get_by_id", latest, sys, map[string]any{"user": "u3"}); resp.Code != 200 {
 		t.Fatalf("system resp = %+v", resp)
 	}
@@ -140,13 +138,13 @@ func TestGetCurrentUser(t *testing.T) {
 	resp := e.call(t, "users.get_current_user", latest, me(), nil)
 	data := asMap(t, resp.Data)
 	user := asMap(t, data["user"])
-	if user["role"] != infra.RoleUser || user["name"] != "Bob" || !reflect.DeepEqual(user["company"], map[string]any{"id": "c1", "name": "Acme"}) {
+	if user["role"] != contract.RoleUser || user["name"] != "Bob" || !reflect.DeepEqual(user["company"], map[string]any{"id": "c1", "name": "Acme"}) {
 		t.Fatalf("user = %+v", user)
 	}
 	if asMap(t, data["settings"])["max_download_items"] != int64(123) || data["getting_started"] == nil {
 		t.Fatalf("data = %+v", data)
 	}
-	ghost := &model.Identity{UserID: "ghost", CompanyID: "c1", Role: infra.RoleUser}
+	ghost := &model.Identity{UserID: "ghost", CompanyID: "c1", Role: contract.RoleUser}
 	if resp := e.call(t, "users.get_current_user", latest, ghost, nil); resp.Code != 400 || resp.Subcode != 300 {
 		t.Fatalf("ghost resp = %+v", resp)
 	}
@@ -154,7 +152,7 @@ func TestGetCurrentUser(t *testing.T) {
 
 func TestCreateAndDelete(t *testing.T) {
 	e := newEnv(t)
-	sys := &model.Identity{UserID: "s", CompanyID: "c1", Role: infra.RoleSystem}
+	sys := &model.Identity{UserID: "s", CompanyID: "c1", Role: contract.RoleSystem}
 	data := map[string]any{"id": "n1", "name": "New", "company": "c1", "avatar": "a.png"}
 	if resp := e.call(t, "users.create", latest, sys, data); resp.Code != 200 {
 		t.Fatalf("create resp = %+v", resp)

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"maps"
 	"sort"
 	"strings"
@@ -17,9 +18,6 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
-
-// DatabaseName is the ClearML backend database name.
-const DatabaseName = "backend"
 
 const (
 	scrollKeyPrefix    = "<class 'apiserver.database.model.base.GetMixin.GetManyScrollState'>/"
@@ -40,11 +38,11 @@ type Repository struct {
 }
 
 // NewRepository builds a repository; redis may be nil when only Mongo backed calls are needed.
-func NewRepository(client *mongo.Client, rc *redis.Client, now func() time.Time) *Repository {
+func NewRepository(db *mongo.Database, rc *redis.Client, now func() time.Time) *Repository {
 	if now == nil {
 		now = time.Now
 	}
-	return &Repository{db: client.Database(DatabaseName), redis: rc, workloads: DefaultWorkloadsConfig(), now: now}
+	return &Repository{db: db, redis: rc, workloads: DefaultWorkloadsConfig(), now: now}
 }
 
 // DB exposes the backend database for sibling repositories.
@@ -64,11 +62,11 @@ func optionsProjection(p bson.M) *options.FindOptionsBuilder {
 func distinctIDs(ctx context.Context, db *mongo.Database, coll string, filter bson.M) ([]string, error) {
 	cur, err := db.Collection(coll).Find(ctx, filter, optionsProjection(bson.M{"_id": 1}))
 	if err != nil {
-		return nil, DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	var docs []bson.M
 	if err := cur.All(ctx, &docs); err != nil {
-		return nil, DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	ids := make([]string, 0, len(docs))
 	for _, d := range docs {
@@ -81,7 +79,7 @@ func distinctIDs(ctx context.Context, db *mongo.Database, coll string, filter bs
 
 func (r *Repository) needRedis() error {
 	if r.redis == nil {
-		return DataError("redis is not available")
+		return apierr.DataError.New("redis is not available")
 	}
 	return nil
 }
@@ -118,7 +116,7 @@ func (r *Repository) GetScroll(ctx context.Context, id string) (int, bool, error
 		Position int `json:"position"`
 	}
 	if err := json.Unmarshal(raw, &st); err != nil {
-		return 0, false, DataError("invalid scroll state")
+		return 0, false, apierr.DataError.New("invalid scroll state")
 	}
 	return st.Position, true, nil
 }
@@ -227,11 +225,11 @@ func (r *Repository) Users(ctx context.Context, company string) ([]map[string]an
 	cur, err := r.db.Collection("user").Find(ctx, bson.M{"company": company},
 		optionsProjection(bson.M{"avatar": 1, "name": 1, "company": 1}))
 	if err != nil {
-		return nil, DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	var docs []bson.M
 	if err := cur.All(ctx, &docs); err != nil {
-		return nil, DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	out := make([]map[string]any, 0, len(docs))
 	for _, d := range docs {
@@ -246,7 +244,7 @@ var entityOptions = map[string]Options{"project": ProjectOptions, "task": TaskOp
 func (r *Repository) Count(ctx context.Context, entity, company string, data map[string]any, allowPublic, excludeHidden bool, limit int) (int, error) {
 	opts, ok := entityOptions[entity]
 	if !ok {
-		return 0, ValidationError("unsupported entity", "entity", entity)
+		return 0, apierr.ValidationError.New("unsupported entity", "entity", entity)
 	}
 	params := make(map[string]any, len(data))
 	maps.Copy(params, data)
@@ -263,7 +261,7 @@ func (r *Repository) Count(ctx context.Context, entity, company string, data map
 // ProjectsWithSelectedChildren ports ProjectBLL.get_projects_with_selected_children for active users.
 func (r *Repository) ProjectsWithSelectedChildren(ctx context.Context, company string, users, projectIDs []string, allowPublic bool) ([]string, error) {
 	if len(users) == 0 {
-		return nil, ValidationError("Either active users or children_condition should be specified")
+		return nil, apierr.ValidationError.New("Either active users or children_condition should be specified")
 	}
 	base := and(PermQuery(company, allowPublic), bson.M{"user": bson.M{"$in": users}})
 	projectQ, taskQ, modelQ := base, base, base
@@ -337,11 +335,11 @@ func (r *Repository) idsWithChildren(ctx context.Context, ids []string) ([]strin
 func (r *Repository) idsWithParents(ctx context.Context, ids []string) ([]string, error) {
 	cur, err := r.db.Collection("project").Find(ctx, bson.M{"_id": bson.M{"$in": ids}}, optionsProjection(bson.M{"path": 1}))
 	if err != nil {
-		return nil, DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	var docs []bson.M
 	if err := cur.All(ctx, &docs); err != nil {
-		return nil, DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	set := map[string]bool{}
 	for _, d := range docs {
@@ -397,7 +395,7 @@ func GetEntitiesWithJoin(ctx context.Context, db *mongo.Database, scroll ScrollS
 			return nil, err
 		}
 	default:
-		return nil, ValidationError(fmt.Sprintf("Unsupported entity type: %s", entity))
+		return nil, apierr.ValidationError.New(fmt.Sprintf("Unsupported entity type: %s", entity))
 	}
 	return GetManyWithJoin(ctx, db, e, FindParams{Company: company, Params: params, Extra: extra,
 		AllowPublic: allowPublic, Scroll: scroll, NewID: NewID}, ret)
@@ -411,7 +409,7 @@ func (r *Repository) ProjectBasename(ctx context.Context, id string) (string, bo
 		return "", false, nil
 	}
 	if err != nil {
-		return "", false, DataError(err.Error())
+		return "", false, apierr.DataError.New(err.Error())
 	}
 	name, _ := doc["basename"].(string)
 	return name, true, nil

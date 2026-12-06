@@ -96,8 +96,7 @@ func (a *Authenticator) validateToken(ctx context.Context, token string) *AuthEr
 
 	info, err := a.Validator.ValidateToken(ctx, token)
 	if err != nil {
-		var aerr *AuthError
-		if errors.As(err, &aerr) {
+		if aerr, ok := errors.AsType[*AuthError](err); ok {
 			return aerr
 		}
 		a.log().Error("Failed decoding token", slog.Any("error", err))

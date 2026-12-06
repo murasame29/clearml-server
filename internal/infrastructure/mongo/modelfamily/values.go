@@ -34,18 +34,13 @@ func normalizeIn(v any) any {
 	return v
 }
 
-// FormatTime renders a time the way ClearML's JSON encoder renders UTC datetimes.
-func FormatTime(t time.Time) string {
-	return app.FormatTime(t)
-}
-
 // normalizeOut converts BSON values into JSON-friendly Go values.
 func normalizeOut(v any) any {
 	switch t := v.(type) {
 	case bson.DateTime:
-		return FormatTime(t.Time())
+		return app.FormatTime(t.Time())
 	case time.Time:
-		return FormatTime(t)
+		return app.FormatTime(t)
 	case bson.ObjectID:
 		return t.Hex()
 	case bson.D:
@@ -77,8 +72,8 @@ func normalizeOut(v any) any {
 }
 
 // toDoc converts a raw document into an API doc: "_id" becomes "id", private keys are dropped.
-func toDoc(raw bson.M) Doc {
-	out := Doc{}
+func toDoc(raw bson.M) app.Doc {
+	out := app.Doc{}
 	for k, v := range raw {
 		if k == "_id" {
 			out["id"] = normalizeOut(v)
@@ -93,7 +88,7 @@ func toDoc(raw bson.M) Doc {
 }
 
 // toRaw converts an API doc into a document to store ("id" becomes "_id").
-func toRaw(doc Doc) bson.M {
+func toRaw(doc app.Doc) bson.M {
 	out := bson.M{}
 	for k, v := range doc {
 		if k == "id" {
@@ -124,6 +119,3 @@ func toBSONValue(v any) any {
 	}
 	return normalizeIn(v)
 }
-
-// ParseTime parses the datetime formats accepted in request filters and fields.
-func ParseTime(s string) (time.Time, error) { return app.ParseTime(s) }

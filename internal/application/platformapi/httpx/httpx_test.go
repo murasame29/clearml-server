@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 func TestHandle(t *testing.T) {
@@ -20,7 +20,9 @@ func TestHandle(t *testing.T) {
 	}{
 		{"nil data becomes empty object", func(context.Context, *model.Request) (any, error) { return nil, nil }, 200, 0, map[string]any{}},
 		{"data", func(context.Context, *model.Request) (any, error) { return map[string]any{"a": 1}, nil }, 200, 0, map[string]any{"a": 1}},
-		{"api error", func(context.Context, *model.Request) (any, error) { return nil, apierr.InvalidWorkerID("worker", "w") }, 400, 1001, nil},
+		{"api error", func(context.Context, *model.Request) (any, error) {
+			return nil, apierr.InvalidWorkerID.New("", "worker", "w")
+		}, 400, 1001, nil},
 		{"plain error", func(context.Context, *model.Request) (any, error) { return nil, errors.New("boom") }, 500, 0, nil},
 	}
 	for _, tt := range tests {

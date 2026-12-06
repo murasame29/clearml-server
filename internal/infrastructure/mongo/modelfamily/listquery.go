@@ -3,6 +3,7 @@ package modelfamily
 import (
 	"errors"
 	"fmt"
+	app "github.com/clearml/clearml-server/internal/application/modelfamily"
 	"regexp"
 	"sort"
 	"strconv"
@@ -142,7 +143,7 @@ func listFieldQuery(field string, raw any) (bson.D, error) {
 		}
 		str, ok := value.(string)
 		if !ok {
-			return nil, FieldsValueError("invalid value type, string expected", "field", field, "value", fmt.Sprint(value))
+			return nil, app.FieldsValueError("invalid value type, string expected", "field", field, "value", fmt.Sprint(value))
 		}
 		if str == opReset {
 			unary = ""
@@ -153,7 +154,7 @@ func listFieldQuery(field string, raw any) (bson.D, error) {
 		}
 		if strings.HasPrefix(str, opPrefix) {
 			if unary != "" {
-				return nil, FieldsValueError("Value is expected after", "field", field, "operator", unary)
+				return nil, app.FieldsValueError("Value is expected after", "field", field, "operator", unary)
 			}
 			if str == opNot {
 				unary = str
@@ -166,7 +167,7 @@ func listFieldQuery(field string, raw any) (bson.D, error) {
 			case "__$any", "__$or":
 				op = opOr
 			default:
-				return nil, FieldsValueError("Unsupported operator", "field", field, "operator", str)
+				return nil, app.FieldsValueError("Unsupported operator", "field", field, "operator", str)
 			}
 			context = op
 			legacy = false
@@ -177,7 +178,7 @@ func listFieldQuery(field string, raw any) (bson.D, error) {
 		if unary == "" && legacy && strings.HasPrefix(str, "-") {
 			str = str[1:]
 			if str == "" {
-				return nil, FieldsValueError("Missing value after the exclude prefix -", "field", field, "value", str)
+				return nil, app.FieldsValueError("Missing value after the exclude prefix -", "field", field, "value", str)
 			}
 			addValue(str, false)
 			continue
@@ -186,7 +187,7 @@ func listFieldQuery(field string, raw any) (bson.D, error) {
 		unary = ""
 	}
 	if unary != "" {
-		return nil, FieldsValueError("Value is expected after", "operator", unary)
+		return nil, app.FieldsValueError("Value is expected after", "operator", unary)
 	}
 	setGlobal(defaultGlobal)
 	path := dbField(field)
@@ -236,13 +237,13 @@ func combine(op string, queries []bson.D) bson.D {
 func listFilterQuery(field string, data any) (bson.D, error) {
 	m, ok := data.(map[string]any)
 	if !ok {
-		return nil, ValidationError("invalid filter for field, dictionary expected", "field", field, "value", fmt.Sprint(data))
+		return nil, app.ValidationError("invalid filter for field, dictionary expected", "field", field, "value", fmt.Sprint(data))
 	}
 	op := "and"
 	if v, ok := m["op"]; ok {
 		s, _ := v.(string)
 		if s != "and" && s != "or" {
-			return nil, ValidationError("", "field", field,
+			return nil, app.ValidationError("", "field", field,
 				"value", fmt.Sprintf("Invalid list query filter operator: %v. Should be one of ['and', 'or']", v))
 		}
 		op = s
@@ -259,7 +260,7 @@ func listFilterQuery(field string, data any) (bson.D, error) {
 		}
 		cond, ok := raw.(map[string]any)
 		if !ok {
-			return nil, ValidationError("", "field", field, "value", "filter must be a dictionary")
+			return nil, app.ValidationError("", "field", field, "value", "filter must be a dictionary")
 		}
 		var ops []bson.D
 		for _, side := range []struct {
@@ -339,11 +340,11 @@ func fieldValue(field string, v any) (any, error) {
 func rangeQuery(field string, data any) (bson.D, error) {
 	list, ok := data.([]any)
 	if !ok || len(list) != 2 {
-		return nil, ValidationError(fmt.Sprintf("Min and max values should be specified for range field %s", field))
+		return nil, app.ValidationError(fmt.Sprintf("Min and max values should be specified for range field %s", field))
 	}
 	minVal, maxVal := list[0], list[1]
 	if minVal == nil && maxVal == nil {
-		return nil, ValidationError(fmt.Sprintf("At least one of min or max values should be provided for field %s", field))
+		return nil, app.ValidationError(fmt.Sprintf("At least one of min or max values should be provided for field %s", field))
 	}
 	cond := bson.D{}
 	for _, b := range []struct {
@@ -445,7 +446,7 @@ func fixLastMetrics(field string, v any) any {
 
 func regexCond(field, pattern string, ignoreCase bool) (bson.D, error) {
 	if _, err := regexp.Compile(pattern); err != nil {
-		return nil, InvalidRegex("", "pattern", pattern)
+		return nil, app.InvalidRegex("", "pattern", pattern)
 	}
 	r := bson.Regex{Pattern: pattern}
 	if ignoreCase {
@@ -466,13 +467,13 @@ func multiFieldQuery(key string, value any) (bson.D, error) {
 	}
 	m, ok := value.(map[string]any)
 	if !ok {
-		return nil, ValidationError("incorrect field format", "field", key)
+		return nil, app.ValidationError("incorrect field format", "field", key)
 	}
 	rawFields, _ := m["fields"].([]any)
 	pattern, hasPattern := m["pattern"]
 	dt, hasDate := m["datetime"]
 	if !hasPattern && !hasDate || hasPattern && hasDate || pattern == nil && dt == nil {
-		return nil, ValidationError("incorrect field format", "field", key)
+		return nil, app.ValidationError("incorrect field format", "field", key)
 	}
 	if len(rawFields) == 0 {
 		return nil, nil
@@ -521,7 +522,7 @@ func combineKeep(op string, queries []bson.D) bson.D {
 }
 
 // buildFilter ports GetMixin.prepare_query for the Model collection.
-func buildFilter(p ListParams, searchText string) (bson.D, error) {
+func buildFilter(p app.ListParams, searchText string) (bson.D, error) {
 	params := map[string]any{}
 	for k, v := range p.Params {
 		params[k] = fixLastMetrics(k, v)
@@ -537,7 +538,7 @@ func buildFilter(p ListParams, searchText string) (bson.D, error) {
 		delete(params, "filters")
 		m, isMap := raw.(map[string]any)
 		if !isMap {
-			return nil, FieldsValueError("invalid value type, string expected", "field", raw, "value", fmt.Sprint(raw))
+			return nil, app.FieldsValueError("invalid value type, string expected", "field", raw, "value", fmt.Sprint(raw))
 		}
 		filters = m
 	}
@@ -552,7 +553,7 @@ func buildFilter(p ListParams, searchText string) (bson.D, error) {
 			if pattern == nil || pattern == false || pattern == 0.0 {
 				continue
 			}
-			return nil, FieldsValueError("failed parsing query field", "error", "expected string or bytes-like object", "field", f)
+			return nil, app.FieldsValueError("failed parsing query field", "error", "expected string or bytes-like object", "field", f)
 		}
 		if s == "" {
 			continue
@@ -637,9 +638,8 @@ func buildFilter(p ListParams, searchText string) (bson.D, error) {
 }
 
 func wrapQueryErr(err error, field string) error {
-	var apiErr *APIError
-	if errors.As(err, &apiErr) {
+	if _, ok := errors.AsType[*app.APIError](err); ok {
 		return err
 	}
-	return FieldsValueError("failed parsing query field", "error", err.Error(), "field", field)
+	return app.FieldsValueError("failed parsing query field", "error", err.Error(), "field", field)
 }

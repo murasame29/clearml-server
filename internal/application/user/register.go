@@ -7,18 +7,9 @@ import (
 	"github.com/clearml/clearml-server/internal/model"
 )
 
-func NewRegistration() model.Registration {
-	return model.Registration{Register: Register}
-}
-
 func ver(major, minor int) model.Version { return model.Version{Major: major, Minor: minor} }
 
 var systemRoles = []string{infra.RoleSystem, infra.RoleRoot}
-
-// Register adds all users.* endpoints. Database clients are only needed when handlers run.
-func Register(registry model.Registry, deps model.Dependencies) error {
-	return registerWith(registry, &Service{Now: deps.Now})
-}
 
 func registerWith(registry model.Registry, svc *Service) error {
 	h := &handlers{svc: svc}

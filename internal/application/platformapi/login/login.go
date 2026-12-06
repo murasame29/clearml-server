@@ -9,14 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
-
-func NewRegistration() model.Registration { return model.Registration{Register: Register} }
 
 // Service holds the login use cases.
 type Service struct {
@@ -24,11 +22,6 @@ type Service struct {
 	Auth     model.Authenticator
 	Revoker  port.TokenRevoker
 	Now      func() time.Time
-}
-
-func Register(registry model.Registry, deps model.Dependencies) error {
-	svc := &Service{Settings: settings.Load(deps.Config, nil), Auth: deps.Authenticator, Now: deps.Now}
-	return svc.Register(registry)
 }
 
 // Register adds the login endpoints to the registry.
@@ -113,7 +106,7 @@ func (s *Service) revoke(ctx context.Context, req *model.Request) error {
 		return nil
 	}
 	if s.Revoker == nil {
-		return apierr.Internal("token revocation is not configured")
+		return apierr.InternalError.New("token revocation is not configured")
 	}
 	now := time.Now()
 	if s.Now != nil {
@@ -124,7 +117,7 @@ func (s *Service) revoke(ctx context.Context, req *model.Request) error {
 		expiration = now.Unix() + s.Settings.DefaultExpirationSec
 	}
 	if err := s.Revoker.Revoke(ctx, claims.SessionID, expiration, now.Unix()); err != nil {
-		return apierr.Internal(err.Error())
+		return apierr.InternalError.New(err.Error())
 	}
 	return nil
 }

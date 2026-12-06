@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"encoding/json"
+	contract "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"net/http"
 	"testing"
 	"time"
@@ -23,12 +24,12 @@ type env struct {
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	mem := infra.NewMemory()
-	mem.Companies["c1"] = &infra.Company{ID: "c1", Name: "Acme"}
-	mem.Companies["c2"] = &infra.Company{ID: "c2", Name: "Other"}
-	mem.Users["u1"] = &infra.User{ID: "u1", Name: "Bob", Company: "c1", Role: infra.RoleUser,
-		Credentials: []infra.Credential{{Key: "K1", Secret: "S1", Label: "first"}}}
-	mem.Users["a1"] = &infra.User{ID: "a1", Name: "Admin", Company: "c1", Role: infra.RoleAdmin}
-	settings := infra.Settings{
+	mem.Companies["c1"] = &contract.Company{ID: "c1", Name: "Acme"}
+	mem.Companies["c2"] = &contract.Company{ID: "c2", Name: "Other"}
+	mem.Users["u1"] = &contract.User{ID: "u1", Name: "Bob", Company: "c1", Role: contract.RoleUser,
+		Credentials: []contract.Credential{{Key: "K1", Secret: "S1", Label: "first"}}}
+	mem.Users["a1"] = &contract.User{ID: "a1", Name: "Admin", Company: "c1", Role: contract.RoleAdmin}
+	settings := contract.Settings{
 		TokenSecret: "secret", DefaultExpirationSec: 3600, MaxExpirationSec: 7200, ServerVersion: "9.9.9-test",
 		ProtectedCredentials: "apiserver,webserver", CookieSameSite: "Lax", CookieHTTPOnly: true,
 	}
@@ -69,7 +70,7 @@ func asMap(t *testing.T, v any) map[string]any {
 
 func TestRegisterWithNilClients(t *testing.T) {
 	reg := registry.New()
-	if err := Register(reg, model.Dependencies{}); err != nil {
+	if err := RegisterWithService(reg, &Service{}); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]int{
@@ -86,14 +87,11 @@ func TestRegisterWithNilClients(t *testing.T) {
 			t.Errorf("%s registered %d times, want %d", name, got[name], n)
 		}
 	}
-	if NewRegistration().Register == nil {
-		t.Fatal("registration has no Register func")
-	}
 }
 
 func TestLoginSetsCookie(t *testing.T) {
 	e := newEnv(t)
-	resp := e.call(t, "auth.login", model.Version{Major: 2, Minor: 35}, ident("u1", "c1", infra.RoleUser), map[string]any{"expiration_sec": json.Number("60")})
+	resp := e.call(t, "auth.login", model.Version{Major: 2, Minor: 35}, ident("u1", "c1", contract.RoleUser), map[string]any{"expiration_sec": json.Number("60")})
 	if resp.Code != 200 || len(resp.Cookies) != 1 {
 		t.Fatalf("resp = %+v", resp)
 	}
@@ -109,7 +107,7 @@ func TestLoginSetsCookie(t *testing.T) {
 
 func TestLoginExpirationAboveMax(t *testing.T) {
 	e := newEnv(t)
-	resp := e.call(t, "auth.login", model.Version{Major: 2, Minor: 35}, ident("u1", "c1", infra.RoleUser), map[string]any{"expiration_sec": json.Number("99999")})
+	resp := e.call(t, "auth.login", model.Version{Major: 2, Minor: 35}, ident("u1", "c1", contract.RoleUser), map[string]any{"expiration_sec": json.Number("99999")})
 	if resp.Code != 400 || resp.Subcode != 12 {
 		t.Fatalf("resp = %+v", resp)
 	}
@@ -117,9 +115,9 @@ func TestLoginExpirationAboveMax(t *testing.T) {
 
 func TestLogoutRevokesToken(t *testing.T) {
 	e := newEnv(t)
-	token, _ := e.svc.Tokens.Create(infra.TokenIdentity{User: "u1", Company: "c1", Role: infra.RoleUser}, 0, nil)
+	token, _ := e.svc.Tokens.Create(contract.TokenIdentity{User: "u1", Company: "c1", Role: contract.RoleUser}, 0, nil)
 	ep, _ := e.reg.Resolve("auth.logout", model.Version{Major: 2, Minor: 35})
-	req := &model.Request{Identity: ident("u1", "c1", infra.RoleUser), Headers: http.Header{"Authorization": {"Bearer " + token}}}
+	req := &model.Request{Identity: ident("u1", "c1", contract.RoleUser), Headers: http.Header{"Authorization": {"Bearer " + token}}}
 	resp := ep.Handler(context.Background(), req)
 	if resp.Code != 200 || resp.Cookies[0].MaxAge >= 0 || resp.Cookies[0].Value != "" {
 		t.Fatalf("resp = %+v cookie=%+v", resp, resp.Cookies)
@@ -141,13 +139,13 @@ func TestGetTokenForUser(t *testing.T) {
 		data     map[string]any
 		wantCode int
 	}{
-		{"system any user", ident("s", "x", infra.RoleSystem), map[string]any{"user": "u1"}, 200},
-		{"self", ident("u1", "c1", infra.RoleUser), map[string]any{"user": "u1", "company": "c1"}, 200},
-		{"other user", ident("u1", "c1", infra.RoleUser), map[string]any{"user": "a1", "company": "c1"}, 400},
-		{"admin other user", ident("a1", "c1", infra.RoleAdmin), map[string]any{"user": "u1", "company": "c1"}, 200},
-		{"other company", ident("a1", "c1", infra.RoleAdmin), map[string]any{"user": "u1", "company": "c2"}, 400},
-		{"unknown user", ident("s", "x", infra.RoleSystem), map[string]any{"user": "nope"}, 400},
-		{"missing user", ident("s", "x", infra.RoleSystem), map[string]any{}, 400},
+		{"system any user", ident("s", "x", contract.RoleSystem), map[string]any{"user": "u1"}, 200},
+		{"self", ident("u1", "c1", contract.RoleUser), map[string]any{"user": "u1", "company": "c1"}, 200},
+		{"other user", ident("u1", "c1", contract.RoleUser), map[string]any{"user": "a1", "company": "c1"}, 400},
+		{"admin other user", ident("a1", "c1", contract.RoleAdmin), map[string]any{"user": "u1", "company": "c1"}, 200},
+		{"other company", ident("a1", "c1", contract.RoleAdmin), map[string]any{"user": "u1", "company": "c2"}, 400},
+		{"unknown user", ident("s", "x", contract.RoleSystem), map[string]any{"user": "nope"}, 400},
+		{"missing user", ident("s", "x", contract.RoleSystem), map[string]any{}, 400},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -161,7 +159,7 @@ func TestGetTokenForUser(t *testing.T) {
 func TestValidateToken(t *testing.T) {
 	e := newEnv(t)
 	v := model.Version{Major: 2, Minor: 35}
-	sys := ident("s", "x", infra.RoleSystem)
+	sys := ident("s", "x", contract.RoleSystem)
 	token, _ := e.svc.TokenForUser(context.Background(), "u1", "c1", 0)
 
 	data := asMap(t, e.call(t, "auth.validate_token", v, sys, map[string]any{"token": token}).Data)
@@ -186,37 +184,37 @@ func TestCreateUser(t *testing.T) {
 	base := func() map[string]any {
 		return map[string]any{"name": "New", "company": "c1", "email": "new@example.com", "given_name": "N"}
 	}
-	resp := e.call(t, "auth.create_user", v, ident("a1", "c1", infra.RoleAdmin), base())
+	resp := e.call(t, "auth.create_user", v, ident("a1", "c1", contract.RoleAdmin), base())
 	if resp.Code != 200 {
 		t.Fatalf("resp = %+v", resp)
 	}
 	id := asMap(t, resp.Data)["id"].(string)
-	if u := e.mem.Users[id]; u == nil || u.Role != infra.RoleUser || u.Email != "new@example.com" {
+	if u := e.mem.Users[id]; u == nil || u.Role != contract.RoleUser || u.Email != "new@example.com" {
 		t.Fatalf("auth user = %+v", u)
 	}
 	if b := e.mem.Backend[id]; b == nil || b.GivenName != "N" || b.CreatedInVersion != "9.9.9-test" {
 		t.Fatalf("backend user = %+v", b)
 	}
 
-	if resp := e.call(t, "auth.create_user", v, ident("a1", "c1", infra.RoleAdmin), base()); resp.Code != 400 || resp.Subcode != 801 {
+	if resp := e.call(t, "auth.create_user", v, ident("a1", "c1", contract.RoleAdmin), base()); resp.Code != 400 || resp.Subcode != 801 {
 		t.Fatalf("duplicate email resp = %+v", resp)
 	}
 	other := base()
 	other["company"], other["email"] = "c2", "x@example.com"
-	if resp := e.call(t, "auth.create_user", v, ident("a1", "c1", infra.RoleAdmin), other); resp.Code != 400 {
+	if resp := e.call(t, "auth.create_user", v, ident("a1", "c1", contract.RoleAdmin), other); resp.Code != 400 {
 		t.Fatalf("cross company resp = %+v", resp)
 	}
-	if resp := e.call(t, "auth.create_user", v, ident("s", "x", infra.RoleSystem), other); resp.Code != 200 {
+	if resp := e.call(t, "auth.create_user", v, ident("s", "x", contract.RoleSystem), other); resp.Code != 200 {
 		t.Fatalf("system cross company resp = %+v", resp)
 	}
 	bad := base()
 	bad["email"], bad["role"] = "r@example.com", "wizard"
-	if resp := e.call(t, "auth.create_user", v, ident("s", "x", infra.RoleSystem), bad); resp.Code != 400 {
+	if resp := e.call(t, "auth.create_user", v, ident("s", "x", contract.RoleSystem), bad); resp.Code != 400 {
 		t.Fatalf("bad role resp = %+v", resp)
 	}
 	bad = base()
 	bad["email"], bad["company"] = "q@example.com", "missing"
-	if resp := e.call(t, "auth.create_user", v, ident("s", "x", infra.RoleSystem), bad); resp.Code != 400 || resp.Subcode != 10 {
+	if resp := e.call(t, "auth.create_user", v, ident("s", "x", contract.RoleSystem), bad); resp.Code != 400 || resp.Subcode != 10 {
 		t.Fatalf("missing company resp = %+v", resp)
 	}
 }
@@ -224,7 +222,7 @@ func TestCreateUser(t *testing.T) {
 func TestCredentialsLifecycle(t *testing.T) {
 	e := newEnv(t)
 	v := model.Version{Major: 2, Minor: 35}
-	me := ident("u1", "c1", infra.RoleUser)
+	me := ident("u1", "c1", contract.RoleUser)
 
 	resp := e.call(t, "auth.create_credentials", v, me, map[string]any{"label": "ci"})
 	creds := asMap(t, asMap(t, resp.Data)["credentials"])
@@ -267,8 +265,8 @@ func TestCredentialsLifecycle(t *testing.T) {
 func TestProtectedUserCredentials(t *testing.T) {
 	e := newEnv(t)
 	v := model.Version{Major: 2, Minor: 35}
-	e.mem.Users["_apiserver_"] = &infra.User{ID: "_apiserver_", Company: "c1", Role: infra.RoleSystem}
-	sys := ident("_apiserver_", "c1", infra.RoleSystem)
+	e.mem.Users["_apiserver_"] = &contract.User{ID: "_apiserver_", Company: "c1", Role: contract.RoleSystem}
+	sys := ident("_apiserver_", "c1", contract.RoleSystem)
 	for _, name := range []string{"auth.create_credentials", "auth.revoke_credentials"} {
 		if resp := e.call(t, name, v, sys, map[string]any{"access_key": "k"}); resp.Code != 400 || resp.Subcode != 301 {
 			t.Errorf("%s resp = %+v", name, resp)
@@ -279,7 +277,7 @@ func TestProtectedUserCredentials(t *testing.T) {
 func TestEditUser(t *testing.T) {
 	e := newEnv(t)
 	v := model.Version{Major: 2, Minor: 35}
-	admin := ident("a1", "c1", infra.RoleAdmin)
+	admin := ident("a1", "c1", contract.RoleAdmin)
 	resp := e.call(t, "auth.edit_user", v, admin, map[string]any{"user": "u1", "role": "superuser"})
 	data := asMap(t, resp.Data)
 	if data["updated"] != int64(1) || asMap(t, data["fields"])["role"] != "superuser" || e.mem.Users["u1"].Role != "superuser" {

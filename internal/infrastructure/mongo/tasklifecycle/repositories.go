@@ -14,8 +14,6 @@ import (
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 )
 
-const databaseName = "backend"
-
 // Repositories groups the repository implementations backed by one client.
 type Repositories struct {
 	Tasks    *TaskRepository
@@ -25,10 +23,9 @@ type Repositories struct {
 	URLs     *URLScheduler
 }
 
-// NewRepositories builds the repositories on the backend database.
+// NewRepositories builds the repositories on the backend database db.
 // fileserverPrefixes are the services.async_urls_delete.fileserver.url_prefixes; nil selects the defaults.
-func NewRepositories(client *mongo.Client, fileserverPrefixes []string, now clock.NowFunc) Repositories {
-	db := client.Database(databaseName)
+func NewRepositories(db *mongo.Database, fileserverPrefixes []string, now clock.NowFunc) Repositories {
 	return Repositories{
 		Tasks:    &TaskRepository{coll: db.Collection("task"), now: now},
 		Queues:   &QueueRepository{coll: db.Collection("queue"), now: now},

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"maps"
 	"math"
 	"strings"
@@ -13,7 +14,7 @@ import (
 const outputModelName = "Output Model"
 
 func dataValidationError(field, msg string) *APIError {
-	return NewAPIError(400, 800, "data validation error", "", field, msg)
+	return apierr.DataValidationError.New("", field, msg)
 }
 
 func (s *Service) taskWithWriteAccess(c *call, taskID string, only []string) (Doc, error) {

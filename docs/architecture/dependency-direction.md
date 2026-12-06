@@ -19,40 +19,35 @@ internal/infrastructure → internal/application → internal/model
 workload-knocker の `internal/workload/model` がインターフェースを定義し、
 `internal/app/container` が実装を組み立てる構成と同じ考え方である。
 
-## 実施済み
+## 層ごとの規則
 
-- `platformapi` の login / server / storage / serving / workers / pipelines
-- `taskread`、`taskedit`、`tasklifecycle`
-- `project`、`organization`、`report`、`queue`
-- `eventingest`、`eventmetric`、`modelfamily`
-- `auth`、`user`
+| 層 | import してよいもの | import してはいけないもの |
+| --- | --- | --- |
+| `internal/model` | 標準ライブラリと `internal/model` 配下 | 外部モジュール全般、`internal/config`、`internal/infrastructure`、`internal/container` |
+| `internal/application` | 標準ライブラリ、`internal/model`、`internal/application` | DB / キャッシュ / 検索 / クラウド SDK のドライバ（mongo-driver、go-redis、go-elasticsearch、aws / gcs / azure SDK など）、`internal/config`、`internal/infrastructure`、`internal/container` |
+| `internal/infrastructure` | 上記すべて、ドライバ、`internal/config` | `internal/container` |
+| `internal/container` | すべて | なし |
 
-これらの `Register` は application から infrastructure を生成しなくなった。
-実装の生成は `internal/container` の `platformapi_registration.go` と
-`domain_registration.go` に集約している。
-
-あわせて次を移した。
-
-- `queue/esmetrics` を `internal/infrastructure/elastic/queuemetrics` へ移動
-- イベントの `IndexAction` / `Hit` / `SearchResult` を application 側へ移動
-- `modelfamily` の型とエラーを application 側へ移動し、infrastructure は alias で参照
-- `auth` の型・エラー・トークン・設定を `internal/application/auth/contract` へ移動
-- `Timestamp` を `internal/model` へ移動
-
-## 残り
-
-application から infrastructure への参照はなくなった。
-`auth` / `user` も認証ストアの型・エラー・リクエストヘルパーを
-`internal/application/auth/contract` へ移し、サービス生成を `internal/container` へ移した。
+- クライアントを保持する `Dependencies` は `internal/container` にある。
+- application は、使う側で interface（port）を定義する。Mongo / Redis / Elasticsearch / ローカルファイルの実装は infrastructure に置く。
+- 設定ファイルや環境変数から application の設定値を作る処理は infrastructure か container に置く。
+  application は `Settings` 型だけを持つ。
 
 ## 確認方法
 
-次を実行し、出力が空であることを確認する。
+`internal/archtest` の Go テストが `go list -deps` で上の規則を検査する。
+`make test`（CI の `go test` ステップ）で実行され、違反すると失敗する。
 
 ```bash
-grep -rn 'github.com/clearml/clearml-server/internal/infrastructure' \
-  internal/application --include='*.go' | grep -v '_test.go'
+go test ./internal/archtest
 ```
+
+- `internal/model` が標準ライブラリ以外に依存していないこと。
+- `internal/model` と `internal/application` が、ドライバ、`internal/config`、`internal/infrastructure`、`internal/container` へ（推移的にも）依存していないこと。
+- `internal/infrastructure` が `internal/container` に依存していないこと。
+- `internal/model` と `internal/application` のテストが、同じ禁止対象を import していないこと。
+  例外は `internal/archtest/dependency_test.go` の `testImportAllowlist` に理由とともに列挙する
+  （現在は `application/auth` と `application/user` が、実際のトークン実装と in-memory ストアを使うテストのために `infrastructure/auth` を import している）。
 
 ## 検証
 

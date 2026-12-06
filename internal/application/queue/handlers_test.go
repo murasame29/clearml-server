@@ -91,11 +91,8 @@ func (e *env) fail(t *testing.T, name string, data map[string]any, subcode int) 
 
 func TestRegisterWithoutClients(t *testing.T) {
 	reg := registry.New()
-	if err := NewRegistration().Register(reg, model.Dependencies{}); err != nil {
+	if err := (&Service{}).Register(reg); err != nil {
 		t.Fatalf("register: %v", err)
-	}
-	if err := Register(registry.New(), model.Dependencies{}); err != nil {
-		t.Fatalf("Register: %v", err)
 	}
 	wantMin := map[string]model.Version{
 		"queues.get_by_id": {Major: 2, Minor: 4}, "queues.get_next_task": {Major: 1},

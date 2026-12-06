@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"maps"
 	"net/http"
 	"strings"
@@ -14,29 +15,8 @@ import (
 
 const defaultWorker = "<unknown>"
 
-// NewRegistration returns the events ingest registration wired to deps.Elastic.
-// Repositories are supplied with NewRegistrationWithService when a Mongo adapter exists.
-func NewRegistration() model.Registration {
-	return model.Registration{Register: Register}
-}
-
-// NewRegistrationWithService registers the endpoints against a prebuilt service.
-func NewRegistrationWithService(svc *Service) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, deps model.Dependencies) error {
-		return registerService(registry, deps, svc)
-	}}
-}
-
-// Register registers the events ingest endpoints without a store.
-func Register(registry model.Registry, deps model.Dependencies) error {
-	svc := &Service{Now: deps.Now}
-	return registerService(registry, deps, svc)
-}
-
-func registerService(registry model.Registry, deps model.Dependencies, svc *Service) error {
-	if svc.Now == nil && deps.Now != nil {
-		svc.Now = deps.Now
-	}
+// RegisterService registers the events ingest endpoints against a prebuilt service.
+func RegisterService(registry model.Registry, svc *Service) error {
 	h := &handlers{svc: svc}
 	v := func(major, minor int) model.Version { return model.Version{Major: major, Minor: minor} }
 	endpoints := []model.Endpoint{
@@ -79,7 +59,7 @@ func workerOf(req *model.Request) string {
 }
 
 func fail(err error) *model.Response {
-	return asAPIError(err).response()
+	return asAPIError(err).Response()
 }
 
 func (h *handlers) guard() *model.Response {
@@ -155,7 +135,7 @@ func (h *handlers) addBatch(ctx context.Context, req *model.Request) *model.Resp
 		return fail(err)
 	}
 	if len(events) == 0 {
-		return errBatchNoItems().response()
+		return errBatchNoItems().Response()
 	}
 	res, err := h.svc.AddEvents(ctx, companyOf(req), req.Identity, events, workerOf(req))
 	if err != nil {
@@ -308,14 +288,14 @@ func (h *handlers) downloadTaskLog(ctx context.Context, req *model.Request) *mod
 	var fields []formatField
 	if !isJSON {
 		if lineFormat == "" {
-			return errMissingFields("line_format is required for plain text lines").response()
+			return errMissingFields("line_format is required for plain text lines").Response()
 		}
 		placeholders, msg := validateLineFormat(lineFormat)
 		if msg != "" {
-			return errFieldsValue("invalid line format", map[string]any{"error": msg}).response()
+			return errFieldsValue("invalid line format", map[string]any{"error": msg}).Response()
 		}
 		if len(placeholders) > 0 {
-			return undefinedPlaceholders(placeholders).response()
+			return undefinedPlaceholders(placeholders).Response()
 		}
 		lineFormat = strings.TrimRight(lineFormat, "\n") + "\n"
 		fields, _ = parseFormat(lineFormat)
@@ -351,7 +331,7 @@ func (h *handlers) downloadTaskLog(ctx context.Context, req *model.Request) *mod
 			}
 			line, missing := renderLine(fields, ev)
 			if missing != "" {
-				return undefinedPlaceholders([]string{strings.Trim(missing, "'")}).response()
+				return undefinedPlaceholders([]string{strings.Trim(missing, "'")}).Response()
 			}
 			out.WriteString(line)
 		}
@@ -374,10 +354,8 @@ func undefinedPlaceholders(names []string) *apiError {
 	for i, n := range names {
 		quoted[i] = "'" + n + "'"
 	}
-	e := errFieldsValue("undefined placeholders in line format", nil)
-	e.kwargs = map[string]any{"placeholders": "{" + strings.Join(quoted, ", ") + "}"}
-	e.keyOrder = []string{"placeholders"}
-	e.kwargsMsg = map[string]string{"placeholders": "(" + strings.Join(names, ", ") + ")"}
+	e := apierr.FieldsValueError.New("undefined placeholders in line format", "placeholders", names)
+	e.Data["placeholders"] = "{" + strings.Join(quoted, ", ") + "}"
 	return e
 }
 
@@ -441,13 +419,13 @@ func (h *handlers) deleteForModel(ctx context.Context, req *model.Request) *mode
 	ent, err := h.svc.Repo.AssertExists(ctx, KindModel, company, modelID, false)
 	if err != nil {
 		if isNotFound(err) {
-			return errInvalidModelID("", map[string]any{"ids": []string{modelID}}).response()
+			return errInvalidModelID("", map[string]any{"ids": []string{modelID}}).Response()
 		}
 		return fail(err)
 	}
 	if !truthy(req.Data["allow_locked"]) && ent.Ready {
 		return errInvalidModelID("Cannot update events for a published model",
-			map[string]any{"company": company, "id": modelID}).response()
+			map[string]any{"company": company, "id": modelID}).Response()
 	}
 	deleted, err := h.svc.DeleteTaskEvents(ctx, company, []string{modelID})
 	if err != nil {

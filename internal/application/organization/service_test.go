@@ -447,7 +447,7 @@ func TestGetProjectWorkloads(t *testing.T) {
 
 func TestRegistration(t *testing.T) {
 	reg := registry.New()
-	if err := NewRegistration().Register(reg, model.Dependencies{}); err != nil {
+	if err := RegisterService(reg, NewService(nil, nil, DefaultConfig())); err != nil {
 		t.Fatal(err)
 	}
 	tests := []struct {

@@ -16,15 +16,6 @@ import (
 	eventapp "github.com/clearml/clearml-server/internal/application/eventingest"
 )
 
-// IndexAction is a single document written to Elasticsearch.
-type IndexAction = eventapp.IndexAction
-
-// Hit is one search hit.
-type Hit = eventapp.Hit
-
-// SearchResult is a page of search hits.
-type SearchResult = eventapp.SearchResult
-
 // Store is the Elasticsearch client adapter for event ingest.
 type Store struct {
 	client *elasticsearch.Client
@@ -85,7 +76,7 @@ type bulkResponse struct {
 }
 
 // BulkIndex writes actions with index semantics and refresh, returning counts of ok and failed items.
-func (s *Store) BulkIndex(ctx context.Context, actions []IndexAction) (int, int, error) {
+func (s *Store) BulkIndex(ctx context.Context, actions []eventapp.IndexAction) (int, int, error) {
 	if len(actions) == 0 {
 		return 0, 0, nil
 	}
@@ -134,11 +125,11 @@ type searchResponse struct {
 	} `json:"hits"`
 }
 
-func (r *searchResponse) result() *SearchResult {
+func (r *searchResponse) result() *eventapp.SearchResult {
 	total, _ := r.Hits.Total.Value.Int64()
-	out := &SearchResult{Total: total, ScrollID: r.ScrollID, Hits: make([]Hit, 0, len(r.Hits.Hits))}
+	out := &eventapp.SearchResult{Total: total, ScrollID: r.ScrollID, Hits: make([]eventapp.Hit, 0, len(r.Hits.Hits))}
 	for _, h := range r.Hits.Hits {
-		out.Hits = append(out.Hits, Hit{ID: h.ID, Source: h.Source})
+		out.Hits = append(out.Hits, eventapp.Hit{ID: h.ID, Source: h.Source})
 	}
 	return out
 }
@@ -151,7 +142,7 @@ func parseKeepAlive(v string) time.Duration {
 	return d
 }
 
-func (s *Store) Search(ctx context.Context, index string, body map[string]any, scroll string) (*SearchResult, error) {
+func (s *Store) Search(ctx context.Context, index string, body map[string]any, scroll string) (*eventapp.SearchResult, error) {
 	rd, err := jsonBody(body)
 	if err != nil {
 		return nil, err
@@ -175,7 +166,7 @@ func (s *Store) Search(ctx context.Context, index string, body map[string]any, s
 	return out.result(), nil
 }
 
-func (s *Store) Scroll(ctx context.Context, scrollID, keepAlive string) (*SearchResult, error) {
+func (s *Store) Scroll(ctx context.Context, scrollID, keepAlive string) (*eventapp.SearchResult, error) {
 	res, err := s.client.Scroll(
 		s.client.Scroll.WithContext(ctx),
 		s.client.Scroll.WithScrollID(scrollID),

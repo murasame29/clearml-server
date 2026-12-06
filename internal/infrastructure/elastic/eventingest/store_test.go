@@ -2,6 +2,7 @@ package eventingest
 
 import (
 	"context"
+	eventapp "github.com/clearml/clearml-server/internal/application/eventingest"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -55,7 +56,7 @@ func TestBulkIndex(t *testing.T) {
 	store, calls := newTestStore(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, `{"errors":true,"items":[{"index":{"status":201}},{"index":{"status":400,"error":{"reason":"bad"}}}]}`)
 	})
-	added, failed, err := store.BulkIndex(context.Background(), []IndexAction{
+	added, failed, err := store.BulkIndex(context.Background(), []eventapp.IndexAction{
 		{Index: "events-log-a", ID: "1", Source: map[string]any{"msg": "x"}},
 		{Index: "events-log-a", ID: "2", Source: map[string]any{"msg": "y"}},
 	})

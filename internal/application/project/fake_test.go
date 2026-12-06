@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -329,4 +330,60 @@ func projectsOf(m map[string]any) []domain.Doc {
 		out = append(out, item.(map[string]any))
 	}
 	return out
+}
+
+// memKV is an in-memory KV (glob patterns support a trailing '*' only).
+type memKV struct {
+	mu    sync.Mutex
+	vals  map[string]string
+	lists map[string][]string
+}
+
+func newMemKV() *memKV { return &memKV{vals: map[string]string{}, lists: map[string][]string{}} }
+
+func (m *memKV) Get(_ context.Context, key string) (string, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	v, ok := m.vals[key]
+	return v, ok, nil
+}
+
+func (m *memKV) SetEx(_ context.Context, key, value string, _ time.Duration) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.vals[key] = value
+	return nil
+}
+
+func (m *memKV) ListGet(_ context.Context, key string) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]string(nil), m.lists[key]...), nil
+}
+
+func (m *memKV) ListSet(_ context.Context, key string, values []string, _ time.Duration) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.lists[key] = append([]string(nil), values...)
+	return nil
+}
+
+func (m *memKV) DeleteByPattern(_ context.Context, pattern string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	prefix := pattern
+	if n := len(pattern); n > 0 && pattern[n-1] == '*' {
+		prefix = pattern[:n-1]
+	}
+	for k := range m.lists {
+		if len(k) >= len(prefix) && k[:len(prefix)] == prefix {
+			delete(m.lists, k)
+		}
+	}
+	for k := range m.vals {
+		if len(k) >= len(prefix) && k[:len(prefix)] == prefix {
+			delete(m.vals, k)
+		}
+	}
+	return nil
 }

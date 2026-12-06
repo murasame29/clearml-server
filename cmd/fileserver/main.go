@@ -8,7 +8,6 @@ import (
 	"os/signal"
 	"syscall"
 
-	appfs "github.com/clearml/clearml-server/internal/application/fileserver"
 	"github.com/clearml/clearml-server/internal/config"
 	infrafs "github.com/clearml/clearml-server/internal/infrastructure/fileserver"
 )
@@ -26,7 +25,7 @@ func run() error {
 		return err
 	}
 	logger := slog.Default()
-	handler, closeFn := infrafs.Build(appfs.LoadSettings(cfg, os.Getenv), logger)
+	handler, closeFn := infrafs.Build(infrafs.LoadSettings(cfg, os.Getenv), logger)
 	defer closeFn()
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

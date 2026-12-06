@@ -6,8 +6,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/clearml/clearml-server/internal/config"
 )
 
 const defaultVersion = "2.4.0"
@@ -47,7 +45,18 @@ type Settings struct {
 	MissedESUpgrade   bool
 	ESConnectionError bool
 
-	Config config.Config
+	APIServer APIServer
+}
+
+// APIServer carries the apiserver options resolved from the process configuration.
+type APIServer struct {
+	ListenIP          string
+	ListenPort        int
+	MaxVersion        string
+	DefaultCompany    string
+	SessionCookieName string
+	CORSOrigins       string
+	ReturnStack       bool
 }
 
 type Guest struct {
@@ -65,13 +74,13 @@ type StorageDefaults struct {
 }
 
 // Load merges the Go config with the CLEARML__* overrides read through getenv (os.Getenv when nil).
-func Load(cfg config.Config, getenv func(string) string) Settings {
+func Load(api APIServer, getenv func(string) string) Settings {
 	if getenv == nil {
 		getenv = os.Getenv
 	}
 	e := envReader{getenv: getenv}
 	s := Settings{
-		SessionCookieName:    cfg.APIServer.SessionCookieName,
+		SessionCookieName:    api.SessionCookieName,
 		DefaultExpirationSec: int64(e.intv(2592000, "apiserver", "auth", "default_expiration_sec")),
 		CookieSecure:         e.boolv(false, "apiserver", "auth", "cookies", "secure"),
 		CookieDomain:         e.str("", "apiserver", "auth", "cookies", "domain"),
@@ -118,7 +127,7 @@ func Load(cfg config.Config, getenv func(string) string) Settings {
 		Commit:         firstNonEmpty(getenv("CLEARML_SERVER_COMMIT"), getenv("TRAINS_SERVER_COMMIT")),
 		DeploymentType: firstNonEmpty(getenv("CLEARML_SERVER_DEPLOYMENT_TYPE"), getenv("TRAINS_SERVER_DEPLOYMENT_TYPE"), "manual"),
 
-		Config: cfg,
+		APIServer: api,
 	}
 	if s.SessionCookieName == "" {
 		s.SessionCookieName = "clearml_token_basic"
@@ -127,8 +136,8 @@ func Load(cfg config.Config, getenv func(string) string) Settings {
 }
 
 // Defaults returns the settings used when no environment is available.
-func Defaults(cfg config.Config) Settings {
-	return Load(cfg, func(string) string { return "" })
+func Defaults(api APIServer) Settings {
+	return Load(api, func(string) string { return "" })
 }
 
 // ReportInterval is the statistics report interval.
@@ -138,13 +147,13 @@ func (s Settings) ReportInterval() time.Duration {
 
 // ConfigTree returns the effective configuration exposed by server.config (without the secure section).
 func (s Settings) ConfigTree() map[string]any {
-	c := s.Config
+	c := s.APIServer
 	return map[string]any{
 		"apiserver": map[string]any{
-			"listen":          map[string]any{"ip": c.APIServer.ListenIP, "port": c.APIServer.ListenPort},
-			"default_company": c.APIServer.DefaultCompany,
-			"cors":            map[string]any{"origins": c.APIServer.CORSOrigins},
-			"return_stack":    c.APIServer.ReturnStack,
+			"listen":          map[string]any{"ip": c.ListenIP, "port": c.ListenPort},
+			"default_company": c.DefaultCompany,
+			"cors":            map[string]any{"origins": c.CORSOrigins},
+			"return_stack":    c.ReturnStack,
 			"auth": map[string]any{
 				"session_auth_cookie_name": s.SessionCookieName,
 				"default_expiration_sec":   s.DefaultExpirationSec,

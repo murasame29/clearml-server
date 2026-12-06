@@ -2,12 +2,10 @@ package settings
 
 import (
 	"testing"
-
-	"github.com/clearml/clearml-server/internal/config"
 )
 
 func TestDefaultsMatchPythonConfig(t *testing.T) {
-	s := Defaults(config.Config{})
+	s := Defaults(APIServer{})
 	checks := map[string]bool{
 		"auto_register":        s.WorkersAutoRegister,
 		"auto_unregister":      s.WorkersAutoUnregister,
@@ -42,7 +40,7 @@ func TestEnvironmentOverrides(t *testing.T) {
 		"CLEARML__services__auth__fixed_users__guest__username":            "visitor",
 		"CLEARML__services__storage_credentials__google__storage__project": "gp",
 	}
-	s := Load(config.Config{APIServer: config.APIServer{SessionCookieName: "custom"}}, func(k string) string { return env[k] })
+	s := Load(APIServer{SessionCookieName: "custom"}, func(k string) string { return env[k] })
 	if s.WorkersAutoRegister || s.WorkersDefaultTimeout != 120 || s.ServingAutoUnregister {
 		t.Fatalf("overrides not applied: %+v", s)
 	}
@@ -58,7 +56,7 @@ func TestEnvironmentOverrides(t *testing.T) {
 }
 
 func TestConfigTreeHasNoSecureSection(t *testing.T) {
-	tree := Defaults(config.Config{}).ConfigTree()
+	tree := Defaults(APIServer{}).ConfigTree()
 	if _, ok := tree["secure"]; ok {
 		t.Fatal("secure section must not be exposed")
 	}

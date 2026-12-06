@@ -168,11 +168,8 @@ func TestResetMany(t *testing.T) {
 
 func TestRegister(t *testing.T) {
 	reg := registry.New()
-	if err := Register(reg, model.Dependencies{}); err != nil {
+	if err := RegisterWithDeps(reg, Deps{Config: DefaultConfig()}); err != nil {
 		t.Fatalf("register with nil clients: %v", err)
-	}
-	if NewRegistration().Register == nil {
-		t.Fatal("registration has no register func")
 	}
 
 	count := map[string]int{}

@@ -3,6 +3,7 @@ package organization
 import (
 	"context"
 	"encoding/json"
+	"github.com/clearml/clearml-server/internal/model"
 	"reflect"
 	"testing"
 	"time"
@@ -99,14 +100,14 @@ func TestNormalizeAndTimestamp(t *testing.T) {
 	if err != nil || string(raw) != `"2024-03-04T05:06:07.123000+00:00"` {
 		t.Fatalf("created = %s, %v", raw, err)
 	}
-	if s := got["created"].(Timestamp).PyString(); s != "2024-03-04 05:06:07.123000" {
+	if s := got["created"].(model.Timestamp).PyString(); s != "2024-03-04 05:06:07.123000" {
 		t.Fatalf("PyString = %q", s)
 	}
 	nested := got["nested"].(map[string]any)
 	if nested["id"] != "y" || nested["list"].([]any)[0].(map[string]any)["k"] != 1 {
 		t.Fatalf("nested = %#v", nested)
 	}
-	if got := FormatTime(time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)); got != "2024-01-01T00:00:00+00:00" {
+	if got := model.FormatTime(time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)); got != "2024-01-01T00:00:00+00:00" {
 		t.Fatalf("whole seconds format = %q", got)
 	}
 }

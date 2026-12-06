@@ -11,8 +11,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 // Func is a handler that returns response data or an error.
@@ -40,12 +40,12 @@ func Decode(req *model.Request, dst any) error {
 	}
 	raw, err := json.Marshal(data)
 	if err != nil {
-		return apierr.Validation(err.Error())
+		return apierr.ValidationError.New(err.Error())
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if err := decoder.Decode(dst); err != nil {
-		return apierr.Validation(strings.ToLower(err.Error()))
+		return apierr.ValidationError.New(strings.ToLower(err.Error()))
 	}
 	return nil
 }
@@ -54,7 +54,7 @@ func Decode(req *model.Request, dst any) error {
 func Required(fields map[string]string) error {
 	for _, value := range fields {
 		if value == "" {
-			return apierr.Validation("field is required!")
+			return apierr.ValidationError.New("field is required!")
 		}
 	}
 	return nil

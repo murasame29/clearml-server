@@ -11,7 +11,7 @@ func NewRegistration() model.Registration {
 	return model.Registration{Register: Register}
 }
 
-func Register(registry model.Registry, _ model.Dependencies) error {
+func Register(registry model.Registry) error {
 	return registry.Register(model.Endpoint{
 		Name:       "debug.ping",
 		MinVersion: model.Version{Major: 1},

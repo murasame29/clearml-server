@@ -4,16 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
-
-	"github.com/clearml/clearml-server/internal/config"
-	elasticsearch "github.com/elastic/go-elasticsearch/v8"
-	"github.com/redis/go-redis/v9"
-	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 var (
@@ -130,7 +123,7 @@ type Registry interface {
 	List() []Endpoint
 }
 
-type RegisterFunc func(registry Registry, deps Dependencies) error
+type RegisterFunc func(registry Registry) error
 
 type Registration struct {
 	Register RegisterFunc
@@ -139,18 +132,3 @@ type Registration struct {
 type Authenticator interface {
 	Authenticate(ctx context.Context, headers http.Header, cookie *http.Cookie) (*Identity, error)
 }
-
-type Dependencies struct {
-	Config         config.Config
-	Logger         *slog.Logger
-	Mongo          *mongo.Client
-	AuthMongo      *mongo.Client
-	Redis          *redis.Client
-	WorkersRedis   *redis.Client
-	Elastic        *elasticsearch.Client
-	WorkersElastic *elasticsearch.Client
-	Authenticator  Authenticator
-	Now            Clock
-}
-
-type Clock func() time.Time

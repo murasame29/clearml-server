@@ -24,7 +24,7 @@ var (
 )
 
 // Versions returns endpoint min_versions sorted descending, as registered by
-// the Python reference server (see docs/compat/python_endpoint_versions.json).
+// the Python reference server (internal/apicompat/versions.json, captured from the reference server.endpoints).
 func Versions() (map[string][]model.Version, error) {
 	once.Do(func() {
 		raw := map[string][]string{}

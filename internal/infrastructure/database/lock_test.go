@@ -24,9 +24,7 @@ func TestWithDistributedLockSerializes(t *testing.T) {
 	active, maxActive := 0, 0
 	var wg sync.WaitGroup
 	for range 4 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			err := WithDistributedLock(ctx, client, "test_lock", 10*time.Second, 0, func(context.Context) error {
 				mu.Lock()
 				active++
@@ -41,7 +39,7 @@ func TestWithDistributedLockSerializes(t *testing.T) {
 			if err != nil {
 				t.Error(err)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if maxActive != 1 {

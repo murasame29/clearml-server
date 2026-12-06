@@ -9,12 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/application/platformapi/testutil"
-	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 var fixedNow = time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
@@ -185,7 +184,7 @@ func newService(t *testing.T) (*Service, *fakeStore, *fakeDir, *fakeStats, *regi
 		},
 	}
 	stats := &fakeStats{}
-	svc := &Service{Settings: settings.Defaults(config.Config{}), Store: store, Dir: dir, Stats: stats, Now: func() time.Time { return fixedNow }}
+	svc := &Service{Settings: settings.Defaults(settings.APIServer{}), Store: store, Dir: dir, Stats: stats, Now: func() time.Time { return fixedNow }}
 	reg := &registryHandle{testutil.NewRegistry(t, svc.Register)}
 	return svc, store, dir, stats, reg
 }
@@ -427,7 +426,7 @@ func TestGetMetricKeys(t *testing.T) {
 	if cat["name"] != "cpu" || cat["metric_keys"].([]any)[0] != "cpu_usage" {
 		t.Fatalf("categories %v", data)
 	}
-	stats.keysErr = apierr.WorkerStatsNotFound("none")
+	stats.keysErr = apierr.WorkerStatsNotFound.New("none")
 	assertError(t, reg.call(t, "workers.get_metric_keys", nil), 400, 1005)
 }
 
@@ -509,14 +508,16 @@ func TestGetStatsMergesItems(t *testing.T) {
 }
 
 func TestMissingStorageReturnsInternalError(t *testing.T) {
-	svc := &Service{Settings: settings.Defaults(config.Config{})}
+	svc := &Service{Settings: settings.Defaults(settings.APIServer{})}
 	reg := &registryHandle{testutil.NewRegistry(t, svc.Register)}
 	assertError(t, reg.call(t, "workers.get_count", nil), 500, 1)
 	assertError(t, reg.call(t, "workers.get_metric_keys", nil), 500, 1)
 }
 
 func TestRegisterWithoutDependencies(t *testing.T) {
-	reg := testutil.NewRegistry(t, func(r model.Registry) error { return Register(r, model.Dependencies{}) })
+	reg := testutil.NewRegistry(t, func(r model.Registry) error {
+		return (&Service{Settings: settings.Defaults(settings.APIServer{})}).Register(r)
+	})
 	if len(reg.List()) != 8 {
 		t.Fatalf("registered %d endpoints, want 8", len(reg.List()))
 	}

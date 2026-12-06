@@ -3,6 +3,7 @@ package contract
 import (
 	"encoding/json"
 	"errors"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"reflect"
 	"testing"
 	"time"
@@ -15,12 +16,12 @@ func TestNewErrorMessageAndData(t *testing.T) {
 		msg  string
 		data map[string]any
 	}{
-		{"default only", NewError(400, 12, "validation error", ""), "validation error", map[string]any{}},
+		{"default only", apierr.ValidationError.New(""), "validation error", map[string]any{}},
 		{"extra", ValidationError("bad"), "validation error (bad)", map[string]any{}},
 		{"list kwarg", InvalidTaskID([]string{"a", "b"}), "invalid task id: ids=(a, b)", map[string]any{"ids": []string{"a", "b"}}},
 		{"extra and kwargs", FieldsValueError("oops", KV{"field", "tags"}, KV{"value", 5}), "invalid value for fields (oops): field=tags, value=5",
 			map[string]any{"field": "tags", "value": 5}},
-		{"bool kwarg", NewError(400, 1, "x", "", KV{"flag", true}), "x: flag=True", map[string]any{"flag": true}},
+		{"bool kwarg", apierr.New(400, 1, "x", "", "flag", true), "x: flag=True", map[string]any{"flag": true}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

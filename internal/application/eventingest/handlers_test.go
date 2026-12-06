@@ -14,7 +14,7 @@ import (
 func call(t *testing.T, svc *Service, name string, version model.Version, req *model.Request) *model.Response {
 	t.Helper()
 	reg := registry.New()
-	if err := NewRegistrationWithService(svc).Register(reg, model.Dependencies{}); err != nil {
+	if err := RegisterService(reg, svc); err != nil {
 		t.Fatalf("register: %v", err)
 	}
 	ep, ok := reg.Resolve(name, version)
@@ -34,10 +34,7 @@ func latest() model.Version { return model.Version{Major: 2, Minor: 30} }
 
 func TestRegisterWithNilClients(t *testing.T) {
 	reg := registry.New()
-	if err := NewRegistration().Register(reg, model.Dependencies{}); err != nil {
-		t.Fatalf("Register: %v", err)
-	}
-	if err := Register(registry.New(), model.Dependencies{}); err != nil {
+	if err := RegisterService(reg, &Service{}); err != nil {
 		t.Fatalf("Register: %v", err)
 	}
 	for _, name := range []string{"events.add", "events.add_batch", "events.get_task_log", "events.download_task_log",

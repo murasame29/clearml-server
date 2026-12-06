@@ -13,7 +13,7 @@ import (
 
 func TestRegisterWithoutDatabase(t *testing.T) {
 	reg := registry.New()
-	if err := NewRegistration().Register(reg, model.Dependencies{}); err != nil {
+	if err := RegisterService(reg, NewService(Stores{}, nil, Options{})); err != nil {
 		t.Fatalf("register: %v", err)
 	}
 	want := []string{

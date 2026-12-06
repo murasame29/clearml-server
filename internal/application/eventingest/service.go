@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"math"
 	"math/big"
 	"regexp"
@@ -241,9 +242,7 @@ func (s *Service) AddEvents(ctx context.Context, companyID string, identity *mod
 		}
 	}
 	if len(both) > 0 {
-		e := newError(400, 12, "validation error", map[string]any{"tasks": both})
-		e.extra = "Inconsistent model_event setting in the passed events"
-		return nil, e
+		return nil, apierr.ValidationError.New("Inconsistent model_event setting in the passed events", "tasks", both)
 	}
 
 	validModels, err := s.Repo.WritableIDs(ctx, KindModel, companyID, identity, modelIDs)

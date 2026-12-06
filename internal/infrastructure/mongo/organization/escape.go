@@ -1,6 +1,7 @@
 package organization
 
 import (
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"sort"
 	"strings"
 )
@@ -9,7 +10,7 @@ import (
 func EscapeKey(value string) (string, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return "", ValidationError("Empty key is not allowed")
+		return "", apierr.ValidationError.New("Empty key is not allowed")
 	}
 	value = strings.ReplaceAll(value, "%", "%%")
 	value = strings.ReplaceAll(value, ".", "%2E")
@@ -39,7 +40,7 @@ func UnescapeKey(value string) string {
 func processPath(path string, minParts, maxParts int, msg string) (string, error) {
 	parts := strings.Split(path, ".")
 	if len(parts) < minParts || len(parts) > maxParts {
-		return "", ValidationError(msg, "path", path)
+		return "", apierr.ValidationError.New(msg, "path", path)
 	}
 	for i, p := range parts {
 		esc, err := EscapeKey(UnescapeKey(p))

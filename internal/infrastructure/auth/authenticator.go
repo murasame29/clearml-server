@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	contract "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"net/http"
 	"strings"
 	"time"
@@ -14,10 +15,10 @@ import (
 
 // Authenticator implements model.Authenticator for bearer tokens and basic credentials.
 type Authenticator struct {
-	Users     UserStore
-	Companies CompanyStore
+	Users     contract.UserStore
+	Companies contract.CompanyStore
 	Tokens    *Tokens
-	Settings  Settings
+	Settings  contract.Settings
 	Now       func() time.Time
 }
 
@@ -25,7 +26,7 @@ var _ model.Authenticator = (*Authenticator)(nil)
 
 // AllowEndpoint applies the fixed-user guest endpoint allowlist.
 func (a *Authenticator) AllowEndpoint(identity *model.Identity, endpoint string) bool {
-	if identity == nil || identity.Role != RoleGuest {
+	if identity == nil || identity.Role != contract.RoleGuest {
 		return true
 	}
 	return a.Settings.IsGuestEndpoint(endpoint)
@@ -54,7 +55,7 @@ func (a *Authenticator) Authenticate(ctx context.Context, headers http.Header, c
 		authorization = "Bearer " + cookie.Value
 	}
 	if strings.TrimSpace(authorization) == "" {
-		return nil, NoCredentials("")
+		return nil, contract.NoCredentials("")
 	}
 	kind, data, _ := strings.Cut(authorization, " ")
 	var identity *model.Identity
@@ -65,7 +66,7 @@ func (a *Authenticator) Authenticate(ctx context.Context, headers http.Header, c
 	case "Basic":
 		identity, err = a.authorizeCredentials(ctx, data, headers)
 	default:
-		return nil, BadAuthType("")
+		return nil, contract.BadAuthType("")
 	}
 	if err != nil {
 		return nil, err
@@ -90,11 +91,11 @@ func (a *Authenticator) authorizeToken(ctx context.Context, encoded string) (*mo
 func (a *Authenticator) authorizeCredentials(ctx context.Context, data string, headers http.Header) (*model.Identity, error) {
 	raw, err := base64.StdEncoding.DecodeString(data)
 	if err != nil {
-		return nil, BadCredentials(err.Error())
+		return nil, contract.BadCredentials(err.Error())
 	}
 	accessKey, secret, _ := strings.Cut(latin1(raw), ":")
 
-	var fixed *FixedUser
+	var fixed *contract.FixedUser
 	if users, ferr := a.Settings.FixedUsers(); ferr == nil {
 		for i := range users {
 			if users[i].Username == accessKey {
@@ -103,14 +104,14 @@ func (a *Authenticator) authorizeCredentials(ctx context.Context, data string, h
 			}
 		}
 	}
-	var user *User
+	var user *contract.User
 	if fixed != nil {
 		ok := secret == fixed.Password
 		if a.Settings.FixedUsersHashed {
-			ok = CompareSecretHash(secret, fixed.Password)
+			ok = contract.CompareSecretHash(secret, fixed.Password)
 		}
 		if !ok {
-			return nil, InvalidCredentials("bad username or password")
+			return nil, contract.InvalidCredentials("bad username or password")
 		}
 		user, err = a.Users.Get(ctx, fixed.ID, "")
 	} else {
@@ -120,7 +121,7 @@ func (a *Authenticator) authorizeCredentials(ctx context.Context, data string, h
 		return nil, fmt.Errorf("find user by credentials: %w", err)
 	}
 	if err != nil || user == nil {
-		return nil, InvalidCredentials("failed to locate provided credentials")
+		return nil, contract.InvalidCredentials("failed to locate provided credentials")
 	}
 	if fixed == nil {
 		from := headerValue(headers, "X-Clearml-Worker", "X-Trains-Worker")
@@ -128,7 +129,7 @@ func (a *Authenticator) authorizeCredentials(ctx context.Context, data string, h
 			from = realIP(headers)
 		}
 		if terr := a.Users.TouchCredential(ctx, user.ID, accessKey, a.now(), from); terr != nil {
-			return nil, GeneralError("failed updating credentials", "ex", terr.Error())
+			return nil, contract.GeneralError("failed updating credentials", "ex", terr.Error())
 		}
 	}
 	company, err := a.Companies.Get(ctx, user.Company)
@@ -136,7 +137,7 @@ func (a *Authenticator) authorizeCredentials(ctx context.Context, data string, h
 		return nil, fmt.Errorf("get company %s: %w", user.Company, err)
 	}
 	if err != nil || company == nil {
-		return nil, InvalidCredentials("invalid user company")
+		return nil, contract.InvalidCredentials("invalid user company")
 	}
 	return &model.Identity{
 		UserID: user.ID, CompanyID: user.Company, Role: user.Role,
@@ -170,17 +171,17 @@ func (a *Authenticator) impersonate(ctx context.Context, id *model.Identity, h h
 		return id, nil
 	}
 	if actAs != "" && impersonateAs != "" {
-		return nil, InvalidHeaders("only one allowed", "headers", []string{"act-as", "impersonate-as"})
+		return nil, contract.InvalidHeaders("only one allowed", "headers", []string{"act-as", "impersonate-as"})
 	}
-	if !IsSystemRole(id.Role) && id.Role != RoleAdmin {
-		return nil, ImpersonationError("impersonation not allowed", "role", id.Role)
+	if !contract.IsSystemRole(id.Role) && id.Role != contract.RoleAdmin {
+		return nil, contract.ImpersonationError("impersonation not allowed", "role", id.Role)
 	}
 	userID := actAs
 	if userID == "" {
 		userID = impersonateAs
 	}
 	company := id.CompanyID
-	if id.Role == RoleRoot {
+	if id.Role == contract.RoleRoot {
 		company = ""
 	}
 	user, err := a.Users.Get(ctx, userID, company)
@@ -188,14 +189,14 @@ func (a *Authenticator) impersonate(ctx context.Context, id *model.Identity, h h
 		return nil, fmt.Errorf("get impersonated user %s: %w", userID, err)
 	}
 	if err != nil || user == nil {
-		return nil, ImpersonationError("unknown user", "id", userID)
+		return nil, contract.ImpersonationError("unknown user", "id", userID)
 	}
 	comp, err := a.Companies.Get(ctx, user.Company)
 	if err != nil && !errors.Is(err, model.ErrNotFound) {
 		return nil, fmt.Errorf("get company %s: %w", user.Company, err)
 	}
 	if err != nil || comp == nil {
-		return nil, ImpersonationError("unknown company for user", "id", userID, "company", user.Company)
+		return nil, contract.ImpersonationError("unknown company for user", "id", userID, "company", user.Company)
 	}
 	if actAs != "" {
 		return &model.Identity{

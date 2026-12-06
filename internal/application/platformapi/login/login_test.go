@@ -10,7 +10,6 @@ import (
 
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/application/platformapi/testutil"
-	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -49,7 +48,7 @@ func newHarness(t *testing.T, auth model.Authenticator, env map[string]string) (
 	t.Helper()
 	revoker := &fakeRevoker{}
 	svc := &Service{
-		Settings: settings.Load(config.Config{}, func(k string) string { return env[k] }),
+		Settings: settings.Load(settings.APIServer{}, func(k string) string { return env[k] }),
 		Auth:     auth, Revoker: revoker, Now: func() time.Time { return now },
 	}
 	return testutil.NewRegistry(t, svc.Register), revoker
@@ -164,7 +163,9 @@ func TestEndpointVersionsAndAuthorization(t *testing.T) {
 }
 
 func TestRegisterWithoutDependencies(t *testing.T) {
-	reg := testutil.NewRegistry(t, func(r model.Registry) error { return Register(r, model.Dependencies{}) })
+	reg := testutil.NewRegistry(t, func(r model.Registry) error {
+		return (&Service{Settings: settings.Defaults(settings.APIServer{})}).Register(r)
+	})
 	resp := testutil.Call(t, reg, "login.supported_modes", testutil.Latest, nil)
 	if resp.Code != 200 {
 		t.Fatalf("code=%d", resp.Code)

@@ -1,15 +1,14 @@
-package platformapi
+package container
 
 import (
 	"testing"
 
 	"github.com/clearml/clearml-server/internal/application/registry"
-	"github.com/clearml/clearml-server/internal/model"
 )
 
 func TestRegisterAddsEveryEndpointWithoutDatabases(t *testing.T) {
 	reg := registry.New()
-	if err := NewRegistration().Register(reg, model.Dependencies{}); err != nil {
+	if err := registerPlatformAPIs(reg, Dependencies{}, nil); err != nil {
 		t.Fatalf("register: %v", err)
 	}
 	want := map[string][]string{
@@ -47,10 +46,10 @@ func TestRegisterAddsEveryEndpointWithoutDatabases(t *testing.T) {
 
 func TestRegisterTwiceFails(t *testing.T) {
 	reg := registry.New()
-	if err := Register(reg, model.Dependencies{}); err != nil {
+	if err := registerPlatformAPIs(reg, Dependencies{}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := Register(reg, model.Dependencies{}); err == nil {
+	if err := registerPlatformAPIs(reg, Dependencies{}, nil); err == nil {
 		t.Fatal("registering the same endpoints twice must fail")
 	}
 }

@@ -14,8 +14,8 @@ import (
 
 	elasticsearch "github.com/elastic/go-elasticsearch/v8"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 var fixedNow = time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)

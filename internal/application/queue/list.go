@@ -3,6 +3,7 @@ package queue
 import (
 	"context"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"maps"
 	"slices"
 	"strings"
@@ -331,11 +332,7 @@ func (s *Service) attachWorkers(ctx context.Context, company string, docs []map[
 }
 
 func newDataError(msg string, err error) *domain.APIError {
-	return &domain.APIError{
-		Code: 500, Subcode: 100,
-		Msg:  "general data error (" + msg + "): err=" + err.Error(),
-		Data: map[string]any{"err": err.Error()},
-	}
+	return apierr.DataError.New(msg, "err", err.Error())
 }
 
 func (s *Service) attachEntryCounts(ctx context.Context, docs []map[string]any) error {

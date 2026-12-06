@@ -3,23 +3,16 @@ package contract
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"time"
+
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 // Document is a task (or joined entity) as returned to API clients.
 type Document = map[string]any
 
-// Error carries a ClearML error code, subcode, message and error_data.
-type Error struct {
-	Code    int
-	Subcode int
-	Msg     string
-	Data    map[string]any
-}
-
-func (e *Error) Error() string { return e.Msg }
+// Error is the ClearML API error (code, subcode, message and error_data).
+type Error = apierr.Error
 
 // KV is an ordered error argument rendered as "key=value" in the message.
 type KV struct {
@@ -27,74 +20,40 @@ type KV struct {
 	Value any
 }
 
-func formatKwarg(v any) string {
-	switch t := v.(type) {
-	case nil:
-		return "None"
-	case bool:
-		if t {
-			return "True"
-		}
-		return "False"
-	case string:
-		return t
-	case []string:
-		return "(" + strings.Join(t, ", ") + ")"
-	case []any:
-		parts := make([]string, 0, len(t))
-		for _, item := range t {
-			parts = append(parts, fmt.Sprint(item))
-		}
-		return "(" + strings.Join(parts, ", ") + ")"
-	default:
-		return fmt.Sprint(t)
+func flatten(args []KV) []any {
+	flat := make([]any, 0, 2*len(args))
+	for _, a := range args {
+		flat = append(flat, a.Key, a.Value)
 	}
-}
-
-// NewError mirrors apierrors.BaseError message and error_data construction.
-func NewError(code, subcode int, defaultMsg, extra string, args ...KV) *Error {
-	msg := defaultMsg
-	if extra != "" {
-		msg += " (" + extra + ")"
-	}
-	data := map[string]any{}
-	if len(args) > 0 {
-		parts := make([]string, 0, len(args))
-		for _, a := range args {
-			parts = append(parts, a.Key+"="+formatKwarg(a.Value))
-			data[a.Key] = a.Value
-		}
-		msg += ": " + strings.Join(parts, ", ")
-	}
-	return &Error{Code: code, Subcode: subcode, Msg: msg, Data: data}
+	return flat
 }
 
 func InvalidTaskID(ids []string) *Error {
-	return NewError(400, 101, "invalid task id", "", KV{"ids", ids})
+	return apierr.InvalidTaskID.New("", "ids", ids)
 }
 
 func ValidationError(extra string, args ...KV) *Error {
-	return NewError(400, 12, "validation error", extra, args...)
+	return apierr.ValidationError.New(extra, flatten(args)...)
 }
 
 func MissingRequiredFields(missing []string) *Error {
-	return NewError(400, 11, "missing required fields", "", KV{"missing", missing})
+	return apierr.MissingRequiredFields.New("", "missing", missing)
 }
 
 func InvalidFields(extra string, args ...KV) *Error {
-	return NewError(400, 14, "fields not defined for object", extra, args...)
+	return apierr.InvalidFields.New(extra, flatten(args)...)
 }
 
 func FieldsValueError(extra string, args ...KV) *Error {
-	return NewError(400, 16, "invalid value for fields", extra, args...)
+	return apierr.FieldsValueError.New(extra, flatten(args)...)
 }
 
 func InvalidRegexError(extra string) *Error {
-	return NewError(400, 21, "malformed regular expression", extra)
+	return apierr.InvalidRegexError.New(extra)
 }
 
 func InternalError(extra string, args ...KV) *Error {
-	return NewError(500, 1, "internal server error", extra, args...)
+	return apierr.InternalError.New(extra, flatten(args)...)
 }
 
 // JSONTime marshals like the Python server (ISO 8601, UTC offset, microseconds only when set).

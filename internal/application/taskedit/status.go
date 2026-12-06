@@ -5,6 +5,7 @@ import (
 	"maps"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
+	"github.com/clearml/clearml-server/internal/model/taskstatus"
 )
 
 const (
@@ -23,30 +24,14 @@ const (
 	taskTypeController   = "controller"
 )
 
-var stateMachine = map[string][]string{
-	statusCreated:    {statusQueued, statusInProgress},
-	statusQueued:     {statusCreated, statusInProgress, statusStopped},
-	statusInProgress: {statusStopped, statusFailed, statusCreated, statusCompleted},
-	statusStopped: {
-		statusClosed, statusCreated, statusFailed, statusQueued, statusInProgress,
-		statusPublished, statusPublishing, statusCompleted,
-	},
-	statusClosed:     {statusCreated, statusFailed, statusPublished, statusPublishing, statusStopped},
-	statusFailed:     {statusCreated, statusStopped, statusPublished, statusQueued},
-	statusPublishing: {statusPublished},
-	statusPublished:  {},
-	statusCompleted:  {statusPublished, statusInProgress, statusCreated},
-}
-
 func validateStatusChange(current, next string) error {
-	allowed, ok := stateMachine[current]
-	if !ok {
+	if !taskstatus.Known(current) {
 		return domain.InternalError("Current status " + current + " not supported by state machine")
 	}
-	if _, ok := stateMachine[next]; !ok {
+	if !taskstatus.Known(next) {
 		return domain.InternalError("Status " + next + " not supported by state machine")
 	}
-	if !containsString(allowed, next) {
+	if !taskstatus.CanChange(current, next) {
 		return domain.InvalidTaskStatus("Invalid status change", domain.A("current_status", current), domain.A("new_status", next))
 	}
 	return nil

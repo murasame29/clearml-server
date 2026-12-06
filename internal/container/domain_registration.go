@@ -2,6 +2,7 @@ package container
 
 import (
 	"fmt"
+	"log/slog"
 
 	"github.com/clearml/clearml-server/internal/application/auth"
 	"github.com/clearml/clearml-server/internal/application/eventmetric"
@@ -22,6 +23,7 @@ import (
 	queuemetrics "github.com/clearml/clearml-server/internal/infrastructure/elastic/queuemetrics"
 	eventadapter "github.com/clearml/clearml-server/internal/infrastructure/elastic/tasklifecycle"
 	authmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/auth"
+	eventmetricmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/eventmetric"
 	modelfamilystore "github.com/clearml/clearml-server/internal/infrastructure/mongo/modelfamily"
 	mongoorg "github.com/clearml/clearml-server/internal/infrastructure/mongo/organization"
 	mongoproject "github.com/clearml/clearml-server/internal/infrastructure/mongo/project"
@@ -30,17 +32,20 @@ import (
 	mongotaskedit "github.com/clearml/clearml-server/internal/infrastructure/mongo/taskedit"
 	mongotasklifecycle "github.com/clearml/clearml-server/internal/infrastructure/mongo/tasklifecycle"
 	mongotaskread "github.com/clearml/clearml-server/internal/infrastructure/mongo/taskread"
+	eventmetricredis "github.com/clearml/clearml-server/internal/infrastructure/redis/eventmetric"
+	projectredis "github.com/clearml/clearml-server/internal/infrastructure/redis/project"
 	redisqueue "github.com/clearml/clearml-server/internal/infrastructure/redis/queue"
 	workeradapter "github.com/clearml/clearml-server/internal/infrastructure/redis/tasklifecycle"
 	"github.com/clearml/clearml-server/internal/model"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
-func newModelRegistration(deps model.Dependencies) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
+func newModelRegistration(deps Dependencies) model.Registration {
+	return model.Registration{Register: func(registry model.Registry) error {
 		stores := modelfamily.Stores{Events: newEventAdapter(deps)}
 		var refs modelfamily.RefChecker
 		if deps.Mongo != nil {
-			st := modelfamilystore.New(deps.Mongo, deps.Redis, clock.NowFunc(deps.Now))
+			st := modelfamilystore.New(deps.Backend, deps.Redis, clock.NowFunc(deps.Now))
 			stores.Models, stores.Tasks, stores.Projects, stores.Tags = st, st, st, st
 			refs = st
 		}
@@ -49,8 +54,8 @@ func newModelRegistration(deps model.Dependencies) model.Registration {
 	}}
 }
 
-func newAuthRegistration(deps model.Dependencies) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
+func newAuthRegistration(deps Dependencies) model.Registration {
+	return model.Registration{Register: func(registry model.Registry) error {
 		svc, err := newAuthService(deps)
 		if err != nil {
 			return err
@@ -59,7 +64,7 @@ func newAuthRegistration(deps model.Dependencies) model.Registration {
 	}}
 }
 
-func newAuthService(deps model.Dependencies) (*auth.Service, error) {
+func newAuthService(deps Dependencies) (*auth.Service, error) {
 	settings, err := infraauth.LoadSettings()
 	if err != nil {
 		return nil, err
@@ -69,9 +74,9 @@ func newAuthService(deps model.Dependencies) (*auth.Service, error) {
 		cookie = "clearml_token_basic"
 	}
 	return &auth.Service{
-		Users:     authmongo.NewUsers(deps.AuthMongo, clock.NowFunc(deps.Now)),
-		Companies: authmongo.NewCompanies(deps.Mongo),
-		Backend:   authmongo.NewBackendUsers(deps.Mongo, clock.NowFunc(deps.Now)),
+		Users:     authmongo.NewUsers(deps.Auth, clock.NowFunc(deps.Now)),
+		Companies: authmongo.NewCompanies(deps.Backend),
+		Backend:   authmongo.NewBackendUsers(deps.Backend, clock.NowFunc(deps.Now)),
 		Tokens: &infraauth.Tokens{
 			Settings: settings, Revocations: infraauth.RedisRevocations{Client: deps.Redis},
 			APIVersion: deps.Config.APIServer.MaxVersion, Now: deps.Now,
@@ -82,7 +87,7 @@ func newAuthService(deps model.Dependencies) (*auth.Service, error) {
 	}, nil
 }
 
-func newAuthenticator(deps model.Dependencies) (model.Authenticator, error) {
+func newAuthenticator(deps Dependencies) (model.Authenticator, error) {
 	svc, err := newAuthService(deps)
 	if err != nil {
 		return nil, err
@@ -96,16 +101,16 @@ func newAuthenticator(deps model.Dependencies) (model.Authenticator, error) {
 	}, nil
 }
 
-func newUserRegistration(deps model.Dependencies) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
+func newUserRegistration(deps Dependencies) model.Registration {
+	return model.Registration{Register: func(registry model.Registry) error {
 		settings, err := infraauth.LoadSettings()
 		if err != nil {
 			return err
 		}
 		svc := &userapp.Service{
-			Backend:         authmongo.NewBackendUsers(deps.Mongo, clock.NowFunc(deps.Now)),
-			Auth:            authmongo.NewUsers(deps.AuthMongo, clock.NowFunc(deps.Now)),
-			Companies:       authmongo.NewCompanies(deps.Mongo),
+			Backend:         authmongo.NewBackendUsers(deps.Backend, clock.NowFunc(deps.Now)),
+			Auth:            authmongo.NewUsers(deps.Auth, clock.NowFunc(deps.Now)),
+			Companies:       authmongo.NewCompanies(deps.Backend),
 			ServerVersion:   settings.ServerVersion,
 			MaxDownloadRows: settings.MaxDownloadItems,
 			Now:             deps.Now,
@@ -114,20 +119,20 @@ func newUserRegistration(deps model.Dependencies) model.Registration {
 	}}
 }
 
-func newTaskReadRegistration(deps model.Dependencies) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
+func newTaskReadRegistration(deps Dependencies) model.Registration {
+	return model.Registration{Register: func(registry model.Registry) error {
 		var repo contract.Repository
 		if deps.Mongo != nil {
-			repo = mongotaskread.NewRepository(deps.Mongo, deps.Redis, mongotaskread.Options{})
+			repo = mongotaskread.NewRepository(deps.Backend, deps.Redis, mongotaskread.Options{})
 		}
-		return taskread.RegisterWithRepository(registry, deps, repo)
+		return taskread.RegisterWithRepository(registry, deps.Logger, repo)
 	}}
 }
 
-func newTaskEditRegistration(deps model.Dependencies) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
+func newTaskEditRegistration(deps Dependencies) model.Registration {
+	return model.Registration{Register: func(registry model.Registry) error {
 		svc := &taskedit.Service{Now: deps.Now, DisableAsyncURLsDelete: !deps.Config.AsyncDel.Enabled}
-		if repos := mongotaskedit.New(deps.Mongo, deps.Redis, deps.Elastic, taskEditURLs(deps), clock.NowFunc(deps.Now)); repos != nil {
+		if repos := mongotaskedit.New(deps.Backend, deps.Redis, deps.Elastic, taskEditURLs(deps), clock.NowFunc(deps.Now)); repos != nil {
 			svc.Tasks, svc.Models, svc.Projects = repos.Tasks, repos.Models, repos.Projects
 			svc.Queues, svc.Tags, svc.Events = repos.Queues, repos.Tags, repos.Events
 		}
@@ -135,64 +140,80 @@ func newTaskEditRegistration(deps model.Dependencies) model.Registration {
 	}}
 }
 
-func taskEditURLs(deps model.Dependencies) mongotaskedit.URLs {
+func taskEditURLs(deps Dependencies) mongotaskedit.URLs {
 	if deps.Mongo == nil {
 		return mongotaskedit.URLs{}
 	}
 	return mongotaskedit.URLs{Collector: newEventAdapter(deps), Scheduler: newURLScheduler(deps)}
 }
 
-func newOrganizationRegistration(deps model.Dependencies) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
+func newOrganizationRegistration(deps Dependencies) model.Registration {
+	return model.Registration{Register: func(registry model.Registry) error {
 		var repo organization.Repository
 		var kv organization.KV
 		if deps.Mongo != nil {
-			r := mongoorg.NewRepository(deps.Mongo, deps.Redis, deps.Now)
+			r := mongoorg.NewRepository(deps.Backend, deps.Redis, deps.Now)
 			repo, kv = r, r
 		}
 		return organization.RegisterService(registry, organization.NewService(repo, kv, organization.DefaultConfig()))
 	}}
 }
 
-func newEventMetricRegistration(deps model.Dependencies) model.Registration {
-	svc := eventmetric.NewServiceFromDependencies(deps, eventmetricinfra.NewAdapter(deps.Elastic))
-	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
+func newEventMetricRegistration(deps Dependencies) model.Registration {
+	svc := newEventMetricService(deps)
+	return model.Registration{Register: func(registry model.Registry) error {
 		return svc.Register(registry)
 	}}
 }
 
-func newReportRegistration(deps model.Dependencies) model.Registration {
-	events := report.ServiceEventsProvider{Service: eventmetric.NewServiceFromDependencies(deps, eventmetricinfra.NewAdapter(deps.Elastic))}
-	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
+func newEventMetricService(deps Dependencies) *eventmetric.Service {
+	logger := deps.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	var backend *mongo.Database
+	if deps.Mongo != nil {
+		backend = deps.Backend
+	}
+	return eventmetric.NewService(
+		eventmetricinfra.NewAdapter(deps.Elastic),
+		eventmetricmongo.NewEntities(backend),
+		eventmetricredis.NewStates(deps.Redis),
+		eventmetric.DefaultSettings(),
+		logger,
+	)
+}
+
+func newReportRegistration(deps Dependencies) model.Registration {
+	events := report.ServiceEventsProvider{Service: newEventMetricService(deps)}
+	return model.Registration{Register: func(registry model.Registry) error {
 		svc := &report.Service{Events: events, Now: deps.Now}
 		if deps.Mongo != nil {
-			svc.Repo = mongoreport.NewRepository(deps.Mongo, deps.Redis, deps.Now)
+			svc.Repo = mongoreport.NewRepository(deps.Backend, deps.Redis, deps.Now)
 		}
 		return report.RegisterService(registry, svc)
 	}}
 }
 
-func newProjectRegistration(deps model.Dependencies) model.Registration {
+func newProjectRegistration(deps Dependencies) model.Registration {
 	cleaner := projectEventCleaner{events: newEventAdapter(deps)}
 	scheduler := newURLScheduler(deps)
-	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
+	return model.Registration{Register: func(registry model.Registry) error {
 		return registerProject(registry, deps, cleaner, scheduler)
 	}}
 }
 
-func registerProject(registry model.Registry, deps model.Dependencies, cleaner projectdomain.ContentCleaner, scheduler projectdomain.URLScheduler) error {
+func registerProject(registry model.Registry, deps Dependencies, cleaner projectdomain.ContentCleaner, scheduler projectdomain.URLScheduler) error {
 	var opts []project.Option
 	var repo projectdomain.Repository
 	if deps.Mongo != nil {
-		repo = mongoproject.New(deps.Mongo, deps.Config.Mongo.BackendURI, clock.NowFunc(deps.Now))
+		repo = mongoproject.New(deps.Backend, clock.NowFunc(deps.Now))
 	}
 	if deps.Redis != nil {
-		opts = append(opts, project.WithKV(project.NewRedisKV(deps.Redis)))
+		opts = append(opts, project.WithKV(projectredis.NewKV(deps.Redis)))
 	}
 	if cleaner != nil {
 		opts = append(opts, project.WithCleaner(cleaner))
-	} else if deps.Elastic != nil {
-		opts = append(opts, project.WithCleaner(project.NewElasticCleaner(deps.Elastic)))
 	}
 	// Without a scheduler projects.delete keeps external urls, as Python does when async_urls_delete is disabled.
 	if scheduler != nil && deps.Config.AsyncDel.Enabled {
@@ -204,13 +225,12 @@ func registerProject(registry model.Registry, deps model.Dependencies, cleaner p
 	return project.NewService(repo, opts...).Register(registry)
 }
 
-func newQueueRegistration(deps model.Dependencies) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
-		svc := queue.NewService(deps)
+func newQueueRegistration(deps Dependencies) model.Registration {
+	return model.Registration{Register: func(registry model.Registry) error {
+		svc := &queue.Service{Now: deps.Now, Logger: deps.Logger}
 		if deps.Mongo != nil {
-			db := deps.Mongo.Database(queue.DatabaseName(deps.Config.Mongo.BackendURI))
-			svc.Queues = mongoqueue.NewQueueRepository(db, clock.NowFunc(deps.Now))
-			svc.Tasks = mongoqueue.NewTaskRepository(db, clock.NowFunc(deps.Now))
+			svc.Queues = mongoqueue.NewQueueRepository(deps.Backend, clock.NowFunc(deps.Now))
+			svc.Tasks = mongoqueue.NewTaskRepository(deps.Backend, clock.NowFunc(deps.Now))
 		}
 		if deps.WorkersRedis != nil {
 			svc.Workers = redisqueue.NewWorkerRepository(deps.WorkersRedis)
@@ -221,16 +241,11 @@ func newQueueRegistration(deps model.Dependencies) model.Registration {
 				svc.Metrics = queuemetrics.New(deps.WorkersElastic, redisqueue.NewMetricsCache(deps.Redis))
 			}
 		}
-		for _, endpoint := range svc.Endpoints() {
-			if err := registry.Register(endpoint); err != nil {
-				return err
-			}
-		}
-		return nil
+		return svc.Register(registry)
 	}}
 }
 
-func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
+func newTaskLifecycleRegistration(deps Dependencies) model.Registration {
 	events := newEventAdapter(deps)
 	var workers tasklifecycle.WorkerService
 	if deps.WorkersRedis != nil {
@@ -239,13 +254,13 @@ func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
 	var metrics tasklifecycle.QueueMetrics
 	if deps.Mongo != nil && deps.WorkersElastic != nil && deps.Redis != nil {
 		metrics = eventadapter.NewQueueMetrics(
-			deps.Mongo.Database("backend"),
+			deps.Backend,
 			deps.WorkersElastic,
 			redisqueue.NewMetricsCache(deps.Redis),
 			deps.Now,
 		)
 	}
-	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
+	return model.Registration{Register: func(registry model.Registry) error {
 		cfg := tasklifecycle.DefaultConfig()
 		cfg.AsyncURLsDelete = deps.Config.AsyncDel.Enabled
 		d := tasklifecycle.Deps{
@@ -257,7 +272,7 @@ func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
 			Metrics: metrics,
 		}
 		if deps.Mongo != nil {
-			repos := mongotasklifecycle.NewRepositories(deps.Mongo, deps.Config.AsyncDel.FileserverPrefixes(), clock.NowFunc(deps.Now))
+			repos := mongotasklifecycle.NewRepositories(deps.Backend, deps.Config.AsyncDel.FileserverPrefixes(), clock.NowFunc(deps.Now))
 			d.Tasks, d.Queues, d.Models, d.Projects, d.URLs = repos.Tasks, repos.Queues, repos.Models, repos.Projects, repos.URLs
 		}
 		return tasklifecycle.RegisterWithDeps(registry, d)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"math"
 	"net/http"
 	"sort"
@@ -42,7 +43,7 @@ func parsePrepare(data map[string]any) (prepareRequest, error) {
 		return r, err
 	}
 	if present && et != "task" && et != "model" {
-		return r, ValidationError(fmt.Sprintf("Value '%s' of field 'entity_type' is not one of task, model", et))
+		return r, apierr.ValidationError.New(fmt.Sprintf("Value '%s' of field 'entity_type' is not one of task, model", et))
 	}
 	r.entityType = et
 	if r.allowPublic, err = OptBool(data, "allow_public", true); err != nil {
@@ -56,16 +57,16 @@ func parsePrepare(data map[string]any) (prepareRequest, error) {
 		return r, err
 	}
 	if !present || len(only) < 1 {
-		return r, ValidationError("Field 'only_fields' is required and should not be empty")
+		return r, apierr.ValidationError.New("Field 'only_fields' is required and should not be empty")
 	}
 	raw, ok := data["field_mappings"].([]any)
 	if !ok || len(raw) < 1 {
-		return r, ValidationError("Field 'field_mappings' is required and should not be empty")
+		return r, apierr.ValidationError.New("Field 'field_mappings' is required and should not be empty")
 	}
 	for _, item := range raw {
 		m, ok := item.(map[string]any)
 		if !ok {
-			return r, ValidationError("Field 'field_mappings' items should be objects")
+			return r, apierr.ValidationError.New("Field 'field_mappings' items should be objects")
 		}
 		var fm fieldMapping
 		if fm.field, err = ReqString(m, "field"); err != nil {
@@ -78,12 +79,12 @@ func parsePrepare(data map[string]any) (prepareRequest, error) {
 			for _, v := range vals {
 				vm, ok := v.(map[string]any)
 				if !ok {
-					return r, ValidationError("Field 'values' items should be objects")
+					return r, apierr.ValidationError.New("Field 'values' items should be objects")
 				}
 				fm.values = append(fm.values, valueMapping{key: vm["key"], value: vm["value"]})
 			}
 		} else if m["values"] != nil {
-			return r, ValidationError("Field 'values' should be a list")
+			return r, apierr.ValidationError.New("Field 'values' should be a list")
 		}
 		r.mappings = append(r.mappings, fm)
 	}
@@ -107,14 +108,14 @@ func (s *Service) PrepareDownloadForGetAll(ctx context.Context, req *model.Reque
 			name = fm.field
 		}
 		if names[name] {
-			return nil, ValidationError(fmt.Sprintf("Field_name appears more than once in field_mappings: %s", name))
+			return nil, apierr.ValidationError.New(fmt.Sprintf("Field_name appears more than once in field_mappings: %s", name))
 		}
 		names[name] = true
 		keys := map[string]bool{}
 		for _, v := range fm.values {
 			k := canonKey(v.key)
 			if keys[k] {
-				return nil, ValidationError(fmt.Sprintf("Value key appears more than once in field_mappings: %s", pyStr(v.key)))
+				return nil, apierr.ValidationError.New(fmt.Sprintf("Value key appears more than once in field_mappings: %s", pyStr(v.key)))
 			}
 			keys[k] = true
 		}
@@ -127,11 +128,11 @@ func (s *Service) PrepareDownloadForGetAll(ctx context.Context, req *model.Reque
 		return nil, err
 	}
 	if s.KV == nil {
-		return nil, DataError("key value store is not available")
+		return nil, apierr.DataError.New("key value store is not available")
 	}
 	body, err := json.Marshal(req.Data)
 	if err != nil {
-		return nil, DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	id := s.NewID()
 	if err := s.KV.SetEx(ctx, downloadKeyPrefix+id, s.Config.DownloadRedisTimeout, body); err != nil {
@@ -144,7 +145,7 @@ type pageFunc func(ctx context.Context, page, pageSize int) ([]map[string]any, e
 
 func (s *Service) pageFetcher(repo Repository, company string, pr prepareRequest, callData map[string]any) (pageFunc, error) {
 	if pr.entityType != "task" && pr.entityType != "model" {
-		return nil, ValidationError(fmt.Sprintf("Unsupported entity type: %s", pyStr(nilIfEmpty(pr.entityType))))
+		return nil, apierr.ValidationError.New(fmt.Sprintf("Unsupported entity type: %s", pyStr(nilIfEmpty(pr.entityType))))
 	}
 	return func(ctx context.Context, page, pageSize int) ([]map[string]any, error) {
 		params := CopyMap(callData)
@@ -175,22 +176,22 @@ func (s *Service) DownloadForGetAll(ctx context.Context, req *model.Request, com
 		return nil, err
 	}
 	if s.KV == nil {
-		return nil, DataError("key value store is not available")
+		return nil, apierr.DataError.New("key value store is not available")
 	}
 	raw, found, err := s.KV.Get(ctx, downloadKeyPrefix+prepareID)
 	if err != nil {
 		return nil, err
 	}
 	if !found || len(raw) == 0 {
-		return nil, InvalidID("prepare ID not found", "prepare_id", prepareID)
+		return nil, apierr.InvalidID.New("prepare ID not found", "prepare_id", prepareID)
 	}
 	var callData map[string]any
 	if err := json.Unmarshal(raw, &callData); err != nil {
-		return nil, newErr(500, 100, "general data error", "failed parsing prepared data", "ex", err.Error())
+		return nil, apierr.DataError.New("failed parsing prepared data", "ex", err.Error())
 	}
 	pr, err := parsePrepare(callData)
 	if err != nil {
-		return nil, newErr(500, 100, "general data error", "failed parsing prepared data", "ex", err.Error())
+		return nil, apierr.DataError.New("failed parsing prepared data", "ex", err.Error())
 	}
 	fetch, err := s.pageFetcher(repo, company, pr, callData)
 	if err != nil {

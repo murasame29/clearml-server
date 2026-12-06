@@ -14,7 +14,7 @@ import (
 func TestRegistrations_DoNotConflict(t *testing.T) {
 	t.Parallel()
 
-	deps := model.Dependencies{
+	deps := Dependencies{
 		Config: config.Config{
 			APIServer: config.APIServer{
 				MaxVersion:        "2.35",
@@ -30,8 +30,10 @@ func TestRegistrations_DoNotConflict(t *testing.T) {
 		switch p := provider.(type) {
 		case func() model.Registration:
 			registration = p()
-		case func(model.Dependencies) model.Registration:
+		case func(Dependencies) model.Registration:
 			registration = p(deps)
+		case func(model.Registry, Dependencies) model.Registration:
+			registration = p(reg, deps)
 		case func(model.Registry) model.Registration:
 			registration = p(reg)
 		default:
@@ -40,7 +42,7 @@ func TestRegistrations_DoNotConflict(t *testing.T) {
 		if registration.Register == nil {
 			t.Fatalf("nil registration from %T", provider)
 		}
-		if err := registration.Register(reg, deps); err != nil {
+		if err := registration.Register(reg); err != nil {
 			t.Fatalf("register %T: %v", provider, err)
 		}
 	}

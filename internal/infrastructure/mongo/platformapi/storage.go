@@ -7,8 +7,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"net/url"
-	"strings"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -17,18 +15,6 @@ import (
 
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 )
-
-// DatabaseName returns the database named in a Mongo URI path, or fallback when absent.
-func DatabaseName(uri, fallback string) string {
-	parsed, err := url.Parse(uri)
-	if err != nil {
-		return fallback
-	}
-	if name := strings.Trim(parsed.Path, "/"); name != "" {
-		return name
-	}
-	return fallback
-}
 
 func newID() string {
 	var data [16]byte

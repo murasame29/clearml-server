@@ -4,27 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	app "github.com/clearml/clearml-server/internal/application/modelfamily"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 
+	"github.com/clearml/clearml-server/internal/model/taskstatus"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-var taskStatusTransitions = map[string][]string{
-	"created":     {"queued", "in_progress"},
-	"queued":      {"created", "in_progress", "stopped"},
-	"in_progress": {"stopped", "failed", "created", "completed"},
-	"stopped":     {"closed", "created", "failed", "queued", "in_progress", "published", "publishing", "completed"},
-	"closed":      {"created", "failed", "published", "publishing", "stopped"},
-	"failed":      {"created", "stopped", "published", "queued"},
-	"publishing":  {"published"},
-	"published":   {},
-	"completed":   {"published", "in_progress", "created"},
-}
-
 func (s *Store) bsonNow() bson.DateTime { return bson.NewDateTimeFromTime(s.now().UTC()) }
 
 // GetTaskForWriting returns a task visible to the company, including its company field.
-func (s *Store) GetTaskForWriting(ctx context.Context, company, id string, only []string) (Doc, error) {
+func (s *Store) GetTaskForWriting(ctx context.Context, company, id string, only []string) (app.Doc, error) {
 	if len(only) > 0 && !contains(only, "company") {
 		only = append(append([]string{}, only...), "company")
 	}
@@ -33,7 +24,7 @@ func (s *Store) GetTaskForWriting(ctx context.Context, company, id string, only 
 }
 
 // GetTask returns a task by id and optional company ("" matches any company).
-func (s *Store) GetTask(ctx context.Context, company, id string, only []string) (Doc, error) {
+func (s *Store) GetTask(ctx context.Context, company, id string, only []string) (app.Doc, error) {
 	filter := bson.D{{Key: "_id", Value: id}}
 	if company != "" {
 		filter = append(filter, bson.E{Key: "company", Value: company})
@@ -42,10 +33,10 @@ func (s *Store) GetTask(ctx context.Context, company, id string, only []string) 
 }
 
 // UpdateTaskStats ports TaskBLL.update_statistics for last iteration and output model updates.
-func (s *Store) UpdateTaskStats(ctx context.Context, u TaskStatsUpdate) error {
+func (s *Store) UpdateTaskStats(ctx context.Context, u app.TaskStatsUpdate) error {
 	task, err := s.GetTask(ctx, u.Company, u.TaskID, []string{"status", "started"})
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if errors.Is(err, app.ErrNotFound) {
 			return nil
 		}
 		return err
@@ -114,25 +105,24 @@ func (s *Store) PullTaskOutputModel(ctx context.Context, taskID, modelID, user s
 }
 
 // PublishTask ports publish_task without publishing the task models.
-func (s *Store) PublishTask(ctx context.Context, taskID, company, user string, force bool) (Doc, error) {
+func (s *Store) PublishTask(ctx context.Context, taskID, company, user string, force bool) (app.Doc, error) {
 	task, err := s.GetTaskForWriting(ctx, company, taskID, nil)
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return nil, InvalidTaskID("", "id", taskID, "company", company)
+		if errors.Is(err, app.ErrNotFound) {
+			return nil, app.InvalidTaskID("", "id", taskID, "company", company)
 		}
 		return nil, err
 	}
 	if c, _ := task["company"].(string); c == "" {
-		return nil, NoWritePermission(fmt.Sprintf("cannot modify public task(s), ids=(%s,)", taskID))
+		return nil, app.NoWritePermission(fmt.Sprintf("cannot modify public task(s), ids=(%s,)", taskID))
 	}
 	current, _ := task["status"].(string)
 	if !force {
-		allowed, known := taskStatusTransitions[current]
-		if !known {
-			return nil, InternalError(fmt.Sprintf("Current status %s not supported by state machine", current))
+		if !taskstatus.Known(current) {
+			return nil, app.InternalError(fmt.Sprintf("Current status %s not supported by state machine", current))
 		}
-		if !contains(allowed, "published") {
-			return nil, InvalidTaskStatus("Invalid status change", "current_status", current, "new_status", "published")
+		if !taskstatus.CanChange(current, taskstatus.Published) {
+			return nil, app.InvalidTaskStatus("Invalid status change", "current_status", current, "new_status", "published")
 		}
 	}
 	now := s.now().UTC()
@@ -150,7 +140,7 @@ func (s *Store) PublishTask(ctx context.Context, taskID, company, user string, f
 		return nil, translateMongoErr(err)
 	}
 	if res.MatchedCount == 0 {
-		return nil, NewAPIError(400, 121, "failed changing task status. probably someone changed it before you", "",
+		return nil, apierr.FailedChangingTaskStatus.New("",
 			"task_id", taskID, "current_status", current, "new_status", "published")
 	}
 	if project, _ := task["project"].(string); project != "" {
@@ -158,8 +148,8 @@ func (s *Store) PublishTask(ctx context.Context, taskID, company, user string, f
 			return nil, fmt.Errorf("update project last_update: %w", err)
 		}
 	}
-	stamp := FormatTime(now)
-	return Doc{"updated": int64(res.MatchedCount), "fields": Doc{
+	stamp := app.FormatTime(now)
+	return app.Doc{"updated": int64(res.MatchedCount), "fields": app.Doc{
 		"status": "published", "status_reason": "", "status_message": "", "status_changed": stamp,
 		"last_update": stamp, "last_change": stamp, "last_changed_by": user, "published": stamp,
 	}}, nil

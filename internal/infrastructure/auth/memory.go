@@ -17,9 +17,9 @@ import (
 // Memory is an in-memory implementation of all stores, intended for tests.
 type Memory struct {
 	mu          sync.Mutex
-	Users       map[string]*User
-	Companies   map[string]*Company
-	Backend     map[string]*BackendUser
+	Users       map[string]*contract.User
+	Companies   map[string]*contract.Company
+	Backend     map[string]*contract.BackendUser
 	Revoked     map[string]time.Time
 	ActiveUsers []string
 	Now         clock.NowFunc
@@ -27,27 +27,27 @@ type Memory struct {
 
 func NewMemory() *Memory {
 	return &Memory{
-		Users: map[string]*User{}, Companies: map[string]*Company{},
-		Backend: map[string]*BackendUser{}, Revoked: map[string]time.Time{},
+		Users: map[string]*contract.User{}, Companies: map[string]*contract.Company{},
+		Backend: map[string]*contract.BackendUser{}, Revoked: map[string]time.Time{},
 	}
 }
 
-func match(u *User, id, company string) bool {
+func match(u *contract.User, id, company string) bool {
 	return u.ID == id && (company == "" || u.Company == company)
 }
 
-func (m *Memory) Get(_ context.Context, id, company string) (*User, error) {
+func (m *Memory) Get(_ context.Context, id, company string) (*contract.User, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if u, ok := m.Users[id]; ok && match(u, id, company) {
 		c := *u
-		c.Credentials = append([]Credential(nil), u.Credentials...)
+		c.Credentials = append([]contract.Credential(nil), u.Credentials...)
 		return &c, nil
 	}
 	return nil, model.ErrNotFound
 }
 
-func (m *Memory) FindByCredentials(_ context.Context, key, secret string) (*User, error) {
+func (m *Memory) FindByCredentials(_ context.Context, key, secret string) (*contract.User, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, u := range m.Users {
@@ -61,7 +61,7 @@ func (m *Memory) FindByCredentials(_ context.Context, key, secret string) (*User
 	return nil, model.ErrNotFound
 }
 
-func (m *Memory) Insert(_ context.Context, user *User) error {
+func (m *Memory) Insert(_ context.Context, user *contract.User) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, u := range m.Users {
@@ -86,7 +86,7 @@ func (m *Memory) Delete(_ context.Context, id, company string) (int64, error) {
 	return 0, nil
 }
 
-func (m *Memory) AddCredential(_ context.Context, id, company string, cred Credential) (int64, error) {
+func (m *Memory) AddCredential(_ context.Context, id, company string, cred contract.Credential) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if u, ok := m.Users[id]; ok && match(u, id, company) {
@@ -165,9 +165,9 @@ func (m *Memory) SetName(_ context.Context, id, name string) error {
 type memCompanies struct{ m *Memory }
 
 // CompanyStore returns the company view of the memory store.
-func (m *Memory) CompanyStore() CompanyStore { return memCompanies{m} }
+func (m *Memory) CompanyStore() contract.CompanyStore { return memCompanies{m} }
 
-func (c memCompanies) Get(_ context.Context, id string) (*Company, error) {
+func (c memCompanies) Get(_ context.Context, id string) (*contract.Company, error) {
 	c.m.mu.Lock()
 	defer c.m.mu.Unlock()
 	if co, ok := c.m.Companies[id]; ok {
@@ -180,9 +180,9 @@ func (c memCompanies) Get(_ context.Context, id string) (*Company, error) {
 type memBackend struct{ m *Memory }
 
 // BackendStore returns the backend user view of the memory store.
-func (m *Memory) BackendStore() BackendUserStore { return memBackend{m} }
+func (m *Memory) BackendStore() contract.BackendUserStore { return memBackend{m} }
 
-func (b memBackend) Insert(_ context.Context, u *BackendUser) error {
+func (b memBackend) Insert(_ context.Context, u *contract.BackendUser) error {
 	b.m.mu.Lock()
 	defer b.m.mu.Unlock()
 	if _, ok := b.m.Backend[u.ID]; ok {
@@ -212,7 +212,7 @@ func (b memBackend) Delete(_ context.Context, id string) (int64, error) {
 	return 0, nil
 }
 
-func (b memBackend) Get(_ context.Context, id, company string) (*BackendUser, error) {
+func (b memBackend) Get(_ context.Context, id, company string) (*contract.BackendUser, error) {
 	b.m.mu.Lock()
 	defer b.m.mu.Unlock()
 	if u, ok := b.m.Backend[id]; ok && (company == "" || u.Company == company) {
@@ -222,10 +222,10 @@ func (b memBackend) Get(_ context.Context, id, company string) (*BackendUser, er
 	return nil, model.ErrNotFound
 }
 
-func (b memBackend) List(_ context.Context, q ListQuery) ([]map[string]any, error) {
+func (b memBackend) List(_ context.Context, q contract.ListQuery) ([]map[string]any, error) {
 	b.m.mu.Lock()
 	defer b.m.mu.Unlock()
-	var items []*BackendUser
+	var items []*contract.BackendUser
 	for _, u := range b.m.Backend {
 		if q.Company != "" && u.Company != q.Company {
 			continue
@@ -302,7 +302,7 @@ func contains(list []string, v string) bool {
 type memRevocations struct{ m *Memory }
 
 // RevocationStore returns the token revocation view of the memory store.
-func (m *Memory) RevocationStore() RevocationStore { return memRevocations{m} }
+func (m *Memory) RevocationStore() contract.RevocationStore { return memRevocations{m} }
 
 func (r memRevocations) IsRevoked(_ context.Context, id string) (bool, error) {
 	r.m.mu.Lock()
@@ -319,7 +319,7 @@ func (r memRevocations) Revoke(_ context.Context, id string, expires, _ time.Tim
 }
 
 // BackendUserMap renders a backend user as the API dict. Preferences are included on request.
-func BackendUserMap(u *BackendUser, withPreferences bool) map[string]any {
+func BackendUserMap(u *contract.BackendUser, withPreferences bool) map[string]any {
 	return contract.BackendUserMap(u, withPreferences)
 }
 

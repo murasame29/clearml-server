@@ -1,48 +1,9 @@
 package project
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
-	"fmt"
-	"strings"
-	"time"
-
 	"github.com/clearml/clearml-server/internal/application/project/domain"
 	"github.com/clearml/clearml-server/internal/model"
-	elasticsearch "github.com/elastic/go-elasticsearch/v8"
 )
-
-// NewRegistration returns the registration of the projects.* endpoints.
-func NewRegistration() model.Registration {
-	return model.Registration{Register: Register}
-}
-
-// NewRegistrationWithServices wires external event cleanup and URL scheduling.
-func NewRegistrationWithServices(cleaner domain.ContentCleaner, scheduler domain.URLScheduler) model.Registration {
-	return model.Registration{Register: func(registry model.Registry, deps model.Dependencies) error {
-		return register(registry, deps, cleaner, scheduler)
-	}}
-}
-
-// Register wires the service to the configured databases and registers the endpoints.
-func Register(registry model.Registry, deps model.Dependencies) error {
-	return register(registry, deps, nil, nil)
-}
-
-func register(registry model.Registry, deps model.Dependencies, cleaner domain.ContentCleaner, scheduler domain.URLScheduler) error {
-	var opts []Option
-	if cleaner != nil {
-		opts = append(opts, WithCleaner(cleaner))
-	}
-	if scheduler != nil {
-		opts = append(opts, WithURLScheduler(scheduler))
-	}
-	if deps.Now != nil {
-		opts = append(opts, WithClock(deps.Now))
-	}
-	return NewService(nil, opts...).Register(registry)
-}
 
 // Register registers the endpoints of the service.
 func (s *Service) Register(registry model.Registry) error {
@@ -85,36 +46,3 @@ func (s *Service) Register(registry model.Registry) error {
 	}
 	return nil
 }
-
-// NewElasticCleaner exposes the Elasticsearch-backed event cleaner for wiring.
-func NewElasticCleaner(client *elasticsearch.Client) domain.ContentCleaner {
-	return elasticCleaner{client: client}
-}
-
-// elasticCleaner deletes task and model events from the events indices.
-type elasticCleaner struct{ client *elasticsearch.Client }
-
-func (c elasticCleaner) DeleteEvents(ctx context.Context, company string, ids []string, _ bool) error {
-	index := "events-*-" + strings.ToLower(company)
-	for start := 0; start < len(ids); start += 100 {
-		end := min(start+100, len(ids))
-		body, _ := json.Marshal(map[string]any{"query": map[string]any{"terms": map[string]any{"task": ids[start:end]}}})
-		res, err := c.client.DeleteByQuery([]string{index}, bytes.NewReader(body),
-			c.client.DeleteByQuery.WithContext(ctx),
-			c.client.DeleteByQuery.WithConflicts("proceed"),
-			c.client.DeleteByQuery.WithIgnoreUnavailable(true),
-			c.client.DeleteByQuery.WithAllowNoIndices(true),
-			c.client.DeleteByQuery.WithWaitForCompletion(false),
-		)
-		if err != nil {
-			return err
-		}
-		_ = res.Body.Close()
-		if res.IsError() {
-			return fmt.Errorf("delete events: %s", res.Status())
-		}
-	}
-	return nil
-}
-
-var _ = time.Second

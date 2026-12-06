@@ -15,8 +15,6 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
-const databaseName = "backend"
-
 // Repositories groups the adapters used by the task editing service.
 type Repositories struct {
 	Tasks    domain.TaskRepository
@@ -33,12 +31,11 @@ type URLs struct {
 	Scheduler URLScheduler
 }
 
-// New builds the adapters; it returns nil when no MongoDB client is available.
-func New(client *mongo.Client, rds *redis.Client, es *elasticsearch.Client, urls URLs, now clock.NowFunc) *Repositories {
-	if client == nil {
+// New builds the adapters; it returns nil when no backend database is available.
+func New(db *mongo.Database, rds *redis.Client, es *elasticsearch.Client, urls URLs, now clock.NowFunc) *Repositories {
+	if db == nil {
 		return nil
 	}
-	db := client.Database(databaseName)
 	repos := &Repositories{
 		Tasks:    &tasks{coll: db.Collection("task"), trash: "task__trash", now: now},
 		Models:   &models{coll: db.Collection("model")},

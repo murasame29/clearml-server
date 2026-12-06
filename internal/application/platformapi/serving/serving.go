@@ -7,15 +7,12 @@ import (
 	"math"
 	"time"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
-	"github.com/clearml/clearml-server/internal/application/platformapi/elasticstats"
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
-
-func NewRegistration() model.Registration { return model.Registration{Register: Register} }
 
 // Service holds the serving container use cases.
 type Service struct {
@@ -23,16 +20,6 @@ type Service struct {
 	Store    port.ServingStore
 	Stats    port.ServingStatsStore
 	Now      func() time.Time
-}
-
-func Register(registry model.Registry, deps model.Dependencies) error {
-	svc := &Service{Settings: settings.Load(deps.Config, nil), Now: deps.Now}
-	if deps.WorkersElastic != nil {
-		svc.Stats = elasticstats.New(deps.WorkersElastic, elasticstats.Options{
-			ServingMinChartIntervalSec: svc.Settings.ServingMinChartInterval, Now: deps.Now,
-		}).Serving()
-	}
-	return svc.Register(registry)
 }
 
 // Register adds the serving endpoints to the registry.
@@ -65,7 +52,7 @@ func (s *Service) now() time.Time {
 
 func (s *Service) store() (port.ServingStore, error) {
 	if s.Store == nil {
-		return nil, apierr.Internal("serving store is not configured")
+		return nil, apierr.InternalError.New("serving store is not configured")
 	}
 	return s.Store, nil
 }
@@ -87,16 +74,16 @@ type servingModel struct {
 
 func (m servingModel) validate() error {
 	if m.ContainerID == "" || m.EndpointName == "" || m.ModelName == "" {
-		return apierr.Validation("field is required!")
+		return apierr.ValidationError.New("field is required!")
 	}
 	for _, ref := range m.Reference {
 		switch ref.Type {
 		case "app_id", "app_instance", "model", "task", "url":
 		default:
-			return apierr.Validation(fmt.Sprintf("value '%s' is wrong, expected to be one of: app_id, app_instance, model, task, url", ref.Type))
+			return apierr.ValidationError.New(fmt.Sprintf("value '%s' is wrong, expected to be one of: app_id, app_instance, model, task, url", ref.Type))
 		}
 		if ref.Value == "" {
-			return apierr.Validation("field is required!")
+			return apierr.ValidationError.New("field is required!")
 		}
 	}
 	return nil
@@ -141,7 +128,7 @@ func (s *Service) registerContainer(ctx context.Context, req *model.Request) (an
 		timeout = *request.Timeout
 	}
 	if timeout < 1 {
-		return nil, apierr.Validation(fmt.Sprintf("value '%d' is too low, minimum is '1'", timeout))
+		return nil, apierr.ValidationError.New(fmt.Sprintf("value '%d' is too low, minimum is '1'", timeout))
 	}
 	store, err := s.store()
 	if err != nil {
@@ -151,7 +138,7 @@ func (s *Service) registerContainer(ctx context.Context, req *model.Request) (an
 	entry := request.entry(containerKey(identity.CompanyID, request.ContainerID), identity.CompanyID, httpx.RealIP(req))
 	entry.RegisterTime, entry.RegisterTimeout, entry.LastActivityTime = port.NewTime(now), timeout, port.NewTime(now)
 	if err := store.Save(ctx, entry); err != nil {
-		return nil, apierr.General(err.Error())
+		return nil, apierr.GeneralError.New(err.Error())
 	}
 	return nil, nil
 }
@@ -172,7 +159,7 @@ func (s *Service) unregisterContainer(ctx context.Context, req *model.Request) (
 		return nil, err
 	}
 	if request.ContainerID == "" {
-		return nil, apierr.Validation("field is required!")
+		return nil, apierr.ValidationError.New("field is required!")
 	}
 	store, err := s.store()
 	if err != nil {
@@ -185,18 +172,18 @@ func (s *Service) unregisterContainer(ctx context.Context, req *model.Request) (
 	}
 	if entry != nil {
 		if err := store.RemoveFromURL(ctx, entry.CompanyID, entry.EndpointURL, entry.Key); err != nil {
-			return nil, apierr.General(err.Error())
+			return nil, apierr.GeneralError.New(err.Error())
 		}
 	}
 	deleted, err := store.Delete(ctx, key)
 	if err != nil {
-		return nil, apierr.General(err.Error())
+		return nil, apierr.GeneralError.New(err.Error())
 	}
 	if deleted {
 		return nil, nil
 	}
 	if !s.Settings.ServingAutoUnregister {
-		return nil, apierr.ContainerNotRegistered("container", request.ContainerID)
+		return nil, apierr.ContainerNotRegistered.New("", "container", request.ContainerID)
 	}
 	return nil, nil
 }
@@ -221,7 +208,7 @@ func (s *Service) statusReport(ctx context.Context, req *model.Request) (any, er
 		return nil, err
 	}
 	if request.EndpointURL == nil || *request.EndpointURL == "" {
-		return nil, apierr.Validation("Missing required field 'endpoint_url'")
+		return nil, apierr.ValidationError.New("Missing required field 'endpoint_url'")
 	}
 	store, err := s.store()
 	if err != nil {
@@ -241,7 +228,7 @@ func (s *Service) statusReport(ctx context.Context, req *model.Request) (any, er
 		}
 		registerTime, timeout = existing.RegisterTime, existing.RegisterTimeout
 	} else if !s.Settings.ServingAutoRegister {
-		return nil, apierr.ContainerNotRegistered("container", request.ContainerID)
+		return nil, apierr.ContainerNotRegistered.New("", "container", request.ContainerID)
 	}
 
 	entry := request.entry(key, identity.CompanyID, ip)
@@ -249,13 +236,13 @@ func (s *Service) statusReport(ctx context.Context, req *model.Request) (any, er
 	entry.LatencyMs, entry.MachineStats = request.LatencyMs, request.MachineStats
 	entry.RegisterTime, entry.RegisterTimeout, entry.LastActivityTime = registerTime, timeout, port.NewTime(now)
 	if err := store.Save(ctx, entry); err != nil {
-		return nil, apierr.General(err.Error())
+		return nil, apierr.GeneralError.New(err.Error())
 	}
 	if s.Stats == nil {
-		return nil, apierr.Internal("serving statistics storage is not configured")
+		return nil, apierr.InternalError.New("serving statistics storage is not configured")
 	}
 	if err := s.Stats.LogStats(ctx, entry); err != nil {
-		return nil, apierr.General(err.Error())
+		return nil, apierr.GeneralError.New(err.Error())
 	}
 	return nil, nil
 }
@@ -271,7 +258,7 @@ func (s *Service) getEndpoints(ctx context.Context, req *model.Request) (any, er
 	}
 	entries, err := store.All(ctx, identity.CompanyID)
 	if err != nil {
-		return nil, apierr.General(err.Error())
+		return nil, apierr.GeneralError.New(err.Error())
 	}
 	var urls []string
 	groups := map[string][]*port.ServingContainer{}
@@ -350,7 +337,7 @@ func (s *Service) getLoadingInstances(ctx context.Context, req *model.Request) (
 	}
 	entries, err := store.ForURL(ctx, identity.CompanyID, nil)
 	if err != nil {
-		return nil, apierr.General(err.Error())
+		return nil, apierr.GeneralError.New(err.Error())
 	}
 	now := s.now()
 	instances := make([]map[string]any, 0, len(entries))
@@ -377,7 +364,7 @@ func (s *Service) getEndpointDetails(ctx context.Context, req *model.Request) (a
 		return nil, err
 	}
 	if request.EndpointURL == "" {
-		return nil, apierr.Validation("field is required!")
+		return nil, apierr.ValidationError.New("field is required!")
 	}
 	store, err := s.store()
 	if err != nil {
@@ -385,10 +372,10 @@ func (s *Service) getEndpointDetails(ctx context.Context, req *model.Request) (a
 	}
 	entries, err := store.ForURL(ctx, identity.CompanyID, &request.EndpointURL)
 	if err != nil {
-		return nil, apierr.General(err.Error())
+		return nil, apierr.GeneralError.New(err.Error())
 	}
 	if len(entries) == 0 {
-		return nil, apierr.NoContainersForURL("url", request.EndpointURL)
+		return nil, apierr.NoContainersForURL.New("", "url", request.EndpointURL)
 	}
 	var uptime *int
 	lastUpdate := entries[0].LastActivityTime
@@ -446,13 +433,13 @@ func (s *Service) getMetricsHistory(ctx context.Context, req *model.Request) (an
 		return nil, err
 	}
 	if request.FromDate == nil || request.ToDate == nil || request.Interval == nil || request.EndpointURL == "" {
-		return nil, apierr.Validation("field is required!")
+		return nil, apierr.ValidationError.New("field is required!")
 	}
 	if *request.FromDate < 0 || *request.ToDate < 0 {
-		return nil, apierr.Validation("value is too low, minimum is '0'")
+		return nil, apierr.ValidationError.New("value is too low, minimum is '0'")
 	}
 	if *request.Interval < 1 {
-		return nil, apierr.Validation(fmt.Sprintf("value '%d' is too low, minimum is '1'", *request.Interval))
+		return nil, apierr.ValidationError.New(fmt.Sprintf("value '%d' is too low, minimum is '1'", *request.Interval))
 	}
 	metric := request.MetricType
 	if metric == "" {
@@ -463,11 +450,11 @@ func (s *Service) getMetricsHistory(ctx context.Context, req *model.Request) (an
 		valid = valid || candidate == metric
 	}
 	if !valid {
-		return nil, apierr.Validation(fmt.Sprintf("value '%s' is wrong, expected to be one of: %v", metric, metricTypes))
+		return nil, apierr.ValidationError.New(fmt.Sprintf("value '%s' is wrong, expected to be one of: %v", metric, metricTypes))
 	}
 	charts := request.InstanceCharts == nil || *request.InstanceCharts
 	if s.Stats == nil {
-		return nil, apierr.Internal("serving statistics storage is not configured")
+		return nil, apierr.InternalError.New("serving statistics storage is not configured")
 	}
 	result, err := s.Stats.EndpointMetrics(ctx, identity.CompanyID, port.MetricsHistoryRequest{
 		FromDate: *request.FromDate, ToDate: *request.ToDate, Interval: *request.Interval,
