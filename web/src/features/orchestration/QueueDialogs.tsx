@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Modal } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -13,7 +13,7 @@ export function QueueFormDialog({ queue, onClose, onDone }: { queue?: QueueRow; 
   const [displayName, setDisplayName] = useState(queue?.display_name ?? '');
   const [touched, setTouched] = useState({ name: false, display: false });
   const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const queues = useQuery({ queryKey: ['orch-queue-names'], queryFn: fetchQueueNames });
   const names = useMemo(() => (queues.data ?? []).map((q) => q.name).filter((n) => n !== queue?.name), [queues.data, queue]);
 
@@ -27,9 +27,8 @@ export function QueueFormDialog({ queue, onClose, onDone }: { queue?: QueueRow; 
     : displayName && names.includes(displayName) ? "Display name shouldn't use an existing queue name" : '';
   const invalid = !!nameError || !!displayError;
 
-  const submit = async () => {
+  const submit = () => startSaving(async () => {
     if (invalid || saving) return;
-    setSaving(true);
     try {
       if (isEdit) await api('queues.update', { queue: queue.id, name, display_name: displayName || null });
       else await api('queues.create', { name, display_name: displayName || null });
@@ -37,9 +36,8 @@ export function QueueFormDialog({ queue, onClose, onDone }: { queue?: QueueRow; 
       onDone();
     } catch (error) {
       showToast('error', `${isEdit ? 'Queue Update Failed' : 'Queue Created Failed'}: ${errorMessage(error)}`);
-      setSaving(false);
     }
-  };
+  });
 
   return (
     <Modal

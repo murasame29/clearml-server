@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useDebouncedValue } from './ui';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
@@ -106,17 +107,13 @@ type User = { id: string; name: string };
 export function GlobalSearchDialog({ onClose, initialQuery = '' }: { onClose: () => void; initialQuery?: string }) {
   const navigate = useNavigate();
   const [input, setInput] = useState(initialQuery);
-  const [query, setQuery] = useState(initialQuery);
   const [regExp, setRegExp] = useState(false);
   const [tab, setTab] = useState<TabId>('projects');
   const [showFilters, setShowFilters] = useState(true);
   const [users, setUsers] = useState<string[]>([]);
   const [addingUser, setAddingUser] = useState(false);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setQuery(input.trim()), 300);
-    return () => window.clearTimeout(timer);
-  }, [input]);
+  const query = useDebouncedValue(input.trim(), 300);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };

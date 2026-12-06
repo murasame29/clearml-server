@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Modal } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -83,7 +83,7 @@ export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRo
   const [settingsChanged, setSettingsChanged] = useState(false);
   const [hiddenChanged, setHiddenChanged] = useState(false);
   const [search, setSearch] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const scalars = useScalars(project.id);
   const [details, setDetails] = useState<ProjectRow | null>(null);
 
@@ -128,8 +128,7 @@ export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRo
   };
   const update = (changes: Partial<ScalarSettings>) => { setSettingsChanged(true); setSettings((current) => ({ ...current, ...changes })); };
 
-  const save = async () => {
-    setSaving(true);
+  const save = () => startSaving(async () => {
     try {
       if (generalChanged) {
         await api('projects.update', {
@@ -144,9 +143,8 @@ export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRo
       onClose(true);
     } catch (error) {
       toast(`Project update failed: ${error instanceof Error ? error.message : String(error)}`, 'error');
-      setSaving(false);
     }
-  };
+  });
 
   const canSave = !readOnly && !generalInvalid && (generalChanged || settingsChanged || hiddenChanged) && !saving;
   const smoothLabel = settings.smoothType === 'gaussian' ? 'Kernel' : settings.smoothType === 'runningAverage' ? 'Window size' : 'Alpha';

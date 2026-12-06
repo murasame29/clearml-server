@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useDebouncedValue } from '../components/ui';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -136,7 +137,7 @@ function ExperimentsView({ projectId }: { projectId: string }) {
   const cache = useRef(new Map<string, TaskRow>(restored.current?.rows.map((row) => [row.id, row]) ?? []));
   const scrollTop = useRef(restored.current?.scrollTop ?? 0);
   const generation = useRef(0);
-  const debouncedSearch = useDebounced(search);
+  const debouncedSearch = useDebouncedValue(search, 300);
   const selectedIds = showAllSelected ? checked : undefined;
 
   const viewProject = useRef(projectId);
@@ -219,15 +220,6 @@ function ExperimentsView({ projectId }: { projectId: string }) {
     restored.current = undefined;
   }, []);
 
-  useEffect(() => {
-    if (!autoRefresh) return undefined;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && !menu) void refreshLoaded();
-    }, 30_000);
-    return () => window.clearInterval(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoRefresh, menu, rows.length]);
-
   const refreshLoaded = useCallback(async () => {
     const loaded = rows.length;
     if (loaded === 0) { await loadFirst(true); return; }
@@ -243,6 +235,15 @@ function ExperimentsView({ projectId }: { projectId: string }) {
       // Silent: the next refresh will retry.
     }
   }, [loadFirst, rows.length]);
+
+  const autoRefreshTick = useEffectEvent(() => {
+    if (document.visibilityState === 'visible' && !menu) void refreshLoaded();
+  });
+  useEffect(() => {
+    if (!autoRefresh) return undefined;
+    const timer = window.setInterval(autoRefreshTick, 30_000);
+    return () => window.clearInterval(timer);
+  }, [autoRefresh]);
 
   const onDone = useCallback((info: TaskDoneInfo) => {
     if (info.reload) {
@@ -558,10 +559,4 @@ function ExperimentsView({ projectId }: { projectId: string }) {
       ) : null}
     </div>
   );
-}
-
-function useDebounced<T>(value: T, delay = 300) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => { const timer = window.setTimeout(() => setDebounced(value), delay); return () => window.clearTimeout(timer); }, [value, delay]);
-  return debounced;
 }

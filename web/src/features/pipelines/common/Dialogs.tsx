@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode, useTransition } from 'react';
 import { Modal } from '../../../components/ui';
 import { CodeBlock, Checkbox } from './ui';
 import { KINDS, type Kind } from './kinds';
@@ -180,27 +180,24 @@ export function DeleteDialog({
   onClose: (deleted: boolean) => void;
 }) {
   const [artifacts, setArtifacts] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [busy, startBusy] = useTransition();
   const [result, setResult] = useState<DeleteResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const failed = result?.failed ?? [];
 
-  const run = async () => {
-    setBusy(true);
+  const run = () => startBusy(async () => {
     try {
       const res = await onDelete(artifacts);
       if (res.failed.length === 0) onClose(true);
       else {
         setResult(res);
         setOpen(true);
-        setBusy(false);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      setBusy(false);
     }
-  };
+  });
 
   const label = useMemo(() => (numSelected === 1 ? name : `${numSelected} ${header.replace(/^(Delete|Reset) /, '')}`), [name, numSelected, header]);
 

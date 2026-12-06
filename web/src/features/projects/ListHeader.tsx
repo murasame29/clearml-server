@@ -183,12 +183,3 @@ export function CardSearch({ value, onChange, placeholder }: { value: string; on
     </>
   );
 }
-
-export function useDebounced<T>(value: T, delay = 300): T {
-  const [state, setState] = useState(value);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setState(value), delay);
-    return () => window.clearTimeout(timer);
-  }, [value, delay]);
-  return state;
-}

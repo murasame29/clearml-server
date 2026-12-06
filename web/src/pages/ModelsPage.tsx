@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDebouncedValue } from '../components/ui';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { routes } from '../lib/routes';
 import { formatDate } from '../lib/format';
@@ -34,8 +35,7 @@ export function ModelsPage() {
   const archived = search.get('archive') === 'true';
   const [state, updateState] = useViewState(projectId);
   const [searchText, setSearchText] = useState('');
-  const [debounced, setDebounced] = useState('');
-  useEffect(() => { const t = window.setTimeout(() => setDebounced(searchText), 300); return () => window.clearTimeout(t); }, [searchText]);
+  const debounced = useDebouncedValue(searchText, 300);
   const [checked, setChecked] = useState<Map<string, ModelRow>>(new Map());
   const [showAll, setShowAll] = useState(false);
   const [highlight, setHighlight] = useState<string | undefined>();

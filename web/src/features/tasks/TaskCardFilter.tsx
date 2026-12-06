@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ColumnFilter, Popover } from './ColumnFilter';
 import type { FilterValue, TableFilters, TaskCol } from './model';
-import { useDebounce, useFilterOptions } from './TasksTable';
+import { useDebouncedValue } from '../../components/ui';
+import { useFilterOptions } from './TasksTable';
 
 type Props = {
   cols: TaskCol[];
@@ -17,7 +18,7 @@ export function TaskCardFilter({ cols, filters, projectId, archived, onFilter, o
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const [active, setActive] = useState<{ col: TaskCol; top: number } | null>(null);
   const [search, setSearch] = useState('');
-  const debounced = useDebounce(search);
+  const debounced = useDebouncedValue(search);
   const { options, loading, noMore, loadMore } = useFilterOptions(active?.col, projectId, archived, debounced);
   const columns = cols.filter((col) => col.showInCardFilters);
   const isFiltering = Object.values(filters).some((filter) => filter.value.length > 0);

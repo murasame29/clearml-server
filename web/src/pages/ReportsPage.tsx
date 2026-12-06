@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, ErrorBanner, Loading } from '../components/ui';
+import { Button, ErrorBanner, Loading, useDebouncedValue } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { usePreferences } from '../lib/preferences';
 import { routes } from '../lib/routes';
 import { useShowOnlyUserWork } from '../lib/workScope';
-import { CardSearch, EMPTY_FILTERS, FilterMenu, SortMenu, nextSort, useDebounced, type CardFilters, type SortState } from '../features/projects/ListHeader';
+import { CardSearch, EMPTY_FILTERS, FilterMenu, SortMenu, nextSort, type CardFilters, type SortState } from '../features/projects/ListHeader';
 import { ConfirmDialog, DotsLoadMore, ToastHost, toast } from '../features/projects/widgets';
 import {
   isArchived,
@@ -55,7 +55,7 @@ export function ReportsPage({ nested = false }: { nested?: boolean }) {
   const archive = searchParams.get('archive') === 'true';
 
   const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounced(search.trim(), 300);
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const [sort, setSort] = useState<SortState>({ field: 'last_update', desc: true });
   const [filters, setFilters] = useState<CardFilters>(EMPTY_FILTERS);
   const [dialog, setDialog] = useState<DialogState | null>(searchParams.get('new') === '1' ? { type: 'new' } : null);

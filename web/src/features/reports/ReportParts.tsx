@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { Button, Modal } from '../../components/ui';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, useTransition } from 'react';
+import { Button, Modal, useDebouncedValue } from '../../components/ui';
 import { formatRelative } from '../../lib/format';
 import { routes } from '../../lib/routes';
 import { api } from '../../lib/api';
 import { EntitySelector } from '../projects/EntitySelector';
 import { PROJECTS_ROOT, useProjectPathOptions } from '../projects/ProjectDialogs';
-import { useDebounced } from '../projects/ListHeader';
 import { Menu, MenuDivider, MenuItem, OutlinedField, TagList, toast, useMenuClose } from '../projects/widgets';
 import { isExampleReport, projectPathName, type IReport } from './api';
 
@@ -205,7 +204,7 @@ export function NewReportDialog({ defaultProjectId, defaultProjectName, onClose 
   const [touched, setTouched] = useState(false);
   const [description, setDescription] = useState('');
   const [project, setProject] = useState(defaultProjectName ?? PROJECTS_ROOT);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
   const options = useProjectPathOptions(project);
   void defaultProjectId;
@@ -213,8 +212,7 @@ export function NewReportDialog({ defaultProjectId, defaultProjectName, onClose 
   const projectError = !project.trim() ? 'Please select project.' : null;
   const invalid = !name.trim() || name.trim().length < 3 || Boolean(projectError);
 
-  const create = async () => {
-    setSaving(true);
+  const create = () => startSaving(async () => {
     setServerError(null);
     try {
       const target = await resolveProject(project, options.options);
@@ -231,9 +229,8 @@ export function NewReportDialog({ defaultProjectId, defaultProjectName, onClose 
     } catch (error) {
       setServerError(error instanceof Error ? error.message : String(error));
       toast('failed to create a new report', 'error');
-      setSaving(false);
     }
-  };
+  });
 
   return (
     <Modal title="CREATE NEW REPORT" iconClass="al-ico-reports" width={640} onClose={() => onClose()}>
@@ -269,16 +266,15 @@ export function MoveReportDialog({ report, onClose }: { report: IReport; onClose
   const current = projectPathName(report) || PROJECTS_ROOT;
   const [project, setProject] = useState(current);
   const [touched, setTouched] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const options = useProjectPathOptions(project);
-  const debounced = useDebounced(project, 0);
+  const debounced = useDebouncedValue(project, 0);
   void debounced;
   const same = project === current;
   const error = touched && !project.trim() ? 'Please provide a Project' : same && touched ? "Can't move the report to its current location" : null;
   const disabled = !project.trim() || same || saving;
 
-  const move = async () => {
-    setSaving(true);
+  const move = () => startSaving(async () => {
     try {
       const target = project === PROJECTS_ROOT ? { id: undefined, name: undefined } : await resolveProject(project, options.options).then((t) => ({ id: t.id ?? undefined, name: t.name }));
       const res = await api<{ project_id: string }>('reports.move', {
@@ -291,9 +287,8 @@ export function MoveReportDialog({ report, onClose }: { report: IReport; onClose
       onClose({ project_id: res.project_id, project_name: target.name ?? 'Projects root' });
     } catch (e) {
       toast(`failed to move report: ${e instanceof Error ? e.message : String(e)}`, 'error');
-      setSaving(false);
     }
-  };
+  });
 
   const reference = report.name.length > 80 ? `${report.name.slice(0, 77)}...` : report.name;
   return (

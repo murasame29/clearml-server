@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useDebouncedValue } from '../../components/ui';
 import { Link } from 'react-router-dom';
 import { fetchParents, fetchProjectOptions, fetchTaskTags, fetchTaskTypes, fetchUsers } from './api';
 import { ColumnFilter, Popover, type FilterOption } from './ColumnFilter';
@@ -77,7 +78,7 @@ function HeaderCell({ col, index, sort, filters, projectId, archived, onSort, on
 }) {
   const [open, setOpen] = useState<DOMRect | null>(null);
   const [search, setSearch] = useState('');
-  const debounced = useDebounce(search);
+  const debounced = useDebouncedValue(search);
   const { options, loading, noMore, loadMore } = useFilterOptions(open ? col : undefined, projectId, archived, debounced);
   const sorted = sort.find((item) => item.field === col.id);
   const value = filters[col.id]?.value ?? [];
@@ -136,12 +137,6 @@ function HeaderCell({ col, index, sort, filters, projectId, archived, onSort, on
       {!col.fixed ? <span className="tk-resizer" onMouseDown={startResize} onClick={(event) => event.stopPropagation()} /> : null}
     </th>
   );
-}
-
-export function useDebounce<T>(value: T, delay = 250) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => { const timer = window.setTimeout(() => setDebounced(value), delay); return () => window.clearTimeout(timer); }, [value, delay]);
-  return debounced;
 }
 
 function SelectionHeader({ rows, checked, onChecked, onSelectAllMatching }: { rows: TaskRow[]; checked: string[]; onChecked: (ids: string[]) => void; onSelectAllMatching: () => void }) {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDebouncedValue } from '../../components/ui';
 import { createPortal } from 'react-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -54,17 +55,13 @@ function FilterMenu({ title, options, value, onChange, searchable }: { title: st
 
 export function AddTasksDialog({ selected, onClose, onApply }: { projectId?: string; selected: string[]; onClose: () => void; onApply: (ids: string[]) => void }) {
   const [search, setSearch] = useState('');
-  const [debounced, setDebounced] = useState('');
+  const debounced = useDebouncedValue(search, 300);
   const [archived, setArchived] = useState(false);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [order, setOrder] = useState<string>('-started');
   const [checked, setChecked] = useState<string[]>(selected);
   const scroller = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(search), 300);
-    return () => window.clearTimeout(timer);
-  }, [search]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);

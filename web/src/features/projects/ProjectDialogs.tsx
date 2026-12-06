@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Button, Modal } from '../../components/ui';
+import { useEffect, useMemo, useState, useTransition } from 'react';
+import { Button, Modal, useDebouncedValue } from '../../components/ui';
 import { api } from '../../lib/api';
 import {
   OUTPUT_DEST_PATTERN,
@@ -15,7 +15,6 @@ import {
   type ProjectRow,
 } from './api';
 import { EntitySelector, type EntityOption } from './EntitySelector';
-import { useDebounced } from './ListHeader';
 import { ConfirmDialog, OutlinedField, toast } from './widgets';
 
 export const PROJECTS_ROOT = 'Projects root';
@@ -26,7 +25,7 @@ function errorText(error: unknown) {
 
 /** Options for the project-path selector, including the virtual "Projects root" entry. */
 export function useProjectPathOptions(text: string, includeRoot = true) {
-  const search = useDebounced(text === PROJECTS_ROOT ? '' : text, 250);
+  const search = useDebouncedValue(text === PROJECTS_ROOT ? '' : text, 250);
   const query = useProjectOptions(search);
   const projects = useMemo(() => (query.data?.pages.flatMap((page) => page.projects) ?? []), [query.data]);
   const showRoot = includeRoot && (text === '' || PROJECTS_ROOT.toLowerCase().includes(text.toLowerCase()));
@@ -69,13 +68,13 @@ export function NewProjectDialog({
   const [destination, setDestination] = useState('');
   const [touched, setTouched] = useState(false);
   const [exists, setExists] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
   const parentOptions = useProjectPathOptions(parent);
 
   const trimmed = name.trim();
   const fullName = `${parent === PROJECTS_ROOT || !parent ? '' : `${parent}/`}${name}`;
-  const debouncedFull = useDebounced(fullName, 300);
+  const debouncedFull = useDebouncedValue(fullName, 300);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,8 +92,7 @@ export function NewProjectDialog({
   const destError = destination && !OUTPUT_DEST_PATTERN.test(destination) ? 'Illegal output destination (e.g. s3://bucket. gs://bucket)' : null;
   const invalid = !trimmed || Boolean(nameError) || Boolean(parentError) || Boolean(destError);
 
-  const create = async () => {
-    setSaving(true);
+  const create = () => startSaving(async () => {
     setServerError(null);
     try {
       await api('projects.create', {
@@ -108,9 +106,8 @@ export function NewProjectDialog({
     } catch (error) {
       toast('Project Created Failed', 'error');
       setServerError(errorText(error));
-      setSaving(false);
     }
-  };
+  });
 
   return (
     <Modal title="NEW PROJECT" iconClass="al-ico-projects" width={640} onClose={() => onClose(false)}>
@@ -151,13 +148,13 @@ export function MoveProjectDialog({ project, onClose }: { project: ProjectRow; o
   const invalidate = useInvalidateProjects();
   const [destination, setDestination] = useState('');
   const [touched, setTouched] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const [conflict, setConflict] = useState(false);
   const options = useProjectPathOptions(destination);
   const from = locationOf(project.name);
   const base = shortName(project.name);
   const target = destination === PROJECTS_ROOT ? '' : destination;
-  const debounced = useDebounced(target, 300);
+  const debounced = useDebouncedValue(target, 300);
 
   useEffect(() => {
     let cancelled = false;
@@ -174,8 +171,7 @@ export function MoveProjectDialog({ project, onClose }: { project: ProjectRow; o
   else if (destination && !destination.trim()) error = "Project name can't contain only spaces.";
   const disabled = !destination.trim() || Boolean(error) || saving;
 
-  const move = async () => {
-    setSaving(true);
+  const move = () => startSaving(async () => {
     try {
       await api('projects.move', { project: project.id, new_location: target });
       toast(`${base} has been moved from ${from} to ${destination}`);
@@ -183,9 +179,8 @@ export function MoveProjectDialog({ project, onClose }: { project: ProjectRow; o
       onClose(true);
     } catch (e) {
       toast(`Project Move Failed: ${errorText(e)}`, 'error');
-      setSaving(false);
     }
-  };
+  });
 
   return (
     <Modal title="MOVE TO" iconClass="al-ico-move-to" width={640} onClose={() => onClose(false)}>

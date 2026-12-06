@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, EmptyState, Loading, ErrorBanner } from '../components/ui';
+import { Button, EmptyState, Loading, ErrorBanner, useDebouncedValue } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { usePreferences } from '../lib/preferences';
 import { routes } from '../lib/routes';
 import { useShowOnlyUserWork } from '../lib/workScope';
 import { useProjectDetail, useProjectsPage, type ProjectRow, type SortField } from '../features/projects/api';
-import { CardSearch, EMPTY_FILTERS, FilterMenu, SortMenu, nextSort, useDebounced, type CardFilters, type SortState } from '../features/projects/ListHeader';
+import { CardSearch, EMPTY_FILTERS, FilterMenu, SortMenu, nextSort, type CardFilters, type SortState } from '../features/projects/ListHeader';
 import { ProjectCard, projectLandingRoute, useOpenProject } from '../features/projects/ProjectCard';
 import { DeleteProjectFlow, MoveProjectDialog, NewProjectDialog } from '../features/projects/ProjectDialogs';
 import { ProjectSettingsDialog } from '../features/projects/ProjectSettingsDialog';
@@ -33,7 +33,7 @@ export function ProjectsPage() {
   const [prefs] = usePreferences();
 
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
-  const debouncedSearch = useDebounced(search.trim(), 300);
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const [sort, setSort] = useState<SortState>({ field: 'last_update', desc: true });
   const [filters, setFilters] = useState<CardFilters>(EMPTY_FILTERS);
   const [dialog, setDialog] = useState<DialogState | null>(searchParams.get('new') === '1' ? { type: 'new' } : null);

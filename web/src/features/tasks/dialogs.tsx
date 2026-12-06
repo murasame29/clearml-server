@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, useTransition } from 'react';
 import { Modal, useDebouncedValue } from '../../components/ui';
 import { fetchProjectOptions, fetchQueues, fetchTasksForEnqueue, type CloneData, type ProjectOption, type QueueRef } from './api';
 import { isDevelopment, isReadOnly, type TaskRow } from './model';
@@ -225,15 +225,14 @@ export function DeleteResetDialog({
   onResult: (confirmed: boolean) => void;
 }) {
   const [deleteArtifacts, setDeleteArtifacts] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [busy, startBusy] = useTransition();
   const [failed, setFailed] = useState<Array<{ id: string; message: string }> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const devWarning = resetMode && tasks.some((task) => isDevelopment(task));
   const name = tasks.length === 1 ? tasks[0].name : `${tasks.length} tasks`;
   const header = `${resetMode ? 'Reset' : 'Delete'} task${tasks.length > 1 ? 's' : ''}`;
 
-  const confirm = async () => {
-    setBusy(true);
+  const confirm = () => startBusy(async () => {
     try {
       const result = await run(deleteArtifacts);
       if (result.length === 0) onResult(true);
@@ -242,7 +241,7 @@ export function DeleteResetDialog({
       setError(err instanceof Error ? err.message : String(err));
       setFailed([]);
     }
-  };
+  });
 
   if (busy || failed) {
     return (

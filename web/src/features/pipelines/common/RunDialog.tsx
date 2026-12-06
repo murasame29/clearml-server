@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Modal } from '../../../components/ui';
 import { api } from '../../../lib/api';
@@ -151,7 +151,7 @@ export function RunPipelineDialog({
   const [queueId, setQueueId] = useState<string | null>(null);
   const [params, setParams] = useState<{ name: string; value: string; type?: string }[] | null>(null);
   const [touched, setTouched] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, startBusy] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [existing, setExisting] = useState(false);
   const [projectOptions, setProjectOptions] = useState<string[]>([]);
@@ -220,10 +220,9 @@ export function RunPipelineDialog({
   const version = base?.runtime?.version ?? base?.hyperparams?.properties?.version?.value;
   const title = base ? (version ? `${base.name} v${version}` : base.name) : '';
 
-  const submit = async () => {
+  const submit = () => startBusy(async () => {
     setTouched(true);
     if (invalid || !base) return;
-    setBusy(true);
     setError(null);
     try {
       await onConfirm({
@@ -238,9 +237,8 @@ export function RunPipelineDialog({
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      setBusy(false);
     }
-  };
+  });
 
   return (
     <Modal

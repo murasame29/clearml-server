@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { Button, Loading, TextField } from '../components/ui';
@@ -10,15 +10,14 @@ export function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, startSubmitting] = useTransition();
   const from = (location.state as { from?: string } | null)?.from || '/dashboard';
 
   if (user) return <Navigate to={from} replace />;
 
   const simple = loginMode?.mode === 'simple';
-  const submit = async (event: React.FormEvent) => {
+  const submit = (event: React.FormEvent) => startSubmitting(async () => {
     event.preventDefault();
-    setSubmitting(true);
     setError('');
     try {
       if (simple) {
@@ -29,10 +28,8 @@ export function LoginPage() {
       navigate(from, { replace: true });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Login failed');
-    } finally {
-      setSubmitting(false);
     }
-  };
+  });
 
   return (
     <div className="login-page">

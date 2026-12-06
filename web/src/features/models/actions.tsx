@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Button, Modal } from '../../components/ui';
+import { Button, Modal, useDebouncedValue } from '../../components/ui';
 import {
   archiveModels, deleteModels, getCompanyTags, getModelTags, getProjectsList, isArchived as modelIsArchived, moveModels, publishModels, unarchiveModels, updateTags, type ModelRow,
   companyId,
@@ -172,10 +172,10 @@ function MoveDialog({ models, onClose }: { models: ModelRow[]; onClose: (project
   const [text, setText] = useState('');
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [touched, setTouched] = useState(false);
+  const debouncedText = useDebouncedValue(text, 200);
   useEffect(() => {
-    const timer = window.setTimeout(() => { void getProjectsList(text.trim() || undefined).then(setProjects).catch(() => setProjects([])); }, 200);
-    return () => window.clearTimeout(timer);
-  }, [text]);
+    void getProjectsList(debouncedText.trim() || undefined).then(setProjects).catch(() => setProjects([]));
+  }, [debouncedText]);
   const currentIds = Array.from(new Set(models.map((m) => m.project?.id).filter(Boolean)));
   const current = projects.find((p) => p.id === currentIds[0]);
   const reference = models.length > 1 ? `${models.length} models` : models[0]?.name ?? '';

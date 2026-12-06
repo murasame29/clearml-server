@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { AceEditor } from './AceEditor';
 import { Modal } from '../../components/ui';
+import { useRowKeys } from '../../lib/uid';
 import { fetchQueues, type CreateTaskData, type QueueRef } from './api';
 import type { ReactNode } from 'react';
 import { Autocomplete, DialogButtons, FlatButton, StrokedButton } from './dialogs';
@@ -28,18 +29,19 @@ const createDiff = (script: string, file: string) => {
 };
 
 function ListEditor({ items, onChange, keyLabel, addLabel }: { items: KeyValue[]; onChange: (items: KeyValue[]) => void; keyLabel: string; addLabel: string }) {
+  const rowKeys = useRowKeys(items.length);
   return (
     <>
       <section className="tk-new__section">
         {items.map((item, index) => (
-          <div className="tk-new__args" key={index}>
+          <div className="tk-new__args" key={rowKeys.keys[index]}>
             <OutlineField label={keyLabel}>
               <input className="tk-outline__input" value={item.key} onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()} onChange={(event) => onChange(items.map((entry, i) => (i === index ? { ...entry, key: event.target.value } : entry)))} />
             </OutlineField>
             <OutlineField label="Value">
               <input className="tk-outline__input" value={item.value} onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()} onChange={(event) => onChange(items.map((entry, i) => (i === index ? { ...entry, value: event.target.value } : entry)))} />
             </OutlineField>
-            <button type="button" className="tk-icon-button" aria-label="Remove" onClick={() => onChange(items.filter((_, i) => i !== index))}><span className="al-icon al-ico-trash" /></button>
+            <button type="button" className="tk-icon-button" aria-label="Remove" onClick={() => { rowKeys.remove(index); onChange(items.filter((_, i) => i !== index)); }}><span className="al-icon al-ico-trash" /></button>
           </div>
         ))}
       </section>

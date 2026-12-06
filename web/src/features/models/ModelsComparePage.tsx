@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { routes } from '../../lib/routes';
-import { Button, Modal } from '../../components/ui';
+import { Button, Modal, useDebouncedValue } from '../../components/ui';
 import { fetchModelsByIds, formatModelDate, getProjectsList, fetchModels, type ModelRow } from './api';
 import { PlotlyChart } from './ModelCharts';
 import { CommonSearch, RefreshButton } from './ModelsHeader';
@@ -43,10 +43,9 @@ function designText(m: ModelRow) {
 
 function SelectModelsDialog({ selected, onClose, onApply }: { selected: string[]; onClose: () => void; onApply: (ids: string[]) => void }) {
   const [text, setText] = useState('');
-  const [debounced, setDebounced] = useState('');
+  const debounced = useDebouncedValue(text, 250);
   const [models, setModels] = useState<ModelRow[]>([]);
   const [chosen, setChosen] = useState<Set<string>>(new Set(selected));
-  useEffect(() => { const t = window.setTimeout(() => setDebounced(text), 250); return () => window.clearTimeout(t); }, [text]);
   useEffect(() => {
     void fetchModels({ projectId: '*', archived: false, search: debounced, sort: [{ field: 'last_update', order: -1 }], filters: {}, metadataKeys: [] }, null, 50).then((r) => setModels(r.models));
   }, [debounced]);

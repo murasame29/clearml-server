@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -71,9 +71,8 @@ function CreateProjectModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const create = async () => {
-    setSaving(true);
+  const [saving, startSaving] = useTransition();
+  const create = () => startSaving(async () => {
     try {
       const data = await api<{ id: string }>('projects.create', { name: name.trim(), description: description.trim() });
       await queryClient.invalidateQueries({ queryKey: ['projects'] });
@@ -81,10 +80,8 @@ function CreateProjectModal({ onClose }: { onClose: () => void }) {
       navigate(routes.project(data.id));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setSaving(false);
     }
-  };
+  });
   return (
     <Modal title="NEW PROJECT" onClose={onClose} actions={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={name.trim().length < 3 || saving} onClick={() => void create()}>{saving ? 'Creating…' : 'Create Project'}</Button></>}>
       {error ? <div className="error-banner" role="alert">{error}</div> : null}
@@ -102,9 +99,8 @@ function CreateReportModal({ onClose }: { onClose: () => void }) {
   const [project, setProject] = useState('');
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const create = async () => {
-    setSaving(true);
+  const [saving, startSaving] = useTransition();
+  const create = () => startSaving(async () => {
     try {
       const data = await api<{ id: string }>('reports.create', { name: name.trim(), project: project || undefined, comment: comment.trim() || undefined });
       await queryClient.invalidateQueries({ queryKey: ['reports'] });
@@ -112,10 +108,8 @@ function CreateReportModal({ onClose }: { onClose: () => void }) {
       navigate(routes.report(data.id));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setSaving(false);
     }
-  };
+  });
   return (
     <Modal title="NEW REPORT" onClose={onClose} actions={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={name.trim().length < 3 || saving} onClick={() => void create()}>{saving ? 'Creating…' : 'Create Report'}</Button></>}>
       {error ? <div className="error-banner" role="alert">{error}</div> : null}

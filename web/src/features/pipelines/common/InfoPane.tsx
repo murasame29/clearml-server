@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import { Modal } from '../../../components/ui';
@@ -11,19 +11,17 @@ import {
 
 function EditDescriptionDialog({ entity, onClose, onSaved }: { entity: TaskInfo; onClose: () => void; onSaved: () => void }) {
   const [text, setText] = useState(entity.comment ?? '');
-  const [busy, setBusy] = useState(false);
+  const [busy, startBusy] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const save = async () => {
-    setBusy(true);
+  const save = () => startBusy(async () => {
     try {
       await api('tasks.edit', { task: entity.id, comment: text, force: true });
       onSaved();
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      setBusy(false);
     }
-  };
+  });
   return (
     <Modal
       title="EDIT DESCRIPTION"

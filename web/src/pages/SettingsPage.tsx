@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { NavLink, Navigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { formatRelative } from '../lib/format';
 import { usePreferences, type Preferences, type S3Credential } from '../lib/preferences';
 import { useServerInfo } from '../hooks';
+import { useRowKeys } from '../lib/uid';
 import { Button, ErrorBanner, Modal, QueryBoundary } from '../components/ui';
 
 const sections = [
@@ -104,6 +105,7 @@ function UsageStatsToggle() {
 
 function RedactedArgumentsModal({ initial, onClose, onSave }: { initial: { key: string }[]; onClose: () => void; onSave: (value: { key: string }[]) => void }) {
   const [rows, setRows] = useState(initial.map((row) => row.key));
+  const rowKeys = useRowKeys(rows.length);
   const valid = rows.every((row) => row.trim());
   return (
     <Modal
@@ -113,9 +115,9 @@ function RedactedArgumentsModal({ initial, onClose, onSave }: { initial: { key: 
     >
       <p className="cell-secondary">Hide values of the following container arguments.</p>
       {rows.map((row, index) => (
-        <div className="row-field" key={index}>
+        <div className="row-field" key={rowKeys.keys[index]}>
           <input className="input" aria-label={`Argument ${index + 1}`} value={row} onChange={(event) => setRows(rows.map((value, i) => (i === index ? event.target.value : value)))} />
-          <Button variant="icon" aria-label="Remove argument" onClick={() => setRows(rows.filter((_, i) => i !== index))}><span className="al-ico-trash" /></Button>
+          <Button variant="icon" aria-label="Remove argument" onClick={() => { rowKeys.remove(index); setRows(rows.filter((_, i) => i !== index)); }}><span className="al-ico-trash" /></Button>
         </div>
       ))}
       <Button onClick={() => setRows([...rows, ''])}>+ Add argument</Button>
@@ -127,6 +129,7 @@ const emptyS3: S3Credential = { Bucket: '', Key: '', Secret: '', Token: '', Regi
 
 function S3AccessModal({ initial, onClose, onSave }: { initial: S3Credential[]; onClose: () => void; onSave: (value: S3Credential[]) => void }) {
   const [rows, setRows] = useState<S3Credential[]>(initial.length ? initial : [{ ...emptyS3 }]);
+  const rowKeys = useRowKeys(rows.length);
   const set = (index: number, key: keyof S3Credential, value: string) => setRows(rows.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
   return (
     <Modal
@@ -138,14 +141,14 @@ function S3AccessModal({ initial, onClose, onSave }: { initial: S3Credential[]; 
         <thead><tr><th>Bucket</th><th>Key</th><th>Secret / SAS</th><th>Token</th><th>AWS Region</th><th>Host (Endpoint)</th><th /></tr></thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={index}>
+            <tr key={rowKeys.keys[index]}>
               {(Object.keys(emptyS3) as (keyof S3Credential)[]).map((key) => (
                 <td key={key}>
                   <input className="input" aria-label={`${key} ${index + 1}`} type={key === 'Secret' || key === 'Token' ? 'password' : 'text'} value={row[key]} onChange={(event) => set(index, key, event.target.value)} />
                   {key === 'Endpoint' && row.Endpoint.startsWith('http://') ? <span className="cell-secondary" title="Insecure endpoint">⚠</span> : null}
                 </td>
               ))}
-              <td><Button variant="icon" aria-label="Remove access key" onClick={() => setRows(rows.filter((_, i) => i !== index))}><span className="al-ico-trash" /></Button></td>
+              <td><Button variant="icon" aria-label="Remove access key" onClick={() => { rowKeys.remove(index); setRows(rows.filter((_, i) => i !== index)); }}><span className="al-ico-trash" /></Button></td>
             </tr>
           ))}
         </tbody>
@@ -201,7 +204,7 @@ function WorkspaceSection() {
   const queryClient = useQueryClient();
   const [labelEditor, setLabelEditor] = useState<{ mode: 'create' } | { mode: 'edit'; accessKey: string } | null>(null);
   const [labelValue, setLabelValue] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const [newCredential, setNewCredential] = useState<(NewCredential & { label?: string }) | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [copied, setCopied] = useState('');
@@ -217,9 +220,8 @@ function WorkspaceSection() {
     try { await navigator.clipboard.writeText(value); setCopied(label); } catch (caught) { setError(caught); }
   };
 
-  const saveLabel = async () => {
+  const saveLabel = () => startSaving(async () => {
     if (!labelEditor) return;
-    setSaving(true);
     setError(null);
     try {
       if (labelEditor.mode === 'create') {
@@ -233,10 +235,8 @@ function WorkspaceSection() {
       await queryClient.invalidateQueries({ queryKey: ['credentials'] });
     } catch (caught) {
       setError(caught);
-    } finally {
-      setSaving(false);
     }
-  };
+  });
 
   const revoke = async (accessKey: string) => {
     if (!window.confirm(`Revoke access key ${accessKey}?`)) return;
@@ -400,7 +400,7 @@ function StorageSection() {
   const queryClient = useQueryClient();
   const [provider, setProvider] = useState<'aws' | 'google' | 'azure' | null>(null);
   const [form, setForm] = useState<StorageSettings | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const settings = useQuery({
@@ -416,9 +416,8 @@ function StorageSection() {
     return Boolean(settings.data.azure?.containers?.length);
   };
 
-  const save = async () => {
+  const save = () => startSaving(async () => {
     if (!form || !provider) return;
-    setSaving(true);
     setError(null);
     try {
       await api('storage.set_settings', { [provider]: form[provider] });
@@ -426,10 +425,11 @@ function StorageSection() {
       await queryClient.invalidateQueries({ queryKey: ['storage-settings'] });
     } catch (caught) {
       setError(caught);
-    } finally {
-      setSaving(false);
     }
-  };
+  });
+
+  const bucketCount = provider && form ? (form[provider] as Record<string, unknown>)[provider === 'azure' ? 'containers' : 'buckets'] : undefined;
+  const bucketKeys = useRowKeys(Array.isArray(bucketCount) ? bucketCount.length : 0);
 
   if (!provider || !form) {
     return (
@@ -484,8 +484,8 @@ function StorageSection() {
         <div className="storage-buckets">
           <div className="sub-title">{provider === 'azure' ? 'Containers' : 'Bucket specific credentials'}</div>
           {list.map((bucket, index) => (
-            <div className="bucket-row" key={index}>
-              <button type="button" className="icon-only trash" aria-label="Remove bucket" onClick={() => setProviderValue(listKey, list.filter((_, i) => i !== index))}><span className="al-icon al-ico-trash" /></button>
+            <div className="bucket-row" key={bucketKeys.keys[index]}>
+              <button type="button" className="icon-only trash" aria-label="Remove bucket" onClick={() => { bucketKeys.remove(index); setProviderValue(listKey, list.filter((_, i) => i !== index)); }}><span className="al-icon al-ico-trash" /></button>
               {bucketFields[provider].map((spec) => <StorageField key={spec.key} spec={spec} ariaPrefix={`Bucket ${index + 1}`} value={bucket[spec.key]} onChange={(value) => setBucket(index, spec.key, value as string | boolean)} />)}
             </div>
           ))}
