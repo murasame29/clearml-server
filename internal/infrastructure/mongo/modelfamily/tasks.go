@@ -5,21 +5,10 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/clearml/clearml-server/internal/model/taskstatus"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
-
-var taskStatusTransitions = map[string][]string{
-	"created":     {"queued", "in_progress"},
-	"queued":      {"created", "in_progress", "stopped"},
-	"in_progress": {"stopped", "failed", "created", "completed"},
-	"stopped":     {"closed", "created", "failed", "queued", "in_progress", "published", "publishing", "completed"},
-	"closed":      {"created", "failed", "published", "publishing", "stopped"},
-	"failed":      {"created", "stopped", "published", "queued"},
-	"publishing":  {"published"},
-	"published":   {},
-	"completed":   {"published", "in_progress", "created"},
-}
 
 func (s *Store) bsonNow() bson.DateTime { return bson.NewDateTimeFromTime(s.now().UTC()) }
 
@@ -127,11 +116,10 @@ func (s *Store) PublishTask(ctx context.Context, taskID, company, user string, f
 	}
 	current, _ := task["status"].(string)
 	if !force {
-		allowed, known := taskStatusTransitions[current]
-		if !known {
+		if !taskstatus.Known(current) {
 			return nil, InternalError(fmt.Sprintf("Current status %s not supported by state machine", current))
 		}
-		if !contains(allowed, "published") {
+		if !taskstatus.CanChange(current, taskstatus.Published) {
 			return nil, InvalidTaskStatus("Invalid status change", "current_status", current, "new_status", "published")
 		}
 	}
