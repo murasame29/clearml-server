@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/testutil"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 type fakeRepo struct {
@@ -81,7 +81,7 @@ func call(t *testing.T, reg model.Registry, name string, data map[string]any) *m
 func TestDeleteRuns(t *testing.T) {
 	repo := &fakeRepo{runs: []string{"r1", "r2", "r3", "r4"}}
 	tasks := &fakeTasks{
-		failures:   map[string]error{"r2": apierr.InvalidTaskID("id", "r2")},
+		failures:   map[string]error{"r2": apierr.InvalidTaskID.New("", "id", "r2")},
 		notDeleted: map[string]bool{"r3": true},
 	}
 	reg := newHarness(t, repo, tasks)

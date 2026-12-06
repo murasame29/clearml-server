@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 // Service holds the login use cases.
@@ -106,7 +106,7 @@ func (s *Service) revoke(ctx context.Context, req *model.Request) error {
 		return nil
 	}
 	if s.Revoker == nil {
-		return apierr.Internal("token revocation is not configured")
+		return apierr.InternalError.New("token revocation is not configured")
 	}
 	now := time.Now()
 	if s.Now != nil {
@@ -117,7 +117,7 @@ func (s *Service) revoke(ctx context.Context, req *model.Request) error {
 		expiration = now.Unix() + s.Settings.DefaultExpirationSec
 	}
 	if err := s.Revoker.Revoke(ctx, claims.SessionID, expiration, now.Unix()); err != nil {
-		return apierr.Internal(err.Error())
+		return apierr.InternalError.New(err.Error())
 	}
 	return nil
 }

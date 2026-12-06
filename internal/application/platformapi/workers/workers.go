@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 // Service holds the worker use cases.
@@ -69,14 +69,14 @@ func (s *Service) logger() *slog.Logger {
 
 func (s *Service) deps() error {
 	if s.Store == nil || s.Dir == nil {
-		return apierr.Internal("worker storage is not configured")
+		return apierr.InternalError.New("worker storage is not configured")
 	}
 	return nil
 }
 
 func (s *Service) stats() (port.WorkerStatsStore, error) {
 	if s.Stats == nil {
-		return nil, apierr.Internal("worker statistics storage is not configured")
+		return nil, apierr.InternalError.New("worker statistics storage is not configured")
 	}
 	return s.Stats, nil
 }
@@ -97,7 +97,7 @@ func (s *Service) all(ctx context.Context, company string, lastSeen int, r listR
 		workers, err = s.Store.GetMany(ctx, keys)
 	}
 	if err != nil {
-		return nil, apierr.DataError("failed loading worker entries", "err", err.Error())
+		return nil, apierr.DataError.New("failed loading worker entries", "err", err.Error())
 	}
 	if lastSeen > 0 {
 		ref := s.now().Add(-time.Duration(max(1, lastSeen)) * time.Second)
@@ -216,7 +216,7 @@ func (s *Service) project(ctx context.Context, workers []*port.Worker) ([]worker
 	if len(queueOrder) > 0 {
 		var err error
 		if queues, err = s.Dir.Queues(ctx, queueOrder); err != nil {
-			return nil, apierr.DataError(err.Error())
+			return nil, apierr.DataError.New(err.Error())
 		}
 		for _, info := range queues {
 			if info.NextTaskID != "" {
@@ -233,7 +233,7 @@ func (s *Service) project(ctx context.Context, workers []*port.Worker) ([]worker
 		sort.Strings(ids)
 		var err error
 		if tasks, err = s.Dir.Tasks(ctx, ids); err != nil {
-			return nil, apierr.DataError(err.Error())
+			return nil, apierr.DataError.New(err.Error())
 		}
 	}
 
@@ -295,7 +295,7 @@ func (s *Service) getCount(ctx context.Context, req *model.Request) (any, error)
 			CompanyID: identity.CompanyID, Tags: request.Tags, SystemTags: request.SystemTags, Pattern: request.WorkerPattern,
 		})
 		if err != nil {
-			return nil, apierr.General(err.Error())
+			return nil, apierr.GeneralError.New(err.Error())
 		}
 		return map[string]any{"count": len(keys)}, nil
 	}
@@ -330,7 +330,7 @@ func (s *Service) register(ctx context.Context, req *model.Request) (any, error)
 		return nil, err
 	}
 	if request.Worker == "" {
-		return nil, apierr.Validation("field is required!")
+		return nil, apierr.ValidationError.New("field is required!")
 	}
 	if err := s.deps(); err != nil {
 		return nil, err
@@ -343,7 +343,7 @@ func (s *Service) register(ctx context.Context, req *model.Request) (any, error)
 		timeout = s.Settings.WorkersDefaultTimeout
 	}
 	if timeout <= 0 {
-		return nil, apierr.WorkerRegistrationFailed("invalid timeout", "timeout", timeout, "worker", request.Worker)
+		return nil, apierr.WorkerRegistrationFailed.New("invalid timeout", "timeout", timeout, "worker", request.Worker)
 	}
 	var resources *port.WorkerResources
 	if request.Resources != nil {
@@ -360,29 +360,29 @@ func (s *Service) registerWorker(ctx context.Context, identity *model.Identity, 
 	company, userID := identity.CompanyID, identity.UserID
 	user, err := s.Dir.User(ctx, company, userID)
 	if err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	if user == nil {
-		return nil, apierr.InvalidUserID("id", userID, "company", company)
+		return nil, apierr.InvalidUserID.New("", "id", userID, "company", company)
 	}
 	comp, err := s.Dir.Company(ctx, company)
 	if err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	if comp == nil {
-		return nil, apierr.InvalidID("invalid company", "company", company)
+		return nil, apierr.InvalidID.New("invalid company", "company", company)
 	}
 	if len(queues) > 0 {
 		existing, err := s.Dir.ExistingQueueIDs(ctx, company, queues)
 		if err != nil {
-			return nil, apierr.DataError(err.Error())
+			return nil, apierr.DataError.New(err.Error())
 		}
 		if len(existing) < len(queues) {
-			return nil, apierr.InvalidQueueID("ids", missing(queues, existing))
+			return nil, apierr.InvalidQueueID.New("", "ids", missing(queues, existing))
 		}
 		if resources != nil {
 			if err := s.Dir.SetQueueResources(ctx, company, queues, *resources); err != nil {
-				return nil, apierr.DataError(err.Error())
+				return nil, apierr.DataError.New(err.Error())
 			}
 		}
 	}
@@ -393,7 +393,7 @@ func (s *Service) registerWorker(ctx context.Context, identity *model.Identity, 
 		Tags: nonNil(tags), SystemTags: nonNil(systemTags),
 	}
 	if err := s.Store.Save(ctx, entry, comp.ID); err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	return entry, nil
 }
@@ -429,17 +429,17 @@ func (s *Service) unregister(ctx context.Context, req *model.Request) (any, erro
 		return nil, err
 	}
 	if request.Worker == "" {
-		return nil, apierr.Validation("field is required!")
+		return nil, apierr.ValidationError.New("field is required!")
 	}
 	if err := s.deps(); err != nil {
 		return nil, err
 	}
 	deleted, err := s.Store.Delete(ctx, port.WorkerKey(identity.CompanyID, identity.UserID, request.Worker))
 	if err != nil {
-		return nil, apierr.General(err.Error())
+		return nil, apierr.GeneralError.New(err.Error())
 	}
 	if !deleted && !s.Settings.WorkersAutoUnregister {
-		return nil, apierr.WorkerNotRegistered("worker", request.Worker)
+		return nil, apierr.WorkerNotRegistered.New("", "worker", request.Worker)
 	}
 	return nil, nil
 }
@@ -450,7 +450,7 @@ func (s *Service) worker(ctx context.Context, identity *model.Identity, workerID
 	entry, err := s.Store.Get(ctx, key)
 	if err != nil {
 		s.logger().Error("failed parsing worker entry", "error", err)
-		return nil, apierr.DataError("Failed parsing worker entry", "err", err.Error())
+		return nil, apierr.DataError.New("Failed parsing worker entry", "err", err.Error())
 	}
 	if entry != nil {
 		if entry.Key == "" {
@@ -466,7 +466,7 @@ func (s *Service) worker(ctx context.Context, identity *model.Identity, workerID
 		}
 		s.logger().Error("failed auto registration", "worker", workerID, "company", identity.CompanyID)
 	}
-	return nil, apierr.InvalidWorkerID("worker", workerID)
+	return nil, apierr.InvalidWorkerID.New("", "worker", workerID)
 }
 
 func (s *Service) save(ctx context.Context, entry *port.Worker, company string) {
@@ -492,7 +492,7 @@ func (s *Service) statusReport(ctx context.Context, req *model.Request) (any, er
 		return nil, err
 	}
 	if request.Worker == "" || request.Timestamp == nil {
-		return nil, apierr.Validation("field is required!")
+		return nil, apierr.ValidationError.New("field is required!")
 	}
 	if err := s.deps(); err != nil {
 		return nil, err
@@ -508,7 +508,7 @@ func (s *Service) statusReport(ctx context.Context, req *model.Request) (any, er
 			return nil, err
 		}
 		s.logger().Error("failed processing worker status report", "error", err)
-		return nil, apierr.DataError("Failed processing worker status report", "err", err.Error())
+		return nil, apierr.DataError.New("Failed processing worker status report", "err", err.Error())
 	}
 	return nil, nil
 }
@@ -544,7 +544,7 @@ func (s *Service) applyReport(ctx context.Context, identity *model.Identity, ent
 			return err
 		}
 		if brief == nil {
-			return apierr.InvalidTaskID("id", task, "company", identity.CompanyID)
+			return apierr.InvalidTaskID.New("", "id", task, "company", identity.CompanyID)
 		}
 		entry.Task = &port.IDName{ID: brief.ID, Name: brief.Name}
 		entry.Project = nil
@@ -591,7 +591,7 @@ func wrapStats(err error) error {
 	if _, ok := errors.AsType[*apierr.Error](err); ok {
 		return err
 	}
-	return apierr.General(err.Error())
+	return apierr.GeneralError.New(err.Error())
 }
 
 type statsRange struct {
@@ -603,16 +603,16 @@ type statsRange struct {
 
 func (r statsRange) validate() error {
 	if r.FromDate == nil || r.ToDate == nil || r.Interval == nil {
-		return apierr.Validation("field is required!")
+		return apierr.ValidationError.New("field is required!")
 	}
 	if *r.FromDate < 0 || *r.ToDate < 0 {
-		return apierr.Validation("value is too low, minimum is '0'")
+		return apierr.ValidationError.New("value is too low, minimum is '0'")
 	}
 	if *r.Interval < 1 {
-		return apierr.Validation(fmt.Sprintf("value '%d' is too low, minimum is '1'", *r.Interval))
+		return apierr.ValidationError.New(fmt.Sprintf("value '%d' is too low, minimum is '1'", *r.Interval))
 	}
 	if *r.FromDate >= *r.ToDate {
-		return apierr.FieldsValue("from_date must be less than to_date")
+		return apierr.FieldsValueError.New("from_date must be less than to_date")
 	}
 	return nil
 }
@@ -695,19 +695,19 @@ func (s *Service) getStats(ctx context.Context, req *model.Request) (any, error)
 		return nil, err
 	}
 	if len(request.Items) == 0 {
-		return nil, apierr.Validation("items: length must be at least 1")
+		return nil, apierr.ValidationError.New("items: length must be at least 1")
 	}
 	items := make([]port.StatItem, len(request.Items))
 	for i, item := range request.Items {
 		if item.Key == "" {
-			return nil, apierr.Validation("field is required!")
+			return nil, apierr.ValidationError.New("field is required!")
 		}
 		switch item.Aggregation {
 		case "":
 			item.Aggregation = "avg"
 		case "avg", "min", "max":
 		default:
-			return nil, apierr.Validation(fmt.Sprintf("value '%s' is wrong, expected to be one of: avg, min, max", item.Aggregation))
+			return nil, apierr.ValidationError.New(fmt.Sprintf("value '%s' is wrong, expected to be one of: avg, min, max", item.Aggregation))
 		}
 		items[i] = port.StatItem{Key: item.Key, Aggregation: item.Aggregation}
 	}

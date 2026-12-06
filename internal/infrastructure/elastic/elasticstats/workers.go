@@ -8,8 +8,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 func workerStatsPrefix(companyID string) string {
@@ -41,7 +41,7 @@ func (s WorkerStats) MetricKeys(ctx context.Context, companyID string, workerIDs
 		if len(workerIDs) > 0 {
 			ids = "['" + strings.Join(workerIDs, "', '") + "']"
 		}
-		return nil, apierr.WorkerStatsNotFound(fmt.Sprintf("No statistic metrics found for the company %s and workers %s", companyID, ids))
+		return nil, apierr.WorkerStatsNotFound.New(fmt.Sprintf("No statistic metrics found for the company %s and workers %s", companyID, ids))
 	}
 	categories := []port.MetricCategory{}
 	for _, bucket := range list(get(res, "aggregations", "categories", "buckets")) {

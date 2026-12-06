@@ -5,10 +5,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 // Service holds the pipeline use cases.
@@ -34,10 +34,10 @@ func (s *Service) Register(registry model.Registry) error {
 
 func (s *Service) deps() error {
 	if s.Repo == nil {
-		return apierr.Internal("pipeline repository is not configured")
+		return apierr.InternalError.New("pipeline repository is not configured")
 	}
 	if s.Tasks == nil {
-		return apierr.NotImplemented("task operations are not configured")
+		return apierr.NotImplemented.New("task operations are not configured")
 	}
 	return nil
 }
@@ -55,18 +55,18 @@ func (s *Service) deleteRuns(ctx context.Context, req *model.Request) (any, erro
 		return nil, err
 	}
 	if request.Project == "" || len(request.IDs) == 0 {
-		return nil, apierr.Validation("field is required!")
+		return nil, apierr.ValidationError.New("field is required!")
 	}
 	if err := s.deps(); err != nil {
 		return nil, err
 	}
 	existing, err := s.Repo.ControllerRunIDs(ctx, request.Project)
 	if err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	requested := toSet(request.IDs)
 	if len(difference(existing, requested)) == 0 {
-		return nil, apierr.CannotRemoveAllRuns("project", request.Project)
+		return nil, apierr.CannotRemoveAllRuns.New("", "project", request.Project)
 	}
 	existingSet := toSet(existing)
 	var ids []string
@@ -158,11 +158,11 @@ func (s *Service) startPipeline(ctx context.Context, req *model.Request) (any, e
 		return nil, err
 	}
 	if request.Task == "" || request.Queue == "" {
-		return nil, apierr.Validation("field is required!")
+		return nil, apierr.ValidationError.New("field is required!")
 	}
 	for _, arg := range request.Args {
 		if arg.Name == "" || arg.Value == nil {
-			return nil, apierr.Validation("field is required!")
+			return nil, apierr.ValidationError.New("field is required!")
 		}
 	}
 	if err := s.deps(); err != nil {
@@ -182,7 +182,7 @@ func (s *Service) startPipeline(ctx context.Context, req *model.Request) (any, e
 		return nil, err
 	}
 	if err := s.Repo.RenamePipelineTask(ctx, task.ID, task.Project); err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	queued, res, err := s.Tasks.EnqueueTask(ctx, identity.CompanyID, identity, task.ID, request.Queue, "Starting pipeline", "")
 	if err != nil {
@@ -193,11 +193,11 @@ func (s *Service) startPipeline(ctx context.Context, req *model.Request) (any, e
 		fields, _ := res["fields"].(map[string]any)
 		if queue, _ := fields["execution.queue"].(string); queue != "" {
 			if s.Workers == nil {
-				return nil, apierr.Internal("worker store is not configured")
+				return nil, apierr.InternalError.New("worker store is not configured")
 			}
 			watched, err := s.Workers.QueueHasWorkers(ctx, identity.CompanyID, queue)
 			if err != nil {
-				return nil, apierr.General(err.Error())
+				return nil, apierr.GeneralError.New(err.Error())
 			}
 			data["queue_watched"] = watched
 		}

@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 func servingStatsPrefix(companyID string) string {
@@ -134,11 +134,11 @@ func roundSeries(values []float64, koeff float64) []float64 {
 // EndpointMetrics returns the history of a serving endpoint metric.
 func (s ServingStats) EndpointMetrics(ctx context.Context, companyID string, req port.MetricsHistoryRequest) (map[string]any, error) {
 	if req.FromDate >= req.ToDate {
-		return nil, apierr.FieldsValue("from_date must be less than to_date")
+		return nil, apierr.FieldsValueError.New("from_date must be less than to_date")
 	}
 	spec, ok := servingMetrics[req.MetricType]
 	if !ok {
-		return nil, apierr.NotImplemented(fmt.Sprintf("Charts for %s not implemented", req.MetricType))
+		return nil, apierr.NotImplemented.New(fmt.Sprintf("Charts for %s not implemented", req.MetricType))
 	}
 	interval := max(req.Interval, s.opts.ServingMinChartIntervalSec)
 	result := map[string]any{

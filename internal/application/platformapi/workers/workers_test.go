@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/application/platformapi/testutil"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 var fixedNow = time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
@@ -426,7 +426,7 @@ func TestGetMetricKeys(t *testing.T) {
 	if cat["name"] != "cpu" || cat["metric_keys"].([]any)[0] != "cpu_usage" {
 		t.Fatalf("categories %v", data)
 	}
-	stats.keysErr = apierr.WorkerStatsNotFound("none")
+	stats.keysErr = apierr.WorkerStatsNotFound.New("none")
 	assertError(t, reg.call(t, "workers.get_metric_keys", nil), 400, 1005)
 }
 

@@ -8,11 +8,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/apierr"
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/model"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 )
 
 // Service holds the storage settings use cases.
@@ -42,7 +42,7 @@ func (s *Service) Register(registry model.Registry) error {
 
 func (s *Service) repo() (port.StorageRepository, error) {
 	if s.Repo == nil {
-		return nil, apierr.Internal("storage repository is not configured")
+		return nil, apierr.InternalError.New("storage repository is not configured")
 	}
 	return s.Repo, nil
 }
@@ -58,7 +58,7 @@ func (s *Service) getSettings(ctx context.Context, req *model.Request) (any, err
 	}
 	db, err := repo.Get(ctx, identity.CompanyID)
 	if err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	var lastUpdate any
 	if db != nil && db.LastUpdate != nil {
@@ -216,7 +216,7 @@ func (s *Service) setSettings(ctx context.Context, req *model.Request) (any, err
 		return nil, err
 	}
 	if request.AWS == nil && request.Google == nil && request.Azure == nil {
-		return nil, apierr.Validation("No settings were provided")
+		return nil, apierr.ValidationError.New("No settings were provided")
 	}
 	if request.AWS != nil {
 		applyAWSDefaults(request.AWS)
@@ -224,7 +224,7 @@ func (s *Service) setSettings(ctx context.Context, req *model.Request) (any, err
 	if request.Google != nil && request.Google.CredentialsJSON != "" {
 		var probe any
 		if err := json.Unmarshal([]byte(request.Google.CredentialsJSON), &probe); err != nil {
-			return nil, apierr.Validation(fmt.Sprintf("Invalid json credentials: %v", err))
+			return nil, apierr.ValidationError.New(fmt.Sprintf("Invalid json credentials: %v", err))
 		}
 	}
 	repo, err := s.repo()
@@ -233,7 +233,7 @@ func (s *Service) setSettings(ctx context.Context, req *model.Request) (any, err
 	}
 	updated, err := repo.Set(ctx, identity.CompanyID, port.StorageUpdate{AWS: request.AWS, Google: request.Google, Azure: request.Azure})
 	if err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	return map[string]any{"updated": updated}, nil
 }
@@ -277,7 +277,7 @@ func (s *Service) resetSettings(ctx context.Context, req *model.Request) (any, e
 		switch key {
 		case "aws", "google", "azure":
 		default:
-			return nil, apierr.Validation(fmt.Sprintf("value '%s' is wrong, expected to be one of: aws, google, azure", key))
+			return nil, apierr.ValidationError.New(fmt.Sprintf("value '%s' is wrong, expected to be one of: aws, google, azure", key))
 		}
 	}
 	repo, err := s.repo()
@@ -286,7 +286,7 @@ func (s *Service) resetSettings(ctx context.Context, req *model.Request) (any, e
 	}
 	updated, err := repo.Reset(ctx, identity.CompanyID, request.Keys)
 	if err != nil {
-		return nil, apierr.DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	return map[string]any{"updated": updated}, nil
 }
