@@ -387,6 +387,88 @@ func TestGroupsAndRoleMapping(t *testing.T) {
 	e.mustDo(http.MethodGet, root+"/Groups/"+gid, nil, 404)
 }
 
+// Request shapes follow https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20 (Group Push and AIW apps).
+func TestOktaGroupPush(t *testing.T) {
+	mapping, err := identity.NewRoleMapping(map[string]string{"ClearML Admins": "admin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newEnv(t, mapping)
+	ctx := context.Background()
+	role := func(id string) string { u, _ := e.mem.Get(ctx, id, company); return u.Role }
+	a := str(e.mustDo(http.MethodPost, root+"/Users", entraUser("a@example.com"), 201).body, "id")
+	b := str(e.mustDo(http.MethodPost, root+"/Users", entraUser("b@example.com"), 201).body, "id")
+
+	e.mustDo(http.MethodGet, root+"/Groups?startIndex=1&count=100", nil, 200)
+	gid := str(e.mustDo(http.MethodPost, root+"/Groups", map[string]any{
+		"schemas": []string{scim.SchemaGroup}, "displayName": "Test SCIMv2", "members": []any{},
+	}, 201).body, "id")
+	if got := e.mustDo(http.MethodGet, filterPath("Groups", `displayName eq "Test SCIMv2"`, "startIndex", "1", "count", "100"), nil, 200); total(got) != 1 {
+		t.Fatalf("lookup by name = %v", got.body)
+	}
+
+	// Okta renames with a path-less replace that repeats the id.
+	rename := map[string]any{"schemas": []string{scim.SchemaPatchOp}, "Operations": []any{
+		map[string]any{"op": "replace", "value": map[string]any{"id": gid, "displayName": "ClearML Admins"}},
+	}}
+	if got := e.mustDo(http.MethodPatch, root+"/Groups/"+gid, rename, 200); str(got.body, "displayName") != "ClearML Admins" {
+		t.Fatalf("renamed = %v", got.body)
+	}
+	members := func(ids ...string) []any {
+		out := make([]any, 0, len(ids))
+		for _, id := range ids {
+			out = append(out, map[string]any{"value": id, "display": id + "@example.com"})
+		}
+		return out
+	}
+	addA := map[string]any{"schemas": []string{scim.SchemaPatchOp}, "Operations": []any{
+		map[string]any{"op": "add", "path": "members", "value": members(a)},
+	}}
+	e.mustDo(http.MethodPatch, root+"/Groups/"+gid, addA, 200)
+	if role(a) != "admin" {
+		t.Fatalf("role after add = %s", role(a))
+	}
+	// One request removes a member and adds another.
+	swap := map[string]any{"schemas": []string{scim.SchemaPatchOp}, "Operations": []any{
+		map[string]any{"op": "remove", "path": `members[value eq "` + a + `"]`},
+		map[string]any{"op": "add", "path": "members", "value": members(b)},
+	}}
+	e.mustDo(http.MethodPatch, root+"/Groups/"+gid, swap, 200)
+	if role(a) != "user" || role(b) != "admin" {
+		t.Fatalf("roles after swap = %s, %s", role(a), role(b))
+	}
+	// AIW apps send the whole group with PUT.
+	put := map[string]any{"schemas": []string{scim.SchemaGroup}, "displayName": "ClearML Admins", "members": members(a, b)}
+	if got := e.mustDo(http.MethodPut, root+"/Groups/"+gid, put, 200); len(got.body["members"].([]any)) != 2 {
+		t.Fatalf("put = %v", got.body)
+	}
+	if role(a) != "admin" || role(b) != "admin" {
+		t.Fatal("put must grant the role to every member")
+	}
+	e.mustDo(http.MethodDelete, root+"/Groups/"+gid, nil, 204)
+	if role(a) != "user" || role(b) != "user" {
+		t.Fatal("deleting the group must drop the role")
+	}
+}
+
+func TestOktaAIWDeactivatesWithPut(t *testing.T) {
+	e := newEnv(t, nil)
+	body := map[string]any{
+		"schemas": []string{scim.SchemaUser}, "userName": "test.user@okta.local", "active": true,
+		"name":   map[string]any{"givenName": "Test", "familyName": "User"},
+		"emails": []any{map[string]any{"primary": true, "value": "test.user@okta.local", "type": "work", "display": "test.user@okta.local"}},
+		"groups": []any{}, "meta": map[string]any{"resourceType": "User"},
+	}
+	id := str(e.mustDo(http.MethodPost, root+"/Users", body, 201).body, "id")
+	body["id"], body["active"] = id, false
+	if got := e.mustDo(http.MethodPut, root+"/Users/"+id, body, 200); got.body["active"] != false {
+		t.Fatalf("put = %v", got.body)
+	}
+	if access, _ := e.gate.Check(context.Background(), id); access.Active {
+		t.Fatal("a PUT with active=false must block the user")
+	}
+}
+
 func TestUnknownRoutes(t *testing.T) {
 	e := newEnv(t, nil)
 	e.mustDo(http.MethodGet, root+"/Bulk", nil, 404)
