@@ -266,3 +266,22 @@ func TestProcSamplerReportsCoresAndUsage(t *testing.T) {
 		}
 	}
 }
+
+func TestNaiveISO(t *testing.T) {
+	tests := []struct {
+		name string
+		at   time.Time
+		want string
+	}{
+		{name: "マイクロ秒あり", at: time.Date(2026, 12, 6, 13, 52, 1, 834970000, time.UTC), want: "2026-12-06T13:52:01.834970"},
+		{name: "マイクロ秒なし", at: time.Date(2026, 12, 6, 13, 52, 1, 0, time.UTC), want: "2026-12-06T13:52:01"},
+		{name: "UTC に直す", at: time.Date(2026, 12, 6, 22, 52, 1, 0, time.FixedZone("JST", 9*3600)), want: "2026-12-06T13:52:01"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := naiveISO(tt.at); got != tt.want {
+				t.Fatalf("naiveISO() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

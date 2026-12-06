@@ -14,3 +14,12 @@ func (f NowFunc) Now() time.Time {
 	}
 	return now.UTC().Truncate(time.Millisecond)
 }
+
+// NowMicro returns the time in UTC truncated to microseconds, like Python's datetime.utcnow().
+func (f NowFunc) NowMicro() time.Time {
+	now := time.Now()
+	if f != nil {
+		now = f()
+	}
+	return now.UTC().Truncate(time.Microsecond)
+}

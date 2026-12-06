@@ -138,7 +138,8 @@ func (r *ServerRepository) StatsOption(ctx context.Context, companyID string) (p
 }
 
 func (r *ServerRepository) SetStatsOption(ctx context.Context, companyID string, option port.StatsOption) (port.StatsOption, error) {
-	enabledTime := r.now.Now()
+	// Python answers with the unrounded utcnow(); Mongo keeps milliseconds.
+	enabledTime := r.now.NowMicro()
 	values := bson.M{
 		"defaults.stats_option.enabled":         option.Enabled,
 		"defaults.stats_option.enabled_version": option.EnabledVersion,

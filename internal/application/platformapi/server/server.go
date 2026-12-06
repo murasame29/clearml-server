@@ -346,7 +346,7 @@ func (s *Service) reportStatsOption(ctx context.Context, req *model.Request) (an
 	}
 	var enabledTime any
 	if option.EnabledTime != nil {
-		enabledTime = port.NewTime(*option.EnabledTime)
+		enabledTime = naiveISO(*option.EnabledTime)
 	}
 	var enabledVersion any
 	if option.EnabledVersion != "" {
@@ -371,4 +371,13 @@ func (s *Service) reportStatsOption(ctx context.Context, req *model.Request) (an
 		out["enabled_user"] = enabledUser
 	}
 	return out, nil
+}
+
+// naiveISO renders the time like Python's isoformat() of the naive datetime that to_mongo() returns.
+func naiveISO(t time.Time) string {
+	t = t.UTC()
+	if t.Nanosecond()/1000 == 0 {
+		return t.Format("2006-01-02T15:04:05")
+	}
+	return t.Format("2006-01-02T15:04:05.000000")
 }

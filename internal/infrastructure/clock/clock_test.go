@@ -14,6 +14,14 @@ func TestNowFuncTruncatesInjectedTime(t *testing.T) {
 	}
 }
 
+func TestNowMicroKeepsMicroseconds(t *testing.T) {
+	at := time.Date(2026, 1, 2, 3, 4, 5, 123456789, time.UTC)
+	got := NowFunc(func() time.Time { return at }).NowMicro()
+	if want := time.Date(2026, 1, 2, 3, 4, 5, 123456000, time.UTC); !got.Equal(want) {
+		t.Fatalf("NowMicro() = %v, want %v", got, want)
+	}
+}
+
 func TestNilNowFuncUsesWallClock(t *testing.T) {
 	var f NowFunc
 	if before := time.Now().Add(-time.Second); f.Now().Before(before) {
