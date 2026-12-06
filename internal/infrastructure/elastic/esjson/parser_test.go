@@ -100,12 +100,17 @@ func FuzzDecodeMap(f *testing.F) {
 	f.Add(`{"a":[1,2,{"b":"c\u00e9"}],"d":null}`)
 	f.Fuzz(func(t *testing.T, doc string) {
 		got, err := DecodeMap([]byte(doc))
+		var want map[string]any
+		stdErr := json.Unmarshal([]byte(doc), &want)
+		if (err == nil) != (stdErr == nil) {
+			t.Fatalf("%q: esjson err %v, encoding/json err %v", doc, err, stdErr)
+		}
 		if err != nil {
 			return
 		}
 		dec := json.NewDecoder(strings.NewReader(doc))
 		dec.UseNumber()
-		want := map[string]any{}
+		want = map[string]any{}
 		if dec.Decode(&want) != nil {
 			return
 		}

@@ -9,6 +9,9 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"unicode/utf8"
+
+	"github.com/clearml/clearml-server/internal/infrastructure/jsonlit"
 )
 
 const maxDepth = 512
@@ -215,20 +218,30 @@ func (p *Parser) Array(fn func() error) error {
 	}
 }
 
-// scanString consumes a quoted string and returns the bytes between the quotes.
-func (p *Parser) scanString() (raw []byte, escaped bool, err error) {
+// scanString consumes a quoted string and returns the bytes between the quotes. slow reports escapes or
+// non-ASCII bytes that need encoding/json's decoding (escape handling, invalid UTF-8 replacement).
+func (p *Parser) scanString() (raw []byte, slow bool, err error) {
 	p.pos++ // opening quote
 	start := p.pos
 	for p.pos < len(p.data) {
-		switch p.data[p.pos] {
-		case '"':
+		c := p.data[p.pos]
+		switch {
+		case c == '"':
 			raw = p.data[start:p.pos]
 			p.pos++
-			return raw, escaped, nil
-		case '\\':
-			escaped = true
+			if slow && !bytes.ContainsRune(raw, '\\') && utf8.Valid(raw) {
+				slow = false
+			}
+			return raw, slow, nil
+		case c == '\\':
+			slow = true
 			p.pos += 2
+		case c < 0x20:
+			return nil, false, p.errorf("invalid control character in string")
 		default:
+			if c >= utf8.RuneSelf {
+				slow = true
+			}
 			p.pos++
 		}
 	}
@@ -273,19 +286,20 @@ func (p *Parser) RawNumber() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if b != '-' && (b < '0' || b > '9') {
-		return nil, p.errorf("expected number, found %q", b)
-	}
 	start := p.pos
 	for p.pos < len(p.data) {
-		switch c := p.data[p.pos]; {
-		case c >= '0' && c <= '9', c == '-', c == '+', c == '.', c == 'e', c == 'E':
-			p.pos++
-		default:
-			return p.data[start:p.pos], nil
+		c := p.data[p.pos]
+		if (c < '0' || c > '9') && c != '-' && c != '+' && c != '.' && c != 'e' && c != 'E' {
+			break
 		}
+		p.pos++
 	}
-	return p.data[start:p.pos], nil
+	raw := p.data[start:p.pos]
+	if !jsonlit.ValidNumber(string(raw)) {
+		p.pos = start
+		return nil, p.errorf("invalid number starting with %q", b)
+	}
+	return raw, nil
 }
 
 // Number reads a number literal as a json.Number.
@@ -376,7 +390,7 @@ func (p *Parser) Done() error {
 // ErrEmpty is returned by DecodeMap for an empty body.
 var ErrEmpty = errors.New("json: empty body")
 
-// DecodeMap parses a document whose top level is an object into the generic form.
+// DecodeMap parses a document whose top level is an object (or null) into the generic form.
 func DecodeMap(data []byte) (map[string]any, error) {
 	if len(bytes.TrimSpace(data)) == 0 {
 		return nil, ErrEmpty
@@ -385,6 +399,9 @@ func DecodeMap(data []byte) (map[string]any, error) {
 	v, err := p.Any()
 	if err != nil {
 		return nil, err
+	}
+	if v == nil {
+		return nil, p.Done()
 	}
 	m, ok := v.(map[string]any)
 	if !ok {
