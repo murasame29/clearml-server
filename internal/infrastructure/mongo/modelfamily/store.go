@@ -58,7 +58,14 @@ func (s *Store) Get(ctx context.Context, company, id string, only []string) (Doc
 	return s.findOne(ctx, "model", bson.D{{Key: "_id", Value: id}, {Key: "company", Value: company}}, only)
 }
 
+// Insert stores the model; created, last_update and last_change default to the current time.
 func (s *Store) Insert(ctx context.Context, doc Doc) error {
+	now := s.now().UTC()
+	for _, key := range []string{"created", "last_update", "last_change"} {
+		if _, ok := doc[key]; !ok {
+			doc[key] = now
+		}
+	}
 	_, err := s.coll("model").InsertOne(ctx, toRaw(doc))
 	return translateMongoErr(err)
 }

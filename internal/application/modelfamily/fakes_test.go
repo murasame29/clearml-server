@@ -80,7 +80,9 @@ func (f *fakeStore) Get(_ context.Context, company, id string, _ []string) (Doc,
 }
 
 func (f *fakeStore) Insert(_ context.Context, doc Doc) error {
-	f.models[doc["id"].(string)] = cloneDoc(doc)
+	stamped := cloneDoc(doc)
+	stamped["created"], stamped["last_update"], stamped["last_change"] = fixedNow, fixedNow, fixedNow
+	f.models[doc["id"].(string)] = stamped
 	return nil
 }
 

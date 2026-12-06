@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -33,8 +34,8 @@ type Store struct {
 }
 
 // New creates a Store over the backend database. redisClient may be nil.
-func New(client *mongo.Client, redisClient *redis.Client) *Store {
-	return &Store{db: client.Database("backend"), redis: redisClient, now: time.Now}
+func New(client *mongo.Client, redisClient *redis.Client, now clock.NowFunc) *Store {
+	return &Store{db: client.Database("backend"), redis: redisClient, now: now.Now}
 }
 
 func (s *Store) coll(name string) *mongo.Collection { return s.db.Collection(name) }

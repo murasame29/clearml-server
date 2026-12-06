@@ -40,7 +40,7 @@ func newModelRegistration(deps model.Dependencies) model.Registration {
 		stores := modelfamily.Stores{Events: newEventAdapter(deps)}
 		var refs modelfamily.RefChecker
 		if deps.Mongo != nil {
-			st := modelfamilystore.New(deps.Mongo, deps.Redis)
+			st := modelfamilystore.New(deps.Mongo, deps.Redis, clock.NowFunc(deps.Now))
 			stores.Models, stores.Tasks, stores.Projects, stores.Tags = st, st, st, st
 			refs = st
 		}

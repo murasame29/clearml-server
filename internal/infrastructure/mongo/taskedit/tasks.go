@@ -23,7 +23,11 @@ func (r *tasks) Find(ctx context.Context, f domain.Filter) ([]domain.Doc, error)
 
 func (r *tasks) Insert(ctx context.Context, doc domain.Doc) error {
 	now := r.now.Now()
-	doc["created"], doc["last_update"], doc["last_change"] = now, now, now
+	for _, key := range []string{"created", "last_update", "last_change"} {
+		if _, ok := doc[key]; !ok {
+			doc[key] = now
+		}
+	}
 	_, err := r.coll.InsertOne(ctx, orderedTaskDoc(doc))
 	if err != nil {
 		return fmt.Errorf("insert: insert one: %w", err)
