@@ -63,7 +63,7 @@ export function TagList({ tags, sysTags, onRemove, onAdd, max }: { tags?: string
 export function StatusLabel({ ready, showLabel = true }: { ready?: boolean; showLabel?: boolean }) {
   return (
     <span className={`mdl-status ${ready ? 'published' : 'draft'}`}>
-      <i className={`al-icon ${ready ? 'al-ico-status-published' : 'al-ico-status-draft'} sm`} />
+      <i className={`al-icon ${ready ? 'al-ico-published' : 'al-ico-status-draft'}`} />
       {showLabel ? <span>{ready ? 'Published' : 'Draft'}</span> : null}
     </span>
   );

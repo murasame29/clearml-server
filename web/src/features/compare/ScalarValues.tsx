@@ -110,7 +110,7 @@ export default function ScalarValues({ mode, registerExport }: { mode: 'values' 
               <th className={`filter-header-cell sticky-col c0${scrolled ? ' freeze-divider' : ''}`} colSpan={2}>
                 <div className="filter-header">
                   <button type="button" className={`cmp-icon-button${filteredOut ? ' is-filtered' : ''}`} onClick={() => setFilterOpen((open) => !open)} title={filteredOut ? `${filtered.length}/${rows.length} filtered` : undefined}>
-                    <Icon name={filteredOut ? 'filter' : 'filter-off'} />
+                    <Icon name={filteredOut ? 'filter-on' : 'filter-off'} />
                   </button>
                   <div className="cmp-outline-field">
                     <input name="filter" value={filterText} onChange={(event) => setFilterText(event.target.value)} placeholder="Search metric" autoComplete="off" />
