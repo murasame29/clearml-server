@@ -25,8 +25,4 @@ linters:
         text: .
         path-except: ^internal/infrastructure/
       - linters: [wrapcheck, errorlint]
-        path: ^internal/infrastructure/mongo/migration/
-      - linters: [wrapcheck]
-        path: ^internal/infrastructure/elastic/tasklifecycle/
-      - linters: [wrapcheck, errorlint]
         path: _test\.go$

@@ -338,7 +338,7 @@ func deleteMissingUsers(ctx context.Context, auth Database, company string, keep
 	}
 	var users []bson.M
 	if err := cur.All(ctx, &users); err != nil {
-		return err
+		return fmt.Errorf("read users: %w", err)
 	}
 	for _, u := range users {
 		log.Info("removing user that is no longer in configuration", "id", u["_id"], "name", u["name"])
@@ -361,7 +361,7 @@ func ensureFixedUser(ctx context.Context, backend, auth Database, u FixedAccount
 	c := backend.Collection("user")
 	res, err := c.UpdateOne(ctx, bson.M{"_id": u.ID(), "company": company}, bson.M{"$set": bson.M{"name": u.Name, "given_name": given, "family_name": family}})
 	if err != nil {
-		return err
+		return fmt.Errorf("update fixed user: %w", err)
 	}
 	if res.MatchedCount > 0 {
 		return nil
@@ -370,5 +370,8 @@ func ensureFixedUser(ctx context.Context, backend, auth Database, u FixedAccount
 		"_id": u.ID(), "company": company, "name": u.Name, "given_name": given, "family_name": family,
 		"created": o.now(), "created_in_version": o.ServerVersion,
 	})
-	return err
+	if err != nil {
+		return fmt.Errorf("insert fixed user: %w", err)
+	}
+	return nil
 }

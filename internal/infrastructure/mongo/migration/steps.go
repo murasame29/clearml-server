@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/md5"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -77,7 +78,7 @@ func Migrations(o StepOptions) []Migration {
 func dropAllIndexes(ctx context.Context, db Database, names []string) error {
 	existing, err := db.ListCollectionNames(ctx, bson.D{})
 	if err != nil {
-		return err
+		return fmt.Errorf("list collections: %w", err)
 	}
 	for _, name := range existing {
 		for _, n := range names {
@@ -99,18 +100,21 @@ func findAll(ctx context.Context, c *mongo.Collection, filter any, projection an
 	}
 	cur, err := c.Find(ctx, filter, opts)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("find: %w", err)
 	}
 	var docs []bson.M
 	if err := cur.All(ctx, &docs); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read documents: %w", err)
 	}
 	return docs, nil
 }
 
 func setByID(ctx context.Context, c *mongo.Collection, id any, update any) error {
 	_, err := c.UpdateOne(ctx, bson.M{"_id": id}, update)
-	return err
+	if err != nil {
+		return fmt.Errorf("update by id: %w", err)
+	}
+	return nil
 }
 
 func existsFilter(fields ...string) bson.M {
@@ -147,11 +151,11 @@ func migrateUserPreferences(ctx context.Context, db Database) error {
 	c := db.Collection("user")
 	cur, err := c.Find(ctx, bson.M{"preferences": bson.M{"$exists": true, "$ne": nil, "$type": "object"}})
 	if err != nil {
-		return err
+		return fmt.Errorf("find user preferences: %w", err)
 	}
 	var docs []bson.D
 	if err := cur.All(ctx, &docs); err != nil {
-		return err
+		return fmt.Errorf("read user preferences: %w", err)
 	}
 	for _, doc := range docs {
 		var id, prefs any
@@ -285,7 +289,10 @@ func (o StepOptions) migrateHyperparams(ctx context.Context, db Database) error 
 // 0.16.1: projects without the featured field get the default order.
 func migrateFeatured(ctx context.Context, db Database) error {
 	_, err := db.Collection("project").UpdateMany(ctx, bson.M{"featured": bson.M{"$exists": false}}, bson.M{"$set": bson.M{"featured": 9999}})
-	return err
+	if err != nil {
+		return fmt.Errorf("set project featured: %w", err)
+	}
+	return nil
 }
 
 // 0.16.2: convert the artifacts list to a map keyed by artifact id.
@@ -576,7 +583,10 @@ func migrateProjectDescription(ctx context.Context, db Database) error {
 		bson.M{"description": bson.M{"$regex": "^Auto-generated while cloning$", "$options": "i"}},
 	}}
 	_, err := db.Collection("project").UpdateMany(ctx, filter, bson.M{"$unset": bson.M{"description": 1}})
-	return err
+	if err != nil {
+		return fmt.Errorf("unset project description: %w", err)
+	}
+	return nil
 }
 
 // 1.3.0: convert metadata lists to maps keyed by escaped key.
@@ -640,11 +650,11 @@ func migrateUserCreated(ctx context.Context, db Database, auth Database) error {
 	for _, doc := range docs {
 		var authUser bson.M
 		err := auth.Collection("user").FindOne(ctx, bson.M{"_id": doc["_id"]}, options.FindOne().SetProjection(bson.M{"created": 1})).Decode(&authUser)
-		if err == mongo.ErrNoDocuments {
+		if errors.Is(err, mongo.ErrNoDocuments) {
 			continue
 		}
 		if err != nil {
-			return err
+			return fmt.Errorf("read auth user: %w", err)
 		}
 		created, ok := authUser["created"]
 		if !ok {

@@ -278,7 +278,7 @@ func writeJSON(buf *bytes.Buffer, v any) error {
 	default:
 		b, err := json.Marshal(x)
 		if err != nil {
-			return err
+			return fmt.Errorf("marshal value: %w", err)
 		}
 		buf.Write(b)
 	}

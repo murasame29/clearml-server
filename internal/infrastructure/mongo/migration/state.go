@@ -66,7 +66,7 @@ func (s *MongoState) LastVersion(ctx context.Context) (Version, error) {
 func (s *MongoState) Record(ctx context.Context, v Version, at time.Time) error {
 	id := make([]byte, 16)
 	if _, err := rand.Read(id); err != nil {
-		return err
+		return fmt.Errorf("generate id: %w", err)
 	}
 	_, err := s.Backend.Collection(versionsCollection).InsertOne(ctx, bson.M{
 		"_id": hex.EncodeToString(id), "num": v.String(), "created": at, "desc": "Applied on server startup",
