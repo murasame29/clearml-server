@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	contract "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"net/http"
 	"strings"
 	"testing"
@@ -12,8 +13,8 @@ import (
 
 var fixedNow = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 
-func testSettings() Settings {
-	return Settings{TokenSecret: "test-secret", DefaultExpirationSec: 3600, MaxExpirationSec: 7200, Environment: "test", ServerVersion: "9.9.9-test"}
+func testSettings() contract.Settings {
+	return contract.Settings{TokenSecret: "test-secret", DefaultExpirationSec: 3600, MaxExpirationSec: 7200, Environment: "test", ServerVersion: "9.9.9-test"}
 }
 
 func newTokens(mem *Memory) *Tokens {
@@ -22,7 +23,7 @@ func newTokens(mem *Memory) *Tokens {
 
 func TestTokenRoundTrip(t *testing.T) {
 	tokens := newTokens(NewMemory())
-	enc, err := tokens.Create(TokenIdentity{User: "u1", Company: "c1", Role: RoleUser, UserName: "Bob", CompanyName: "Acme"}, 0, nil)
+	enc, err := tokens.Create(contract.TokenIdentity{User: "u1", Company: "c1", Role: contract.RoleUser, UserName: "Bob", CompanyName: "Acme"}, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +31,7 @@ func TestTokenRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tok.Identity.User != "u1" || tok.Identity.Role != RoleUser || tok.SessionID == "" {
+	if tok.Identity.User != "u1" || tok.Identity.Role != contract.RoleUser || tok.SessionID == "" {
 		t.Fatalf("unexpected token %+v", tok)
 	}
 	if want := fixedNow.Add(time.Hour).Unix(); tok.Exp != want {
@@ -43,7 +44,7 @@ func TestTokenRoundTrip(t *testing.T) {
 
 func TestSystemTokenHasNoExpiry(t *testing.T) {
 	tokens := newTokens(NewMemory())
-	enc, _ := tokens.Create(TokenIdentity{User: "s", Company: "c", Role: RoleSystem}, 0, nil)
+	enc, _ := tokens.Create(contract.TokenIdentity{User: "s", Company: "c", Role: contract.RoleSystem}, 0, nil)
 	tok, err := tokens.Decode(enc)
 	if err != nil || tok.Exp != 0 {
 		t.Fatalf("tok=%+v err=%v", tok, err)
@@ -52,15 +53,15 @@ func TestSystemTokenHasNoExpiry(t *testing.T) {
 
 func TestTokenValidation(t *testing.T) {
 	tokens := newTokens(NewMemory())
-	good, _ := tokens.Create(TokenIdentity{User: "u", Company: "c", Role: RoleUser}, 10, nil)
+	good, _ := tokens.Create(contract.TokenIdentity{User: "u", Company: "c", Role: contract.RoleUser}, 10, nil)
 	parts := strings.Split(good, ".")
 	tests := []struct {
 		name    string
 		token   string
 		wantErr error
 	}{
-		{"tampered signature", parts[0] + "." + parts[1] + "." + "AAAA", ErrTokenSignature},
-		{"malformed", "abc", ErrTokenFormat},
+		{"tampered signature", parts[0] + "." + parts[1] + "." + "AAAA", contract.ErrTokenSignature},
+		{"malformed", "abc", contract.ErrTokenFormat},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -72,21 +73,21 @@ func TestTokenValidation(t *testing.T) {
 	t.Run("expired", func(t *testing.T) {
 		late := *tokens
 		late.Now = func() time.Time { return fixedNow.Add(time.Minute) }
-		if _, err := late.Decode(good); !errors.Is(err, ErrTokenExpired) {
+		if _, err := late.Decode(good); !errors.Is(err, contract.ErrTokenExpired) {
 			t.Fatalf("err = %v", err)
 		}
 	})
 	t.Run("wrong secret", func(t *testing.T) {
 		other := *tokens
 		other.Settings.TokenSecret = "other"
-		if _, err := other.Decode(good); !errors.Is(err, ErrTokenSignature) {
+		if _, err := other.Decode(good); !errors.Is(err, contract.ErrTokenSignature) {
 			t.Fatalf("err = %v", err)
 		}
 	})
 	t.Run("missing identity", func(t *testing.T) {
-		enc, _ := (&Token{Iat: 1}).Encode("test-secret")
+		enc, _ := (&contract.Token{Iat: 1}).Encode("test-secret")
 		_, err := tokens.Decode(enc)
-		var apiErr *APIError
+		var apiErr *contract.APIError
 		if !errors.As(err, &apiErr) || apiErr.Code != 401 || apiErr.Subcode != 30 {
 			t.Fatalf("err = %v", err)
 		}
@@ -96,7 +97,7 @@ func TestTokenValidation(t *testing.T) {
 func TestTokenRevocation(t *testing.T) {
 	mem := NewMemory()
 	tokens := newTokens(mem)
-	enc, _ := tokens.Create(TokenIdentity{User: "u", Company: "c", Role: RoleUser}, 0, nil)
+	enc, _ := tokens.Create(contract.TokenIdentity{User: "u", Company: "c", Role: contract.RoleUser}, 0, nil)
 	tok, err := tokens.Authorize(context.Background(), enc)
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +106,7 @@ func TestTokenRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = tokens.Authorize(context.Background(), enc)
-	var apiErr *APIError
+	var apiErr *contract.APIError
 	if !errors.As(err, &apiErr) || !strings.Contains(apiErr.Msg, "revoked token") {
 		t.Fatalf("err = %v", err)
 	}
@@ -123,16 +124,16 @@ func TestSecretsFormat(t *testing.T) {
 }
 
 func TestSecretHash(t *testing.T) {
-	h, err := HashSecret("pw")
+	h, err := contract.HashSecret("pw")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !CompareSecretHash("pw", h) || CompareSecretHash("other", h) || CompareSecretHash("pw", "not-base64!") {
+	if !contract.CompareSecretHash("pw", h) || contract.CompareSecretHash("other", h) || contract.CompareSecretHash("pw", "not-base64!") {
 		t.Fatal("hash comparison mismatch")
 	}
 }
 
-func newAuthenticator(mem *Memory, s Settings) *Authenticator {
+func newAuthenticator(mem *Memory, s contract.Settings) *Authenticator {
 	return &Authenticator{
 		Users: mem, Companies: mem.CompanyStore(), Tokens: newTokens(mem), Settings: s,
 		Now: func() time.Time { return fixedNow },
@@ -140,10 +141,10 @@ func newAuthenticator(mem *Memory, s Settings) *Authenticator {
 }
 
 func seed(mem *Memory) {
-	mem.Companies["c1"] = &Company{ID: "c1", Name: "Acme"}
-	mem.Users["u1"] = &User{ID: "u1", Name: "Bob", Company: "c1", Role: RoleUser,
-		Credentials: []Credential{{Key: "KEY", Secret: "SECRET"}}}
-	mem.Users["a1"] = &User{ID: "a1", Name: "Admin", Company: "c1", Role: RoleAdmin}
+	mem.Companies["c1"] = &contract.Company{ID: "c1", Name: "Acme"}
+	mem.Users["u1"] = &contract.User{ID: "u1", Name: "Bob", Company: "c1", Role: contract.RoleUser,
+		Credentials: []contract.Credential{{Key: "KEY", Secret: "SECRET"}}}
+	mem.Users["a1"] = &contract.User{ID: "a1", Name: "Admin", Company: "c1", Role: contract.RoleAdmin}
 }
 
 func basic(key, secret string) http.Header {
@@ -162,7 +163,7 @@ func TestAuthenticateBasic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id.UserID != "u1" || id.CompanyName != "Acme" || id.Role != RoleUser {
+	if id.UserID != "u1" || id.CompanyName != "Acme" || id.Role != contract.RoleUser {
 		t.Fatalf("identity = %+v", id)
 	}
 	cred := mem.Users["u1"].Credentials[0]
@@ -178,7 +179,7 @@ func TestAuthenticateHeaders(t *testing.T) {
 	mem := NewMemory()
 	seed(mem)
 	a := newAuthenticator(mem, testSettings())
-	enc, _ := a.Tokens.Create(TokenIdentity{User: "u1", Company: "c1", Role: RoleUser, UserName: "Bob"}, 0, nil)
+	enc, _ := a.Tokens.Create(contract.TokenIdentity{User: "u1", Company: "c1", Role: contract.RoleUser, UserName: "Bob"}, 0, nil)
 
 	tests := []struct {
 		name    string
@@ -202,7 +203,7 @@ func TestAuthenticateHeaders(t *testing.T) {
 				}
 				return
 			}
-			var apiErr *APIError
+			var apiErr *contract.APIError
 			if !errors.As(err, &apiErr) || apiErr.Code != 401 || apiErr.Subcode != tt.wantSub {
 				t.Fatalf("err = %v, want subcode %d", err, tt.wantSub)
 			}
@@ -217,8 +218,8 @@ func TestAuthenticateFixedUser(t *testing.T) {
 	s.FixedUsersEnabled = true
 	s.DefaultCompany = "c1"
 	s.FixedUsersJSON = `[{"username":"john","password":"123456","name":"John"}]`
-	fixed := NewFixedUser("john", "123456", "John", "c1", false)
-	mem.Users[fixed.ID] = &User{ID: fixed.ID, Name: "John", Company: "c1", Role: RoleUser}
+	fixed := contract.NewFixedUser("john", "123456", "John", "c1", false)
+	mem.Users[fixed.ID] = &contract.User{ID: fixed.ID, Name: "John", Company: "c1", Role: contract.RoleUser}
 	a := newAuthenticator(mem, s)
 
 	id, err := a.Authenticate(context.Background(), basic("john", "123456"), nil)
@@ -229,7 +230,7 @@ func TestAuthenticateFixedUser(t *testing.T) {
 		t.Fatal("expected bad password error")
 	}
 
-	hashed, _ := HashSecret("pw")
+	hashed, _ := contract.HashSecret("pw")
 	s.FixedUsersHashed = true
 	s.FixedUsersJSON = `[{"username":"john","password":"` + hashed + `","name":"John"}]`
 	a = newAuthenticator(mem, s)
@@ -248,7 +249,7 @@ func TestFixedUsersDuplicateAndGuest(t *testing.T) {
 	s.FixedUsersJSON = ""
 	s.GuestEnabled, s.GuestUsername, s.GuestAllowEndpoints = true, "guest", "auth.login"
 	users, err := s.FixedUsers()
-	if err != nil || len(users) != 1 || users[0].Role != RoleGuest || !s.IsGuestEndpoint("auth.login") {
+	if err != nil || len(users) != 1 || users[0].Role != contract.RoleGuest || !s.IsGuestEndpoint("auth.login") {
 		t.Fatalf("users=%+v err=%v", users, err)
 	}
 }
@@ -257,17 +258,17 @@ func TestImpersonation(t *testing.T) {
 	mem := NewMemory()
 	seed(mem)
 	a := newAuthenticator(mem, testSettings())
-	adminTok, _ := a.Tokens.Create(TokenIdentity{User: "a1", Company: "c1", Role: RoleAdmin, UserName: "Admin"}, 0, nil)
-	userTok, _ := a.Tokens.Create(TokenIdentity{User: "u1", Company: "c1", Role: RoleUser, UserName: "Bob"}, 0, nil)
+	adminTok, _ := a.Tokens.Create(contract.TokenIdentity{User: "a1", Company: "c1", Role: contract.RoleAdmin, UserName: "Admin"}, 0, nil)
+	userTok, _ := a.Tokens.Create(contract.TokenIdentity{User: "u1", Company: "c1", Role: contract.RoleUser, UserName: "Bob"}, 0, nil)
 
 	h := http.Header{"Authorization": {"Bearer " + adminTok}, "X-Clearml-Act-As": {"u1"}}
 	id, err := a.Authenticate(context.Background(), h, nil)
-	if err != nil || id.UserID != "u1" || id.Role != RoleAdmin || !strings.Contains(id.UserName, "acting as") {
+	if err != nil || id.UserID != "u1" || id.Role != contract.RoleAdmin || !strings.Contains(id.UserName, "acting as") {
 		t.Fatalf("act as: id=%+v err=%v", id, err)
 	}
 	h = http.Header{"Authorization": {"Bearer " + adminTok}, "X-Clearml-Impersonate-As": {"u1"}}
 	id, err = a.Authenticate(context.Background(), h, nil)
-	if err != nil || id.Role != RoleUser {
+	if err != nil || id.Role != contract.RoleUser {
 		t.Fatalf("impersonate: id=%+v err=%v", id, err)
 	}
 	h = http.Header{"Authorization": {"Bearer " + userTok}, "X-Clearml-Act-As": {"a1"}}
@@ -277,28 +278,28 @@ func TestImpersonation(t *testing.T) {
 }
 
 func TestErrorMessageFormat(t *testing.T) {
-	err := InvalidUserID("", "id", "x", "company", "c")
+	err := contract.InvalidUserID("", "id", "x", "company", "c")
 	if err.Msg != "invalid user id: id=x, company=c" || err.Code != 400 || err.Subcode != 301 {
 		t.Fatalf("unexpected error %+v", err)
 	}
-	if resp := ErrorResponse(err); resp.Code != 400 || resp.ErrorData["id"] != "x" {
+	if resp := contract.ErrorResponse(err); resp.Code != 400 || resp.ErrorData["id"] != "x" {
 		t.Fatalf("unexpected response %+v", resp)
 	}
 }
 
 type failingUsers struct {
-	UserStore
+	contract.UserStore
 	err error
 }
 
-func (f failingUsers) Get(context.Context, string, string) (*User, error) { return nil, f.err }
-func (f failingUsers) FindByCredentials(context.Context, string, string) (*User, error) {
+func (f failingUsers) Get(context.Context, string, string) (*contract.User, error) { return nil, f.err }
+func (f failingUsers) FindByCredentials(context.Context, string, string) (*contract.User, error) {
 	return nil, f.err
 }
 
 type failingCompanies struct{ err error }
 
-func (f failingCompanies) Get(context.Context, string) (*Company, error) { return nil, f.err }
+func (f failingCompanies) Get(context.Context, string) (*contract.Company, error) { return nil, f.err }
 
 func TestAuthenticateStoreFailureIsNotInvalidCredentials(t *testing.T) {
 	down := errors.New("mongo down")
@@ -308,7 +309,7 @@ func TestAuthenticateStoreFailureIsNotInvalidCredentials(t *testing.T) {
 		a := newAuthenticator(mem, testSettings())
 		a.Users = failingUsers{UserStore: mem, err: down}
 		_, err := a.Authenticate(context.Background(), basic("KEY", "SECRET"), nil)
-		var apiErr *APIError
+		var apiErr *contract.APIError
 		if !errors.Is(err, down) || errors.As(err, &apiErr) {
 			t.Fatalf("err = %v, want wrapped store error", err)
 		}
@@ -317,7 +318,7 @@ func TestAuthenticateStoreFailureIsNotInvalidCredentials(t *testing.T) {
 		a := newAuthenticator(mem, testSettings())
 		a.Companies = failingCompanies{err: down}
 		_, err := a.Authenticate(context.Background(), basic("KEY", "SECRET"), nil)
-		var apiErr *APIError
+		var apiErr *contract.APIError
 		if !errors.Is(err, down) || errors.As(err, &apiErr) {
 			t.Fatalf("err = %v, want wrapped store error", err)
 		}
@@ -325,14 +326,14 @@ func TestAuthenticateStoreFailureIsNotInvalidCredentials(t *testing.T) {
 	t.Run("not found stays invalid credentials", func(t *testing.T) {
 		a := newAuthenticator(mem, testSettings())
 		_, err := a.Authenticate(context.Background(), basic("NOPE", "NOPE"), nil)
-		var apiErr *APIError
+		var apiErr *contract.APIError
 		if !errors.As(err, &apiErr) || apiErr.Code != 401 {
 			t.Fatalf("err = %v, want 401 api error", err)
 		}
 	})
 	t.Run("impersonation lookup", func(t *testing.T) {
 		a := newAuthenticator(mem, testSettings())
-		adminTok, _ := a.Tokens.Create(TokenIdentity{User: "a1", Company: "c1", Role: RoleAdmin, UserName: "Admin"}, 0, nil)
+		adminTok, _ := a.Tokens.Create(contract.TokenIdentity{User: "a1", Company: "c1", Role: contract.RoleAdmin, UserName: "Admin"}, 0, nil)
 		a.Users = failingUsers{UserStore: mem, err: down}
 		h := http.Header{"Authorization": {"Bearer " + adminTok}, "X-Clearml-Act-As": {"u1"}}
 		if _, err := a.Authenticate(context.Background(), h, nil); !errors.Is(err, down) {

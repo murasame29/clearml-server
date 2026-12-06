@@ -5,13 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	contract "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	infra "github.com/clearml/clearml-server/internal/infrastructure/auth"
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/clearml/clearml-server/internal/model"
 )
@@ -39,17 +39,17 @@ type authUserDoc struct {
 	Autocreated bool            `bson:"autocreated"`
 }
 
-func toCredentialDoc(c infra.Credential) credentialDoc {
+func toCredentialDoc(c contract.Credential) credentialDoc {
 	return credentialDoc{c.Key, c.Secret, c.Label, c.Created, c.LastUsed, c.LastUsedFrom}
 }
 
-func (d authUserDoc) toUser() *infra.User {
-	u := &infra.User{
+func (d authUserDoc) toUser() *contract.User {
+	u := &contract.User{
 		ID: d.ID, Name: d.Name, Created: d.Created, Validated: d.Validated, Role: d.Role,
 		Company: d.Company, Email: d.Email, Autocreated: d.Autocreated,
 	}
 	for _, c := range d.Credentials {
-		u.Credentials = append(u.Credentials, infra.Credential{
+		u.Credentials = append(u.Credentials, contract.Credential{
 			Key: c.Key, Secret: c.Secret, Label: c.Label, Created: c.Created,
 			LastUsed: c.LastUsed, LastUsedFrom: c.LastUsedFrom,
 		})
@@ -57,7 +57,7 @@ func (d authUserDoc) toUser() *infra.User {
 	return u
 }
 
-// Users implements infra.UserStore on the auth database.
+// Users implements contract.UserStore on the auth database.
 type Users struct {
 	coll *mongo.Collection
 	now  clock.NowFunc
@@ -86,7 +86,7 @@ func idFilter(id, company string) bson.D {
 	return f
 }
 
-func (s *Users) Get(ctx context.Context, id, company string) (*infra.User, error) {
+func (s *Users) Get(ctx context.Context, id, company string) (*contract.User, error) {
 	if err := s.ready(); err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ func (s *Users) Get(ctx context.Context, id, company string) (*infra.User, error
 	return doc.toUser(), nil
 }
 
-func (s *Users) FindByCredentials(ctx context.Context, key, secret string) (*infra.User, error) {
+func (s *Users) FindByCredentials(ctx context.Context, key, secret string) (*contract.User, error) {
 	if err := s.ready(); err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ func (s *Users) FindByCredentials(ctx context.Context, key, secret string) (*inf
 	return doc.toUser(), nil
 }
 
-func (s *Users) Insert(ctx context.Context, u *infra.User) error {
+func (s *Users) Insert(ctx context.Context, u *contract.User) error {
 	if err := s.ready(); err != nil {
 		return err
 	}
@@ -163,7 +163,7 @@ func (s *Users) update(ctx context.Context, filter bson.D, update bson.D) (*mong
 	return res, nil
 }
 
-func (s *Users) AddCredential(ctx context.Context, id, company string, c infra.Credential) (int64, error) {
+func (s *Users) AddCredential(ctx context.Context, id, company string, c contract.Credential) (int64, error) {
 	res, err := s.update(ctx, idFilter(id, company), bson.D{{Key: "$push", Value: bson.D{{Key: "credentials", Value: toCredentialDoc(c)}}}})
 	if err != nil {
 		return 0, err
@@ -211,7 +211,7 @@ func (s *Users) SetName(ctx context.Context, id, name string) error {
 	return err
 }
 
-// Companies implements infra.CompanyStore on the backend database.
+// Companies implements contract.CompanyStore on the backend database.
 type Companies struct{ coll *mongo.Collection }
 
 func NewCompanies(db *mongo.Database) *Companies {
@@ -221,7 +221,7 @@ func NewCompanies(db *mongo.Database) *Companies {
 	return &Companies{coll: db.Collection("company")}
 }
 
-func (s *Companies) Get(ctx context.Context, id string) (*infra.Company, error) {
+func (s *Companies) Get(ctx context.Context, id string) (*contract.Company, error) {
 	if s == nil || s.coll == nil {
 		return nil, errNotConfigured
 	}
@@ -236,7 +236,7 @@ func (s *Companies) Get(ctx context.Context, id string) (*infra.Company, error) 
 	if err != nil {
 		return nil, fmt.Errorf("get: decode: %w", err)
 	}
-	return &infra.Company{ID: doc.ID, Name: doc.Name}, nil
+	return &contract.Company{ID: doc.ID, Name: doc.Name}, nil
 }
 
 type backendUserDoc struct {
@@ -251,7 +251,7 @@ type backendUserDoc struct {
 	Created          *time.Time `bson:"created,omitempty"`
 }
 
-// BackendUsers implements infra.BackendUserStore.
+// BackendUsers implements contract.BackendUserStore.
 type BackendUsers struct {
 	db  *mongo.Database
 	now clock.NowFunc
@@ -271,7 +271,7 @@ func (s *BackendUsers) users() (*mongo.Collection, error) {
 	return s.db.Collection("user"), nil
 }
 
-func (s *BackendUsers) Insert(ctx context.Context, u *infra.BackendUser) error {
+func (s *BackendUsers) Insert(ctx context.Context, u *contract.BackendUser) error {
 	coll, err := s.users()
 	if err != nil {
 		return err
@@ -314,7 +314,7 @@ func (s *BackendUsers) Delete(ctx context.Context, id string) (int64, error) {
 	return res.DeletedCount, nil
 }
 
-func (s *BackendUsers) Get(ctx context.Context, id, company string) (*infra.BackendUser, error) {
+func (s *BackendUsers) Get(ctx context.Context, id, company string) (*contract.BackendUser, error) {
 	coll, err := s.users()
 	if err != nil {
 		return nil, err
@@ -328,7 +328,7 @@ func (s *BackendUsers) Get(ctx context.Context, id, company string) (*infra.Back
 		return nil, fmt.Errorf("get: decode: %w", err)
 	}
 	prefs, _ := doc.Preferences.(string)
-	return &infra.BackendUser{
+	return &contract.BackendUser{
 		ID: doc.ID, Company: doc.Company, Name: doc.Name, FamilyName: doc.FamilyName, GivenName: doc.GivenName,
 		Avatar: doc.Avatar, Preferences: prefs, CreatedInVersion: doc.CreatedInVersion, Created: doc.Created,
 	}, nil
@@ -341,7 +341,7 @@ func mongoField(name string) string {
 	return name
 }
 
-func (s *BackendUsers) List(ctx context.Context, q infra.ListQuery) ([]map[string]any, error) {
+func (s *BackendUsers) List(ctx context.Context, q contract.ListQuery) ([]map[string]any, error) {
 	coll, err := s.users()
 	if err != nil {
 		return nil, err

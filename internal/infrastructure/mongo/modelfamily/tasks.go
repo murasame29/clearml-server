@@ -148,7 +148,7 @@ func (s *Store) PublishTask(ctx context.Context, taskID, company, user string, f
 			return nil, fmt.Errorf("update project last_update: %w", err)
 		}
 	}
-	stamp := FormatTime(now)
+	stamp := app.FormatTime(now)
 	return app.Doc{"updated": int64(res.MatchedCount), "fields": app.Doc{
 		"status": "published", "status_reason": "", "status_message": "", "status_changed": stamp,
 		"last_update": stamp, "last_change": stamp, "last_changed_by": user, "published": stamp,

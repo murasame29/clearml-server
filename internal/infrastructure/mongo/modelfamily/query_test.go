@@ -414,7 +414,7 @@ func TestDefaultsAndDocConversion(t *testing.T) {
 	if out["nested"].(map[string]any)["when"] != "2024-03-04T05:06:07.123000+00:00" {
 		t.Fatalf("nested = %v", out["nested"])
 	}
-	if FormatTime(ts.Truncate(time.Second)) != "2024-03-04T05:06:07+00:00" {
+	if app.FormatTime(ts.Truncate(time.Second)) != "2024-03-04T05:06:07+00:00" {
 		t.Fatal("whole seconds have no fraction")
 	}
 
@@ -478,11 +478,11 @@ func TestAPIErrorFormatting(t *testing.T) {
 
 func TestParseTime(t *testing.T) {
 	for _, in := range []string{"2024-01-02T03:04:05Z", "2024-01-02T03:04:05.5", "2024-01-02 03:04:05", "2024-01-02"} {
-		if _, err := ParseTime(in); err != nil {
-			t.Errorf("ParseTime(%q): %v", in, err)
+		if _, err := app.ParseTime(in); err != nil {
+			t.Errorf("app.ParseTime(%q): %v", in, err)
 		}
 	}
-	if _, err := ParseTime("yesterday"); err == nil {
+	if _, err := app.ParseTime("yesterday"); err == nil {
 		t.Error("invalid time must fail")
 	}
 }

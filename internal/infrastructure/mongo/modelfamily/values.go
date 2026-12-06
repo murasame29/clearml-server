@@ -34,18 +34,13 @@ func normalizeIn(v any) any {
 	return v
 }
 
-// FormatTime renders a time the way ClearML's JSON encoder renders UTC datetimes.
-func FormatTime(t time.Time) string {
-	return app.FormatTime(t)
-}
-
 // normalizeOut converts BSON values into JSON-friendly Go values.
 func normalizeOut(v any) any {
 	switch t := v.(type) {
 	case bson.DateTime:
-		return FormatTime(t.Time())
+		return app.FormatTime(t.Time())
 	case time.Time:
-		return FormatTime(t)
+		return app.FormatTime(t)
 	case bson.ObjectID:
 		return t.Hex()
 	case bson.D:
@@ -124,6 +119,3 @@ func toBSONValue(v any) any {
 	}
 	return normalizeIn(v)
 }
-
-// ParseTime parses the datetime formats accepted in request filters and fields.
-func ParseTime(s string) (time.Time, error) { return app.ParseTime(s) }

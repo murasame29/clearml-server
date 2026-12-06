@@ -298,14 +298,6 @@ func (p projectionPlan) mongoProjection() bson.M {
 	return proj
 }
 
-// FormatTime renders a timestamp the way the Python API does (ISO 8601 with +00:00).
-func FormatTime(t time.Time) string {
-	return model.FormatTime(t)
-}
-
-// Timestamp is kept as an alias for compatibility with existing callers.
-type Timestamp = model.Timestamp
-
 // Normalize converts decoded BSON values into JSON friendly values and renames _id to id.
 func Normalize(v any) any {
 	switch t := v.(type) {
@@ -324,9 +316,9 @@ func Normalize(v any) any {
 	case []any:
 		return normalizeList(t)
 	case bson.DateTime:
-		return Timestamp(t.Time())
+		return model.Timestamp(t.Time())
 	case time.Time:
-		return Timestamp(t)
+		return model.Timestamp(t)
 	case bson.ObjectID:
 		return t.Hex()
 	case bson.Decimal128:

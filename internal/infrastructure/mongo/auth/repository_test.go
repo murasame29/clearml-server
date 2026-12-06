@@ -3,13 +3,12 @@ package authmongo
 import (
 	"context"
 	"errors"
+	contract "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"reflect"
 	"testing"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
-
-	infra "github.com/clearml/clearml-server/internal/infrastructure/auth"
 )
 
 func TestNormalizeDoc(t *testing.T) {
@@ -29,7 +28,7 @@ func TestMongoField(t *testing.T) {
 
 func TestCredentialRoundTrip(t *testing.T) {
 	created := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	doc := authUserDoc{ID: "u", Role: "user", Company: "c", Credentials: []credentialDoc{toCredentialDoc(infra.Credential{Key: "k", Secret: "s", Label: "l", Created: &created})}}
+	doc := authUserDoc{ID: "u", Role: "user", Company: "c", Credentials: []credentialDoc{toCredentialDoc(contract.Credential{Key: "k", Secret: "s", Label: "l", Created: &created})}}
 	u := doc.toUser()
 	if len(u.Credentials) != 1 || u.Credentials[0].Key != "k" || u.Credentials[0].Label != "l" || !u.Credentials[0].Created.Equal(created) {
 		t.Fatalf("user = %+v", u)

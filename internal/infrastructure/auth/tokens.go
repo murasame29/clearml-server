@@ -3,13 +3,14 @@ package auth
 import (
 	"context"
 	"errors"
+	contract "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"time"
 )
 
 // Tokens creates, validates and revokes JWT session tokens.
 type Tokens struct {
-	Settings    Settings
-	Revocations RevocationStore
+	Settings    contract.Settings
+	Revocations contract.RevocationStore
 	APIVersion  string
 	Now         func() time.Time
 }
@@ -22,16 +23,16 @@ func (t *Tokens) now() time.Time {
 }
 
 // Create issues a signed token. System role tokens get no expiry unless requested.
-func (t *Tokens) Create(identity TokenIdentity, expirationSec int64, entities map[string][]string) (string, error) {
-	if identity.Role != RoleSystem && expirationSec == 0 {
+func (t *Tokens) Create(identity contract.TokenIdentity, expirationSec int64, entities map[string][]string) (string, error) {
+	if identity.Role != contract.RoleSystem && expirationSec == 0 {
 		expirationSec = t.Settings.DefaultExpirationSec
 	}
-	session, err := NewSessionID()
+	session, err := contract.NewSessionID()
 	if err != nil {
 		return "", err
 	}
 	now := t.now()
-	tok := &Token{
+	tok := &contract.Token{
 		AuthType:      "Bearer",
 		Identity:      &identity,
 		Entities:      entities,
@@ -50,19 +51,19 @@ func (t *Tokens) Create(identity TokenIdentity, expirationSec int64, entities ma
 }
 
 // Decode verifies the token and requires an identity claim.
-func (t *Tokens) Decode(encoded string) (*Token, error) {
-	tok, err := DecodeToken(encoded, t.Settings.TokenSecret, t.now())
+func (t *Tokens) Decode(encoded string) (*contract.Token, error) {
+	tok, err := contract.DecodeToken(encoded, t.Settings.TokenSecret, t.now())
 	if err != nil {
 		return nil, err
 	}
-	if tok.Identity == nil || *tok.Identity == (TokenIdentity{}) {
-		return nil, InvalidToken("token missing identity")
+	if tok.Identity == nil || *tok.Identity == (contract.TokenIdentity{}) {
+		return nil, contract.InvalidToken("token missing identity")
 	}
 	return tok, nil
 }
 
 // IsRevoked reports whether the token session was revoked.
-func (t *Tokens) IsRevoked(ctx context.Context, tok *Token) (bool, error) {
+func (t *Tokens) IsRevoked(ctx context.Context, tok *contract.Token) (bool, error) {
 	if tok == nil || tok.SessionID == "" || t.Revocations == nil {
 		return false, nil
 	}
@@ -70,7 +71,7 @@ func (t *Tokens) IsRevoked(ctx context.Context, tok *Token) (bool, error) {
 }
 
 // Revoke blocks the token session until the token expires.
-func (t *Tokens) Revoke(ctx context.Context, tok *Token) error {
+func (t *Tokens) Revoke(ctx context.Context, tok *contract.Token) error {
 	if tok == nil || tok.SessionID == "" {
 		return nil
 	}
@@ -86,20 +87,20 @@ func (t *Tokens) Revoke(ctx context.Context, tok *Token) error {
 }
 
 // Authorize decodes a bearer token and rejects revoked ones, returning API style errors.
-func (t *Tokens) Authorize(ctx context.Context, encoded string) (*Token, error) {
+func (t *Tokens) Authorize(ctx context.Context, encoded string) (*contract.Token, error) {
 	tok, err := t.Decode(encoded)
 	if err != nil {
-		if _, ok := errors.AsType[*APIError](err); ok {
+		if _, ok := errors.AsType[*contract.APIError](err); ok {
 			return nil, err
 		}
-		return nil, InvalidToken("invalid jwt token", "reason", err.Error())
+		return nil, contract.InvalidToken("invalid jwt token", "reason", err.Error())
 	}
 	revoked, err := t.IsRevoked(ctx, tok)
 	if err != nil {
-		return nil, GeneralError("failed checking token revocation", "ex", err.Error())
+		return nil, contract.GeneralError("failed checking token revocation", "ex", err.Error())
 	}
 	if revoked {
-		return nil, InvalidToken("revoked token")
+		return nil, contract.InvalidToken("revoked token")
 	}
 	return tok, nil
 }
