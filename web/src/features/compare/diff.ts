@@ -1,6 +1,8 @@
 // Task detail / hyper-parameter diff model (port of jsonToDiffConvertor + experiment-compare-base).
-export type Json = unknown;
-export type Dict = Record<string, any>;
+export type JsonValue = string | number | boolean | null | undefined | JsonValue[] | JsonObject;
+export type JsonObject = { [key: string]: JsonValue };
+type Container = JsonObject | JsonValue[];
+type LinkValue = { dataDictionary: true; link: string; dataValue: string };
 
 export const RENAME_MAP: Record<string, string> = {
   network_design: 'Network Design',
@@ -24,21 +26,26 @@ export const RENAME_MAP: Record<string, string> = {
 
 const MAX_ROWS_FOR_SMART_COMPARE = 20000;
 
-export const isLink = (value: unknown): value is { dataDictionary: true; link: string; dataValue: string } =>
-  Boolean(value) && typeof value === 'object' && (value as Dict).dataDictionary === true;
+/** Tells whether a value is a link cell produced by the details reverter. */
+export const isLink = (value: unknown): value is LinkValue =>
+  typeof value === 'object' && value !== null && 'dataDictionary' in value && value.dataDictionary === true;
 
-const isObj = (value: unknown): value is Dict => value !== null && typeof value === 'object';
+const isContainer = (value: JsonValue): value is Container => value !== null && typeof value === 'object';
+const isObject = (value: JsonValue): value is JsonObject => isContainer(value) && !Array.isArray(value);
+const childOf = (value: Container, key: string): JsonValue => (Array.isArray(value) ? value[Number(key)] : value[key]);
 
-export function deepEqual(a: unknown, b: unknown): boolean {
+/** Structural equality of two JSON values. */
+export function deepEqual(a: JsonValue, b: JsonValue): boolean {
   if (a === b) return true;
-  if (!isObj(a) || !isObj(b)) return false;
+  if (!isContainer(a) || !isContainer(b)) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
   const keysA = Object.keys(a);
   const keysB = Object.keys(b);
   if (keysA.length !== keysB.length) return false;
-  return keysA.every((key) => key in b && deepEqual(a[key], b[key]));
+  return keysA.every((key) => key in b && deepEqual(childOf(a, key), childOf(b, key)));
 }
 
+/* eslint-disable no-restricted-syntax -- LCS table walk: index cursors and in-place row building keep 20k-line inputs linear in memory. */
 /** Star alignment of line lists against the first list: unmatched lines become undefined so rows line up. */
 export function alignLines(lists: string[][]): (string | undefined)[][] {
   if (lists.length < 2) return lists.map((list) => [...list]);
@@ -46,7 +53,7 @@ export function alignLines(lists: string[][]): (string | undefined)[][] {
   if (lists.some((list) => list.length > MAX_ROWS_FOR_SMART_COMPARE) || lists.some((list) => list.length * base.length > 4_000_000)) {
     return lists.map((list) => [...list]);
   }
-  const inserts: string[][][] = lists.map(() => Array.from({ length: base.length + 1 }, () => [] as string[]));
+  const inserts: string[][][] = lists.map(() => Array.from({ length: base.length + 1 }, (): string[] => []));
   const matched: (string | undefined)[][] = lists.map(() => new Array<string | undefined>(base.length).fill(undefined));
   matched[0] = [...base];
   for (let k = 1; k < lists.length; k += 1) {
@@ -91,14 +98,14 @@ export function alignLines(lists: string[][]): (string | undefined)[][] {
   });
   return result;
 }
+/* eslint-enable no-restricted-syntax */
 
 function splitLines(value: unknown): string[] {
   return typeof value === 'string' ? value.split('\n') : [];
 }
 
 function crc(text: string): string {
-  let hash = 0;
-  for (let i = 0; i < text.length; i += 1) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0;
+  const hash = Array.from({ length: text.length }, (_, i) => text.charCodeAt(i)).reduce((acc, code) => (Math.imul(acc, 31) + code) | 0, 0);
   return (hash >>> 0).toString(16);
 }
 
@@ -108,6 +115,7 @@ function pad(value: number) {
   return String(value).padStart(2, '0');
 }
 
+/** Formats a date like the official details view, "Jan 5 2024 13:07". */
 export function formatDetailDate(value?: string | null): string {
   if (!value) return NA;
   const date = new Date(value.endsWith('Z') || /[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
@@ -116,88 +124,89 @@ export function formatDetailDate(value?: string | null): string {
   return `${month} ${date.getDate()} ${date.getFullYear()} ${date.getHours()}:${pad(date.getMinutes())}`;
 }
 
+/** Port of the official duration pipe: the two most significant units, such as "1:05h". */
 export function durationPipe(value?: number | null): string {
   if (!value && value !== 0) return '';
   if (value === 0) return '>1 s';
-  const result: string[] = [];
-  let units = 's';
-  let rest = value;
-  const days = Math.floor(rest / 86400);
-  if (days) {
-    units = 'd';
-    result.push(String(days));
-  }
-  rest %= 86400;
-  const hours = Math.floor(rest / 3600) % 100;
-  if (days && !hours) return `${result}${units}`;
-  if (hours) {
-    result.push(units === 'd' ? pad(hours) : String(hours));
-    if (result.length === 2) return `${result.join(':')}${units}`;
-    units = 'h';
-  }
-  rest %= 3600;
-  const minutes = Math.floor(rest / 60) % 100;
-  if (hours && !minutes) return `${result}${units}`;
-  if (minutes) {
-    result.push(result.length > 0 ? pad(minutes) : String(minutes));
-    if (result.length === 2) return `${result.join(':')}${units}`;
-    units = 'm';
-  }
-  rest %= 60;
-  const seconds = Math.floor(rest) % 100;
-  if (seconds) {
-    result.push(result.length > 0 ? pad(seconds) : String(seconds));
-    if (result.length === 2) return `${result.join(':')}${units}`;
-    units = 's';
-  }
-  return `${result.join(':')}${units}`;
+  const days = Math.floor(value / 86400);
+  const hours = Math.floor((value % 86400) / 3600) % 100;
+  const minutes = Math.floor((value % 3600) / 60) % 100;
+  const seconds = Math.floor(value % 60) % 100;
+  if (days) return hours ? `${days}:${pad(hours)}d` : `${days}d`;
+  if (hours) return minutes ? `${hours}:${pad(minutes)}h` : `${hours}h`;
+  if (minutes) return seconds ? `${minutes}:${pad(seconds)}m` : `${minutes}m`;
+  return seconds ? `${seconds}s` : 's';
 }
 
 // ---- raw API task -> details structure (experiment-details-reverter) ----
-export type RawTask = Dict;
+type RawModel = { id?: string; name?: string; framework?: string; project?: { id?: string }; design?: JsonValue };
+type RawModelRef = { name: string; model?: RawModel };
+type RawArtifact = {
+  key: string; uri?: string; content_size?: number; hash?: string; timestamp?: number; mode?: string;
+  display_data?: [string, JsonValue][]; type_data?: { preview?: string; content_type?: string; data_hash?: string };
+  [field: string]: JsonValue;
+};
+type ConfigItem = { name?: string; type?: string; value?: string; description?: string };
 
-function revertModelInput(model: Dict) {
+/** Fields of `tasks.get_all_ex` that the details comparison reads. */
+export type RawTask = {
+  id: string; name: string; status: string; last_iteration?: number; last_update?: string; last_change?: string;
+  created?: string; started?: string; completed?: string; active_duration?: number;
+  status_message?: string; status_reason?: string; last_worker?: string;
+  project?: { id?: string; name?: string }; tags?: string[]; system_tags?: string[];
+  user?: { name?: string }; parent?: { name?: string };
+  runtime?: Record<string, JsonValue>;
+  models?: { input?: RawModelRef[]; output?: RawModelRef[] };
+  execution?: { queue?: { name?: string; display_name?: string }; artifacts?: RawArtifact[] };
+  script?: {
+    binary?: string; repository?: string; working_dir?: string; entry_point?: string; branch?: string; version_num?: string; tag?: string;
+    diff?: string | string[]; requirements?: { pip?: string | string[] };
+  };
+  container?: { image?: string; arguments?: string; setup_shell_script?: string };
+  configuration?: Record<string, ConfigItem>;
+};
+
+function revertModelInput(model: RawModelRef): JsonObject {
   return {
-    name: model?.model?.name,
-    id: { dataDictionary: true, link: `/projects/${model?.model?.project?.id || '*'}/models/${model?.model?.id}`, dataValue: model?.model?.id },
-    framework: model?.model?.framework,
+    name: model.model?.name,
+    id: { dataDictionary: true, link: `/projects/${model.model?.project?.id || '*'}/models/${model.model?.id}`, dataValue: model.model?.id },
+    framework: model.model?.framework,
   };
 }
 
-function revertNetworkDesign(model: Dict | undefined) {
-  const design = model?.design?.design ?? model?.design;
+function revertNetworkDesign(model: RawModel | undefined): JsonValue {
+  const nested = isObject(model?.design) ? model.design.design : undefined;
+  const design = nested ?? model?.design;
   return typeof design === 'string' ? design.split('\n') : {};
 }
 
-function revertModels(models: Dict[] = []) {
-  return models.reduce<Dict>((acc, model) => {
-    acc[model.name] = { model: revertModelInput(model), network_design: revertNetworkDesign(model.model) };
-    return acc;
-  }, {});
+function revertModels(models: RawModelRef[] = []): JsonObject {
+  return Object.fromEntries(models.map((model) => [model.name, { model: revertModelInput(model), network_design: revertNetworkDesign(model.model) }]));
 }
 
-function revertArtifact(artifact: Dict) {
+const tooLarge = (lines: string[], source: string): string[] =>
+  (lines.length < 3000 && (lines[0]?.length ?? 0) < 3000 ? lines : [`** Content is too large to display. Hash: ${crc(source)}`]);
+
+function revertArtifact(artifact: RawArtifact): JsonObject {
   const { uri, content_size: size, hash, display_data: display, type_data: typeData, timestamp: _t, mode: _m, key: _k, ...rest } = artifact;
-  const result: Dict = { ...rest, 'file size': size, 'file hash': hash, 'file path': { dataDictionary: true, link: uri, dataValue: uri } };
-  if (typeData) {
-    const preview: string[] = (typeData.preview && String(typeData.preview).trim().split('\n')) || [];
-    result['content type'] = typeData.content_type || '';
-    result.preview = preview.length < 3000 && (preview[0]?.length ?? 0) < 3000 ? preview : [`** Content is too large to display. Hash: ${crc(String(typeData.preview))}`];
-    result['data hash'] = typeData.data_hash || '';
-  }
-  (display ?? []).forEach((pair: [string, unknown]) => { result[pair[0]] = pair[1]; });
-  return result;
+  const preview = typeData?.preview ? typeData.preview.trim().split('\n') : [];
+  const typed: JsonObject = typeData
+    ? { 'content type': typeData.content_type || '', preview: tooLarge(preview, typeData.preview ?? ''), 'data hash': typeData.data_hash || '' }
+    : {};
+  return {
+    ...rest, 'file size': size, 'file hash': hash, 'file path': { dataDictionary: true, link: uri, dataValue: uri },
+    ...typed,
+    ...Object.fromEntries(display ?? []),
+  };
 }
 
-function revertExecution(task: RawTask) {
-  let pip = task.script?.requirements?.pip;
-  pip = pip === undefined || Array.isArray(pip) ? pip : String(pip).split('\n');
-  pip = (pip as string[] | undefined)?.filter((row) => !row.startsWith('#') && row.length > 0);
-  let diff = task.script?.diff;
-  if (diff) {
-    diff = Array.isArray(diff) ? diff : String(diff).split('\n');
-    diff = diff.length < 3000 && (diff[0]?.length ?? 0) < 3000 ? diff : [`** Content is too large to display. Hash: ${crc(String(task.script.diff))}`];
-  }
+const toLines = (value: string | string[]): string[] => (Array.isArray(value) ? value : value.split('\n'));
+
+function revertExecution(task: RawTask): JsonObject {
+  const rawPip = task.script?.requirements?.pip;
+  const pip = rawPip === undefined ? undefined : toLines(rawPip).filter((row) => !row.startsWith('#') && row.length > 0);
+  const rawDiff = task.script?.diff;
+  const diff = rawDiff ? tooLarge(toLines(rawDiff), Array.isArray(rawDiff) ? rawDiff.join(',') : rawDiff) : rawDiff;
   const script = task.script;
   return {
     source: script ? { binary: script.binary, repository: script.repository, working_dir: script.working_dir, script_path: script.entry_point, branch: script.branch, commit_id: script.version_num, tag_name: script.tag || '' } : undefined,
@@ -207,11 +216,8 @@ function revertExecution(task: RawTask) {
   };
 }
 
-function revertInfo(task: RawTask) {
-  const runtime = Object.entries(task.runtime ?? {}).filter(([key]) => !key.startsWith('_')).reduce<Dict>((acc, [key, value]) => {
-    acc[key.replace(/_/g, ' ')] = value;
-    return acc;
-  }, {});
+function revertInfo(task: RawTask): JsonObject {
+  const runtime = Object.fromEntries(Object.entries(task.runtime ?? {}).filter(([key]) => !key.startsWith('_')).map(([key, value]) => [key.replace(/_/g, ' '), value]));
   return {
     archive: (task.system_tags ?? []).includes('archived') ? 'Yes' : 'No',
     'changed at': formatDetailDate(task.last_change),
@@ -235,16 +241,17 @@ function revertInfo(task: RawTask) {
 export type TaskDetails = {
   id: string; name: string; status: string; last_iteration?: number; last_update?: string;
   project?: { id?: string; name?: string }; tags: string[]; system_tags: string[];
-  execution: Dict; artifacts: Dict; configuration: Dict; info: Dict;
+  execution: JsonObject; artifacts: JsonObject; configuration: Record<string, ConfigItem>; info: JsonObject;
 };
 
+/** Converts a raw task into the sections shown by the details comparison. */
 export function revertTaskDetails(task: RawTask): TaskDetails {
-  const artifacts: Dict = { ' input models': revertModels(task.models?.input), ' output models': revertModels(task.models?.output) };
-  (task.execution?.artifacts ?? []).forEach((artifact: Dict) => { artifacts[artifact.key] = revertArtifact(artifact); });
-  const configuration = Object.entries(task.configuration ?? {}).reduce<Dict>((acc, [key, value]: [string, any]) => {
-    acc[key === 'design' && value?.type === 'legacy' ? 'General' : key] = value;
-    return acc;
-  }, {});
+  const artifacts: JsonObject = {
+    ' input models': revertModels(task.models?.input),
+    ' output models': revertModels(task.models?.output),
+    ...Object.fromEntries((task.execution?.artifacts ?? []).map((artifact) => [artifact.key, revertArtifact(artifact)])),
+  };
+  const configuration = Object.fromEntries(Object.entries(task.configuration ?? {}).map(([key, value]) => [key === 'design' && value.type === 'legacy' ? 'General' : key, value]));
   return {
     id: task.id, name: task.name, status: task.status, last_iteration: task.last_iteration, last_update: task.last_update,
     project: task.project, tags: task.tags ?? [], system_tags: task.system_tags ?? [],
@@ -253,127 +260,118 @@ export function revertTaskDetails(task: RawTask): TaskDetails {
 }
 
 // ---- converted structure used for diffing ----
-function convertInstalledPackages(packages?: string[]): Dict {
+function convertInstalledPackages(packages: JsonValue): JsonValue {
   if (!packages) return {};
   if (!Array.isArray(packages)) return packages;
-  return packages.reduce<Dict>((acc, row) => {
-    const [key, value] = row.split(/ *== */);
-    acc[`hash_${key}`] = `${key} : ${value || ''}`;
-    return acc;
-  }, {});
+  return Object.fromEntries(packages.map((row) => {
+    const [key, value] = (typeof row === 'string' ? row : '').split(/ *== */);
+    return [`hash_${key}`, `${key} : ${value || ''}`];
+  }));
 }
 
-function convertUncommitted(diff?: string[]): Dict {
+function convertUncommitted(diff: JsonValue): JsonValue {
   if (!diff) return {};
   if (!Array.isArray(diff)) return diff;
-  let current: string | null = null;
-  return diff.reduce<Dict>((acc, row, index) => {
-    if (row.startsWith('diff --git')) {
-      current = row;
-      acc[row] = [];
-    } else if (current === null) {
-      if (row.startsWith('** Content is too large to display.')) acc.a_hash_ = row;
-      else acc[`hash_${String(index).padStart(6, '0')}`] = row;
-    } else {
-      acc[current].push(row);
-    }
-    return acc;
-  }, {});
+  const rows = diff.map(String);
+  const headers = rows.flatMap((row, index) => (row.startsWith('diff --git') ? [index] : []));
+  const preamble = rows.slice(0, headers[0] ?? rows.length).map((row, index): [string, string] => (
+    row.startsWith('** Content is too large to display.') ? ['a_hash_', row] : [`hash_${String(index).padStart(6, '0')}`, row]
+  ));
+  const files = headers.map((start, n): [string, string[]] => [rows[start], rows.slice(start + 1, headers[n + 1] ?? rows.length)]);
+  return { ...Object.fromEntries(preamble), ...Object.fromEntries(files) };
 }
 
 const keepOrder = (key: string) => ['augmentation', 'mapping', 'network_design', 'file content', 'preview', 'design', 'hyper-params'].includes(key);
 
-function convertGeneric(value: Dict, parentKey = ''): Dict {
-  const out: Dict = {};
-  Object.keys(value).forEach((key) => {
-    const item = value[key];
-    if (key === 'installed_packages') out[key] = convertInstalledPackages(item);
-    else if (key === 'uncommitted_changes') out[key] = convertUncommitted(item);
-    else if (key === 'network_design') out[key] = item || [];
-    else if (isLink(item)) out[key] = item;
-    else if (Array.isArray(item) && keepOrder(key)) out[key] = item;
-    else if (Array.isArray(item) && item.every((entry) => !isObj(entry))) out[key] = item;
-    else if (isObj(item)) out[key] = convertGeneric(item, key);
-    else out[key] = item;
-  });
-  void parentKey;
-  return out;
+function convertGeneric(value: JsonObject): JsonObject {
+  return Object.fromEntries(Object.entries(value).map(([key, item]): [string, JsonValue] => {
+    if (key === 'installed_packages') return [key, convertInstalledPackages(item)];
+    if (key === 'uncommitted_changes') return [key, convertUncommitted(item)];
+    if (key === 'network_design') return [key, item || []];
+    if (isLink(item)) return [key, item];
+    if (Array.isArray(item) && keepOrder(key)) return [key, item];
+    if (Array.isArray(item) && item.every((entry) => !isContainer(entry))) return [key, item];
+    if (isObject(item)) return [key, convertGeneric(item)];
+    return [key, item];
+  }));
 }
 
-export function convertDetails(tasks: TaskDetails[]): Dict[] {
+type ConvertedTask = { id: string; execution: JsonObject; artifacts: JsonObject; configuration: JsonObject; info: JsonObject };
+
+/** Builds the per-task trees compared by the details view, with multi-line values aligned line by line. */
+export function convertDetails(tasks: TaskDetails[]): ConvertedTask[] {
   const base = tasks[0];
-  const converted = tasks.map((task) => {
-    const configuration = Object.entries(task.configuration).reduce<Dict>((acc, [name, item]: [string, any]) => {
-      const inBase = name in base.configuration;
-      acc[(inBase ? ' ' : '') + name] = item?.value ? String(item.value).split('\n') : undefined;
-      return acc;
-    }, {});
-    return {
-      id: task.id,
-      execution: convertGeneric(task.execution),
-      artifacts: convertGeneric(task.artifacts),
-      configuration,
-      info: convertGeneric(task.info),
-    } as Dict;
+  const configKey = (key: string) => (key in base.configuration ? ' ' : '') + key;
+  const keys = [...new Set(tasks.flatMap((task) => Object.keys(task.configuration)))];
+  const alignedConfig = new Map(keys.map((key) => [key, alignLines(tasks.map((task) => splitLines(task.configuration[key]?.value)))]));
+  const scripts = alignLines(tasks.map((task) => {
+    const container = task.execution.container;
+    const script = isObject(container) ? container.setup_shell_script : undefined;
+    return Array.isArray(script) ? script.map(String) : [];
+  }));
+  const sections = [' input models', ' output models'] as const;
+  const modelsOf = (task: TaskDetails, section: string): JsonObject => {
+    const models = task.artifacts[section];
+    return isObject(models) ? models : {};
+  };
+  const designOf = (task: TaskDetails, section: string, modelKey: string): string[] => {
+    const model = modelsOf(task, section)[modelKey];
+    const design = isObject(model) ? model.network_design : undefined;
+    return Array.isArray(design) ? design.map(String) : [];
+  };
+  const alignedDesigns = new Map(sections.flatMap((section) => {
+    const modelKeys = [...new Set(tasks.flatMap((task) => Object.keys(modelsOf(task, section))))];
+    return modelKeys.map((modelKey): [string, (string | undefined)[][]] => [`${section}/${modelKey}`, alignLines(tasks.map((task) => designOf(task, section, modelKey)))]);
+  }));
+
+  return tasks.map((task, index) => {
+    const configuration = Object.fromEntries([
+      ...Object.entries(task.configuration).map(([name, item]): [string, JsonValue] => [configKey(name), item.value ? item.value.split('\n') : undefined]),
+      ...keys.map((key): [string, JsonValue] => [configKey(key), alignedConfig.get(key)?.[index]]),
+    ]);
+    const execution = convertGeneric(task.execution);
+    const container = execution.container;
+    const withScript = isObject(container) ? { ...execution, container: { ...container, setup_shell_script: scripts[index] } } : execution;
+    const artifacts = convertGeneric(task.artifacts);
+    const alignedArtifacts = Object.fromEntries(Object.entries(artifacts).map(([section, models]): [string, JsonValue] => {
+      if (!sections.some((name) => name === section) || !isObject(models)) return [section, models];
+      return [section, Object.fromEntries(Object.entries(models).map(([modelKey, model]): [string, JsonValue] => (
+        isObject(model) && 'network_design' in model ? [modelKey, { ...model, network_design: alignedDesigns.get(`${section}/${modelKey}`)?.[index] }] : [modelKey, model]
+      )))];
+    }));
+    return { id: task.id, execution: withScript, artifacts: alignedArtifacts, configuration, info: convertGeneric(task.info) };
   });
-  // smart line alignment for configuration, network design and setup script
-  const keys = new Set<string>();
-  tasks.forEach((task) => Object.keys(task.configuration).forEach((key) => keys.add(key)));
-  keys.forEach((key) => {
-    const lists = tasks.map((task) => splitLines((task.configuration[key] as Dict | undefined)?.value));
-    const aligned = alignLines(lists);
-    converted.forEach((task, index) => {
-      const inBase = key in base.configuration;
-      const name = (inBase ? ' ' : '') + key;
-      task.configuration[name] = aligned[index];
-    });
-  });
-  const scripts = alignLines(tasks.map((task) => (task.execution.container?.setup_shell_script as string[]) ?? []));
-  converted.forEach((task, index) => { if (task.execution.container) task.execution.container.setup_shell_script = scripts[index]; });
-  ([' input models', ' output models'] as const).forEach((section) => {
-    const modelKeys = new Set<string>();
-    tasks.forEach((task) => Object.keys(task.artifacts[section] ?? {}).forEach((key) => modelKeys.add(key)));
-    modelKeys.forEach((modelKey) => {
-      const lists = tasks.map((task) => {
-        const design = task.artifacts[section]?.[modelKey]?.network_design;
-        return Array.isArray(design) ? (design as string[]) : [];
-      });
-      const aligned = alignLines(lists);
-      converted.forEach((task, index) => {
-        const model = task.artifacts[section]?.[modelKey];
-        if (model && 'network_design' in model) model.network_design = aligned[index];
-      });
-    });
-  });
-  return converted;
 }
 
 export type HyperParams = Record<string, Record<string, { section: string; name: string; value: string; type?: string; description?: string }>>;
 
-export function convertParams(tasks: { id: string; hyperparams: HyperParams }[]): Dict[] {
+/** Builds the per-task hyper-parameter trees; keys missing from the base task get no leading space. */
+export function convertParams(tasks: { id: string; hyperparams: HyperParams }[]): ConvertedParams[] {
   const base = tasks[0];
   return tasks.map((task) => ({
     id: task.id,
-    hyperparams: Object.entries(task.hyperparams ?? {}).reduce<Dict>((result, [sectionName, section]) => {
-      result[sectionName] = Object.entries(section).reduce<Dict>((acc, [paramName, param]) => {
+    hyperparams: Object.fromEntries(Object.entries(task.hyperparams ?? {}).map(([sectionName, section]) => [
+      sectionName,
+      Object.fromEntries(Object.entries(section).map(([paramName, param]) => {
         const inBase = Boolean(base.hyperparams?.[sectionName]?.[paramName]);
-        acc[(inBase ? ' ' : '') + paramName] = param.value;
-        return acc;
-      }, {});
-      return result;
-    }, {}),
+        return [(inBase ? ' ' : '') + paramName, param.value];
+      })),
+    ])),
   }));
 }
 
-// ---- tree ----
-const sortKeys = (obj: Dict) => Object.keys(obj).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+type ConvertedParams = { id: string; hyperparams: JsonObject };
 
-function mergeKeys(target: Dict, source: unknown): Dict {
-  if (!isObj(source) || isLink(source)) return target;
+// ---- tree ----
+const sortKeys = (obj: JsonObject) => Object.keys(obj).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+
+function mergeKeys(target: JsonObject, source: JsonValue): JsonObject {
+  if (!isContainer(source) || isLink(source)) return target;
   Object.keys(source).forEach((key) => {
-    const item = (source as Dict)[key];
-    if (isObj(item) && !isLink(item)) {
-      target[key] = mergeKeys(isObj(target[key]) && !isLink(target[key]) ? target[key] : {}, item);
+    const item = childOf(source, key);
+    if (isContainer(item) && !isLink(item)) {
+      const existing = target[key];
+      target[key] = mergeKeys(isObject(existing) && !isLink(existing) ? existing : {}, item);
     } else if (!(key in target)) {
       target[key] = true;
     }
@@ -381,12 +379,11 @@ function mergeKeys(target: Dict, source: unknown): Dict {
   return target;
 }
 
-function sortedTemplate(template: Dict): Dict {
-  const out: Dict = {};
-  sortKeys(template).forEach((key) => {
-    out[key] = isObj(template[key]) ? sortedTemplate(template[key]) : template[key];
-  });
-  return out;
+function sortedTemplate(template: JsonObject): JsonObject {
+  return Object.fromEntries(sortKeys(template).map((key) => {
+    const item = template[key];
+    return [key, isObject(item) ? sortedTemplate(item) : item];
+  }));
 }
 
 export type CompareRow = {
@@ -396,7 +393,7 @@ export type CompareRow = {
   hasChildren: boolean;
   parentPath: string;
   perTask: {
-    value: unknown;
+    value: JsonValue;
     existOnOrigin: boolean;
     existOnCompared: boolean;
     equalToOrigin: boolean;
@@ -404,72 +401,59 @@ export type CompareRow = {
   }[];
 };
 
-const has = (obj: unknown, path: string[]): boolean => {
-  let current: any = obj;
-  for (const key of path) {
-    if (!isObj(current) || !(key in current)) return false;
-    current = current[key];
-  }
-  return true;
-};
+const getIn = (obj: JsonValue, path: string[]): JsonValue =>
+  path.reduce<JsonValue>((current, key) => (isContainer(current) ? childOf(current, key) : undefined), obj);
 
-const getIn = (obj: unknown, path: string[]): unknown => {
-  let current: any = obj;
-  for (const key of path) {
-    if (!isObj(current)) return undefined;
-    current = current[key];
-  }
-  return current;
-};
+const has = (obj: JsonValue, path: string[]): boolean =>
+  path.every((key, index) => {
+    const parent = getIn(obj, path.slice(0, index));
+    return isContainer(parent) && key in parent;
+  });
 
-const isEmptyValue = (value: unknown): boolean => {
-  if (!isObj(value) || isLink(value)) return value === undefined;
+const isEmptyValue = (value: JsonValue): boolean => {
+  if (!isContainer(value) || isLink(value)) return value === undefined;
   if (Object.keys(value).length === 0) return true;
   return !Array.isArray(value) && Object.values(value).every((item) => item === undefined);
 };
 
-function collectRows(tasks: Dict[], template: Dict, keysOf: (node: Dict, level: number) => string[]): CompareRow[] {
-  const rows: CompareRow[] = [];
-  const walk = (node: Dict, path: string[], level: number) => {
-    keysOf(node, level).forEach((key) => {
-      const fullPath = [...path, key];
-      const child = node[key];
-      const hasChildren = isObj(child) && !isLink(child);
-      const origin = getIn(tasks[0], fullPath);
-      const existOnOrigin = has(tasks[0], fullPath);
-      const perTask = tasks.map((task, index) => {
-        const value = getIn(task, fullPath);
-        const existOnCompared = has(task, fullPath);
-        return {
-          value,
-          existOnOrigin,
-          existOnCompared,
-          equalToOrigin: index === 0 || (deepEqual(value, origin) && existOnOrigin === existOnCompared),
-          emptyCollapse: hasChildren && isEmptyValue(value),
-        };
-      });
-      rows.push({ key, path: fullPath.join(','), level, hasChildren, parentPath: path.join(','), perTask });
-      if (hasChildren) walk(child as Dict, fullPath, level + 1);
+function collectRows(tasks: JsonValue[], template: JsonObject, keysOf: (node: JsonObject, level: number) => string[]): CompareRow[] {
+  const walk = (node: JsonObject, path: string[], level: number): CompareRow[] => keysOf(node, level).flatMap((key) => {
+    const fullPath = [...path, key];
+    const child = node[key];
+    const hasChildren = isContainer(child) && !isLink(child);
+    const origin = getIn(tasks[0], fullPath);
+    const existOnOrigin = has(tasks[0], fullPath);
+    const perTask = tasks.map((task, index) => {
+      const value = getIn(task, fullPath);
+      const existOnCompared = has(task, fullPath);
+      return {
+        value,
+        existOnOrigin,
+        existOnCompared,
+        equalToOrigin: index === 0 || (deepEqual(value, origin) && existOnOrigin === existOnCompared),
+        emptyCollapse: hasChildren && isEmptyValue(value),
+      };
     });
-  };
-  walk(template, [], 0);
-  return rows;
+    const row: CompareRow = { key, path: fullPath.join(','), level, hasChildren, parentPath: path.join(','), perTask };
+    return isObject(child) && hasChildren ? [row, ...walk(child, fullPath, level + 1)] : [row];
+  });
+  return walk(template, [], 0);
 }
 
-const DETAIL_SECTIONS = ['artifacts', 'execution', 'configuration', 'info'];
+const DETAIL_SECTIONS = ['artifacts', 'execution', 'configuration', 'info'] as const;
 
-export function buildDetailsRows(tasks: Dict[]): CompareRow[] {
-  const merged: Dict = {};
-  DETAIL_SECTIONS.forEach((section) => { merged[section] = {}; tasks.forEach((task) => mergeKeys(merged[section], task[section])); });
-  const template: Dict = {};
-  DETAIL_SECTIONS.forEach((section) => { template[section] = sortedTemplate(merged[section]); });
-  return collectRows(tasks, template, (node, level) => (level === 0 ? DETAIL_SECTIONS : Object.keys(node)));
+/** Rows of the details comparison tree for the converted tasks. */
+export function buildDetailsRows(tasks: ConvertedTask[]): CompareRow[] {
+  const template = Object.fromEntries(DETAIL_SECTIONS.map((section) => [
+    section,
+    sortedTemplate(tasks.reduce<JsonObject>((merged, task) => mergeKeys(merged, task[section]), {})),
+  ]));
+  return collectRows(tasks, template, (node, level) => (level === 0 ? [...DETAIL_SECTIONS] : Object.keys(node)));
 }
 
 /** Rows start at the hyper-parameter sections (the `hyperparams` root node is dropped like the official tree). */
-export function buildParamRows(tasks: Dict[]): CompareRow[] {
-  const merged: Dict = {};
-  tasks.forEach((task) => mergeKeys(merged, { hyperparams: task.hyperparams }));
+export function buildParamRows(tasks: ConvertedParams[]): CompareRow[] {
+  const merged = tasks.reduce<JsonObject>((acc, task) => mergeKeys(acc, { hyperparams: task.hyperparams }), {});
   const template = sortedTemplate(merged);
   return collectRows(tasks, template, (node) => Object.keys(node)).slice(1).map((row) => ({ ...row, level: row.level - 1 }));
 }
@@ -477,8 +461,10 @@ export function buildParamRows(tasks: Dict[]): CompareRow[] {
 /** True when any compared task differs from the base on this row (official `allPaths`). */
 export const rowHasDiff = (row: CompareRow) => row.perTask.some((entry, index) => index > 0 && !entry.equalToOrigin);
 
+/** Key prefix shown before a value; synthetic `hash_` keys show no prefix. */
 export function hideHash(key: string): string {
   return key.startsWith('hash_') || key.startsWith('a_hash_') || key === '' ? '' : `${key} : `;
 }
 
+/** Title text of a key without the synthetic hash prefix. */
 export const hideHashTitle = (key: string) => key.replace(/^.{0,5}hash_/, '');
