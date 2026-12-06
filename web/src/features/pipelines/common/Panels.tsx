@@ -49,7 +49,7 @@ export function formatBytes(value?: number | null): string {
     n /= 1024;
     u += 1;
   }
-  return `${Number(n.toFixed(1))}${units[u]}`;
+  return `${Math.round(n * 100) / 100} ${units[u]}`;
 }
 
 export function IdBadge({ id }: { id: string }) {
@@ -66,7 +66,7 @@ export function IdBadge({ id }: { id: string }) {
       data-id="idBadge"
     >
       <span className="dp-id-badge__label">ID</span>
-      <span className="dp-id-badge__value">{id}</span>
+      <span className="dp-id-badge__value">{id.slice(0, 8)}<span className="dp-id-badge__dots">...</span></span>
     </span>
   );
 }
@@ -223,7 +223,7 @@ export function VersionPanel({ entity, onEditDescription }: { entity?: TaskInfo 
         <div className="dp-info__body">
           <div className="dp-info__dataset-header">
             <div className="name ellipsis" data-id="datasetName" title={entity.name}>{entity.name}{rt.version ? ` v${rt.version}` : ''}</div>
-            <span data-id="datasetStatus" className={`dp-ds-status ${entity.status}`}>{statusMap[entity.status ?? ''] ?? statusLabel(entity.status)}</span>
+            <span data-id="datasetStatus" className={`status dp-ds-status ${entity.status}`}>{statusMap[entity.status ?? ''] ?? statusLabel(entity.status)}</span>
           </div>
           <div className="dp-info__section">
             <div className="param"><div className="key" data-id="id">ID</div><IdBadge id={entity.id} /></div>
@@ -270,7 +270,7 @@ export function ConsoleView({ taskId }: { taskId?: string | null }) {
   }, [logs.data]);
   if (!taskId) return <div className="dp-no-output"><div>NO OUTPUT TO SHOW</div></div>;
   if (logs.isLoading) return <div className="dp-no-output"><span className="spinner" /></div>;
-  if (!logs.data?.length) return <div className="dp-no-output" data-id="noOutput"><span className="al-icon al-ico-no-data-console" />NO OUTPUT TO SHOW</div>;
+  if (!logs.data?.length) return <div className="dp-no-output" data-id="noOutput"><span className="al-icon al-ico-log xxl" /><h4>NO LOG DATA</h4></div>;
   return (
     <div className="dp-console" ref={ref} data-id="consoleOutput">
       {logs.data.map((event, index) => (

@@ -212,7 +212,7 @@ test('pipeline run detail: DAG, step info and console', async ({ page }) => {
   await page.goto('/pipelines');
   await card(page, pipelineName).click();
   await page.locator('.dp-table').waitFor();
-  await row(page, 'e2e run A').click();
+  await row(page, 'e2e run A').dblclick();
   await expect(page.getByText('stage_data', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('stage_train', { exact: true }).first()).toBeVisible();
   await page.getByText('stage_data', { exact: true }).first().click();
@@ -272,13 +272,15 @@ test('dataset version menu publishes and dataset card renames then deletes', asy
   await signIn(page);
   await page.goto('/datasets');
   await card(page, datasetName).click();
-  await page.getByText('e2e ver 2', { exact: true }).first().click();
+  await expect(page.getByText('VERSION INFO')).toBeVisible();
+  await page.locator('.dp-view-toggle--tasks .dp-toggle__button', { has: page.locator('.al-ico-table-view') }).click();
+  await expect(row(page, 'e2e ver 2')).toBeVisible();
   const published = page.waitForResponse((response) => response.url().includes('tasks.publish_many'));
-  await page.locator('.dp-task-card', { hasText: 'e2e ver 2' }).getByTitle('Card menu').click();
+  await row(page, 'e2e ver 2').click({ button: 'right' });
   await page.locator('[data-id="Publish Option"]').click();
   await page.getByRole('dialog').getByRole('button', { name: /publish/i }).click();
   expect((await published).status()).toBe(200);
-  await expect(page.locator('.dp-task-card', { hasText: 'e2e ver 2' })).toContainText('Published');
+  await expect(row(page, 'e2e ver 2')).toContainText('Published');
 
   await page.goto('/datasets');
   await card(page, datasetName).getByTitle('Card menu').click();

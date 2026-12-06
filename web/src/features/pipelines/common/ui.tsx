@@ -181,21 +181,17 @@ export function ContextMenu({ at, items, onClose }: { at: { x: number; y: number
   return <MenuPopup anchor={{ left: at.x, right: at.x, top: at.y, bottom: at.y }} items={items} onClose={onClose} />;
 }
 
-function hashHue(value: string): number {
-  let hash = 0;
-  for (let i = 0; i < value.length; i += 1) hash = (hash * 31 + value.charCodeAt(i)) | 0;
-  return Math.abs(hash) % 360;
-}
+const TAG_PALETTE = ['#803d3d', '#833e65', '#492d4e', '#5b3b80', '#38406e', '#013b6a', '#023f5c', '#385879', '#3a7777', '#326c34', '#2e521b', '#44573f', '#605c2b', '#846300', '#895200', '#7b331e', '#6e5056', '#596c71', '#2a4958', '#434141'];
 
 export function tagColors(caption: string): { background: string; color: string } {
-  const hue = hashHue(caption);
-  return { background: `hsl(${hue}, 38%, 24%)`, color: '#fff' };
+  const sum = Array.from(caption).reduce((total, char) => total + char.charCodeAt(0), 0);
+  return { background: TAG_PALETTE[sum % TAG_PALETTE.length], color: '#fff' };
 }
 
 export function Tag({ caption, sys, onRemove, title }: { caption: string; sys?: boolean; onRemove?: () => void; title?: string }) {
   const colors = sys ? { background: '#8a5a00', color: '#fff' } : tagColors(caption);
   return (
-    <span className={`dp-tag${sys ? ' dp-tag--sys' : ''}`} style={colors} title={title ?? caption} data-id="tagName">
+    <span className={`dp-tag${sys ? ' dp-tag--sys' : ''}`} style={{ ['--tag-bg' as string]: colors.background, ['--tag-fg' as string]: colors.color }} title={title ?? caption} data-id="tagName">
       <span className="dp-tag__text">{caption}</span>
       {onRemove ? (
         <button
@@ -208,6 +204,7 @@ export function Tag({ caption, sys, onRemove, title }: { caption: string; sys?: 
           }}
         />
       ) : null}
+      <span className="dp-tag__arrow" />
     </span>
   );
 }
@@ -338,6 +335,43 @@ export function CodeBlock({ code, mode = 'python', height }: { code: string; mod
   );
 }
 
+export function durationLabel(value?: number | null): string {
+  if (value == null || Number.isNaN(value)) return '';
+  if (value === 0) return '>1 s';
+  const result: string[] = [];
+  let units = 's';
+  let rest = value;
+  const days = Math.floor(rest / 86400);
+  if (days) {
+    units = 'd';
+    result.push(String(days));
+  }
+  rest %= 86400;
+  const hours = Math.floor(rest / 3600) % 100;
+  if (days && !hours) return `${result}${units}`;
+  if (hours) {
+    result.push(units === 'd' ? String(hours).padStart(2, '0') : String(hours));
+    if (result.length === 2) return `${result.join(':')}${units}`;
+    units = 'h';
+  }
+  rest %= 3600;
+  const minutes = Math.floor(rest / 60) % 100;
+  if (hours && !minutes) return `${result}${units}`;
+  if (minutes) {
+    result.push(result.length > 0 ? String(minutes).padStart(2, '0') : String(minutes));
+    if (result.length === 2) return `${result.join(':')}${units}`;
+    units = 'm';
+  }
+  rest %= 60;
+  const seconds = Math.floor(rest) % 100;
+  if (seconds) {
+    result.push(result.length > 0 ? String(seconds).padStart(2, '0') : String(seconds));
+    if (result.length === 2) return `${result.join(':')}${units}`;
+    units = 's';
+  }
+  return `${result.join(':')}${units}`;
+}
+
 export function Duration({ seconds }: { seconds?: number | null }) {
   if (!seconds || seconds < 0) return <>—</>;
   const d = Math.floor(seconds / 86400);
@@ -349,13 +383,25 @@ export function Duration({ seconds }: { seconds?: number | null }) {
 }
 
 export function timeAgo(value?: string | number | null): string {
-  if (!value) return '';
-  const date = typeof value === 'number' ? new Date(value) : new Date(value);
-  const diff = Math.max(0, (Date.now() - date.getTime()) / 1000);
-  const units: [number, string][] = [[31536000, 'year'], [2592000, 'month'], [86400, 'day'], [3600, 'hour'], [60, 'minute']];
-  for (const [secs, name] of units) {
-    const n = Math.floor(diff / secs);
-    if (n >= 1) return `${n === 1 ? (name === 'hour' ? 'an' : 'a') : n} ${name}${n > 1 ? 's' : ''} ago`;
-  }
-  return 'a few seconds ago';
+  if (value == null || value === '') return '';
+  let date: Date;
+  if (typeof value === 'number') date = new Date(value);
+  else if (!(Date.parse(value) > 0)) return value;
+  else date = new Date(/(\+|-)\d\d:\d\d$|Z$/.test(value) ? value : `${value}+00:00`);
+  const seconds = Math.round(Math.abs((Date.now() - date.getTime()) / 1000));
+  if (Number.isNaN(seconds)) return '';
+  const minutes = Math.round(seconds / 60);
+  const hours = Math.round(minutes / 60);
+  const days = Math.round(hours / 24);
+  if (seconds <= 45) return 'a few seconds ago';
+  if (seconds <= 90) return 'a minute ago';
+  if (minutes <= 45) return `${minutes} minutes ago`;
+  if (minutes <= 90) return 'an hour ago';
+  if (hours <= 22) return `${hours} hours ago`;
+  if (hours <= 36) return 'a day ago';
+  if (days <= 25) return `${days} days ago`;
+  if (days <= 45) return 'a month ago';
+  if (days <= 345) return `${Math.round(days / 30.416)} months ago`;
+  if (days <= 545) return 'a year ago';
+  return `${Math.round(days / 365)} years ago`;
 }

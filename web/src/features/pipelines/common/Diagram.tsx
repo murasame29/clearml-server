@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { arrowBetween, type Arrow, type DagItem } from './dag';
-import { Duration, timeAgo } from './ui';
+import { durationLabel, timeAgo } from './ui';
 import type { Kind } from './kinds';
 
 function formatSize(bytes?: number | null): string {
@@ -12,7 +12,7 @@ function formatSize(bytes?: number | null): string {
     value /= 1024;
     unit += 1;
   }
-  return `${Number(value.toFixed(1))}${units[unit]}`;
+  return `${Math.round(value * 100) / 100} ${units[unit]}`;
 }
 
 function PipelineStep({ item, selected, onOpenConsole, onExpand }: { item: DagItem; selected: boolean; onOpenConsole: () => void; onExpand: () => void }) {
@@ -20,11 +20,11 @@ function PipelineStep({ item, selected, onOpenConsole, onExpand }: { item: DagIt
   const status = data.status || 'pending';
   const [now, setNow] = useState(() => Date.now() / 1000);
   useEffect(() => {
-    if (!data.job_started || data.job_ended) return undefined;
+    if (!data.job_started || data.job_ended || status !== 'running') return undefined;
     const timer = window.setInterval(() => setNow(Date.now() / 1000), 1000);
     return () => window.clearInterval(timer);
   }, [data.job_started, data.job_ended]);
-  const runtime = data.job_started ? (data.job_ended ?? now) - data.job_started : 0;
+  const runtime = data.job_ended ? data.job_ended - (data.job_started ?? 0) : data.job_started && status === 'running' ? now - data.job_started : null;
   return (
     <div className={`dp-step${selected ? ' selected' : ''}`} data-status={status} data-id="stepContainer">
       <div className={`dp-step__title${data.isStage ? ' stage' : ''}`}>
@@ -43,7 +43,7 @@ function PipelineStep({ item, selected, onOpenConsole, onExpand }: { item: DagIt
           <div className="dp-step__footer-grid">
             <div className="start">{status !== 'pending' ? <span className={`al-icon al-ico-status-${status}`} data-id="stepStatusIcon" /> : null}</div>
             <div className="center">{data.stage}</div>
-            <div className="end">{data.job_started ? <Duration seconds={runtime} /> : null}</div>
+            <div className="end">{data.job_started ? durationLabel(runtime) : null}</div>
           </div>
         )}
       </div>

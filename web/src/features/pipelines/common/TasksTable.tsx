@@ -48,12 +48,19 @@ export function matchesClient(task: TaskRow, filters: ClientFilters): boolean {
 
 export const hasClientFilters = (filters: ClientFilters) => Boolean(filters.version || filters.started != null || filters.updated != null || filters.run_time != null);
 
-export function StatusLabel({ status, kind }: { status?: string; kind: Kind }) {
+const STATUS_ICONS: Record<string, string> = {
+  created: 'al-ico-status-draft', draft: 'al-ico-status-draft',
+  completed: 'al-ico-completed', stopped: 'al-ico-completed', closed: 'al-ico-completed',
+  in_progress: 'al-ico-running', failed: 'al-ico-dialog-x', queued: 'al-ico-pending', pending: 'al-ico-pending', published: 'al-ico-published',
+};
+
+export function StatusLabel({ status, kind, card, hideLabel }: { status?: string; kind: Kind; card?: boolean; hideLabel?: boolean }) {
   const label = (kind === 'datasets' && DATASET_STATUS_LABELS[status ?? '']) || STATUS_LABELS[status ?? ''] || status || '';
   return (
-    <div className={`dp-status ${status ?? ''}`} data-id="taskStatus">
-      <span className={`al-icon al-ico-status-${status === 'closed' ? 'completed' : status}`} />
-      <div className="ellipsis label">{label}</div>
+    <div className={`dp-status ${status ?? ''}${hideLabel ? ' hide-label' : ''}`} data-id="taskStatus">
+      <span className={`al-icon ${STATUS_ICONS[status ?? ''] ?? ''}`} />
+      {hideLabel ? null : <div className="ellipsis label">{label}</div>}
+      {card ? <div /> : null}
     </div>
   );
 }
@@ -203,6 +210,7 @@ export function TasksTable({
   contextRowId?: string;
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const resizing = useRef(false);
   const allChecked = tasks.length > 0 && tasks.every((task) => checked.has(task.id));
   const someChecked = tasks.some((task) => checked.has(task.id));
@@ -283,11 +291,12 @@ export function TasksTable({
           {tasks.map((task) => (
             <tr
               key={task.id}
-              className={`${selectedId === task.id ? 'selected' : ''}${contextRowId === task.id ? ' context-menu-opened' : ''}`}
+              className={`${selectedId === task.id || picked === task.id ? 'selected' : ''}${contextRowId === task.id ? ' context-menu-opened' : ''}`}
               data-id="taskRow"
               onMouseEnter={() => setHovered(task.id)}
               onMouseLeave={() => setHovered(null)}
-              onClick={() => onRowClick(task)}
+              onClick={() => setPicked(task.id)}
+              onDoubleClick={() => onRowClick(task)}
               onContextMenu={(event) => {
                 event.preventDefault();
                 onContext(task, event.clientX, event.clientY);
@@ -295,7 +304,7 @@ export function TasksTable({
             >
               {columns.map((col) => <td key={col.id}>{cell(task, col)}</td>)}
               <td className="dp-row-menu-cell">
-                <div className={`dp-row-menu${hovered === task.id || selectedId === task.id || contextRowId === task.id ? ' visible' : ''}`}>
+                <div className={`dp-row-menu${hovered === task.id || selectedId === task.id || picked === task.id || contextRowId === task.id ? ' visible' : ''}`}>
                   <MenuButton className="dp-row-menu__button al-icon al-ico-dots-v-menu" items={rowMenu(task)} title="Row menu" align="end" testId="rowMenuButton">{null}</MenuButton>
                 </div>
               </td>
