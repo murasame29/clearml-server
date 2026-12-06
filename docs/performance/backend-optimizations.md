@@ -45,6 +45,38 @@ histogram は rps 2.2 倍、1 リクエストの CPU は 3.4 分の 1。変更�
 - `test/compat`（Python `clearml/server:2.4.0` と Go を新しいボリュームで起動して比較）: TestDifferential / TestScenarios / TestEndpointSweep の 598 件すべて一致。`events lifecycle` シナリオに、`events.add_batch`（小数・指数表記の値、同じ timestamp のログ行）、`events.get_task_log`（batch_size 指定）、`events.scalar_metrics_iter_histogram`（間引きあり・なし）を追加した。
 - Web E2E 58 件が通過。
 
+## 2. `projects.get_all_ex` の統計集計
+
+### 原因
+
+統計の集計（`ProjectBLL.get_project_stats` の移植）は、対象プロジェクトのタスク 10,060 件を読み、`$group` で 1 件ごとに 13 個の累積式（ステータス 10 個の `$cond` と runtime、24 時間以内完了、最大 started）を評価していた。mongosh で同じ `$match` の形を比べると、`$match` + 件数だけの集計は約 18 ms、元の集計は約 45〜50 ms で、時間の大半は文書の読み出しではなく累積式の評価だった。`system_tags` は配列（multikey）なので、索引だけで済ませる（covered query）ことはできない。
+
+### 変更
+
+`$group` のキーを `{project, status}` にし、累積式を 4 個（件数、runtime、24 時間以内完了、最大 started）に減らした。ステータス別の件数と、`completed_tasks_24h` から除くステータス（queued / in_progress / failed）の判定は、グループのキーを使って Go 側で行う。runtime はタスクごとに `floor((completed - started) / 1000)` してから足す Python の式をそのまま使うので、合計値は変わらない。status が無い・null のタスクは Python と同じく `unknown` に数え、文字列以外の status はどのステータスにも数えない。
+
+キャッシュは入れていない。Python 版はこの統計をキャッシュしておらず、タスク作成直後の統計が変わらないことを互換性の前提にした。
+
+新しい集計と Python の集計を同じデータ（status の欠損・null・未知の値、started / completed の欠損や逆転、archived を含む 240 件）で実行して結果が一致することを、`internal/infrastructure/mongo/project/stats_integration_test.go` で確認する（`CLEARML_TEST_MONGO_URI` を設定したときだけ実行）。
+
+mongosh で単体の集計を 30 回ずつ: 元の形 45〜50 ms、新しい形 24〜27 ms。
+
+### 結果（同じデータで apiserver だけ差し替え）
+
+| 同時接続 | 版 | rps | p50 ms | p95 ms | p99 ms | mongo CPU コア | mongo CPU ms/req |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 1 | 変更前 | 20.1 | 49.0 | 58.2 | 63.3 | 1.02 | 51 |
+| 1 | 変更後 | 37.8 | 25.8 | 31.6 | 37.8 | 0.90 | 24 |
+| 16 | 変更前 | 68.9 | 230.4 | 261.3 | 281.8 | 10.22 | 148 |
+| 16 | 変更後 | 421.4 | 37.3 | 45.0 | 50.3 | 13.08 | 31 |
+
+同時接続 16 では Mongo の 1 リクエスト当たり CPU が 4.8 分の 1 になり、rps は 6.1 倍。単体の集計時間の差（約 2 倍）より大きいのは、変更前は Mongo の CPU が飽和して待ちが積み上がっていたため。
+
+### 互換性の確認
+
+- 同じ seed 済みデータに変更前と変更後の apiserver を並べ、同じ読み取りリクエスト 238 件（`tasks.get_all_ex`、`projects.get_all_ex` の stats 各種、histogram、ログなど）の応答を `meta.id` / `meta.trx` 以外で比べ、数値リテラルを含めて全件一致した。
+- `test/compat` 598 件一致、Web E2E 58 件通過。
+
 ## 残っている課題
 
 - ES クライアントの接続プール: `database.NewElastic` は `elasticsearch.Config` に Transport を渡しておらず、ホスト当たりのアイドル接続が 2 本しか再利用されない。高負荷で接続の作成と TIME_WAIT が増え、上記のポート枯渇が起きる。`http.Transport` の `MaxIdleConnsPerHost` を同時実行数に見合う値（例: 64〜256）にするのが妥当。このファイルは OpenSearch 対応の作業と競合するため、この変更には含めていない。
