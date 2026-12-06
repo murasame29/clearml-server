@@ -386,13 +386,12 @@ func (s *Service) registerWorker(ctx context.Context, identity *model.Identity, 
 			}
 		}
 	}
-	now := port.NewTime(s.now())
 	entry := &port.Worker{
 		Key: port.WorkerKey(company, userID, worker), ID: worker, User: user, Company: comp, IP: ip,
-		Queues: nonNil(queues), RegisterTime: now, RegisterTimeout: timeout, LastActivityTime: now,
+		Queues: nonNil(queues), RegisterTimeout: timeout,
 		Tags: nonNil(tags), SystemTags: nonNil(systemTags),
 	}
-	if err := s.Store.Save(ctx, entry, comp.ID); err != nil {
+	if err := s.Store.Save(ctx, entry, comp.ID, port.StampRegister|port.StampActivity); err != nil {
 		return nil, apierr.DataError.New(err.Error())
 	}
 	return entry, nil
@@ -455,7 +454,7 @@ func (s *Service) worker(ctx context.Context, identity *model.Identity, workerID
 	if entry != nil {
 		if entry.Key == "" {
 			entry.Key = key
-			s.save(ctx, entry, identity.CompanyID)
+			s.save(ctx, entry, identity.CompanyID, 0)
 		}
 		return entry, nil
 	}
@@ -469,8 +468,8 @@ func (s *Service) worker(ctx context.Context, identity *model.Identity, workerID
 	return nil, apierr.InvalidWorkerID.New("", "worker", workerID)
 }
 
-func (s *Service) save(ctx context.Context, entry *port.Worker, company string) {
-	if err := s.Store.Save(ctx, entry, company); err != nil {
+func (s *Service) save(ctx context.Context, entry *port.Worker, company string, stamp port.Stamp) {
+	if err := s.Store.Save(ctx, entry, company, stamp); err != nil {
 		s.logger().Error("failed saving worker entry", "error", err)
 	}
 }
@@ -501,9 +500,10 @@ func (s *Service) statusReport(ctx context.Context, req *model.Request) (any, er
 	if err != nil {
 		return nil, err
 	}
-	defer s.save(ctx, entry, identity.CompanyID)
+	var stamp port.Stamp
+	defer func() { s.save(ctx, entry, identity.CompanyID, stamp) }()
 
-	if err := s.applyReport(ctx, identity, entry, httpx.RealIP(req), request.Tags, request.SystemTags, request.Task, request.Queue, request.Queues, *request.Timestamp, request.MachineStats); err != nil {
+	if err := s.applyReport(ctx, identity, entry, httpx.RealIP(req), request.Tags, request.SystemTags, request.Task, request.Queue, request.Queues, *request.Timestamp, request.MachineStats, &stamp); err != nil {
 		if _, ok := errors.AsType[*apierr.Error](err); ok {
 			return nil, err
 		}
@@ -513,7 +513,7 @@ func (s *Service) statusReport(ctx context.Context, req *model.Request) (any, er
 	return nil, nil
 }
 
-func (s *Service) applyReport(ctx context.Context, identity *model.Identity, entry *port.Worker, ip string, tags, systemTags []string, task, queue string, queues []string, timestamp int64, stats *port.MachineStats) error {
+func (s *Service) applyReport(ctx context.Context, identity *model.Identity, entry *port.Worker, ip string, tags, systemTags []string, task, queue string, queues []string, timestamp int64, stats *port.MachineStats, stamp *port.Stamp) error {
 	entry.IP = ip
 	if tags != nil {
 		entry.Tags = tags
@@ -530,8 +530,7 @@ func (s *Service) applyReport(ctx context.Context, identity *model.Identity, ent
 			return err
 		}
 	}
-	now := s.now()
-	entry.LastActivityTime = port.NewTime(now)
+	*stamp = port.StampActivity
 	entry.Queue = queue
 	if len(queues) > 0 {
 		entry.Queues = queues
@@ -539,7 +538,7 @@ func (s *Service) applyReport(ctx context.Context, identity *model.Identity, ent
 	if task == "" {
 		entry.Task, entry.Project = nil, nil
 	} else {
-		brief, err := s.Dir.TouchTask(ctx, identity.CompanyID, task, entry.ID, identity.UserID, now)
+		brief, err := s.Dir.TouchTask(ctx, identity.CompanyID, task, entry.ID, identity.UserID)
 		if err != nil {
 			return err
 		}
@@ -556,8 +555,7 @@ func (s *Service) applyReport(ctx context.Context, identity *model.Identity, ent
 			entry.Project = project
 		}
 	}
-	reported := port.NewTime(now)
-	entry.LastReportTime = &reported
+	*stamp |= port.StampReport
 	return nil
 }
 

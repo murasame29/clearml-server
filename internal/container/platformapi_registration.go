@@ -56,7 +56,7 @@ func registerServer(registry model.Registry, deps Dependencies) error {
 	svc := &server.Service{Settings: platformSettings(deps.Config), Now: deps.Now, Sampler: server.NewProcSampler()}
 	if deps.Mongo != nil {
 		backend, auth := deps.Backend, deps.Auth
-		svc.Repo = mongostore.NewServerRepository(backend, auth)
+		svc.Repo = mongostore.NewServerRepository(backend, auth, clock.NowFunc(deps.Now))
 	}
 	if deps.WorkersElastic != nil {
 		svc.Agents = elasticstats.New(deps.WorkersElastic, elasticstats.Options{Now: deps.Now}).Agents()

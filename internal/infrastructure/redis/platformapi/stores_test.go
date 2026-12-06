@@ -32,7 +32,7 @@ func TestWorkerStoreRoundTrip(t *testing.T) {
 	store := NewWorkerStore(client, func() time.Time { return now })
 	ctx := context.Background()
 	entry := workerEntry("c1", "u1", "w1", []string{"gpu"}, []string{"sys"}, []string{"q1"})
-	if err := store.Save(ctx, entry, "c1"); err != nil {
+	if err := store.Save(ctx, entry, "c1", 0); err != nil {
 		t.Fatal(err)
 	}
 	if fake.ttls[entry.Key] != 600*time.Second {
@@ -96,7 +96,7 @@ func TestWorkerStoreKeys(t *testing.T) {
 		workerEntry("c1", "u1", "cpu-1", []string{"cpu"}, nil, []string{"q2"}),
 		workerEntry("c2", "u1", "other", []string{"gpu"}, nil, nil),
 	} {
-		if err := store.Save(ctx, w, w.Company.ID); err != nil {
+		if err := store.Save(ctx, w, w.Company.ID, 0); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -149,7 +149,7 @@ func TestQueueHasWorkers(t *testing.T) {
 	_, client := newFakeRedis(t)
 	store := NewWorkerStore(client, func() time.Time { return now })
 	ctx := context.Background()
-	if err := store.Save(ctx, workerEntry("c1", "u1", "w1", nil, nil, []string{"q1"}), "c1"); err != nil {
+	if err := store.Save(ctx, workerEntry("c1", "u1", "w1", nil, nil, []string{"q1"}), "c1", 0); err != nil {
 		t.Fatal(err)
 	}
 	for queue, want := range map[string]bool{"q1": true, "q2": false} {
@@ -176,7 +176,7 @@ func TestServingStore(t *testing.T) {
 	url := "http://a"
 	withURL, loading := servingEntry("c1", "c-url", &url), servingEntry("c1", "c-loading", nil)
 	for _, e := range []*port.ServingContainer{withURL, loading, servingEntry("c2", "other", &url)} {
-		if err := store.Save(ctx, e); err != nil {
+		if err := store.Save(ctx, e, 0); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -218,7 +218,7 @@ func TestServingStoreForURLCleansMissingAndExpired(t *testing.T) {
 	ctx := context.Background()
 	url := "http://a"
 	live := servingEntry("c1", "live", &url)
-	if err := store.Save(ctx, live); err != nil {
+	if err := store.Save(ctx, live, 0); err != nil {
 		t.Fatal(err)
 	}
 	urlKey := URLKey("c1", &url)
@@ -247,7 +247,7 @@ func TestServingStoreSkipsMalformedEntries(t *testing.T) {
 	fake, client := newFakeRedis(t)
 	store := NewServingStore(client, func() time.Time { return now }, nil)
 	fake.strings[ContainerKey("c1", "bad")] = `{"container_id": 7}`
-	if err := store.Save(context.Background(), servingEntry("c1", "ok", new("u"))); err != nil {
+	if err := store.Save(context.Background(), servingEntry("c1", "ok", new("u")), 0); err != nil {
 		t.Fatal(err)
 	}
 	all, err := store.All(context.Background(), "c1")
@@ -277,5 +277,18 @@ func TestTokenRevoker(t *testing.T) {
 	}
 	if _, ok := fake.zsets["revoked_tokens"]["expired"]; ok {
 		t.Fatal("tokens expired before now must be dropped")
+	}
+}
+
+func TestWorkerStoreSaveStampsTimes(t *testing.T) {
+	_, client := newFakeRedis(t)
+	store := NewWorkerStore(client, func() time.Time { return now.Add(time.Hour) })
+	entry := workerEntry("c1", "u1", "w1", nil, nil, nil)
+	if err := store.Save(context.Background(), entry, "c1", port.StampRegister|port.StampActivity|port.StampReport); err != nil {
+		t.Fatal(err)
+	}
+	want := now.Add(time.Hour)
+	if !entry.RegisterTime.Equal(want) || !entry.LastActivityTime.Equal(want) || entry.LastReportTime == nil || !entry.LastReportTime.Equal(want) {
+		t.Fatalf("times %v %v %v", entry.RegisterTime, entry.LastActivityTime, entry.LastReportTime)
 	}
 }

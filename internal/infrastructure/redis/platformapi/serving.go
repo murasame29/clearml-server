@@ -58,7 +58,14 @@ func (s *ServingStore) Get(ctx context.Context, key string) (*port.ServingContai
 	return &entry, nil
 }
 
-func (s *ServingStore) Save(ctx context.Context, entry *port.ServingContainer) error {
+func (s *ServingStore) Save(ctx context.Context, entry *port.ServingContainer, stamp port.Stamp) error {
+	now := s.now()
+	if stamp.Has(port.StampRegister) {
+		entry.RegisterTime = port.NewTime(now)
+	}
+	if stamp.Has(port.StampActivity) {
+		entry.LastActivityTime = port.NewTime(now)
+	}
 	payload, err := json.Marshal(entry)
 	if err != nil {
 		return fmt.Errorf("encode serving container: %w", err)
@@ -68,7 +75,7 @@ func (s *ServingStore) Save(ctx context.Context, entry *port.ServingContainer) e
 		return fmt.Errorf("save serving container: %w", err)
 	}
 	urlKey := URLKey(entry.CompanyID, entry.EndpointURL)
-	member := redis.Z{Score: float64(s.now().Unix() + int64(entry.RegisterTimeout)), Member: entry.Key}
+	member := redis.Z{Score: float64(now.Unix() + int64(entry.RegisterTimeout)), Member: entry.Key}
 	if err := s.client.ZAdd(ctx, urlKey, member).Err(); err != nil {
 		return fmt.Errorf("index serving container: %w", err)
 	}

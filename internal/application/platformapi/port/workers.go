@@ -3,7 +3,6 @@ package port
 import (
 	"context"
 	"fmt"
-	"time"
 )
 
 type IDName struct {
@@ -38,7 +37,8 @@ type Worker struct {
 // WorkerStore persists worker entries (Redis).
 type WorkerStore interface {
 	Get(ctx context.Context, key string) (*Worker, error)
-	Save(ctx context.Context, worker *Worker, companyID string) error
+	// Save stamps the timestamps selected by stamp on worker and stores it.
+	Save(ctx context.Context, worker *Worker, companyID string, stamp Stamp) error
 	Delete(ctx context.Context, key string) (bool, error)
 	Keys(ctx context.Context, filter WorkerFilter) ([]string, error)
 	GetMany(ctx context.Context, keys []string) ([]*Worker, error)
@@ -81,7 +81,7 @@ type WorkerDirectory interface {
 	ExistingQueueIDs(ctx context.Context, companyID string, ids []string) ([]string, error)
 	SetQueueResources(ctx context.Context, companyID string, ids []string, resources WorkerResources) error
 	// TouchTask records the worker report on the task and returns the updated task, or nil if absent.
-	TouchTask(ctx context.Context, companyID, taskID, workerID, userID string, now time.Time) (*TaskBrief, error)
+	TouchTask(ctx context.Context, companyID, taskID, workerID, userID string) (*TaskBrief, error)
 	ProjectName(ctx context.Context, projectID string) (*IDName, error)
 	Queues(ctx context.Context, ids []string) (map[string]QueueInfo, error)
 	Tasks(ctx context.Context, ids []string) (map[string]TaskBrief, error)
