@@ -5,10 +5,14 @@ import {
   getLoginMode,
   getLoginUsers,
   getToken,
+  getSSOProvider,
   getWebCredentials,
   login as apiLogin,
+  loginWithSessionCookie,
   logout as apiLogout,
+  setSSOProvider,
   setToken,
+  ssoLogoutUrl,
   type LoginMode,
   type LoginUser,
   type WebCredentials,
@@ -22,7 +26,10 @@ type AuthContextValue = {
   simpleUsers: LoginUser[];
   login: (username: string, password: string) => Promise<void>;
   simpleLogin: (name: string) => Promise<void>;
-  logout: () => Promise<void>;
+  /** Finishes an SSO login: the server has set the session cookie. */
+  completeSSO: (provider: string) => Promise<void>;
+  /** Signs out. It returns false when the browser is redirected to end an SSO session. */
+  logout: () => Promise<boolean>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -108,7 +115,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   }, [simpleUsers, createUser]);
 
+  const completeSSO = useCallback(async (provider: string) => {
+    const token = await loginWithSessionCookie();
+    setToken(token);
+    setSSOProvider(provider);
+    const data = await api<{ user: User }>('users.get_current_user', {}, { token });
+    setUser(data.user);
+  }, []);
+
   const logout = useCallback(async () => {
+    const provider = getSSOProvider();
+    if (provider) {
+      // The server revokes the session from its cookie and may continue to the identity provider.
+      setToken(null);
+      setSSOProvider(null);
+      setUser(null);
+      window.location.assign(ssoLogoutUrl(provider));
+      return false;
+    }
     try {
       await apiLogout();
     } catch {
@@ -116,11 +140,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setUser(null);
     }
+    return true;
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, loginMode, simpleUsers, login, simpleLogin, logout }),
-    [user, loading, loginMode, simpleUsers, login, simpleLogin, logout],
+    () => ({ user, loading, loginMode, simpleUsers, login, simpleLogin, completeSSO, logout }),
+    [user, loading, loginMode, simpleUsers, login, simpleLogin, completeSSO, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

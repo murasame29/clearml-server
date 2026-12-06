@@ -92,10 +92,19 @@ function parseEnvelope<T>(text: string): ApiEnvelope<T> | undefined {
   }
 }
 
+export type SSOProvider = {
+  name: string;
+  displayName: string;
+  url: string;
+};
+
 export type LoginMode = {
   mode: 'simple' | 'password';
   fixedUsers: boolean;
   authenticated: boolean;
+  ssoProviders: SSOProvider[];
+  /** When set, the page offers only the SSO providers. */
+  ssoExclusive: boolean;
   guest: {
     enabled: boolean;
     username?: string;
@@ -126,11 +135,18 @@ export async function getLoginMode(): Promise<LoginMode> {
   const data = await api<{
     basic: { enabled: boolean; guest?: LoginMode['guest'] };
     authenticated: boolean;
+    sso_providers?: Array<{ name?: string; display_name?: string; url?: string }>;
+    sso_exclusive?: boolean;
   }>('login.supported_modes', {}, { token: null });
+  const ssoProviders = (data.sso_providers ?? [])
+    .filter((provider) => provider.name && provider.url)
+    .map((provider) => ({ name: provider.name ?? '', displayName: provider.display_name || provider.name || '', url: provider.url ?? '' }));
   return {
     mode: data.basic.enabled ? 'password' : 'simple',
     fixedUsers: Boolean(data.basic.enabled),
     authenticated: Boolean(data.authenticated),
+    ssoProviders,
+    ssoExclusive: Boolean(data.sso_exclusive) && ssoProviders.length > 0,
     guest: data.basic.guest ?? { enabled: false },
   };
 }
@@ -199,6 +215,34 @@ export async function login(accessKey: string, secretKey: string, impersonateUse
     throw new ApiError(payload.meta?.result_msg || 'Login failed', response.status, 'auth.login');
   }
   return payload.data.token;
+}
+
+const SSO_PROVIDER_KEY = 'clearml-react-sso-provider';
+
+/** Remembers which SSO provider the current session came from, so sign-out can end it there. */
+export function setSSOProvider(provider: string | null): void {
+  if (provider) {
+    localStorage.setItem(SSO_PROVIDER_KEY, provider);
+  } else {
+    localStorage.removeItem(SSO_PROVIDER_KEY);
+  }
+}
+
+/** Returns the SSO provider of the current session. */
+export function getSSOProvider(): string | null {
+  return localStorage.getItem(SSO_PROVIDER_KEY);
+}
+
+/** Exchanges the session cookie set by the SSO callback for a token. */
+export async function loginWithSessionCookie(): Promise<string> {
+  const data = await api<{ token: string }>('auth.login', {}, { token: null });
+  if (!data.token) throw new ApiError('Login failed', 401, 'auth.login');
+  return data.token;
+}
+
+/** URL that ends an SSO session at the server (and the identity provider when single logout is on). */
+export function ssoLogoutUrl(provider: string): string {
+  return apiUrl(`sso/saml/${encodeURIComponent(provider)}/logout`);
 }
 
 /** Logs out and clears the stored token. */
