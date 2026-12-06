@@ -1,4 +1,4 @@
-# Go stack の実行と Python stack との比較
+# Go stack の実行と参照実装（clearml/server イメージ）との比較
 
 ## 前提
 
@@ -64,7 +64,9 @@ npm run test:e2e
 Playwright は既定で `http://127.0.0.1:5173` の Vite dev server を起動し、
 `E2E_BASE_URL` を指定した場合はその URL に対して実行する。
 
-## Python stack との比較
+## 参照実装（Python stack）との比較
+
+リポジトリに Python 実装は無い。比較対象は `clearml/server` イメージを使う `docker/docker-compose.yml` で起動する。
 
 1. Python stack を `docker compose -f docker/docker-compose.yml up -d` で起動し、同じ `/opt/clearml/data` を使うため結果を取得後に `down` する。
 2. Go stack を起動し、同じリクエストを送って差分を見る。

@@ -15,16 +15,15 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     done && \
     mkdir -p /out/rootfs/mnt/fileserver /out/rootfs/var/log/clearml /out/rootfs/opt/clearml/config
 
-# Initial data sets are data files, not Python code. They are copied so the
-# runtime image stays free of the Python implementation.
+# Pre-populate data sets come from the reference image; the runtime image has no Python.
 FROM ${PRE_POPULATE_IMAGE} AS prepopulate_data
 
 FROM ${DISTROLESS_IMAGE} AS base
 COPY --from=build --chown=65532:65532 /out/rootfs/ /
 COPY --from=build --chown=65532:65532 /out/healthprobe /usr/local/bin/healthprobe
-COPY --chown=65532:65532 apiserver/config /opt/clearml/apiserver/config
-COPY --chown=65532:65532 apiserver/elastic /opt/clearml/apiserver/elastic
-COPY --chown=65532:65532 fileserver/config /opt/clearml/fileserver/config
+COPY --chown=65532:65532 config/default/apiserver /opt/clearml/apiserver/config/default
+COPY --chown=65532:65532 config/default/fileserver /opt/clearml/fileserver/config/default
+COPY --chown=65532:65532 assets/elastic /opt/clearml/apiserver/elastic
 ENV CLEARML_DEFAULT_CONFIG_DIR=/opt/clearml/apiserver/config/default:/opt/clearml/fileserver/config/default
 USER 65532:65532
 

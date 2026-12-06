@@ -37,7 +37,7 @@ func templateRoot() string {
 	}
 	candidates := []string{"/opt/clearml/apiserver/elastic/index_templates"}
 	if _, file, _, ok := runtime.Caller(0); ok {
-		candidates = append(candidates, filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "apiserver", "elastic", "index_templates"))
+		candidates = append(candidates, filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "assets", "elastic", "index_templates"))
 	}
 	for _, candidate := range candidates {
 		if info, err := os.Stat(candidate); err == nil && info.IsDir() {

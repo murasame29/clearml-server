@@ -14,7 +14,7 @@ const lockPollInterval = 100 * time.Millisecond
 
 var releaseScript = redis.NewScript(`if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0`)
 
-// WithDistributedLock runs fn while holding the Redis lock dist_lock_<name>, as apiserver/sync.py does.
+// WithDistributedLock runs fn while holding the Redis lock dist_lock_<name>, as the Python server does (sync.py).
 // The lock expires after ttl; acquiring it fails after maxWait (twice the ttl when zero).
 func WithDistributedLock(ctx context.Context, client *redis.Client, name string, ttl, maxWait time.Duration, fn func(context.Context) error) error {
 	if maxWait <= 0 {

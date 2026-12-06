@@ -22,7 +22,7 @@ type endpointSpec struct {
 	handle   handlerFunc
 }
 
-// Versions follow the "tasks" schema definitions (apiserver/schema/services/tasks.conf).
+// Versions follow the "tasks" schema definitions (assets/schema/services/tasks.conf).
 var endpointSpecs = []endpointSpec{
 	{"tasks.get_by_id", []model.Version{v(2, 1)}, (*service).getByID},
 	{"tasks.get_by_id_ex", []model.Version{v(2, 11)}, (*service).getByIDEx},

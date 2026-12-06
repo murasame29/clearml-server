@@ -1,4 +1,4 @@
-// Package asyncjob implements the async URL deletion job (port of apiserver/jobs/async_urls_delete.py).
+// Package asyncjob implements the async URL deletion job (port of the Python async_urls_delete job).
 package asyncjob
 
 import (

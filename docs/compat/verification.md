@@ -47,7 +47,7 @@ python3 hack/api_inventory.py --check
 
 ## Python 公式 API テスト
 
-リポジトリの `apiserver/tests/automated` を Go スタックに対して実行した。
+`test/python-api`（本家の API テストをそのまま保存したもの）を、参照イメージ `clearml/server:2.4.0` の中から Go スタックに対して実行した（手順は `test/python-api/README.md`）。
 最良の実行では 150 件中、環境依存の 5 件だけがエラーで、2 件が skip、それ以外は成功した。
 
 環境依存のエラーは次のとおり。

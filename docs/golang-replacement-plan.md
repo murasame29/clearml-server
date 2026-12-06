@@ -1,3 +1,6 @@
+> 状況: Go への置き換えは完了し、Python 実装はリポジトリから削除済み。以下は移行時の計画である。
+> 現在の構成は `docs/repository-layout.md`、互換性の比較対象は `clearml/server:2.4.0` イメージ。
+
 # ClearML Server Go 置き換え計画
 
 ステータス: Go 実装へ移行中。API/データ互換の検証結果は [compat/verification.md](compat/verification.md) を参照。

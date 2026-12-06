@@ -1,4 +1,4 @@
-// Package taskstatus holds the task status state machine of apiserver/bll/task/utils.py.
+// Package taskstatus holds the task status state machine of the Python server (bll/task/utils.py).
 package taskstatus
 
 import "slices"

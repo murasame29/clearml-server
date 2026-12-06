@@ -6,7 +6,6 @@
 </br>Experiment Manager, ML-Ops and Data-Management**
 
 [![GitHub license](https://img.shields.io/badge/license-SSPL-green.svg)](https://img.shields.io/badge/license-SSPL-green.svg)
-[![Python versions](https://img.shields.io/badge/python-3.11-blue.svg)](https://img.shields.io/badge/python-3.11-blue.svg)
 [![GitHub version](https://img.shields.io/github/release-pre/clearml/clearml-server.svg)](https://img.shields.io/github/release-pre/clearml/clearml-server.svg)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/clearml)](https://artifacthub.io/packages/search?repo=clearml)
 
@@ -28,6 +27,12 @@ The **ClearML Server** contains the following components:
 * Locally-hosted file server for storing images and models making them easily accessible using the Web-App
 
 You can quickly [deploy](#launching-the-clearml-server)  your **ClearML Server** using Docker, AWS EC2 AMI, or Kubernetes. 
+
+## Development
+
+The server is implemented in Go; see [repository layout](docs/repository-layout.md).
+Compatibility with the Python server is checked against the `clearml/server` image
+(`test/compat`, `test/upgrade`, `test/python-api`).
 
 ## System design
 
