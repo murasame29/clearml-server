@@ -50,13 +50,13 @@ export function TagList({ tags, systemTags }: { tags?: string[]; systemTags?: st
   );
 }
 
-export function StatusLabel({ status, progress }: { status?: string; progress?: number }) {
+export function StatusLabel({ status, progress, showLabel = true }: { status?: string; progress?: number; showLabel?: boolean }) {
   const key = status ?? 'unknown';
   return (
-    <div className={`tk-status tk-status--${key}`}>
+    <div className={`tk-status tk-status--${key}${showLabel ? '' : ' tk-status--icon-only'}`} title={showLabel ? undefined : STATUS_LABELS[key] ?? key}>
       <span className={`al-icon ${STATUS_ICONS[key] ?? 'al-ico-status-draft'} inline`} />
-      <span className="tk-status__label">{STATUS_LABELS[key] ?? key}</span>
-      {key === 'in_progress' && progress ? <span className="tk-status__progress">{Math.round(progress)}%</span> : <span />}
+      {showLabel ? <span className="tk-status__label">{STATUS_LABELS[key] ?? key}</span> : null}
+      {showLabel && key === 'in_progress' && progress ? <span className="tk-status__progress">{Math.round(progress)}%</span> : showLabel ? <span /> : null}
     </div>
   );
 }

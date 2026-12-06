@@ -24,6 +24,7 @@ export type ListParams = {
 };
 
 const colQueryField = (col: TaskCol): string[] => {
+  if (col.custom) return [col.getter ?? col.id];
   switch (col.id) {
     case 'tags': return ['tags', 'system_tags'];
     case 'users': return ['user.name'];
@@ -47,7 +48,7 @@ export function buildListQuery(params: ListParams): Record<string, unknown> {
   const tagsFilter = value('tags') as (string | null)[] | undefined;
   const andTags = filters.tags?.matchMode === 'AND';
   const onlyFields = [...new Set([...MINIMUM_ONLY_FIELDS, ...cols.filter((c) => c.id !== 'selected' && !c.hidden).flatMap(colQueryField)])];
-  const orderBy = order.map((item) => `${item.order === -1 ? '-' : ''}${item.field}`);
+  const orderBy = order.map((item) => `${item.order === -1 ? '-' : ''}${cols.find((col) => col.id === item.field)?.getter ?? item.field}`);
   return {
     ...extra,
     id: ids ?? [],

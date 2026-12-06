@@ -26,7 +26,18 @@ export type TaskCol = {
   filterKey?: string;
   hidden?: boolean;
   fixed?: boolean;
+  /** Custom column kind: a scalar value (last/min/max) or a hyper-parameter. */
+  custom?: 'metric' | 'param';
+  /** Field path sent in only_fields/order_by when it differs from the id. */
+  getter?: string;
+  metricHash?: string;
+  variantHash?: string;
+  valueType?: MetricValueType;
+  section?: string;
+  paramName?: string;
 };
+
+export type MetricValueType = 'value' | 'min_value' | 'max_value';
 
 export const PAGE_SIZE = 30;
 export const EXCLUDED_KEY = '__$not';
