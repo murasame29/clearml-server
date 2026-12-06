@@ -47,6 +47,8 @@ type PrePopulate struct {
 
 // AsyncURLsDelete is services.async_urls_delete; the URL prefixes use the list syntax of ParseStringList.
 type AsyncURLsDelete struct {
+	// Enabled is services.async_urls_delete.enabled; when false no external urls are scheduled.
+	Enabled               bool   `env:"CLEARML__services__async_urls_delete__enabled" envDefault:"true"`
 	FileserverURLPrefixes string `env:"CLEARML__services__async_urls_delete__fileserver__url_prefixes"`
 }
 

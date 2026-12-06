@@ -44,7 +44,7 @@ func newModelRegistration(deps model.Dependencies) model.Registration {
 			stores.Models, stores.Tasks, stores.Projects, stores.Tags = st, st, st, st
 			refs = st
 		}
-		svc := modelfamily.NewService(stores, refs, modelfamily.Options{Now: deps.Now})
+		svc := modelfamily.NewService(stores, refs, modelfamily.Options{Now: deps.Now, DisableURLsDelete: !deps.Config.AsyncDel.Enabled})
 		return modelfamily.RegisterService(registry, svc)
 	}}
 }
@@ -126,7 +126,7 @@ func newTaskReadRegistration(deps model.Dependencies) model.Registration {
 
 func newTaskEditRegistration(deps model.Dependencies) model.Registration {
 	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
-		svc := &taskedit.Service{Now: deps.Now}
+		svc := &taskedit.Service{Now: deps.Now, DisableAsyncURLsDelete: !deps.Config.AsyncDel.Enabled}
 		if repos := mongotaskedit.New(deps.Mongo, deps.Redis, deps.Elastic, taskEditURLs(deps), clock.NowFunc(deps.Now)); repos != nil {
 			svc.Tasks, svc.Models, svc.Projects = repos.Tasks, repos.Models, repos.Projects
 			svc.Queues, svc.Tags, svc.Events = repos.Queues, repos.Tags, repos.Events
@@ -194,7 +194,8 @@ func registerProject(registry model.Registry, deps model.Dependencies, cleaner p
 	} else if deps.Elastic != nil {
 		opts = append(opts, project.WithCleaner(project.NewElasticCleaner(deps.Elastic)))
 	}
-	if scheduler != nil {
+	// Without a scheduler projects.delete keeps external urls, as Python does when async_urls_delete is disabled.
+	if scheduler != nil && deps.Config.AsyncDel.Enabled {
 		opts = append(opts, project.WithURLScheduler(scheduler))
 	}
 	if deps.Now != nil {
@@ -245,8 +246,10 @@ func newTaskLifecycleRegistration(deps model.Dependencies) model.Registration {
 		)
 	}
 	return model.Registration{Register: func(registry model.Registry, _ model.Dependencies) error {
+		cfg := tasklifecycle.DefaultConfig()
+		cfg.AsyncURLsDelete = deps.Config.AsyncDel.Enabled
 		d := tasklifecycle.Deps{
-			Config:  tasklifecycle.DefaultConfig(),
+			Config:  cfg,
 			Clock:   deps.Now,
 			Logger:  deps.Logger,
 			Events:  events,

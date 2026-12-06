@@ -71,3 +71,22 @@ func TestAsyncURLsDeletePrefixes(t *testing.T) {
 		}
 	}
 }
+
+func TestLoad_AsyncURLsDeleteEnabled(t *testing.T) {
+	t.Setenv("CLEARML__services__async_urls_delete__enabled", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.AsyncDel.Enabled {
+		t.Fatal("services.async_urls_delete.enabled must default to true like Python")
+	}
+	t.Setenv("CLEARML__services__async_urls_delete__enabled", "false")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AsyncDel.Enabled {
+		t.Fatal("services.async_urls_delete.enabled=false was ignored")
+	}
+}
