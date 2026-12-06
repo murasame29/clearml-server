@@ -196,3 +196,22 @@ func TestCompareDetectsTimeLayoutDifference(t *testing.T) {
 		}
 	}
 }
+
+func TestDiffURLRows(t *testing.T) {
+	a := URLRow{URL: "{files}/a", Type: "file", StorageType: "fileserver"}
+	b := URLRow{URL: "{files}/b", Type: "folder", StorageType: "fileserver"}
+	if d := DiffURLRows([]URLRow{a, b}, []URLRow{b, a}); len(d) != 0 {
+		t.Fatalf("same rows differ: %v", d)
+	}
+	if d := DiffURLRows([]URLRow{a}, []URLRow{a, a}); len(d) == 0 {
+		t.Fatal("duplicate row not reported")
+	}
+	if d := DiffURLRows([]URLRow{a}, nil); len(d) != 2 {
+		t.Fatalf("missing row: %v", d)
+	}
+	c := b
+	c.Type = "file"
+	if d := DiffURLRows([]URLRow{b}, []URLRow{c}); len(d) != 2 {
+		t.Fatalf("type difference: %v", d)
+	}
+}

@@ -128,7 +128,7 @@ type URLEventCollector interface {
 
 // URLScheduler schedules external files for asynchronous deletion.
 type URLScheduler interface {
-	Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) error
+	Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) ([]string, error)
 }
 
 // ErrInvalidRegex is returned when a pattern query cannot be compiled by the storage.

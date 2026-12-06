@@ -42,6 +42,8 @@ type Case struct {
 	After []Case
 	// CompareHeaders lists response headers compared in addition to Content-Type.
 	CompareHeaders []string
+	// Wait pauses before the request, e.g. for Elasticsearch to refresh after events.add.
+	Wait time.Duration
 }
 
 // Target is one server under test.
@@ -129,6 +131,7 @@ func (r *Runner) Run(ctx context.Context, c Case) ([]Mismatch, error) {
 	var out []Mismatch
 	refIDs, candIDs := newIDTable(), newIDTable()
 	for _, step := range append([]Case{c}, c.After...) {
+		time.Sleep(step.Wait)
 		a, err := r.Do(ctx, r.Ref, step)
 		if err != nil {
 			return out, fmt.Errorf("reference %s: %w", step.Name, err)

@@ -28,7 +28,7 @@ type eventDeleter interface {
 }
 
 type urlScheduler interface {
-	Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) error
+	Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) ([]string, error)
 }
 
 // EventService implements task lifecycle event cleanup on Elasticsearch.
@@ -147,7 +147,8 @@ func (s *EventService) ScheduleURLDelete(ctx context.Context, taskID, company, u
 	if s == nil || s.scheduler == nil || len(urls) == 0 {
 		return nil
 	}
-	return s.scheduler.Schedule(ctx, company, user, taskID, urls, false)
+	_, err := s.scheduler.Schedule(ctx, company, user, taskID, urls, false)
+	return err
 }
 
 // collectURLBuckets adds the composite buckets' urls to target and returns the after_key of the next page, if any.

@@ -167,9 +167,12 @@ func (s *Service) deleteProject(ctx context.Context, req *model.Request) (any, e
 		if deleteExternalArtifacts && s.scheduler != nil {
 			urls := uniqueStrings(append(append(append([]string{}, modelURLs...), artifactURLs...), eventURLs...))
 			if len(urls) > 0 {
-				if err := s.scheduler.Schedule(ctx, company, user, id, urls, true); err != nil {
+				scheduled, err := s.scheduler.Schedule(ctx, company, user, id, urls, true)
+				if err != nil {
 					return nil, err
 				}
+				modelURLs = append([]string{}, subtract(modelURLs, scheduled)...)
+				artifactURLs = append([]string{}, subtract(artifactURLs, scheduled)...)
 			}
 		}
 		res["deleted_models"], res["deleted_tasks"] = deletedModels, deletedTasks

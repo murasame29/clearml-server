@@ -117,3 +117,16 @@ func TestURLStorageHonorsFileserverPrefixes(t *testing.T) {
 		})
 	}
 }
+
+func TestScheduleReturnsTakenURLs(t *testing.T) {
+	s := NewURLScheduler(nil, []string{"http://files"}, nil)
+	for _, u := range []string{"http://other/a.png", "ftp://x/y"} {
+		if s.storageType(u) != "" {
+			t.Fatalf("%s must not be taken", u)
+		}
+	}
+	got, err := s.Schedule(t.Context(), "c", "u", "t", []string{"http://other/a.png"}, false)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("got %v, %v", got, err)
+	}
+}

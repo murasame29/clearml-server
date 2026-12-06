@@ -289,7 +289,7 @@ func (s *Service) deleteTaskEvents(ctx context.Context, a Actor, tasks []resetTa
 	for _, t := range tasks {
 		urls := unionStrings(t.cleanup.ModelURLs, t.cleanup.ArtifactURLs)
 		if len(urls) > 0 {
-			if err := s.urls.Schedule(ctx, a.Company, a.UserID, t.taskID, urls, false); err != nil {
+			if _, err := s.urls.Schedule(ctx, a.Company, a.UserID, t.taskID, urls, false); err != nil {
 				return err
 			}
 		}
@@ -307,7 +307,8 @@ func (s *Service) deleteTaskEvents(ctx context.Context, a Actor, tasks []resetTa
 		eventURLs = unionStrings(eventURLs, more)
 	}
 	if len(eventURLs) > 0 {
-		return s.urls.Schedule(ctx, a.Company, a.UserID, ids[0], eventURLs, false)
+		_, err := s.urls.Schedule(ctx, a.Company, a.UserID, ids[0], eventURLs, false)
+		return err
 	}
 	return nil
 }

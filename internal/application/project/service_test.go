@@ -1,7 +1,9 @@
 package project
 
 import (
+	"context"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -568,5 +570,31 @@ func TestEscapeKeyRoundTrip(t *testing.T) {
 	}
 	if _, err := escapeKey("  "); err == nil {
 		t.Fatal("empty key must be rejected")
+	}
+}
+
+type fakeScheduler struct{ taken func(string) bool }
+
+func (f fakeScheduler) Schedule(_ context.Context, _, _, _ string, urls []string, _ bool) ([]string, error) {
+	var out []string
+	for _, u := range urls {
+		if f.taken(u) {
+			out = append(out, u)
+		}
+	}
+	return out, nil
+}
+
+func TestDeleteContentsReturnsOnlyUnscheduledURLs(t *testing.T) {
+	e := newEnv(t)
+	e.svc.scheduler = fakeScheduler{taken: func(u string) bool { return strings.HasPrefix(u, "s3://") }}
+	p := e.create("p")
+	e.addEntity(domain.KindTask, domain.Doc{"id": "t1", "company": "c1", "project": p, "execution": map[string]any{
+		"artifacts": map[string]any{"a": map[string]any{"mode": "output", "uri": "s3://x/a"}, "b": map[string]any{"mode": "output", "uri": "ftp://x/b"}}}})
+	e.addEntity(domain.KindModel, domain.Doc{"id": "m1", "company": "c1", "project": p, "uri": "s3://x/m"})
+	out := e.ok("projects.delete", map[string]any{"project": p, "force": true, "delete_contents": true})
+	urls := out["urls"].(map[string]any)
+	if !reflect.DeepEqual(urls["artifact_urls"], []string{"ftp://x/b"}) || !reflect.DeepEqual(urls["model_urls"], []string{}) {
+		t.Fatalf("urls %v", urls)
 	}
 }

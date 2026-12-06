@@ -21,7 +21,7 @@ type URLCollector interface {
 
 // URLScheduler queues external urls in url_to_delete; it is the only writer of that collection.
 type URLScheduler interface {
-	Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) error
+	Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) ([]string, error)
 }
 
 type events struct {
@@ -69,7 +69,7 @@ func (e *events) DeleteEventsAndCollectURLs(ctx context.Context, company string,
 
 // ScheduleForDelete queues the urls of supported storages for the async deletion job.
 func (e *events) ScheduleForDelete(ctx context.Context, company, user, taskID string, urls []string) error {
-	if err := e.scheduler.Schedule(ctx, company, user, taskID, urls, false); err != nil {
+	if _, err := e.scheduler.Schedule(ctx, company, user, taskID, urls, false); err != nil {
 		return fmt.Errorf("schedule for delete: %w", err)
 	}
 	return nil
