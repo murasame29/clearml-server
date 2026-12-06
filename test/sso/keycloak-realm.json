@@ -1,0 +1,74 @@
+{
+  "realm": "clearml",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "groups": [
+    { "name": "clearml-admins" },
+    { "name": "ml-engineers" }
+  ],
+  "users": [
+    {
+      "username": "ada",
+      "enabled": true,
+      "email": "ada@example.com",
+      "emailVerified": true,
+      "firstName": "Ada",
+      "lastName": "Lovelace",
+      "credentials": [{ "type": "password", "value": "synthetic-pass-ada", "temporary": false }],
+      "groups": ["/clearml-admins"]
+    },
+    {
+      "username": "grace",
+      "enabled": true,
+      "email": "grace@example.com",
+      "emailVerified": true,
+      "firstName": "Grace",
+      "lastName": "Hopper",
+      "credentials": [{ "type": "password", "value": "synthetic-pass-grace", "temporary": false }],
+      "groups": ["/ml-engineers"]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "http://127.0.0.1:39074/api/sso/saml/kc/metadata",
+      "name": "ClearML",
+      "protocol": "saml",
+      "enabled": true,
+      "frontchannelLogout": true,
+      "redirectUris": ["http://127.0.0.1:39074/api/sso/saml/kc/*"],
+      "baseUrl": "http://127.0.0.1:39074/",
+      "attributes": {
+        "saml.server.signature": "true",
+        "saml.assertion.signature": "true",
+        "saml.client.signature": "false",
+        "saml.encrypt": "false",
+        "saml.force.post.binding": "true",
+        "saml_force_name_id_format": "true",
+        "saml_name_id_format": "email",
+        "saml.signature.algorithm": "RSA_SHA256",
+        "saml_assertion_consumer_url_post": "http://127.0.0.1:39074/api/sso/saml/kc/acs",
+        "saml_single_logout_service_url_redirect": "http://127.0.0.1:39074/api/sso/saml/kc/slo",
+        "saml_signature_canonicalization_method": "http://www.w3.org/2001/10/xml-exc-c14n#"
+      },
+      "protocolMappers": [
+        {
+          "name": "email", "protocol": "saml", "protocolMapper": "saml-user-property-mapper",
+          "config": { "user.attribute": "email", "attribute.name": "email", "attribute.nameformat": "Basic" }
+        },
+        {
+          "name": "givenName", "protocol": "saml", "protocolMapper": "saml-user-property-mapper",
+          "config": { "user.attribute": "firstName", "attribute.name": "givenName", "attribute.nameformat": "Basic" }
+        },
+        {
+          "name": "surname", "protocol": "saml", "protocolMapper": "saml-user-property-mapper",
+          "config": { "user.attribute": "lastName", "attribute.name": "surname", "attribute.nameformat": "Basic" }
+        },
+        {
+          "name": "groups", "protocol": "saml", "protocolMapper": "saml-group-membership-mapper",
+          "config": { "attribute.name": "groups", "attribute.nameformat": "Basic", "single": "true", "full.path": "false" }
+        }
+      ]
+    }
+  ]
+}
