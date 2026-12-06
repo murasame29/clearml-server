@@ -177,7 +177,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
 
   const menuFor = (task: TaskRow, tableMode: boolean): MenuItem[] => {
     const items = targets(task);
-    const multiple = items.length > 1;
+    const multiple = items.length > 1 || (!tableMode && checked.has(task.id));
     const archivedMode = archived;
     const tagAvailable = writable(items);
     const tagItems: MenuItem = {
@@ -214,7 +214,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
       return [
         ...details,
         tagItems,
-        { label: countLabel('Publish', publishable.length, multiple), icon: 'al-ico-publish', disabled: publishable.length === 0, testId: 'Publish Option', onClick: () => setPublish(publishable) },
+        ...(tableMode ? [{ label: countLabel('Publish', publishable.length, multiple), icon: 'al-ico-publish', disabled: publishable.length === 0, testId: 'Publish Option', onClick: () => setPublish(publishable) }] : []),
         archiveItem,
         ...deleteItem,
       ];
@@ -372,7 +372,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
               className={`dp-task-card${taskId === task.id ? ' selected' : ''}${checked.has(task.id) && taskId !== task.id ? ' checked' : ''}${cardsCollapsed ? ' collapsed' : ''}`}
               data-id="cardPanel"
               onClick={() => navigate(kindRoutes.tasks(kind, projectId, task.id))}
-              onContextMenu={(event) => { event.preventDefault(); setContext({ task, x: event.clientX, y: event.clientY }); }}
+              onContextMenu={(event) => { event.preventDefault(); if (!checked.has(task.id)) setChecked(new Set([task.id])); setContext({ task, x: event.clientX, y: event.clientY }); }}
             >
               <div className="dp-task-card__inner">
                 <div className="dp-task-card__cbx">
