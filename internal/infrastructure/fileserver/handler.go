@@ -25,7 +25,7 @@ const corsMethods = "GET, HEAD, POST, OPTIONS, PUT, PATCH, DELETE"
 // Handler implements the fileserver routes.
 type Handler struct {
 	Settings app.Settings
-	Storage  app.Storage
+	Storage  Storage
 	Auth     *app.Authenticator
 	Logger   *slog.Logger
 }
@@ -35,7 +35,7 @@ func NewHandler(h *Handler) http.Handler {
 	if h.Logger == nil {
 		h.Logger = slog.Default()
 	}
-	h.Storage = app.Storage{Root: h.Settings.Root}
+	h.Storage = Storage{Root: h.Settings.Root}
 	var next http.Handler = http.HandlerFunc(h.route)
 	if h.Settings.Compress {
 		next = compress(next)
@@ -248,7 +248,7 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request, rel string) {
 		return
 	}
 	full, ok := h.Storage.SafeJoin(rel)
-	if !ok || !app.IsFile(full) {
+	if !ok || !IsFile(full) {
 		writeError(w, http.StatusNotFound)
 		return
 	}
@@ -305,7 +305,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request, rel string) {
 		return
 	}
 	full, ok := h.Storage.SafeJoin(rel)
-	if !ok || !app.IsFile(full) {
+	if !ok || !IsFile(full) {
 		h.Logger.Error("error deleting file: not found or not a file", slog.String("path", rel))
 		writeText(w, http.StatusNotFound, fmt.Sprintf("File %s not found", rel))
 		return

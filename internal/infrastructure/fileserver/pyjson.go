@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf16"
-
-	app "github.com/clearml/clearml-server/internal/application/fileserver"
 )
 
 // The helpers below reproduce Python json.dumps output (ensure_ascii, ", " and ": " separators).
@@ -50,7 +48,7 @@ func pyStringList(items []string) string {
 	return "[" + strings.Join(parts, ", ") + "]"
 }
 
-func pyBatchResult(r app.BatchResult) string {
+func pyBatchResult(r BatchResult) string {
 	deleted := make([]string, len(r.Deleted))
 	for i, kv := range r.Deleted {
 		deleted[i] = pyString(kv.Key) + ": " + pyString(kv.Value)

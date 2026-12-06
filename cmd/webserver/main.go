@@ -8,7 +8,6 @@ import (
 	"os/signal"
 	"syscall"
 
-	appweb "github.com/clearml/clearml-server/internal/application/webserver"
 	"github.com/clearml/clearml-server/internal/config"
 	infraweb "github.com/clearml/clearml-server/internal/infrastructure/webserver"
 )
@@ -26,7 +25,7 @@ func run() error {
 		return err
 	}
 	logger := slog.Default()
-	s := appweb.LoadSettings(cfg)
+	s := infraweb.LoadSettings(cfg)
 	handler, err := infraweb.NewHandlerWithWidgets(s.StaticRoot, s.WidgetsRoot, logger)
 	if err != nil {
 		return fmt.Errorf("open static root: %w", err)

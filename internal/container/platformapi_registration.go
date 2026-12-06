@@ -3,7 +3,6 @@ package container
 import (
 	"os"
 
-	"github.com/clearml/clearml-server/internal/application/platformapi/elasticstats"
 	"github.com/clearml/clearml-server/internal/application/platformapi/login"
 	"github.com/clearml/clearml-server/internal/application/platformapi/pipelines"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
@@ -14,6 +13,7 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/workers"
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
+	"github.com/clearml/clearml-server/internal/infrastructure/elastic/elasticstats"
 	mongostore "github.com/clearml/clearml-server/internal/infrastructure/mongo/platformapi"
 	redisstore "github.com/clearml/clearml-server/internal/infrastructure/redis/platformapi"
 	"github.com/clearml/clearml-server/internal/model"
