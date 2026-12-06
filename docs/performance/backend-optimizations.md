@@ -106,6 +106,40 @@ rps と応答時間は誤差の範囲（Mongo 律速）。apiserver の 1 リク
 
 `_any_` の部分一致は、Python と同じく `name` と `_id` への大文字小文字を無視した正規表現の `$or` になる。正規表現は索引の範囲で絞れず、`{company, name}` と `_id` の索引キー約 2 万件を走査し、2,000 文書を読む。単独では約 24 ms だが、同時接続 16 では Mongo の 1 クエリ当たり CPU が 75〜94 ms（スロークエリログの `cpuNanos`）に増え、38 rps で頭打ちになる。結果を変えずに索引で絞る方法（n-gram の補助フィールドなど）はスキーマと書き込み側の変更が要り、Python 版が書いたデータとの互換も崩れるため、この作業では入れていない。
 
+## 4. API 応答の JSON エンコード
+
+### 原因
+
+1〜3 の後のプロファイルで、応答の書き出し（`writeResponse` の `json.Encoder.Encode`）が histogram の CPU の約 18%、get_task_log の約 23% を占めた。応答の `data` はほぼ `map[string]any` / `[]any` / 数値 / 文字列で、`encoding/json` はこれを反射で 1 値ずつ処理する。
+
+### 変更
+
+`internal/infrastructure/http/jsonenc.go` に、`map[string]any`、`[]any`、`[]map[string]any`、`[]string`、string、bool、整数、float64、`json.Number`、`json.Marshaler` を直接バイト列に書くエンコーダーを追加し、応答の封筒（meta と data）をこれで書く。出力は `encoding/json`（`SetEscapeHTML(false)`）とバイト単位で同じにした: キーはバイト順に並べる、float64 は `encoding/json` と同じ ES6 形式（`1e-7`、`1e+21`）、文字列のエスケープ（`\b`、`\f`、U+2028/2029、不正な UTF-8 は U+FFFD）、`MarshalJSON` の出力は `json.Compact`。それ以外の型、NaN/Inf、不正な `json.Number`、nil ポインタは `encoding/json` に任せ、エラー時は従来どおり本文を書かない。書き出し用のバッファはプールする。
+
+一致の確認: 固定の境界値、ランダムに生成した 2 万個の値、200 個の封筒で `encoding/json` の出力と比べる単体テストと、文字列・float のファズテスト。`json.Number` の文法検査は `internal/infrastructure/jsonlit` に置き、`encoding/json` とのファズテストで一致を確かめた（同じ検査を `esjson` も使う）。
+
+マイクロベンチマーク（100 行のタスク一覧相当）: `encoding/json` 161 µs・25.7 KB・206 allocs、新しいエンコーダー 106 µs・4.8 KB・100 allocs。
+
+### 結果（同時接続 16、同じデータで apiserver だけ差し替え）
+
+| シナリオ | 版 | rps | p50 ms | p99 ms | CPU ms/req |
+|---|---|---:|---:|---:|---:|
+| scalar_metrics_iter_histogram | 変更前 | 156.2 | 102.3 | 121.6 | 83 |
+| scalar_metrics_iter_histogram | 変更後 | 176.0 | 91.1 | 110.0 | 75 |
+| get_task_log | 変更前 | 407.8 | 39.1 | 58.7 | 12.5 |
+| get_task_log | 変更後 | 493.8 | 32.0 | 49.5 | 9.3 |
+| tasks.get_by_id_ex | 変更前 | 3,819 | 3.94 | 8.42 | 0.8 |
+| tasks.get_by_id_ex | 変更後 | 4,060 | 3.69 | 8.04 | 0.8 |
+| queues.get_all_ex | 変更前 | 1,127 | 13.9 | 22.2 | - |
+| queues.get_all_ex | 変更後 | 1,138 | 13.7 | 21.7 | - |
+
+get_task_log は rps 1.2 倍、CPU 26% 減。histogram は CPU 10% 減。get_by_id_ex と queues は誤差の範囲。
+
+## 入れなかったもの
+
+- **GOMAXPROCS / GOMEMLIMIT**: Go 1.25 以降はコンテナの CPU 制限（cgroup）から GOMAXPROCS を自動で決めるので、apiserver 側の設定は不要。GOMEMLIMIT はメモリ制限のある条件で計測していないため既定を入れていない。
+- **応答の圧縮**: Python 版は Flask-Compress（1.23、zstd / br / gzip / deflate、500 バイト以上）で apiserver の応答を圧縮する。例として `tasks.get_all_ex {}`（新しいボリュームの初期データ）は Python が br で 413,880 バイト、Go は非圧縮で 1,520,099 バイト。ブラウザからの通信は web コンテナの nginx（`gzip on`、`application/json`）が圧縮しているので、差が出るのは SDK などが apiserver に直接つなぐ場合。同一ホストの計測では圧縮の CPU 増しか測れず、効果をこの手順で示せないので入れていない。互換の観点では、Python と同じアルゴリズム選択（zstd > br > gzip）を入れるかを別途決める必要がある。
+
 ## 残っている課題
 
 - ES クライアントの接続プール: `database.NewElastic` は `elasticsearch.Config` に Transport を渡しておらず、ホスト当たりのアイドル接続が 2 本しか再利用されない。高負荷で接続の作成と TIME_WAIT が増え、上記のポート枯渇が起きる。`http.Transport` の `MaxIdleConnsPerHost` を同時実行数に見合う値（例: 64〜256）にするのが妥当。このファイルは OpenSearch 対応の作業と競合するため、この変更には含めていない。
