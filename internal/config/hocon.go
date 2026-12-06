@@ -15,6 +15,9 @@ import (
 )
 
 func loadHOCONEnvironment() error {
+	if err := applyEnvOverrideCase(); err != nil {
+		return fmt.Errorf("normalize CLEARML__ overrides: %w", err)
+	}
 	values := make(map[string]any)
 	for _, dir := range hoconDirectories() {
 		if err := mergeHOCONDirectory(values, dir); err != nil {
