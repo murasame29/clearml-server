@@ -140,12 +140,12 @@ export function buildDag(json: string | undefined, options: { staging: boolean; 
 export type Arrow = { path: string; head: string; sourceId: number; targetId: number };
 
 /** Cubic curve between the facing edges of two boxes (parent below or above the child). */
-export function arrowBetween(from: { x: number; y: number; w: number; h: number }, to: { x: number; y: number; w: number; h: number }) {
+export function arrowBetween(from: { x: number; y: number; w: number; h: number }, to: { x: number; y: number; w: number; h: number }, gap = 7) {
   const up = to.y + to.h <= from.y;
   const sx = from.x + from.w / 2;
   const ex = to.x + to.w / 2;
   const sy = up ? from.y : from.y + from.h;
-  const ey = up ? to.y + to.h + 7 : to.y - 7;
+  const ey = up ? to.y + to.h + gap : to.y - gap;
   const d = Math.max(30, Math.abs(ey - sy) / 2) * (up ? -1 : 1);
   return {
     path: `M${sx} ${sy} C${sx} ${sy + d}, ${ex} ${ey - d}, ${ex} ${ey}`,

@@ -270,7 +270,7 @@ export function ConsoleView({ taskId }: { taskId?: string | null }) {
   }, [logs.data]);
   if (!taskId) return <div className="dp-no-output"><div>NO OUTPUT TO SHOW</div></div>;
   if (logs.isLoading) return <div className="dp-no-output"><span className="spinner" /></div>;
-  if (!logs.data?.length) return <div className="dp-no-output" data-id="noOutput"><span className="al-icon al-ico-no-data-console" />NO OUTPUT TO SHOW</div>;
+  if (!logs.data?.length) return <div className="dp-no-output" data-id="noOutput"><span className="al-icon al-ico-log xxl" /><h4>NO LOG DATA</h4></div>;
   return (
     <div className="dp-console" ref={ref} data-id="consoleOutput">
       {logs.data.map((event, index) => (

@@ -116,7 +116,7 @@ export function Diagram({
         if (!parent || !self) return;
         const from = { x: parent.offsetLeft, y: parent.offsetTop, w: parent.offsetWidth, h: parent.offsetHeight };
         const to = { x: self.offsetLeft, y: self.offsetTop, w: self.offsetWidth, h: self.offsetHeight };
-        const arrow = arrowBetween(from, to);
+        const arrow = arrowBetween(from, to, kind === 'datasets' ? 14 : 7);
         next.push({ ...arrow, sourceId: parentId, targetId: item.stepId });
       });
     });
