@@ -9,7 +9,9 @@ import { PlotlyChart } from './ModelCharts';
 import { CommonSearch, RefreshButton } from './ModelsHeader';
 import { Checkbox, IdBadge, Icon, MenuItem, Popup, Spinner, TagList, ToastHost } from './widgets';
 import './models.css';
-import { fireAndForget } from '../../lib/async';
+import { fireAndForget, withFallback } from '../../lib/async';
+import { isRecord } from '../../lib/json';
+import { parsePlotJson, ChartTrace } from '../../lib/plotly';
 
 const COLORS = ['#5aa3d6', '#e68a3c', '#5cb85c', '#c4547e', '#8c6bc8', '#c9b13b', '#2f9e9e', '#d9534f', '#7a8b99', '#9c7f5b'];
 const TABS = [{ id: 'details', label: 'DETAILS' }, { id: 'network', label: 'NETWORK' }, { id: 'scalars', label: 'SCALARS' }, { id: 'plots', label: 'PLOTS' }];
@@ -24,8 +26,8 @@ function buildSections(m: ModelRow): Section[] {
     ['created', formatModelDate(m.created)], ['last update', formatModelDate(m.last_update)], ['user', m.user?.name ?? ''],
     ['project', m.project?.name ?? ''], ['archived', m.system_tags?.includes('archived') ? 'Yes' : 'No'], ['description', m.comment ?? ''],
   ];
-  const labels = Object.entries(m.labels ?? {}).map(([k, v]) => [k, String(v)] as [string, string]);
-  const metadata = Object.values(m.metadata ?? {}).map((x) => [x.key, `${x.value} (${x.type})`] as [string, string]);
+  const labels = Object.entries(m.labels ?? {}).map(([k, v]): [string, string] => [k, String(v)]);
+  const metadata = Object.values(m.metadata ?? {}).map((x): [string, string] => [x.key, `${x.value} (${x.type})`]);
   const lineage: [string, string][] = [['created by', m.task?.name ?? ''], ['task id', m.task?.id ?? '']];
   const mk = (name: string, items: [string, string][]): Section => ({ name, rows: items.map(([key, value]) => ({ path: `${name}.${key}`, section: name, key, value })) });
   return [mk('general', general), mk('labels', labels), mk('metadata', metadata), mk('lineage', lineage)];
@@ -34,10 +36,10 @@ function buildSections(m: ModelRow): Section[] {
 function designText(m: ModelRow) {
   const d = m.design;
   if (typeof d === 'string') return d;
-  if (d && typeof d === 'object') {
-    const obj = d as Record<string, unknown>;
-    const k = Object.keys(obj).find((x) => obj[x]) ?? Object.keys(obj)[0];
-    return k && typeof obj[k] === 'string' ? (obj[k] as string) : JSON.stringify(d, null, 2);
+  if (isRecord(d)) {
+    const k = Object.keys(d).find((x) => d[x]) ?? Object.keys(d)[0];
+    const value = k ? d[k] : undefined;
+    return typeof value === 'string' ? value : JSON.stringify(d, null, 2);
   }
   return '';
 }
@@ -72,18 +74,19 @@ function SelectModelsDialog({ selected, onClose, onApply }: { selected: string[]
 }
 
 function DetailsView({ models, hideIdentical, searchText, diffIndex, onDiffCount }: { models: ModelRow[]; hideIdentical: boolean; searchText: string; diffIndex: number; onDiffCount: (n: number) => void }) {
-  const shown = models.slice(0, DETAILS_LIMIT);
+  const shown = useMemo(() => models.slice(0, DETAILS_LIMIT), [models]);
   const trees = useMemo(() => shown.map((m) => buildSections(m)), [shown]);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const base = trees[0];
-  const baseValue = (path: string) => base?.flatMap((s) => s.rows).find((r) => r.path === path)?.value;
   const allPaths = useMemo(() => {
     const map = new Map<string, { section: string; key: string }>();
     trees.forEach((t) => t.forEach((s) => s.rows.forEach((r) => { if (!map.has(r.path)) map.set(r.path, { section: s.name, key: r.key }); })));
     return map;
   }, [trees]);
   const valueOf = (i: number, path: string) => trees[i].flatMap((s) => s.rows).find((r) => r.path === path)?.value;
-  const diffPaths = useMemo(() => [...allPaths.keys()].filter((p) => trees.some((_, i) => valueOf(i, p) !== baseValue(p))), [allPaths, trees]);
+  const diffPaths = useMemo(() => {
+    const valueAt = (tree: Section[] | undefined, path: string) => tree?.flatMap((s) => s.rows).find((r) => r.path === path)?.value;
+    return [...allPaths.keys()].filter((p) => trees.some((tree) => valueAt(tree, p) !== valueAt(trees[0], p)));
+  }, [allPaths, trees]);
   useEffect(() => onDiffCount(diffPaths.length), [diffPaths.length, onDiffCount]);
   const selectedPath = diffPaths[diffIndex];
   useEffect(() => { if (selectedPath) document.querySelector(`[data-path="${CSS.escape(selectedPath)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [selectedPath]);
@@ -150,9 +153,9 @@ function ScalarsView({ models }: { models: ModelRow[] }) {
   const [values, setValues] = useState(false);
   const query = useQuery({
     queryKey: ['cmp-model-scalars', ids],
-    queryFn: async () => Promise.all(ids.map((id) => api<Scalars>('events.scalar_metrics_iter_histogram', { task: id, key: 'iter', model_events: true }).catch(() => ({} as Scalars)))),
+    queryFn: async () => Promise.all(ids.map((id) => withFallback<Scalars>(api<Scalars>('events.scalar_metrics_iter_histogram', { task: id, key: 'iter', model_events: true }), {}))),
   });
-  const data = query.data ?? [];
+  const data = useMemo(() => query.data ?? [], [query.data]);
   const keys = useMemo(() => {
     const set = new Map<string, Set<string>>();
     data.forEach((s) => Object.entries(s).forEach(([metric, vs]) => { const cur = set.get(metric) ?? new Set<string>(); Object.keys(vs).forEach((v) => cur.add(v)); set.set(metric, cur); }));
@@ -173,7 +176,7 @@ function ScalarsView({ models }: { models: ModelRow[] }) {
       ) : keys.map(([metric, variants]) => [...variants].sort().map((variant) => (
         <div className="mdl-chart-card" key={`${metric}/${variant}`}>
           <div className="mdl-chart-card__title">{metric} / {variant}</div>
-          <PlotlyChart height={320} layout={{ xaxis: { title: { text: 'Iterations' } } }} data={data.map((s, i) => { const v = s[metric]?.[variant]; return v ? { x: v.x, y: v.y, type: 'scatter', mode: 'lines', name: models[i].name, line: { color: COLORS[i % COLORS.length], width: 1.5 } } : null; }).filter(Boolean) as unknown[]} />
+          <PlotlyChart height={320} layout={{ xaxis: { title: { text: 'Iterations' } } }} data={data.flatMap((s, i): ChartTrace[] => { const v = s[metric]?.[variant]; return v ? [{ x: v.x, y: v.y, type: 'scatter', mode: 'lines', name: models[i].name, line: { color: COLORS[i % COLORS.length], width: 1.5 } }] : []; })} />
         </div>
       )))}
     </div>
@@ -185,9 +188,9 @@ function PlotsView({ models }: { models: ModelRow[] }) {
   const ids = models.map((m) => m.id);
   const query = useQuery({
     queryKey: ['cmp-model-plots', ids],
-    queryFn: async () => Promise.all(ids.map((id) => api<{ plots?: PlotEvent[] }>('events.get_task_plots', { task: id, model_events: true, iters: 1 }).then((r) => r.plots ?? []).catch(() => [] as PlotEvent[]))),
+    queryFn: async () => Promise.all(ids.map(async (id) => (await withFallback(api<{ plots?: PlotEvent[] }>('events.get_task_plots', { task: id, model_events: true, iters: 1 }), {})).plots ?? [])),
   });
-  const data = query.data ?? [];
+  const data = useMemo(() => query.data ?? [], [query.data]);
   const keys = useMemo(() => [...new Set(data.flatMap((p) => p.map((e) => `${e.metric}\u0000${e.variant}`)))].sort(), [data]);
   if (query.isLoading) return <Spinner />;
   if (!keys.length) return <div className="mdl-no-data"><Icon name="al-ico-no-data-graph" size="lg" /><div>NO PLOT DATA</div></div>;
@@ -201,9 +204,8 @@ function PlotsView({ models }: { models: ModelRow[] }) {
             <div className="mdl-cmp-plot-row">
               {data.map((plots, i) => {
                 const ev = plots.find((e) => e.metric === metric && e.variant === variant);
-                let frame: { data?: unknown[]; layout?: Record<string, unknown> } = {};
-                try { frame = JSON.parse(ev?.plot_str ?? '{}'); } catch { frame = {}; }
-                return <div key={models[i].id} className="mdl-cmp-plot"><div className="mdl-cmp-plot__name"><span className="mdl-cmp-dot" style={{ background: COLORS[i % COLORS.length] }} />{models[i].name}</div>{ev ? <PlotlyChart data={frame.data ?? []} layout={{ ...(frame.layout ?? {}), title: undefined }} height={300} /> : <div className="mdl-no-output centered"><span>No data</span></div>}</div>;
+                const frame = parsePlotJson(ev?.plot_str) ?? { data: [], layout: {} };
+                return <div key={models[i].id} className="mdl-cmp-plot"><div className="mdl-cmp-plot__name"><span className="mdl-cmp-dot" style={{ background: COLORS[i % COLORS.length] }} />{models[i].name}</div>{ev ? <PlotlyChart data={frame.data} layout={{ ...frame.layout, title: undefined }} height={300} /> : <div className="mdl-no-output centered"><span>No data</span></div>}</div>;
               })}
             </div>
           </div>
@@ -213,6 +215,7 @@ function PlotsView({ models }: { models: ModelRow[] }) {
   );
 }
 
+/** Model comparison page: details, network, scalars and plots. */
 export function ModelsComparePage() {
   const { projectId = '*', section = '', '*': splat = '' } = useParams<{ projectId: string; section: string; '*': string }>();
   const navigate = useNavigate();
@@ -241,7 +244,7 @@ export function ModelsComparePage() {
   }, [auto]);
   const go = (nextIds: string[], nextTab = tab) => { navigate(`${routes.compareModels(projectId, nextIds)}/${nextTab}`); };
   const prevProjects = useRef(false);
-  useEffect(() => { if (!prevProjects.current) { prevProjects.current = true; void getProjectsList().catch(() => undefined); } }, []);
+  useEffect(() => { if (!prevProjects.current) { prevProjects.current = true; fireAndForget(() => getProjectsList()); } }, []);
   return (
     <div className="mdl-page mdl-compare">
       <div className="mdl-cmp-tabs" role="tablist">

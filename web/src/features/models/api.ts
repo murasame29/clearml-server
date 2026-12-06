@@ -1,5 +1,6 @@
 import { format, parseISO } from 'date-fns';
 import { api, apiUrl, getToken } from '../../lib/api';
+import { withFallback } from '../../lib/async';
 
 export type ModelRow = {
   id: string;
@@ -43,6 +44,7 @@ export type ListQuery = {
   ids?: string[];
 };
 
+/** Builds the `models.get_all_ex` request of the models list. */
 export function buildListQuery(q: ListQuery, extra: Record<string, unknown> = {}) {
   const f = q.filters;
   const tags = f.tags?.value ?? [];
@@ -73,6 +75,7 @@ export type FetchResult = { models: ModelRow[]; scrollId: string | null; all?: M
 
 const isScrollBug = (error: unknown) => error instanceof Error && /Integer size parameter greater than 1/.test(error.message);
 
+/** Fetches one page of the models list. */
 export async function fetchModels(q: ListQuery, scrollId?: string | null, size = MODELS_PAGE_SIZE, refresh = false): Promise<FetchResult> {
   try {
     const data = await api<{ models: ModelRow[]; scroll_id?: string }>('models.get_all_ex', buildListQuery(q, { scroll_id: scrollId ?? null, refresh_scroll: refresh, size }));
@@ -88,67 +91,88 @@ export async function fetchModels(q: ListQuery, scrollId?: string | null, size =
   }
 }
 
+/** Fetches every model matching the list query, for "select all". */
 export async function fetchAllMatching(q: ListQuery, filtered: boolean) {
   const query: ListQuery = filtered ? q : { ...q, search: '', filters: {} };
-  const out: ModelRow[] = [];
-  let scroll: string | null = null;
-  for (let i = 0; i < 50; i += 1) {
-    const body: Record<string, unknown> = { ...buildListQuery({ ...query, sort: [{ field: 'last_update', order: -1 }] }, { scroll_id: scroll, size: 1000 }), only_fields: ['name', 'ready', 'company.id', 'system_tags', 'uri', 'project.name', 'tags'] };
-    let res: { models: ModelRow[]; scroll_id?: string };
-    try {
-      res = await api('models.get_all_ex', body);
-    } catch (error) {
-      if (!isScrollBug(error)) throw error;
-      delete body.scroll_id; delete body.size; delete body.refresh_scroll;
-      return (await api<{ models: ModelRow[] }>('models.get_all_ex', body)).models ?? [];
-    }
-    out.push(...(res.models ?? []));
-    scroll = res.scroll_id ?? null;
-    if ((res.models?.length ?? 0) < 1000) break;
+  const onlyFields = ['name', 'ready', 'company.id', 'system_tags', 'uri', 'project.name', 'tags'];
+  const listBody: Record<string, unknown> = { ...buildListQuery({ ...query, sort: [{ field: 'last_update', order: -1 }] }, { scroll_id: null, size: 1000 }), only_fields: onlyFields };
+  const fetchPage = async (page: number, scroll: string | null, collected: ModelRow[]): Promise<ModelRow[]> => {
+    const body = { ...buildListQuery({ ...query, sort: [{ field: 'last_update', order: -1 }] }, { scroll_id: scroll, size: 1000 }), only_fields: onlyFields };
+    const res = await api<{ models: ModelRow[]; scroll_id?: string }>('models.get_all_ex', body);
+    const all = [...collected, ...(res.models ?? [])];
+    return (res.models?.length ?? 0) < 1000 || page + 1 >= 50 ? all : fetchPage(page + 1, res.scroll_id ?? null, all);
+  };
+  try {
+    return await fetchPage(0, null, []);
+  } catch (error) {
+    if (!isScrollBug(error)) throw error;
+    const { scroll_id: _scroll, size: _size, refresh_scroll: _refresh, ...plain } = listBody;
+    return (await api<{ models: ModelRow[] }>('models.get_all_ex', plain)).models ?? [];
   }
-  return out;
 }
 
+/** Loads one model with all its fields. */
 export async function fetchModelInfo(id: string) {
   const data = await api<{ models: ModelRow[] }>('models.get_by_id_ex', { id: [id], only_fields: INFO_ONLY_FIELDS });
   return data.models?.[0] ?? null;
 }
 
+/** Loads models by id, in the requested order. */
 export async function fetchModelsByIds(ids: string[]) {
   const data = await api<{ models: ModelRow[] }>('models.get_by_id_ex', { id: ids, only_fields: [...INFO_ONLY_FIELDS, 'project', 'task'] });
   const map = new Map((data.models ?? []).map((m) => [m.id, m]));
   return ids.map((id) => map.get(id)).filter((m): m is ModelRow => Boolean(m));
 }
 
+/** Lists the frameworks used in a project. */
 export const getFrameworks = async (projectId?: string) => (await api<{ frameworks: string[] }>('models.get_frameworks', { projects: projectId && projectId !== '*' ? [projectId] : [] })).frameworks ?? [];
+/** Lists the model tags used in a project. */
 export const getModelTags = async (projectId?: string) => (await api<{ tags: string[] }>('projects.get_model_tags', { projects: projectId && projectId !== '*' ? [projectId] : [] })).tags ?? [];
-export const getCompanyTags = async () => (await api<{ tags: string[] }>('organization.get_tags', {}).catch(() => ({ tags: [] as string[] }))).tags ?? [];
+/** Lists the company tags, or none if they cannot be read. */
+export const getCompanyTags = async () => (await withFallback(api<{ tags: string[] }>('organization.get_tags', {}), { tags: [] })).tags ?? [];
+/** Lists the model metadata keys used in a project. */
 export const getMetadataKeys = async (projectId?: string) => (await api<{ keys: string[] }>('projects.get_model_metadata_keys', projectId && projectId !== '*' ? { project: projectId, include_subprojects: true } : { include_subprojects: true })).keys ?? [];
+/** Lists the users that created models in a project. */
 export const getProjectUsers = async (projectId?: string) => (await api<{ users: { id: string; name: string }[] }>('projects.get_user_names', { projects: projectId && projectId !== '*' ? [projectId] : [], include_subprojects: true, active_only: false })).users ?? [];
+/** Lists projects by name, for project pickers. */
 export const getProjectsList = async (name?: string) => (await api<{ projects: { id: string; name: string }[] }>('projects.get_all_ex', { page: 0, page_size: 500, order_by: ['name'], only_fields: ['name'], ...(name ? { name } : {}), search_hidden: false })).projects ?? [];
 
+/** Publishes models. */
 export const publishModels = (ids: string[]) => api<{ succeeded?: unknown[]; failed?: { id: string; error?: { msg?: string; codes?: number[] } }[] }>('models.publish_many', { ids });
+/** Archives models. */
 export const archiveModels = (ids: string[]) => api<{ succeeded?: unknown[]; failed?: { id: string }[] }>('models.archive_many', { ids });
+/** Restores models from the archive. */
 export const unarchiveModels = (ids: string[]) => api<{ succeeded?: unknown[]; failed?: { id: string }[] }>('models.unarchive_many', { ids });
+/** Moves models to an existing or a new project. */
 export const moveModels = (ids: string[], project: { id?: string; name?: string }) => api<{ project_id?: string }>('models.move', { ids, project: project.id, project_name: project.name });
+/** Deletes models. */
 export const deleteModels = (ids: string[], force = false) => api<{ succeeded?: unknown[]; failed?: { id: string; error?: { msg?: string } }[] }>('models.delete_many', { ids, force });
+/** Updates model fields with `models.update`. */
 export const updateModel = (id: string, changes: Record<string, unknown>) => api<{ updated?: number; fields?: Record<string, unknown> }>('models.update', { model: id, ...changes });
+/** Edits model fields with `models.edit`. */
 export const editModel = (id: string, changes: Record<string, unknown>) => api<{ updated?: number }>('models.edit', { model: id, ...changes });
+/** Adds or removes model tags. */
 export const updateTags = (ids: string[], add?: string[], remove?: string[]) => api<{ updated?: number }>('models.update_tags', { ids, ...(add ? { add_tags: add } : {}), ...(remove ? { remove_tags: remove } : {}) });
 
-export async function signedUrl(url: string): Promise<string> {
-  return url;
+/** Returns a download URL for a model file; no signing is needed for the file server. */
+export function signedUrl(url: string): Promise<string> {
+  return Promise.resolve(url);
 }
 
+/** True for model URIs on the local file system. */
 export const isLocalFile = (uri?: string) => Boolean(uri && /^file:|^\/|^[a-zA-Z]:\\/.test(uri));
+/** Company id of a model, or undefined for examples. */
 export const companyId = (m?: ModelRow | null) => (typeof m?.company === 'string' ? m.company : m?.company?.id);
+/** True when a model is archived. */
 export const isArchived = (m?: ModelRow | null) => Boolean(m?.system_tags?.includes('archived'));
 
+/** Adds an "s" when the count is not one. */
 export function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
 export type DownloadCol = { field: string; name: string };
+/** Downloads the full models table as CSV. */
 export async function downloadFullTable(q: ListQuery, cols: DownloadCol[], maxItems = 1000) {
   const prep = await api<{ prepare_id: string }>('organization.prepare_download_for_get_all', {
     entity_type: 'model', only_fields: [], field_mappings: cols, ...buildListQuery(q, { size: maxItems, scroll_id: null }),
@@ -159,6 +183,7 @@ export async function downloadFullTable(q: ListQuery, cols: DownloadCol[], maxIt
   saveBlob(await res.blob(), 'full-table.csv');
 }
 
+/** Saves a blob as a downloaded file. */
 export function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -168,6 +193,7 @@ export function saveBlob(blob: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Formats a model timestamp like the official table. */
 export function formatModelDate(value?: string | null) {
   if (!value) return 'NA';
   const date = parseISO(value);

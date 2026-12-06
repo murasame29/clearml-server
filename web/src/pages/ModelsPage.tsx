@@ -127,7 +127,7 @@ export function ModelsPage() {
   });
   const clearFilters = () => { updateState({ filters: {} }); setSearchText(''); };
 
-  const onCheck = (m: ModelRow, value: boolean, event: React.MouseEvent) => {
+  const onCheck = (m: ModelRow, value: boolean, event: React.MouseEvent | React.KeyboardEvent) => {
     setChecked((cur) => {
       const n = new Map(cur);
       if (event.shiftKey && highlight) {

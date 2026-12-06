@@ -10,6 +10,7 @@ import { availability, isReadOnly, ModelMenu, TagsPopup, type ModelActions } fro
 import { PlotsView, ScalarsView } from './ModelCharts';
 import { useUnsavedChangesGuard } from '../app/leaveGuard';
 import { ConfirmDialog, CopyButton, IdBadge, Icon, InlineEdit, Spinner, TagList, toast } from './widgets';
+import { errorMessage, isRecord } from '../../lib/json';
 
 export const INFO_TABS = [
   { name: 'general', label: 'GENERAL' },
@@ -82,11 +83,11 @@ function GeneralTab({ model, canEdit, actions, onUpdate }: { model: ModelRow; ca
 
 function designOf(design: unknown): { key?: string; value: string } {
   if (typeof design === 'string') return { value: design };
-  if (design && typeof design === 'object') {
-    const obj = design as Record<string, unknown>;
-    const keys = Object.keys(obj);
-    const key = keys.find((k) => !!obj[k]) ?? keys[0];
-    return { key, value: key && typeof obj[key] === 'string' ? (obj[key] as string) : '' };
+  if (isRecord(design)) {
+    const keys = Object.keys(design);
+    const key = keys.find((k) => !!design[k]) ?? keys[0];
+    const value = key ? design[key] : undefined;
+    return { key, value: typeof value === 'string' ? value : '' };
   }
   return { value: '' };
 }
@@ -247,13 +248,14 @@ function LineageTab({ model }: { model: ModelRow }) {
   );
 }
 
+/** Model detail panel with its tabs and actions. */
 export function ModelInfo({ modelId, projectId, minimized, tab, onTab, listModel, actions, onChange, onClose, onMaximize, onMinimize, refreshKey }: {
   modelId: string; projectId?: string; minimized: boolean; tab: string; onTab: (t: string) => void; listModel?: ModelRow; actions: ModelActions;
   onChange: (c: Change) => void; onClose: () => void; onMaximize: () => void; onMinimize: () => void; refreshKey: number;
 }) {
   const qc = useQueryClient();
   const query = useQuery({ queryKey: ['model-info', modelId, refreshKey], queryFn: () => fetchModelInfo(modelId), placeholderData: (prev) => (prev?.id === modelId ? prev : undefined) });
-  const model = useMemo(() => (query.data ? { ...(listModel?.id === modelId ? listModel : {}), ...query.data } as ModelRow : listModel?.id === modelId ? listModel : null), [query.data, listModel, modelId]);
+  const model = useMemo(() => (query.data ? { ...(listModel?.id === modelId ? listModel : {}), ...query.data } : listModel?.id === modelId ? listModel : null), [query.data, listModel, modelId]);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [tagsAnchor, setTagsAnchor] = useState<HTMLElement | null>(null);
   const readOnly = isReadOnly(model);
@@ -267,19 +269,19 @@ export function ModelInfo({ modelId, projectId, minimized, tab, onTab, listModel
   const update = useCallback(async (changes: Record<string, unknown>) => {
     try {
       const res = await updateModel(modelId, changes);
-      patch((res.fields ?? changes) as Partial<ModelRow>);
+      patch(res.fields ?? changes);
     } catch (error) {
-      toast('error', `Update models failed: ${(error as Error).message}`);
+      toast('error', `Update models failed: ${errorMessage(error)}`);
     }
   }, [modelId, patch]);
 
   const edit = useCallback(async (changes: Record<string, unknown>) => {
     try {
       await editModel(modelId, changes);
-      patch(changes as Partial<ModelRow>);
+      patch(changes);
       void qc.invalidateQueries({ queryKey: ['model-info', modelId] });
     } catch (error) {
-      toast('error', `Edit model failed: ${(error as Error).message}`);
+      toast('error', `Edit model failed: ${errorMessage(error)}`);
     }
   }, [modelId, patch, qc]);
 
@@ -293,16 +295,18 @@ export function ModelInfo({ modelId, projectId, minimized, tab, onTab, listModel
   const tags = availability([model], 'tags');
   const addTag = (tag: string) => void actions.addTag(tags.filtered, tag);
   const currentTab = INFO_TABS.some((t) => t.name === tab) ? tab : 'general';
-  let body: ReactNode;
-  switch (currentTab) {
-    case 'network': body = <NetworkTab model={model} canEdit={canEdit} onSave={edit} />; break;
-    case 'labels': body = <LabelsTab model={model} canEdit={canEdit} onSave={edit} />; break;
-    case 'metadata': body = <MetadataTab model={model} canEdit={canEdit} onSave={edit} />; break;
-    case 'tasks': body = <LineageTab model={model} />; break;
-    case 'scalars': body = <ScalarsView modelId={modelId} minimized={minimized} refreshKey={refreshKey} />; break;
-    case 'plots': body = <PlotsView modelId={modelId} minimized={minimized} refreshKey={refreshKey} />; break;
-    default: body = <GeneralTab model={model} canEdit={canEdit && Boolean(companyId(model))} actions={actions} onUpdate={update} />;
-  }
+  const tabBody = (): ReactNode => {
+    switch (currentTab) {
+      case 'network': return <NetworkTab model={model} canEdit={canEdit} onSave={edit} />;
+      case 'labels': return <LabelsTab model={model} canEdit={canEdit} onSave={edit} />;
+      case 'metadata': return <MetadataTab model={model} canEdit={canEdit} onSave={edit} />;
+      case 'tasks': return <LineageTab model={model} />;
+      case 'scalars': return <ScalarsView modelId={modelId} minimized={minimized} refreshKey={refreshKey} />;
+      case 'plots': return <PlotsView modelId={modelId} minimized={minimized} refreshKey={refreshKey} />;
+      default: return <GeneralTab model={model} canEdit={canEdit && Boolean(companyId(model))} actions={actions} onUpdate={update} />;
+    }
+  };
+  const body = tabBody();
   return (
     <div className={`mdl-info${minimized ? ' minimized' : ''}`} data-id="modelInfo">
       <div className={`mdl-info__status ${model.ready ? 'published' : 'draft'}`}><span>{model.ready ? 'PUBLISHED' : 'DRAFT'}</span></div>
@@ -323,7 +327,7 @@ export function ModelInfo({ modelId, projectId, minimized, tab, onTab, listModel
             </div>
           </div>
           <div className="mdl-info__tags">
-            <TagList tags={model.tags} sysTags={sysTags} onRemove={canEdit ? (tag) => void actions.removeTag([model], tag) : undefined} onAdd={canEdit ? (e) => setTagsAnchor(e.currentTarget as HTMLElement) : undefined} />
+            <TagList tags={model.tags} sysTags={sysTags} onRemove={canEdit ? (tag) => void actions.removeTag([model], tag) : undefined} onAdd={canEdit ? (e) => setTagsAnchor(e.currentTarget) : undefined} />
           </div>
         </div>
         <nav className="mdl-info__tabs" aria-label="Model sections">

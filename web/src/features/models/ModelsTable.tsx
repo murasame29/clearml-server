@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { formatRelative, formatDate } from '../../lib/format';
+import { formatRelative, formatDate, displayValue } from '../../lib/format';
 import type { FilterState, ModelRow, SortMeta } from './api';
 import { companyId, EXCLUDED_PREFIX } from './api';
 import { Checkbox, Icon, MenuItem, Popup, StatusLabel, TagList } from './widgets';
@@ -19,6 +19,7 @@ export const DATE_PRESETS: { id: string; label: string; ms: number }[] = [
   { id: '30d', label: 'Last 30 days', ms: 30 * 24 * 3600e3 },
 ];
 
+/** System tags shown for a model. */
 export const sysTagsOf = (m: ModelRow) => (m.system_tags ?? []).filter((t) => t !== 'archived' && t !== 'shared' && t !== 'example').concat(companyId(m) ? [] : ['example']);
 
 const STATUS_OPTIONS = [{ value: 'true', label: 'Published' }, { value: 'false', label: 'Draft' }];
@@ -28,12 +29,17 @@ function FilterMenu({ col, anchor, onClose, filters, options, onChange }: { col:
   useEffect(() => setSearch(''), [anchor]);
   const current = filters[col.id]?.value ?? [];
   const andMode = filters[col.id]?.matchMode === 'AND';
-  let items: { value: string; label: string }[] = [];
-  if (col.id === 'framework') items = options.frameworks.filter(Boolean).map((v) => ({ value: v, label: v }));
-  else if (col.id === 'tags') items = options.tags.filter(Boolean).map((v) => ({ value: v, label: v }));
-  else if (col.id === 'ready') items = STATUS_OPTIONS;
-  else if (col.id === 'users') items = options.users.map((u) => ({ value: u.id, label: u.name }));
-  else if (col.id === 'project.name') items = options.projects.map((p) => ({ value: p.id, label: p.name }));
+  const itemsOf = (): { value: string; label: string }[] => {
+    switch (col.id) {
+      case 'framework': return options.frameworks.filter(Boolean).map((v) => ({ value: v, label: v }));
+      case 'tags': return options.tags.filter(Boolean).map((v) => ({ value: v, label: v }));
+      case 'ready': return STATUS_OPTIONS;
+      case 'users': return options.users.map((u) => ({ value: u.id, label: u.name }));
+      case 'project.name': return options.projects.map((p) => ({ value: p.id, label: p.name }));
+      default: return [];
+    }
+  };
+  const items = itemsOf();
   if (col.id === 'last_update') {
     return (
       <Popup anchor={anchor} onClose={onClose} className="mdl-filter-menu" width={220}>
@@ -108,7 +114,7 @@ export type TableProps = {
   contextId?: string;
   onRowClick: (m: ModelRow) => void;
   onRowDoubleClick: (m: ModelRow) => void;
-  onCheck: (m: ModelRow, value: boolean, event: React.MouseEvent) => void;
+  onCheck: (m: ModelRow, value: boolean, event: React.MouseEvent | React.KeyboardEvent) => void;
   onSelectAll: (kind: 'all' | 'none' | 'filtered') => void;
   onHeaderCheck: (value: boolean) => void;
   onSort: (field: string, shift: boolean) => void;
@@ -126,6 +132,7 @@ export type TableProps = {
 
 const SORT_LABELS: Record<string, string> = { created: 'Created', last_update: 'Updated', name: 'Name', framework: 'Framework', ready: 'Status', comment: 'Description' };
 
+/** Models table with sorting, filtering, resizing and infinite scroll. */
 export function ModelsTable(props: TableProps) {
   const { models, cols, sort, filters, options, minimized, selectedId, checked } = props;
   const scroller = useRef<HTMLDivElement>(null);
@@ -337,7 +344,7 @@ function Cell({ col, model, checked, onCheck }: { col: ColDef; model: ModelRow; 
         const v = model.metadata?.[col.metadataKey]?.value;
         return <span className="ellipsis" title={v}>{v}</span>;
       }
-      return <span className="ellipsis">{String((model as Record<string, unknown>)[col.id] ?? '')}</span>;
+      return <span className="ellipsis">{displayValue(model[col.id])}</span>;
     }
   }
 }

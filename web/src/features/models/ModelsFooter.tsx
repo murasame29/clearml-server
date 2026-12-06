@@ -5,6 +5,7 @@ import { Icon } from './widgets';
 
 const COMPARE_LIMIT = 100;
 
+/** Bulk action bar for selected models. */
 export function ModelsFooter({ selected, visible, showAll, onShowAll, onCompare, actions, projectId }: {
   selected: ModelRow[];
   visible: boolean;

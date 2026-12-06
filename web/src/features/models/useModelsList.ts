@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchModels, MODELS_PAGE_SIZE, type ListQuery, type ModelRow } from './api';
 import { toast } from './widgets';
+import { errorMessage } from '../../lib/json';
 
+/** Loads the models list page by page and refreshes it in place. */
 export function useModelsList(q: ListQuery) {
   const key = JSON.stringify(q);
   const queryRef = useRef(q);
@@ -30,7 +32,7 @@ export function useModelsList(q: ListQuery) {
       setNoMore(res.all ? res.all.length <= size : res.models.length < size);
       setLoaded(true);
     } catch (error) {
-      if (id === seq.current) toast('error', `Fetch models failed: ${(error as Error).message}`);
+      if (id === seq.current) toast('error', `Fetch models failed: ${errorMessage(error)}`);
     } finally {
       if (id === seq.current) setLoading(false);
     }
@@ -63,7 +65,7 @@ export function useModelsList(q: ListQuery) {
       setScrollId(res.scrollId);
       setNoMore(res.models.length < MODELS_PAGE_SIZE);
     } catch (error) {
-      if (id === seq.current) { setNoMore(true); toast('error', `Fetch models failed: ${(error as Error).message}`); }
+      if (id === seq.current) { setNoMore(true); toast('error', `Fetch models failed: ${errorMessage(error)}`); }
     } finally {
       if (id === seq.current) setLoading(false);
     }
