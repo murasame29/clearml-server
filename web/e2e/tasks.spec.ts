@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { api, expectDeleted } from './api';
 import { signIn } from './auth';
 import type { Seed } from './global-setup';
 
@@ -11,13 +12,6 @@ const cloneName = `tk-e2e-clone-${stamp}`;
 const targetProject = `tk-e2e-target-${stamp}`;
 
 
-async function apiCall<T>(page: Page, endpoint: string, body: Record<string, unknown>): Promise<T> {
-  return page.evaluate(async ([ep, payload]) => {
-    const token = localStorage.getItem('clearml-react-token');
-    const response = await fetch(`/api/${ep}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
-    return ((await response.json()) as { data: unknown }).data;
-  }, [endpoint, body] as const) as Promise<T>;
-}
 
 const row = (page: Page, name: string) => page.locator('tbody tr', { hasText: name }).first();
 
@@ -74,7 +68,7 @@ test('create, tag, clone, move, archive, restore and delete a task', async ({ pa
   await page.getByRole('button', { name: 'MOVE', exact: true }).click();
   await expect(page).toHaveURL(/\/tasks$/);
   await expect(row(page, cloneName)).toBeVisible({ timeout: 20_000 });
-  const moved = await apiCall<{ tasks: Array<{ id: string; project?: { id: string } }> }>(page, 'tasks.get_all_ex', { name: cloneName, only_fields: ['project.name'] });
+  const moved = await api<{ tasks: Array<{ id: string; project?: { id: string } }> }>('tasks.get_all_ex', { name: cloneName, only_fields: ['project.name'] });
   expect(moved.tasks[0].project?.id).not.toBe(seed.projectId);
 
   // Archive then restore the original.
@@ -89,6 +83,8 @@ test('create, tag, clone, move, archive, restore and delete a task', async ({ pa
   await expect(row(page, taskName)).toHaveCount(0, { timeout: 20_000 });
 
   // Archive again and delete via the dialog.
+  const original = await api<{ tasks: Array<{ id: string }> }>('tasks.get_all_ex', { name: taskName, only_fields: ['name'] });
+  expect(original.tasks).toHaveLength(1);
   await page.getByRole('button', { name: /EXIT ARCHIVE/ }).click();
   await row(page, taskName).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Archive' }).click();
@@ -97,12 +93,13 @@ test('create, tag, clone, move, archive, restore and delete a task', async ({ pa
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await page.locator('[data-id="DeleteButton"]').click();
   await expect(row(page, taskName)).toHaveCount(0, { timeout: 20_000 });
+  await expectDeleted('tasks.get_by_id', { task: original.tasks[0].id });
 
   // Cleanup of the clone and the temporary project.
-  const cleanup = await apiCall<{ tasks: Array<{ id: string; project?: { id: string } }> }>(page, 'tasks.get_all_ex', { name: cloneName, only_fields: ['project.name'] });
+  const cleanup = await api<{ tasks: Array<{ id: string; project?: { id: string } }> }>('tasks.get_all_ex', { name: cloneName, only_fields: ['project.name'] });
   for (const task of cleanup.tasks) {
-    await apiCall(page, 'tasks.delete', { task: task.id, force: true });
-    if (task.project?.id) await apiCall(page, 'projects.delete', { project: task.project.id, force: true });
+    await api('tasks.delete', { task: task.id, force: true });
+    if (task.project?.id) await api('projects.delete', { project: task.project.id, force: true });
   }
 });
 
@@ -125,10 +122,10 @@ test('enqueue, dequeue, reset, publish through menu and footer; sort and filter'
   await signIn(page);
   const queueName = `tk-e2e-queue-${stamp}`;
   const names = [`tk-e2e-a-${stamp}`, `tk-e2e-b-${stamp}`];
-  const queue = await apiCall<{ id: string }>(page, 'queues.create', { name: queueName });
+  const queue = await api<{ id: string }>('queues.create', { name: queueName });
   const ids: string[] = [];
   for (const name of names) {
-    const created = await apiCall<{ id: string }>(page, 'tasks.create', { name, project: seed.projectId, type: 'training' });
+    const created = await api<{ id: string }>('tasks.create', { name, project: seed.projectId, type: 'training' });
     ids.push(created.id);
   }
   try {
@@ -175,7 +172,7 @@ test('enqueue, dequeue, reset, publish through menu and footer; sort and filter'
     await expect(page.locator('th', { hasText: 'NAME' }).locator('.al-ico-sort-on-up')).toBeVisible();
 
     // Abort path: running tasks can be aborted, and aborted ones published and reset.
-    await apiCall(page, 'tasks.started', { task: ids[0], force: true });
+    await api('tasks.started', { task: ids[0], force: true });
     await page.reload();
     await row(page, names[0]).click({ button: 'right' });
     await page.getByRole('menuitem', { name: /^Abort$/ }).click();
@@ -186,16 +183,16 @@ test('enqueue, dequeue, reset, publish through menu and footer; sort and filter'
     await page.locator('[data-id="ConfirmButton"]').click();
     await expect(row(page, names[0]).getByText('Published')).toBeVisible({ timeout: 20_000 });
 
-    await apiCall(page, 'tasks.started', { task: ids[1], force: true });
-    await apiCall(page, 'tasks.stopped', { task: ids[1], force: true });
+    await api('tasks.started', { task: ids[1], force: true });
+    await api('tasks.stopped', { task: ids[1], force: true });
     await page.reload();
     await row(page, names[1]).click({ button: 'right' });
     await page.getByRole('menuitem', { name: /^Reset$/ }).click();
     await page.locator('[data-id="DeleteButton"]').click();
     await expect(row(page, names[1]).getByText('Draft')).toBeVisible({ timeout: 20_000 });
   } finally {
-    for (const id of ids) await apiCall(page, 'tasks.delete', { task: id, force: true });
-    await apiCall(page, 'queues.delete', { queue: queue.id, force: true });
+    for (const id of ids) await api('tasks.delete', { task: id, force: true });
+    await api('queues.delete', { queue: queue.id, force: true });
   }
 });
 

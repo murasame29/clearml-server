@@ -1,8 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
+import { api, expectDeleted } from './api';
 import { signIn } from './auth';
 
 const stamp = Date.now();
 
+
+/** Looks up a project id through the API, failing the test unless exactly one project has that name. */
+async function projectIdByName(name: string): Promise<string> {
+  const { projects } = await api<{ projects: Array<{ id: string }> }>('projects.get_all_ex', { name: `^${name}$`, search_hidden: true });
+  expect(projects).toHaveLength(1);
+  return projects[0].id;
+}
 
 function card(page: Page, name: string) {
   return page.locator('.project-card', { has: page.locator('.project-name', { hasText: new RegExp(`^${name}$`) }) });
@@ -43,10 +51,12 @@ test('projects: create, sub project, move, delete', async ({ page }) => {
   await expect(card(page, child)).toBeVisible();
 
   for (const name of [child, parent]) {
+    const projectId = await projectIdByName(name);
     await card(page, name).getByRole('button', { name: 'Project menu' }).click();
     await page.locator('.pr-menu-item', { hasText: 'Delete' }).click();
     await page.getByRole('button', { name: 'DELETE', exact: true }).click();
     await expect(card(page, name)).toHaveCount(0);
+    await expectDeleted('projects.get_by_id', { project: projectId });
   }
 });
 
@@ -71,10 +81,12 @@ test('project overview: edit markdown description', async ({ page }) => {
   await expect(page).toHaveURL(/\/overview$/);
 
   await page.goto('/projects');
+  const projectId = await projectIdByName(name);
   await card(page, name).getByRole('button', { name: 'Project menu' }).click();
   await page.locator('.pr-menu-item', { hasText: 'Delete' }).click();
   await page.getByRole('button', { name: 'DELETE', exact: true }).click();
   await expect(card(page, name)).toHaveCount(0);
+  await expectDeleted('projects.get_by_id', { project: projectId });
 });
 
 test('reports: create, edit, publish, rename, archive, delete', async ({ page }) => {
@@ -87,6 +99,8 @@ test('reports: create, edit, publish, rename, archive, delete', async ({ page })
   await page.getByLabel('Report name').fill(name);
   await page.getByRole('button', { name: 'CREATE REPORT' }).click();
   await expect(page).toHaveURL(/\/reports\/[^/]+\/[0-9a-f]+$/);
+  const reportId = page.url().split('/').at(-1) ?? '';
+  expect(reportId).not.toBe('');
 
   await page.getByRole('button', { name: 'START EDITING THE REPORT' }).click();
   await setMarkdown(page, '# Report title\n\nBody text');
@@ -117,4 +131,5 @@ test('reports: create, edit, publish, rename, archive, delete', async ({ page })
   await page.locator('.pr-menu-item', { hasText: 'Delete' }).click();
   await page.getByRole('button', { name: 'DELETE', exact: true }).click();
   await expect(renamedCard).toHaveCount(0);
+  await expectDeleted('tasks.get_by_id', { task: reportId });
 });

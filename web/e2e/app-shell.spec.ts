@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { api } from './api';
 import { signIn } from './auth';
 import type { Seed } from './global-setup';
 
@@ -11,23 +12,14 @@ test.beforeAll(async () => {
   seed = JSON.parse(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8')) as Seed;
 });
 
-async function call<T>(page: Page, endpoint: string, body: Record<string, unknown>): Promise<T> {
-  return page.evaluate(async ([ep, payload]) => {
-    const token = localStorage.getItem('clearml-react-token');
-    const res = await fetch(`/api/${ep as string}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
-    const json = await res.json() as { meta: { result_code: number; result_msg: string }; data: unknown };
-    if (json.meta.result_code >= 400) throw new Error(json.meta.result_msg);
-    return json.data;
-  }, [endpoint, body] as const) as Promise<T>;
-}
 
-async function reactPrefs(page: Page): Promise<Record<string, unknown>> {
-  const data = await call<{ preferences: Record<string, Record<string, unknown>> }>(page, 'users.get_preferences', {});
+async function reactPrefs(): Promise<Record<string, unknown>> {
+  const data = await api<{ preferences: Record<string, Record<string, unknown>> }>('users.get_preferences', {});
   return data.preferences.react_web ?? {};
 }
 
-async function setReactPrefs(page: Page, value: Record<string, unknown>) {
-  await call(page, 'users.set_preferences', { preferences: { react_web: value }, return_updated: false });
+async function setReactPrefs(value: Record<string, unknown>) {
+  await api('users.set_preferences', { preferences: { react_web: value }, return_updated: false });
 }
 
 test('SigV4 presign matches the AWS documentation example', async () => {
@@ -42,7 +34,7 @@ test('SigV4 presign matches the AWS documentation example', async () => {
 
 test('s3:// media asks for credentials and is signed once they are saved', async ({ page }) => {
   await signIn(page);
-  const before = await reactPrefs(page);
+  const before = await reactPrefs();
   try {
     await page.evaluate(() => {
       const img = document.createElement('img');
@@ -61,10 +53,10 @@ test('s3:// media asks for credentials and is signed once they are saved', async
     await dialog.getByRole('button', { name: 'SAVE CREDENTIALS' }).click();
     await expect(dialog).toBeHidden();
     await expect.poll(() => page.locator('#e2e-s3-image').getAttribute('src')).toContain('e2e-shell-bucket.s3.eu-west-1.amazonaws.com/dir/pic%20one.png?X-Amz-Algorithm=AWS4-HMAC-SHA256');
-    const saved = (await reactPrefs(page)).s3Credentials as { Bucket: string; Key: string }[];
+    const saved = (await reactPrefs()).s3Credentials as { Bucket: string; Key: string }[];
     expect(saved.some((row) => row.Bucket === 'e2e-shell-bucket' && row.Key === 'AKIAE2ESHELL')).toBe(true);
   } finally {
-    await setReactPrefs(page, before);
+    await setReactPrefs(before);
   }
 });
 
@@ -74,7 +66,7 @@ test.describe('first login', () => {
   test('shows the welcome dialog once, then pro tips after the cooldown', async ({ page }) => {
     await signIn(page);
     // The official first-login flag is a missing `version` in the server-side preferences.
-    await call(page, 'users.set_preferences', { preferences: { version: null }, return_updated: false });
+    await api('users.set_preferences', { preferences: { version: null }, return_updated: false });
     await page.evaluate(() => { localStorage.removeItem('firstLogin'); localStorage.removeItem('nextTimeToShowTips'); });
     await page.reload();
     const welcome = page.getByRole('dialog', { name: 'Welcome to ClearML' });
@@ -107,18 +99,18 @@ test.describe('pro tips preference', () => {
 
   test("'Don't show again' stores the Settings preference and stops the popup", async ({ page }) => {
     await signIn(page);
-    const before = await reactPrefs(page);
+    const before = await reactPrefs();
     try {
       await expect(page.getByText('1 / ')).toBeVisible({ timeout: 10_000 });
       await page.getByLabel("Don't show again").check();
       await page.getByRole('button', { name: 'Close dialog' }).click();
-      await expect.poll(async () => (await reactPrefs(page)).hideProTips).toBe(true);
+      await expect.poll(async () => (await reactPrefs()).hideProTips).toBe(true);
       await page.evaluate(() => localStorage.removeItem('nextTimeToShowTips'));
       await page.getByRole('link', { name: 'Datasets' }).click();
       await page.waitForTimeout(2000);
       await expect(page.getByText('1 / ')).toHaveCount(0);
     } finally {
-      await setReactPrefs(page, before);
+      await setReactPrefs(before);
     }
   });
 });
@@ -145,7 +137,7 @@ test('leaving the report editor with unsaved changes asks for confirmation', asy
     await page.getByRole('dialog', { name: 'Attention' }).getByRole('button', { name: 'Leave' }).click();
     await expect(page).toHaveURL(/\/datasets/);
   } finally {
-    await call(page, 'reports.delete', { task: reportId, force: true });
+    await api('reports.delete', { task: reportId, force: true });
   }
 });
 

@@ -1,14 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { api, expectDeleted } from './api';
 import type { Seed } from './global-setup';
 
-const API_URL = process.env.E2E_API_URL ?? 'http://127.0.0.1:28008';
 const SIMPLE_USER = process.env.E2E_SIMPLE_USER ?? 'Default User';
 const USERNAME = process.env.E2E_USERNAME ?? 'demo';
 const PASSWORD = process.env.E2E_PASSWORD ?? 'demo1234';
-const ACCESS_KEY = process.env.E2E_ACCESS_KEY ?? 'EGRTCO8JMSIGI6S39GTP43NFWXDQOW';
-const SECRET_KEY = process.env.E2E_SECRET_KEY ?? 'LPEJbGJ6bK4tujQcmrD3i1dbMBDdwUwelVa-LG0K0FFmY9bzH_H0Sw';
 
 const suffix = `${Date.now() % 1_000_000}`;
 const plRoot = `e2e-dp-pl-${suffix}`;
@@ -19,69 +17,49 @@ const renamedPipeline = 'e2e-flow-renamed';
 const datasetName = 'e2e-hello';
 
 let seed: Seed;
-let token = '';
-const created: { queue?: string; roots: string[] } = { roots: [] };
-
-async function call<T = Record<string, unknown>>(endpoint: string, body: Record<string, unknown>): Promise<T> {
-  if (!token) {
-    const basic = seed.loginMode === 'password' ? `${USERNAME}:${PASSWORD}` : `${ACCESS_KEY}:${SECRET_KEY}`;
-    const login = await fetch(`${API_URL}/auth.login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Basic ${Buffer.from(basic).toString('base64')}` },
-      body: '{}',
-    });
-    token = ((await login.json()) as { data: { token: string } }).data.token;
-  }
-  const response = await fetch(`${API_URL}/${endpoint}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify(body),
-  });
-  const payload = (await response.json()) as { meta: { result_code: number; result_msg: string }; data: T };
-  if (payload.meta.result_code >= 400) throw new Error(`${endpoint}: ${payload.meta.result_msg}`);
-  return payload.data;
-}
+const created: { queue?: string; roots: Set<string> } = { roots: new Set() };
+const ids = { runC: '' };
 
 const project = async (name: string, systemTags: string[]) =>
-  (await call<{ id: string }>('projects.create', { name, system_tags: systemTags, description: '' })).id;
+  (await api<{ id: string }>('projects.create', { name, system_tags: systemTags, description: '' })).id;
 
 async function seedPipeline(): Promise<{ projectId: string; runA: string; stepA: string }> {
-  created.roots.push(await project(plRoot, []));
+  created.roots.add(await project(plRoot, []));
   await project(`${plRoot}/.pipelines`, ['hidden']);
   const projectId = await project(`${plRoot}/.pipelines/${pipelineName}`, ['hidden', 'pipeline']);
   async function run(name: string, status: 'completed' | 'failed' | 'created') {
-    const controller = (await call<{ id: string }>('tasks.create', {
+    const controller = (await api<{ id: string }>('tasks.create', {
       name, type: 'controller', project: projectId, system_tags: ['pipeline'], runtime: { _pipeline_hash: 'e2e', version: '1.0' },
     })).id;
-    const data = (await call<{ id: string }>('tasks.create', { name: `${name}: stage_data`, type: 'training', project: projectId, parent: controller })).id;
-    const train = (await call<{ id: string }>('tasks.create', { name: `${name}: stage_train`, type: 'training', project: projectId, parent: controller })).id;
+    const data = (await api<{ id: string }>('tasks.create', { name: `${name}: stage_data`, type: 'training', project: projectId, parent: controller })).id;
+    const train = (await api<{ id: string }>('tasks.create', { name: `${name}: stage_train`, type: 'training', project: projectId, parent: controller })).id;
     const dag = {
       stage_data: { parents: [], job_id: data, status: status === 'failed' ? 'failed' : 'completed', job_type: 'training', job_started: 1700000000, job_ended: 1700000100 },
       stage_train: { parents: ['stage_data'], job_id: train, status: status === 'failed' ? 'pending' : 'completed', job_type: 'training', job_started: 1700000100, job_ended: 1700000200 },
     };
-    await call('tasks.edit_configuration', { task: controller, configuration: [{ name: 'Pipeline', type: 'json', value: JSON.stringify(dag) }] });
-    await call('tasks.edit_hyper_params', { task: controller, hyperparams: [{ section: 'Args', name: 'x', value: '1' }] });
-    await call('events.add', { task: data, type: 'log', msg: `e2e step log ${name}`, level: 'info', worker: 'e2e-worker' });
-    if (status !== 'created') await call('tasks.started', { task: controller });
-    if (status === 'completed') await call('tasks.completed', { task: controller, force: true });
-    if (status === 'failed') await call('tasks.failed', { task: controller, force: true });
+    await api('tasks.edit_configuration', { task: controller, configuration: [{ name: 'Pipeline', type: 'json', value: JSON.stringify(dag) }] });
+    await api('tasks.edit_hyper_params', { task: controller, hyperparams: [{ section: 'Args', name: 'x', value: '1' }] });
+    await api('events.add', { task: data, type: 'log', msg: `e2e step log ${name}`, level: 'info', worker: 'e2e-worker' });
+    if (status !== 'created') await api('tasks.started', { task: controller });
+    if (status === 'completed') await api('tasks.completed', { task: controller, force: true });
+    if (status === 'failed') await api('tasks.failed', { task: controller, force: true });
     return { controller, data };
   }
   const a = await run('e2e run A', 'completed');
   await run('e2e run B', 'failed');
-  await run('e2e run C', 'created');
+  ids.runC = (await run('e2e run C', 'created')).controller;
   return { projectId, runA: a.controller, stepA: a.data };
 }
 
 let datasetProjectId = '';
 
 async function seedDataset(): Promise<{ v1: string; v2: string }> {
-  created.roots.push(await project(dsRoot, []));
+  created.roots.add(await project(dsRoot, []));
   await project(`${dsRoot}/.datasets`, ['hidden']);
   const projectId = await project(`${dsRoot}/.datasets/${datasetName}`, ['hidden', 'dataset']);
   datasetProjectId = projectId;
   const make = async (name: string, comment: string) =>
-    (await call<{ id: string }>('tasks.create', { name, type: 'data_processing', project: projectId, system_tags: ['dataset'], comment })).id;
+    (await api<{ id: string }>('tasks.create', { name, type: 'data_processing', project: projectId, system_tags: ['dataset'], comment })).id;
   const v1 = await make('e2e ver 1', 'first version');
   const v2 = await make('e2e ver 2', 'second version');
   const struct = {
@@ -89,16 +67,16 @@ async function seedDataset(): Promise<{ v1: string; v2: string }> {
     [v2]: { job_id: v2, status: 'completed', parents: [v1], job_size: 2000, file_count: 3 },
   };
   for (const id of [v1, v2]) {
-    await call('tasks.edit_configuration', {
+    await api('tasks.edit_configuration', {
       task: id,
       configuration: [
         { name: 'Dataset Struct', type: 'json', value: JSON.stringify(struct) },
         { name: 'Dataset Content', type: 'csv', value: 'File Name, File Size, Hash\ne2e-a.csv, 100, abc\ne2e-b.csv, 200, def\n' },
       ],
     });
-    await call('events.add', { task: id, type: 'log', msg: `e2e dataset log ${id}`, level: 'info', worker: 'e2e-worker' });
-    await call('tasks.started', { task: id });
-    await call('tasks.completed', { task: id, force: true });
+    await api('events.add', { task: id, type: 'log', msg: `e2e dataset log ${id}`, level: 'info', worker: 'e2e-worker' });
+    await api('tasks.started', { task: id });
+    await api('tasks.completed', { task: id, force: true });
   }
   return { v1, v2 };
 }
@@ -129,14 +107,14 @@ test.beforeAll(async () => {
   seed = JSON.parse(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8')) as Seed;
   await seedPipeline();
   await seedDataset();
-  created.queue = (await call<{ id: string }>('queues.create', { name: queueName })).id;
+  created.queue = (await api<{ id: string }>('queues.create', { name: queueName })).id;
 });
 
 test.afterAll(async () => {
   for (const id of created.roots) {
-    await call('projects.delete', { project: id, force: true, delete_contents: true }).catch(() => undefined);
+    await api('projects.delete', { project: id, force: true, delete_contents: true });
   }
-  if (created.queue) await call('queues.delete', { queue: created.queue, force: true }).catch(() => undefined);
+  if (created.queue) await api('queues.delete', { queue: created.queue, force: true });
 });
 
 test('new dataset and new pipeline dialogs show the SDK snippets', async ({ page }) => {
@@ -205,6 +183,7 @@ test('pipeline runs: run, abort, archive, restore and delete', async ({ page }) 
   await expect(page.getByRole('dialog').getByText('DELETE PIPELINE RUN')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: /^delete$/i }).click();
   await expect(row(page, 'e2e run C')).toHaveCount(0);
+  await expectDeleted('tasks.get_by_id', { task: ids.runC });
 });
 
 test('pipeline run detail: DAG, step info and console', async ({ page }) => {
@@ -299,11 +278,13 @@ test('dataset version menu publishes and dataset card renames then deletes', asy
   await dialog.getByRole('button', { name: 'CANCEL' }).click();
 
   // The server only deletes a dataset once all its versions are archived.
-  const versions = await call<{ tasks: { id: string }[] }>('tasks.get_all_ex', { project: [datasetProjectId], search_hidden: true, only_fields: ['name'] });
-  await call('tasks.archive_many', { ids: versions.tasks.map((task) => task.id) });
+  const versions = await api<{ tasks: { id: string }[] }>('tasks.get_all_ex', { project: [datasetProjectId], search_hidden: true, only_fields: ['name'] });
+  await api('tasks.archive_many', { ids: versions.tasks.map((task) => task.id) });
   await page.reload();
   await card(page, 'e2e-hello-renamed').getByTitle('Card menu').click();
   await page.locator('[data-id=deleteButton]').click();
   await dialog.getByRole('button', { name: 'DELETE' }).click();
   await expect(card(page, 'e2e-hello-renamed')).toHaveCount(0);
+  await expectDeleted('projects.get_by_id', { project: datasetProjectId });
+  for (const version of versions.tasks) await expectDeleted('tasks.get_by_id', { task: version.id });
 });

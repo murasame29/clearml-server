@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { api, expectDeleted } from './api';
 import type { Seed } from './global-setup';
 
 const SIMPLE_USER = process.env.E2E_SIMPLE_USER ?? 'Default User';
@@ -21,14 +22,6 @@ async function signIn(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
-async function call(page: Page, endpoint: string, body: Record<string, unknown>): Promise<void> {
-  const status = await page.evaluate(async ({ endpoint: ep, body: payload }) => {
-    const token = localStorage.getItem('clearml-react-token');
-    const res = await fetch(`/api/${ep}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(payload) });
-    return res.status;
-  }, { endpoint, body });
-  expect(status).toBe(200);
-}
 
 test.beforeAll(async () => {
   seed = JSON.parse(await readFile(path.join(process.cwd(), 'test-results', 'seed.json'), 'utf8')) as Seed;
@@ -55,13 +48,9 @@ test('queue lifecycle: create, update, task actions, delete', async ({ page }) =
   const renamed = page.getByRole('row', { name: new RegExp(renamedName) });
   await expect(renamed).toBeVisible();
 
-  const queues = await page.evaluate(async (queueName) => {
-    const token = localStorage.getItem('clearml-react-token');
-    const res = await fetch('/api/queues.get_all_ex', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ name: queueName }) });
-    return (await res.json()) as { data: { queues: { id: string }[] } };
-  }, name);
-  const queueId = queues.data.queues[0].id;
-  await call(page, 'queues.add_task', { queue: queueId, task: seed.taskId });
+  const queues = await api<{ queues: { id: string }[] }>('queues.get_all_ex', { name });
+  const queueId = queues.queues[0].id;
+  await api('queues.add_task', { queue: queueId, task: seed.taskId });
   await page.reload();
   await page.getByRole('row', { name: new RegExp(renamedName) }).click();
   await expect(page).toHaveURL(new RegExp(`id=${queueId}`));
@@ -80,6 +69,7 @@ test('queue lifecycle: create, update, task actions, delete', async ({ page }) =
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('row', { name: new RegExp(renamedName) })).toHaveCount(0);
+  await expectDeleted('queues.get_by_id', { queue: queueId });
 });
 
 test('workers page shows the utilization chart and empty table', async ({ page }) => {

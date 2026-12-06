@@ -1,13 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { api } from './api';
 import { signIn } from './auth';
 
-async function call<T>(page: Page, endpoint: string, body: Record<string, unknown>): Promise<T> {
-  return page.evaluate(async ([ep, payload]) => {
-    const token = localStorage.getItem('clearml-react-token');
-    const res = await fetch(`/api/${ep as string}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(payload) });
-    return ((await res.json()) as { data: unknown }).data;
-  }, [endpoint, body] as const) as Promise<T>;
-}
 
 /** Measures, with the page's monotonic clock (wall clock can be slewed on CI hosts), the time from the APPLY click to the debounced color preferences request. */
 async function watchColorSave(page: Page): Promise<() => Promise<number>> {
@@ -31,22 +25,22 @@ async function watchColorSave(page: Page): Promise<() => Promise<number>> {
 
 const plot = (task: string, metric: string, variant: string, plotStr: Record<string, unknown>) => ({ task, type: 'plot', metric, variant, iter: 0, plot_str: JSON.stringify(plotStr) });
 
-async function createPlotTask(page: Page): Promise<string> {
-  const { id } = await call<{ id: string }>(page, 'tasks.create', { name: `e2e-graphs-${Date.now()}`, type: 'training' });
-  await call(page, 'tasks.started', { task: id });
+async function createPlotTask(): Promise<string> {
+  const { id } = await api<{ id: string }>('tasks.create', { name: `e2e-graphs-${Date.now()}`, type: 'training' });
+  await api('tasks.started', { task: id });
   // Two plain scatter variants of one metric are merged into one chart, like the official groupIterations.
-  await call(page, 'events.add', plot(id, 'merged', 'first', { data: [{ x: [0, 1], y: [1, 2], type: 'scatter', name: 'first' }], layout: { title: 'merged' } }));
-  await call(page, 'events.add', plot(id, 'merged', 'second', { data: [{ x: [0, 1], y: [2, 1], type: 'scatter', name: 'second' }], layout: { title: 'merged' } }));
+  await api('events.add', plot(id, 'merged', 'first', { data: [{ x: [0, 1], y: [1, 2], type: 'scatter', name: 'first' }], layout: { title: 'merged' } }));
+  await api('events.add', plot(id, 'merged', 'second', { data: [{ x: [0, 1], y: [2, 1], type: 'scatter', name: 'second' }], layout: { title: 'merged' } }));
   // A single series without its own title shows the color dot instead of a legend.
-  await call(page, 'events.add', plot(id, 'single', 'only', { data: [{ x: [0, 1, 2], y: [3, 1, 2], type: 'scatter', name: 'only' }], layout: {} }));
-  await call(page, 'events.add', { task: id, type: 'training_debug_image', metric: 'debug', variant: 'sample', iter: 0, url: 'https://placehold.co/320x180/png' });
+  await api('events.add', plot(id, 'single', 'only', { data: [{ x: [0, 1, 2], y: [3, 1, 2], type: 'scatter', name: 'only' }], layout: {} }));
+  await api('events.add', { task: id, type: 'training_debug_image', metric: 'debug', variant: 'sample', iter: 0, url: 'https://placehold.co/320x180/png' });
   return id;
 }
 
 test('task plots: merged variants, title dot, embed code and hidden traces in the viewer', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await signIn(page);
-  const id = await createPlotTask(page);
+  const id = await createPlotTask();
   try {
     await page.goto(`/projects/*/tasks/${id}/output/plots`);
     const groups = page.locator('[data-id="plotGroup"]');
@@ -79,14 +73,14 @@ test('task plots: merged variants, title dot, embed code and hidden traces in th
     await expect.poll(() => viewerPlot.evaluate((el) => (el as unknown as { data: { visible?: unknown }[] }).data.map((trace) => trace.visible))).toEqual([true, 'legendonly']);
     await page.keyboard.press('Escape');
   } finally {
-    await call(page, 'tasks.delete', { task: id, force: true });
+    await api('tasks.delete', { task: id, force: true });
   }
 });
 
 test('task plots: title dot color is saved after the official 2 second debounce', async ({ page }) => {
   await signIn(page);
-  const saved = (await call<{ preferences?: { colorsPreference?: unknown } }>(page, 'users.get_preferences', {})).preferences?.colorsPreference ?? { colorPreferences: {} };
-  const id = await createPlotTask(page);
+  const saved = (await api<{ preferences?: { colorsPreference?: unknown } }>('users.get_preferences', {})).preferences?.colorsPreference ?? { colorPreferences: {} };
+  const id = await createPlotTask();
   try {
     await page.goto(`/projects/*/tasks/${id}/output/plots`);
     const dot = page.locator('[data-id="plotGroup"]').filter({ hasText: 'single' }).locator('[data-id="graphTitleColor"]');
@@ -101,16 +95,16 @@ test('task plots: title dot color is saved after the official 2 second debounce'
     await page.locator('[data-id="colorPickerApply"]').click();
     await expect.poll(() => dot.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(colors[index]);
     expect(await saveDelay()).toBeGreaterThanOrEqual(1900);
-    await expect.poll(async () => Object.keys((await call<{ preferences?: { colorsPreference?: { colorPreferences?: Record<string, unknown> } } }>(page, 'users.get_preferences', {})).preferences?.colorsPreference?.colorPreferences ?? {})).toContain('only?');
+    await expect.poll(async () => Object.keys((await api<{ preferences?: { colorsPreference?: { colorPreferences?: Record<string, unknown> } } }>('users.get_preferences', {})).preferences?.colorsPreference?.colorPreferences ?? {})).toContain('only?');
   } finally {
-    await call(page, 'users.set_preferences', { preferences: { colorsPreference: saved }, return_updated: false });
-    await call(page, 'tasks.delete', { task: id, force: true });
+    await api('users.set_preferences', { preferences: { colorsPreference: saved }, return_updated: false });
+    await api('tasks.delete', { task: id, force: true });
   }
 });
 
 test('debug sample viewer reloads the current sample every 60 seconds', async ({ page }) => {
   await signIn(page);
-  const id = await createPlotTask(page);
+  const id = await createPlotTask();
   try {
     await page.clock.install();
     await page.goto(`/projects/*/tasks/${id}/output/debugImages`);
@@ -124,6 +118,6 @@ test('debug sample viewer reloads the current sample every 60 seconds', async ({
     await expect.poll(() => requests).toBe(1);
     await expect(page.locator('[data-id="debugSampleName"]')).toContainText('debug');
   } finally {
-    await call(page, 'tasks.delete', { task: id, force: true });
+    await api('tasks.delete', { task: id, force: true });
   }
 });

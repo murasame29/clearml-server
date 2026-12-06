@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { api } from './api';
 import { signIn } from './auth';
 
 const MNIST = 'pytorch mnist train';
@@ -10,12 +11,8 @@ const SCALAR = 'scalar reporting';
 type Found = { id: string; name: string; project?: { id: string } };
 
 
-async function findTasks(page: Page): Promise<Record<string, Found>> {
-  const tasks = await page.evaluate(async () => {
-    const token = localStorage.getItem('clearml-react-token');
-    const response = await fetch('/api/tasks.get_all_ex', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ page_size: 500, only_fields: ['name', 'project'] }) });
-    return ((await response.json()) as { data: { tasks: Found[] } }).data.tasks;
-  });
+async function findTasks(): Promise<Record<string, Found>> {
+  const { tasks } = await api<{ tasks: Found[] }>('tasks.get_all_ex', { page_size: 500, only_fields: ['name', 'project'] });
   return Object.fromEntries(tasks.map((task) => [task.name, task]));
 }
 
@@ -27,7 +24,7 @@ const idOf = (name: string) => tasks[name].id;
 
 test.beforeEach(async ({ page }) => {
   await signIn(page);
-  tasks = await findTasks(page);
+  tasks = await findTasks();
   for (const name of [MNIST, TENSORBOARD, HYPER, IMAGE, SCALAR]) expect(tasks[name], `example task "${name}"`).toBeTruthy();
   project = tasks[MNIST].project?.id ?? '*';
 });
@@ -156,12 +153,7 @@ async function watchColorSave(page: Page): Promise<() => Promise<number>> {
 
 test('legend color can be edited and is saved to the user preferences', async ({ page }) => {
   // Restore the shared user's color preferences so the seed tasks keep their colors.
-  const prefs = (body: Record<string, unknown>, endpoint: string) => page.evaluate(async ([ep, payload]) => {
-    const token = localStorage.getItem('clearml-react-token');
-    const response = await fetch(`/api/${ep}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
-    return (await response.json()).data as { preferences?: { colorsPreference?: unknown } };
-  }, [endpoint, body] as const);
-  const saved = (await prefs({}, 'users.get_preferences')).preferences?.colorsPreference ?? { colorPreferences: {} };
+  const saved = (await api<{ preferences?: { colorsPreference?: unknown } }>('users.get_preferences', {})).preferences?.colorsPreference ?? { colorPreferences: {} };
   try {
   await page.goto(url(project, [idOf(MNIST), idOf(TENSORBOARD)], 'details'));
   const dot = page.locator('[data-id="experimentLegendColor"]').first();
@@ -188,6 +180,6 @@ test('legend color can be edited and is saved to the user preferences', async ({
   await page.reload();
   await expect.poll(() => page.locator('[data-id="experimentLegendColor"]').first().evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(chosen);
   } finally {
-    await prefs({ preferences: { colorsPreference: saved }, return_updated: false }, 'users.set_preferences');
+    await api('users.set_preferences', { preferences: { colorsPreference: saved }, return_updated: false });
   }
 });
