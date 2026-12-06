@@ -1,0 +1,32 @@
+/* Task detail SCALARS: official graph-settings-bar (vertical layout) and chart grid. */
+.sc-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 14px; color: #1a1c1e; }
+.sc-settings--vertical { flex-direction: column; align-items: stretch; width: 100%; gap: 16px; }
+.sc-field { display: flex; align-items: center; }
+.sc-label { display: flex; align-items: center; flex-grow: 1; white-space: nowrap; padding-right: 12px; }
+.sc-divider { border-left: 1px solid #c3c6cf; padding-left: 16px; margin-left: 8px; }
+.sc-settings--vertical .sc-divider { border-left: 0; padding-left: 0; margin-left: 0; border-top: 1px solid #c3c6cf; padding-top: 16px; }
+.sc-spacer { flex-grow: 1; }
+.sc-smoothing-label { width: 90px; flex-grow: 0; }
+.sc-select { width: 200px; height: 36px; padding: 0 32px 0 12px; border: 1px solid #73777f; border-radius: 4px; background: #fff url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 5'%3E%3Cpath d='M0 0l5 5 5-5z' fill='%2343474e'/%3E%3C/svg%3E") no-repeat right 12px center / 10px 5px; color: #1a1c1e; font: inherit; font-size: 14px; letter-spacing: 0.25px; appearance: none; cursor: pointer; }
+.sc-settings:not(.sc-settings--vertical) .sc-select { width: 150px; }
+.sc-slider { display: flex; align-items: center; width: 110px; }
+.sc-slider input { width: 68px; min-width: 60px; accent-color: #0060a8; margin: 0; }
+.sc-weight { min-width: 24px; margin-left: 14px; display: flex; justify-content: flex-end; }
+.sc-toggle-field { display: flex; align-items: center; justify-content: space-between; width: 200px; margin-left: auto; cursor: pointer; }
+.sc-toggle { position: relative; display: inline-block; width: 32px; height: 16px; }
+.sc-toggle input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.sc-toggle__track { position: absolute; inset: 0; border-radius: 8px; background: #e1e2e8; border: 1px solid #73777f; box-sizing: border-box; transition: background 0.15s; }
+.sc-toggle__thumb { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #73777f; display: flex; align-items: center; justify-content: center; transition: transform 0.15s, width 0.15s, height 0.15s; }
+.sc-toggle__thumb .al-icon { display: none; font-size: 9px; color: #0060a8; }
+.sc-toggle input:checked + .sc-toggle__track { background: #0060a8; border-color: #0060a8; }
+.sc-toggle input:checked + .sc-toggle__track .sc-toggle__thumb { top: 1px; width: 12px; height: 12px; background: #fff; transform: translateX(16px); }
+.sc-toggle input:checked + .sc-toggle__track .sc-toggle__thumb .al-icon { display: inline; }
+
+/* Side panel: settings block on top, metric list below, as in the official experiment-output-scalars. */
+.td-scalars__drawer--side .sc-settings--vertical { padding: 24px; border-bottom: 1px solid #e1e2e8; margin: -24px -24px 0; width: auto; }
+.td-scalars__graphs { container-type: inline-size; }
+.td-scalars__graphs .td-chart { padding: 0; box-sizing: border-box; }
+.td-scalars__graphs .td-metric-groups, .td-scalars__graphs .td-chart-grid { grid-template-columns: repeat(auto-fill, calc(50% - 8px)); }
+@container (max-width: 700px) {
+  .td-scalars__graphs .td-metric-groups, .td-scalars__graphs .td-chart-grid { grid-template-columns: 100%; }
+}

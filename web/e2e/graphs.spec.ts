@@ -9,6 +9,26 @@ async function call<T>(page: Page, endpoint: string, body: Record<string, unknow
   }, [endpoint, body] as const) as Promise<T>;
 }
 
+/** Measures, with the page's monotonic clock (wall clock can be slewed on CI hosts), the time from the APPLY click to the debounced color preferences request. */
+async function watchColorSave(page: Page): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __applyAt?: number; __savedAt?: number; __origFetch?: typeof fetch };
+    w.__applyAt = undefined;
+    w.__savedAt = undefined;
+    document.addEventListener('click', (event) => { if ((event.target as HTMLElement).closest('[data-id="colorPickerApply"]')) w.__applyAt = performance.now(); }, { capture: true, once: true });
+    w.__origFetch ??= window.fetch;
+    const orig = w.__origFetch;
+    window.fetch = (input, init) => {
+      if (String(input).endsWith('/users.set_preferences') && String(init?.body ?? '').includes('colorsPreference') && w.__savedAt === undefined) w.__savedAt = performance.now();
+      return orig(input, init);
+    };
+  });
+  return async () => {
+    await page.waitForFunction(() => (window as unknown as { __savedAt?: number }).__savedAt !== undefined, undefined, { timeout: 5000 });
+    return page.evaluate(() => { const w = window as unknown as { __applyAt: number; __savedAt: number }; return w.__savedAt - w.__applyAt; });
+  };
+}
+
 const plot = (task: string, metric: string, variant: string, plotStr: Record<string, unknown>) => ({ task, type: 'plot', metric, variant, iter: 0, plot_str: JSON.stringify(plotStr) });
 
 async function createPlotTask(page: Page): Promise<string> {
@@ -77,13 +97,11 @@ test('task plots: title dot color is saved after the official 2 second debounce'
     const colors = await presets.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
     const index = colors.findIndex((color) => color !== before);
     await presets.nth(index).click();
-    const saveRequest = page.waitForRequest((request) => request.url().endsWith('/users.set_preferences'), { timeout: 5000 });
-    const appliedAt = Date.now();
+    const saveDelay = await watchColorSave(page);
     await page.locator('[data-id="colorPickerApply"]').click();
     await expect.poll(() => dot.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(colors[index]);
-    const body = (await saveRequest).postDataJSON() as { preferences: { colorsPreference: { colorPreferences: Record<string, number[]> } } };
-    expect(Date.now() - appliedAt).toBeGreaterThanOrEqual(1900);
-    expect(Object.keys(body.preferences.colorsPreference.colorPreferences)).toContain('only?');
+    expect(await saveDelay()).toBeGreaterThanOrEqual(1900);
+    await expect.poll(async () => Object.keys((await call<{ preferences?: { colorsPreference?: { colorPreferences?: Record<string, unknown> } } }>(page, 'users.get_preferences', {})).preferences?.colorsPreference?.colorPreferences ?? {})).toContain('only?');
   } finally {
     await call(page, 'users.set_preferences', { preferences: { colorsPreference: saved }, return_updated: false });
     await call(page, 'tasks.delete', { task: id, force: true });

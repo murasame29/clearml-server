@@ -134,6 +134,26 @@ test('scalar graph viewer opens from the compare graphs', async ({ page }) => {
   await expect(viewer).toHaveCount(0);
 });
 
+/** Measures, with the page's monotonic clock (wall clock can be slewed on CI hosts), the time from the APPLY click to the debounced color preferences request. */
+async function watchColorSave(page: Page): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __applyAt?: number; __savedAt?: number; __origFetch?: typeof fetch };
+    w.__applyAt = undefined;
+    w.__savedAt = undefined;
+    document.addEventListener('click', (event) => { if ((event.target as HTMLElement).closest('[data-id="colorPickerApply"]')) w.__applyAt = performance.now(); }, { capture: true, once: true });
+    w.__origFetch ??= window.fetch;
+    const orig = w.__origFetch;
+    window.fetch = (input, init) => {
+      if (String(input).endsWith('/users.set_preferences') && String(init?.body ?? '').includes('colorsPreference') && w.__savedAt === undefined) w.__savedAt = performance.now();
+      return orig(input, init);
+    };
+  });
+  return async () => {
+    await page.waitForFunction(() => (window as unknown as { __savedAt?: number }).__savedAt !== undefined, undefined, { timeout: 5000 });
+    return page.evaluate(() => { const w = window as unknown as { __applyAt: number; __savedAt: number }; return w.__savedAt - w.__applyAt; });
+  };
+}
+
 test('legend color can be edited and is saved to the user preferences', async ({ page }) => {
   // Restore the shared user's color preferences so the seed tasks keep their colors.
   const prefs = (body: Record<string, unknown>, endpoint: string) => page.evaluate(async ([ep, payload]) => {
@@ -159,13 +179,11 @@ test('legend color can be edited and is saved to the user preferences', async ({
   const chosen = colors[index];
   await presets.nth(index).click();
   // Like the official app, the color is saved to the server after a 2 second debounce.
-  const saveRequest = page.waitForRequest((request) => request.url().endsWith('/users.set_preferences'), { timeout: 5000 });
-  const appliedAt = Date.now();
+  const saveDelay = await watchColorSave(page);
   await page.locator('[data-id="colorPickerApply"]').click();
   await expect(page.locator('[data-id="colorPicker"]')).toHaveCount(0);
   await expect.poll(() => dot.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(before);
-  await saveRequest;
-  expect(Date.now() - appliedAt).toBeGreaterThanOrEqual(1900);
+  expect(await saveDelay()).toBeGreaterThanOrEqual(1900);
   await page.waitForLoadState('networkidle');
   await page.reload();
   await expect.poll(() => page.locator('[data-id="experimentLegendColor"]').first().evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(chosen);

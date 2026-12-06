@@ -159,19 +159,18 @@ export function GraphChart({ data, layout, config, height = 450, className = '',
           const traces = (element as unknown as { data?: { visible?: unknown; isSmoothed?: boolean }[] }).data ?? [];
           hiddenRef.current(traces.map((trace, i) => ({ trace, i })).filter(({ trace }) => trace.visible === 'legendonly' && !trace.isSmoothed).map(({ i }) => i));
         });
+        // Official subscribeColorButtons: raise the swatch above the legend toggle and open the color picker on click.
         element.querySelectorAll<SVGGElement>('.legend .traces').forEach((entry) => {
-          if (entry.dataset.grColor) return;
-          entry.dataset.grColor = '1';
-          entry.addEventListener('click', (event) => {
-            const layers = entry.querySelector<SVGGElement>('.layers');
-            if (!layers || !legendColorRef.current) return;
-            const box = layers.getBoundingClientRect();
-            const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+          const layers = entry.querySelector<SVGGElement>(':scope > .layers');
+          if (!layers || layers.dataset.grColor) return;
+          layers.dataset.grColor = '1';
+          entry.appendChild(layers);
+          layers.addEventListener('click', (event) => {
             const index = (entry as unknown as { __data__?: { trace?: { index?: number } }[] }).__data__?.[0]?.trace?.index;
-            if (!inside || index === undefined) return;
+            if (index === undefined || !legendColorRef.current) return;
             event.stopPropagation();
             legendColorRef.current(index, { x: event.clientX, y: event.clientY });
-          }, true);
+          });
         });
         onReady?.(element);
       }).catch(() => undefined);

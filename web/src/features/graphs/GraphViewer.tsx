@@ -40,6 +40,12 @@ export type PlotViewerSpec = Common & {
 export type StaticViewerSpec = Common & { kind: 'static'; data: Data[]; layout: Partial<Layout> };
 export type ViewerSpec = ScalarViewerSpec | PlotViewerSpec | StaticViewerSpec;
 
+/** Header title of the official GraphViewerComponent outside compare. */
+export function viewerTitle(metric: string, title: string, variant: string | undefined, variants: string[]): string {
+  const head = `${metric}${metric !== title ? (metric && title ? ' - ' : '') + title : ''}`;
+  return `${head}${variants.length > 0 && variant !== title ? ` - ${variants.join(', ')}` : ''}`;
+}
+
 const X_OPTIONS: { value: XAxis; label: string }[] = [{ value: 'iter', label: 'Iterations' }, { value: 'timestamp', label: 'Time from start' }, { value: 'iso_time', label: 'Wall time' }];
 const SMOOTH_OPTIONS: { value: SmoothType; label: string }[] = [
   { value: 'any', label: 'No Smoothing' },
@@ -301,7 +307,7 @@ function PlotViewer({ spec, onClose }: { spec: PlotViewerSpec; onClose: () => vo
   }, [current, spec.showLegend]);
   const data = useMemo(() => (current?.data ?? []).map((trace, i) => ({ ...trace, visible: hidden.includes(i) ? 'legendonly' : true } as Data)), [current, hidden]);
   const dotColor = current && spec.titleColor ? spec.titleColor(current) : null;
-  const header = current ? `${current.metric}${current.variant && current.variant !== current.metric ? ` - ${current.variant}` : ''}` : spec.title;
+  const header = current ? viewerTitle(current.metric, ((current.layout.title as { text?: string } | undefined)?.text ?? ''), current.variant, (current as ViewerChart & { variants?: string[] }).variants ?? [current.variant]) : spec.title;
   const showIteration = state.max !== state.min || state.min > 0;
 
   return (
