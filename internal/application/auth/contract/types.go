@@ -76,7 +76,8 @@ type UserStore interface {
 	FindByCredentials(ctx context.Context, key, secret string) (*User, error)
 	Insert(ctx context.Context, user *User) error
 	Delete(ctx context.Context, id, company string) (int64, error)
-	AddCredential(ctx context.Context, id, company string, cred Credential) (int64, error)
+	// AddCredential stamps the credential's created time and returns it.
+	AddCredential(ctx context.Context, id, company string, cred Credential) (int64, time.Time, error)
 	SetCredentialLabel(ctx context.Context, id, company, key, label string) (int64, error)
 	PullCredential(ctx context.Context, id, company, key string) (int64, error)
 	TouchCredential(ctx context.Context, id, key string, at time.Time, from string) error

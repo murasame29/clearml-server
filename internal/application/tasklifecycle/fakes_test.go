@@ -3,6 +3,7 @@ package tasklifecycle
 import (
 	"context"
 	"errors"
+	"maps"
 	"sort"
 	"sync"
 	"time"
@@ -97,19 +98,29 @@ func (f *fakeTasks) apply(t *Task, u Update) {
 	}
 }
 
-func (f *fakeTasks) ChangeStatus(_ context.Context, id, expected string, u Update) (int64, error) {
+func (f *fakeTasks) ChangeStatus(_ context.Context, id, expected string, u Update) (int64, time.Time, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.changeErr != nil {
-		return 0, f.changeErr
+		return 0, time.Time{}, f.changeErr
 	}
 	t := f.tasks[id]
 	if t == nil || t.Status != expected {
-		return 0, nil
+		return 0, testNow, nil
 	}
+	set := maps.Clone(u.Set)
+	for _, k := range u.Now {
+		set[k] = testNow
+	}
+	u.Set = set
+	min := maps.Clone(u.Min)
+	for _, k := range u.MinNow {
+		min[k] = testNow
+	}
+	u.Min = min
 	f.updates = append(f.updates, u)
 	f.apply(t, u)
-	return 1, nil
+	return 1, testNow, nil
 }
 
 func (f *fakeTasks) Update(_ context.Context, id string, u Update) (int64, error) {

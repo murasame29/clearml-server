@@ -82,12 +82,12 @@ func (s *Service) setStatusFromCall(ctx context.Context, a Actor, req updateRequ
 
 // Stopped implements tasks.stopped.
 func (s *Service) Stopped(ctx context.Context, a Actor, req updateRequest) (*statusResult, error) {
-	return s.setStatusFromCall(ctx, a, req, StatusStopped, extras{Fields: map[string]any{"completed": s.now()}})
+	return s.setStatusFromCall(ctx, a, req, StatusStopped, extras{Now: []string{"completed"}})
 }
 
 // Failed implements tasks.failed.
 func (s *Service) Failed(ctx context.Context, a Actor, req updateRequest) (*statusResult, error) {
-	return s.setStatusFromCall(ctx, a, req, StatusFailed, extras{Fields: map[string]any{"completed": s.now()}})
+	return s.setStatusFromCall(ctx, a, req, StatusFailed, extras{Now: []string{"completed"}})
 }
 
 // Close implements tasks.close.
@@ -105,12 +105,11 @@ func (s *Service) Started(ctx context.Context, a Actor, req updateRequest) (*sta
 		return nil, errInvalidID("task", nil)
 	}
 
-	now := s.now()
 	var ex extras
 	if task.Status == StatusInProgress && task.Started != nil {
-		ex.Raw.Min = map[string]any{"started": now}
+		ex.MinNow = []string{"started"}
 	} else {
-		ex.Fields = map[string]any{"started": now}
+		ex.Now = []string{"started"}
 		ex.Raw.Unset = []string{"completed", "active_duration"}
 	}
 	return s.setStatusFromCall(ctx, a, req, StatusInProgress, ex)
@@ -118,7 +117,7 @@ func (s *Service) Started(ctx context.Context, a Actor, req updateRequest) (*sta
 
 // Completed implements tasks.completed; the result carries the published count.
 func (s *Service) Completed(ctx context.Context, a Actor, req completedRequest) (*statusResult, int64, error) {
-	res, err := s.setStatusFromCall(ctx, a, req.updateRequest, StatusCompleted, extras{Fields: map[string]any{"completed": s.now()}})
+	res, err := s.setStatusFromCall(ctx, a, req.updateRequest, StatusCompleted, extras{Now: []string{"completed"}})
 	if err != nil {
 		return nil, 0, err
 	}
@@ -190,7 +189,7 @@ func (s *Service) doPublish(ctx context.Context, a Actor, task *Task, output map
 	return s.changeStatus(ctx, statusChange{
 		task: task, newStatus: StatusPublished, reason: reason, message: message,
 		force: force, userID: a.UserID,
-	}, extras{Fields: map[string]any{"published": s.now(), "output": output}})
+	}, extras{Fields: map[string]any{"output": output}, Now: []string{"published"}})
 }
 
 // publishModel mirrors ModelBLL.publish_model without task publishing.

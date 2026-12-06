@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -146,12 +147,27 @@ func (r *TaskRepository) GetForWriting(ctx context.Context, company, id string) 
 	return r.findOne(ctx, bson.M{"_id": id, "company": companyOrPublic(company)})
 }
 
-func (r *TaskRepository) ChangeStatus(ctx context.Context, id, expectedStatus string, update domain.Update) (int64, error) {
+func (r *TaskRepository) ChangeStatus(ctx context.Context, id, expectedStatus string, update domain.Update) (int64, time.Time, error) {
+	at := r.now.Now()
+	update.Set = maps.Clone(update.Set)
+	if update.Set == nil {
+		update.Set = map[string]any{}
+	}
+	for _, f := range update.Now {
+		update.Set[f] = at
+	}
+	update.Min = maps.Clone(update.Min)
+	if update.Min == nil {
+		update.Min = map[string]any{}
+	}
+	for _, f := range update.MinNow {
+		update.Min[f] = at
+	}
 	res, err := r.coll.UpdateOne(ctx, bson.M{"_id": id, "status": expectedStatus}, BuildUpdate(update))
 	if err != nil {
-		return 0, fmt.Errorf("change status: update one: %w", err)
+		return 0, at, fmt.Errorf("change status: update one: %w", err)
 	}
-	return res.MatchedCount, nil
+	return res.MatchedCount, at, nil
 }
 
 func (r *TaskRepository) Update(ctx context.Context, id string, update domain.Update) (int64, error) {

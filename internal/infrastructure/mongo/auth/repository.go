@@ -163,12 +163,14 @@ func (s *Users) update(ctx context.Context, filter bson.D, update bson.D) (*mong
 	return res, nil
 }
 
-func (s *Users) AddCredential(ctx context.Context, id, company string, c contract.Credential) (int64, error) {
+func (s *Users) AddCredential(ctx context.Context, id, company string, c contract.Credential) (int64, time.Time, error) {
+	created := s.now.Now()
+	c.Created = &created
 	res, err := s.update(ctx, idFilter(id, company), bson.D{{Key: "$push", Value: bson.D{{Key: "credentials", Value: toCredentialDoc(c)}}}})
 	if err != nil {
-		return 0, err
+		return 0, created, err
 	}
-	return res.MatchedCount, nil
+	return res.MatchedCount, created, nil
 }
 
 func (s *Users) SetCredentialLabel(ctx context.Context, id, company, key, label string) (int64, error) {

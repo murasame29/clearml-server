@@ -37,7 +37,7 @@ func newEnv(t *testing.T) *env {
 	svc := &Service{
 		Users: mem, Companies: mem.CompanyStore(), Backend: mem.BackendStore(), Settings: settings,
 		Tokens:     &infra.Tokens{Settings: settings, Revocations: mem.RevocationStore(), APIVersion: "2.35", Now: clock},
-		CookieName: "sess", Now: clock,
+		CookieName: "sess",
 	}
 	reg := registry.New()
 	if err := registerWith(reg, svc); err != nil {

@@ -32,6 +32,8 @@ workload-knocker の `internal/workload/model` がインターフェースを定
 - application は、使う側で interface（port）を定義する。Mongo / Redis / Elasticsearch / ローカルファイルの実装は infrastructure に置く。
 - 設定ファイルや環境変数から application の設定値を作る処理は infrastructure か container に置く。
   application は `Settings` 型だけを持つ。
+- DB に保存するタイムスタンプ（`created`、`last_update`、`last_change` など）はリポジトリが `clock.NowFunc` で生成する。
+  application はリポジトリに現在時刻にするフィールド名を渡し、応答に必要な時刻はリポジトリの戻り値から受け取る。
 
 ## 確認方法
 

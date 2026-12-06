@@ -60,6 +60,9 @@ type Update struct {
 	Unset []string
 	Pull  map[string]any
 	Min   map[string]any
+	// Now and MinNow name fields the repository sets (or $min's) to its own current time in ChangeStatus.
+	Now    []string
+	MinNow []string
 }
 
 // QueueEntry is a task entry of a queue.
@@ -95,7 +98,8 @@ type TaskRepository interface {
 	// GetForWriting returns a company or public task, or nil.
 	GetForWriting(ctx context.Context, company, id string) (*Task, error)
 	// ChangeStatus applies the update only if the task has the expected status.
-	ChangeStatus(ctx context.Context, id, expectedStatus string, update Update) (int64, error)
+	// It returns the match count and the time stamped into the Now and MinNow fields.
+	ChangeStatus(ctx context.Context, id, expectedStatus string, update Update) (int64, time.Time, error)
 	// Update applies the update to the task without any condition.
 	Update(ctx context.Context, id string, update Update) (int64, error)
 	// SetStatus unconditionally stores the status.

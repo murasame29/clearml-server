@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	infra "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"github.com/clearml/clearml-server/internal/model"
@@ -20,14 +19,6 @@ type Service struct {
 	Tokens     infra.TokenService
 	Settings   infra.Settings
 	CookieName string
-	Now        func() time.Time
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
 }
 
 func notFound(err error) bool { return errors.Is(err, model.ErrNotFound) }
@@ -111,12 +102,12 @@ func (s *Service) CreateCredentials(ctx context.Context, userID, company, label 
 	if err != nil {
 		return infra.Credential{}, err
 	}
-	now := s.now()
-	cred := infra.Credential{Key: key, Secret: secret, Label: label, Created: &now}
-	n, err := s.Users.AddCredential(ctx, userID, company, cred)
+	cred := infra.Credential{Key: key, Secret: secret, Label: label}
+	n, created, err := s.Users.AddCredential(ctx, userID, company, cred)
 	if err != nil {
 		return infra.Credential{}, err
 	}
+	cred.Created = &created
 	if n == 0 {
 		return infra.Credential{}, infra.InvalidUserID("", "id", userID, "company", company)
 	}

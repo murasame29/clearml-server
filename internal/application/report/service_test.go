@@ -63,14 +63,23 @@ func (f *fakeRepo) GetTask(_ context.Context, _, id string, only []string) (map[
 	return out, nil
 }
 
-func (f *fakeRepo) UpdateTask(_ context.Context, _ string, ops map[string]map[string]any) (int, error) {
+func (f *fakeRepo) UpdateTask(_ context.Context, _ string, ops map[string]map[string]any, now []string) (int, error) {
+	set := maps.Clone(ops["$set"])
+	for _, k := range now {
+		set[k] = fixedNow
+	}
+	ops["$set"] = set
 	f.updates = append(f.updates, ops)
 	return f.updateCount, nil
 }
 
-func (f *fakeRepo) ChangeTaskStatus(_ context.Context, id, project, current string, set map[string]any) (int, error) {
+func (f *fakeRepo) ChangeTaskStatus(_ context.Context, id, project, current string, set map[string]any, now []string) (int, time.Time, error) {
+	set = maps.Clone(set)
+	for _, k := range now {
+		set[k] = fixedNow
+	}
 	f.statusCalls = append(f.statusCalls, map[string]any{"id": id, "project": project, "current": current, "set": set})
-	return f.statusCount, nil
+	return f.statusCount, fixedNow, nil
 }
 
 func (f *fakeRepo) CreateTask(_ context.Context, company, user string, fields map[string]any) (string, error) {
@@ -139,7 +148,7 @@ func reportTask(status string) map[string]any {
 }
 
 func newSvc(repo *fakeRepo) *Service {
-	return &Service{Repo: repo, Now: func() time.Time { return fixedNow }}
+	return &Service{Repo: repo}
 }
 
 func call(t *testing.T, s *Service, fn handlerFunc, data map[string]any) *model.Response {

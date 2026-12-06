@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/clearml/clearml-server/internal/model/apierr"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -74,12 +75,15 @@ func (r *Repository) GetTask(ctx context.Context, company, id string, only []str
 }
 
 // UpdateTask applies update operators to the task and returns the matched count.
-func (r *Repository) UpdateTask(ctx context.Context, id string, ops map[string]map[string]any) (int, error) {
+func (r *Repository) UpdateTask(ctx context.Context, id string, ops map[string]map[string]any, now []string) (int, error) {
 	update := bson.M{}
 	for op, fields := range ops {
 		if len(fields) > 0 {
 			update[op] = fields
 		}
+	}
+	if set, ok := update["$set"].(map[string]any); ok {
+		update["$set"] = stamp(set, now, r.now().UTC())
 	}
 	if len(update) == 0 {
 		return 0, nil
@@ -92,18 +96,28 @@ func (r *Repository) UpdateTask(ctx context.Context, id string, ops map[string]m
 }
 
 // ChangeTaskStatus atomically sets the fields when the task still has the expected status.
-func (r *Repository) ChangeTaskStatus(ctx context.Context, id, projectID, currentStatus string, set map[string]any) (int, error) {
-	res, err := r.db.Collection("task").UpdateOne(ctx, bson.M{"_id": id, "status": currentStatus}, bson.M{"$set": set})
+func (r *Repository) ChangeTaskStatus(ctx context.Context, id, projectID, currentStatus string, set map[string]any, now []string) (int, time.Time, error) {
+	at := r.now().UTC()
+	res, err := r.db.Collection("task").UpdateOne(ctx, bson.M{"_id": id, "status": currentStatus}, bson.M{"$set": stamp(set, now, at)})
 	if err != nil {
-		return 0, dbErr(err)
+		return 0, at, dbErr(err)
 	}
 	if res.MatchedCount > 0 && projectID != "" {
-		_, err := r.db.Collection("project").UpdateOne(ctx, bson.M{"_id": projectID}, bson.M{"$set": bson.M{"last_update": r.now().UTC()}})
+		_, err := r.db.Collection("project").UpdateOne(ctx, bson.M{"_id": projectID}, bson.M{"$set": bson.M{"last_update": at}})
 		if err != nil {
-			return 0, dbErr(err)
+			return 0, at, dbErr(err)
 		}
 	}
-	return int(res.MatchedCount), nil
+	return int(res.MatchedCount), at, nil
+}
+
+// stamp returns a copy of set with the named fields set to at.
+func stamp(set map[string]any, fields []string, at time.Time) map[string]any {
+	out := maps.Clone(set)
+	for _, f := range fields {
+		out[f] = at
+	}
+	return out
 }
 
 // CreateTask inserts a new report task (TaskBLL.create plus the Task field defaults).

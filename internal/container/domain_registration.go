@@ -83,7 +83,6 @@ func newAuthService(deps Dependencies) (*auth.Service, error) {
 		},
 		Settings:   settings,
 		CookieName: cookie,
-		Now:        deps.Now,
 	}, nil
 }
 
@@ -187,7 +186,7 @@ func newEventMetricService(deps Dependencies) *eventmetric.Service {
 func newReportRegistration(deps Dependencies) model.Registration {
 	events := report.ServiceEventsProvider{Service: newEventMetricService(deps)}
 	return model.Registration{Register: func(registry model.Registry) error {
-		svc := &report.Service{Events: events, Now: deps.Now}
+		svc := &report.Service{Events: events}
 		if deps.Mongo != nil {
 			svc.Repo = mongoreport.NewRepository(deps.Backend, deps.Redis, deps.Now)
 		}

@@ -36,9 +36,12 @@ type statusResult struct {
 }
 
 // extras holds the additional updates: Fields are stored and returned, Raw are stored only.
+// Now names fields stamped with the repository time and returned; MinNow fields are only stored.
 type extras struct {
 	Fields map[string]any
 	Raw    Update
+	Now    []string
+	MinNow []string
 }
 
 func (s *Service) changeStatus(ctx context.Context, c statusChange, ex extras) (*statusResult, error) {
@@ -55,23 +58,21 @@ func (s *Service) changeStatus(ctx context.Context, c statusChange, ex extras) (
 		return nil, errInternal("invalid status " + c.newStatus)
 	}
 
-	now := s.now()
 	fields := map[string]any{
 		"status":          c.newStatus,
 		"status_reason":   c.reason,
 		"status_message":  c.message,
-		"status_changed":  now,
-		"last_update":     now,
-		"last_change":     now,
 		"last_changed_by": c.userID,
 	}
 	maps.Copy(fields, ex.Fields)
 
 	update := Update{
-		Set:   map[string]any{},
-		Unset: append([]string(nil), ex.Raw.Unset...),
-		Pull:  map[string]any{},
-		Min:   map[string]any{},
+		Set:    map[string]any{},
+		Unset:  append([]string(nil), ex.Raw.Unset...),
+		Pull:   map[string]any{},
+		Min:    map[string]any{},
+		Now:    append([]string{"status_changed", "last_update", "last_change"}, ex.Now...),
+		MinNow: ex.MinNow,
 	}
 	maps.Copy(update.Set, fields)
 	maps.Copy(update.Set, ex.Raw.Set)
@@ -81,9 +82,12 @@ func (s *Service) changeStatus(ctx context.Context, c statusChange, ex extras) (
 		update.Pull["system_tags"] = systemTagDevelopment
 	}
 
-	updated, err := s.tasks.ChangeStatus(ctx, c.task.ID, current, update)
+	updated, at, err := s.tasks.ChangeStatus(ctx, c.task.ID, current, update)
 	if err != nil {
 		return nil, err
+	}
+	for _, f := range update.Now {
+		fields[f] = at
 	}
 	if updated == 0 {
 		return nil, errFailedChangingStatus("task_id", c.task.ID, "current_status", current, "new_status", c.newStatus)

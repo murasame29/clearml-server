@@ -86,14 +86,16 @@ func (m *Memory) Delete(_ context.Context, id, company string) (int64, error) {
 	return 0, nil
 }
 
-func (m *Memory) AddCredential(_ context.Context, id, company string, cred contract.Credential) (int64, error) {
+func (m *Memory) AddCredential(_ context.Context, id, company string, cred contract.Credential) (int64, time.Time, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	created := m.Now.Now()
 	if u, ok := m.Users[id]; ok && match(u, id, company) {
+		cred.Created = &created
 		u.Credentials = append(u.Credentials, cred)
-		return 1, nil
+		return 1, created, nil
 	}
-	return 0, nil
+	return 0, created, nil
 }
 
 func (m *Memory) SetCredentialLabel(_ context.Context, id, company, key, label string) (int64, error) {

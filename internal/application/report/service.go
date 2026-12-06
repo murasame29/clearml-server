@@ -33,9 +33,11 @@ type Repository interface {
 	// GetTask returns the company or public task, nil when missing. Public tasks yield a no-write-permission error.
 	GetTask(ctx context.Context, company, id string, only []string) (map[string]any, error)
 	// UpdateTask applies $set/$unset/$addToSet/$pull operations and returns the matched count.
-	UpdateTask(ctx context.Context, id string, ops map[string]map[string]any) (int, error)
+	// The repository stamps the now fields of $set with its current time.
+	UpdateTask(ctx context.Context, id string, ops map[string]map[string]any, now []string) (int, error)
 	// ChangeTaskStatus updates the task only if it still has currentStatus and touches the project time.
-	ChangeTaskStatus(ctx context.Context, id, projectID, currentStatus string, set map[string]any) (int, error)
+	// It returns the time the repository stamped into the now fields.
+	ChangeTaskStatus(ctx context.Context, id, projectID, currentStatus string, set map[string]any, now []string) (int, time.Time, error)
 	CreateTask(ctx context.Context, company, user string, fields map[string]any) (string, error)
 	DeleteTask(ctx context.Context, id string) error
 	ProjectForWrite(ctx context.Context, company, id string) (name string, found bool, err error)
@@ -59,7 +61,6 @@ type EventsProvider interface {
 type Service struct {
 	Repo   Repository
 	Events EventsProvider
-	Now    func() time.Time
 }
 
 func (s *Service) repo() (Repository, error) {
@@ -67,13 +68,6 @@ func (s *Service) repo() (Repository, error) {
 		return nil, apierr.DataError.New("database is not available")
 	}
 	return s.Repo, nil
-}
-
-func (s *Service) now() time.Time {
-	if s.Now != nil {
-		return s.Now().UTC()
-	}
-	return time.Now().UTC()
 }
 
 type handlerFunc func(ctx context.Context, repo Repository, req *model.Request, company, user string) (any, error)
@@ -209,8 +203,7 @@ func (s *Service) Update(ctx context.Context, repo Repository, req *model.Reques
 	if status := str(task, "status"); status != statusCreated && !allowedForPublished {
 		return nil, apierr.InvalidTaskStatus.New("", "expected", statusCreated, "status", status)
 	}
-	now := s.now()
-	set := map[string]any{"last_change": now, "last_changed_by": user, "last_update": now}
+	set := map[string]any{"last_changed_by": user}
 	unset := map[string]any{}
 	for f, v := range partial {
 		if v == nil {
@@ -223,7 +216,7 @@ func (s *Service) Update(ctx context.Context, repo Repository, req *model.Reques
 	if len(unset) > 0 {
 		ops["$unset"] = unset
 	}
-	updated, err := repo.UpdateTask(ctx, taskID, ops)
+	updated, err := repo.UpdateTask(ctx, taskID, ops, []string{"last_change", "last_update"})
 	if err != nil {
 		return nil, err
 	}
@@ -350,14 +343,12 @@ func (s *Service) Publish(ctx context.Context, repo Repository, req *model.Reque
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
 	current := str(task, "status")
 	set := map[string]any{
-		"status": statusPublish, "status_reason": "", "status_message": message,
-		"status_changed": now, "last_update": now, "last_change": now, "last_changed_by": user,
-		"published": now,
+		"status": statusPublish, "status_reason": "", "status_message": message, "last_changed_by": user,
 	}
-	updated, err := repo.ChangeTaskStatus(ctx, taskID, str(task, "project"), current, set)
+	stamped := []string{"status_changed", "last_update", "last_change", "published"}
+	updated, at, err := repo.ChangeTaskStatus(ctx, taskID, str(task, "project"), current, set, stamped)
 	if err != nil {
 		return nil, err
 	}
@@ -365,12 +356,10 @@ func (s *Service) Publish(ctx context.Context, repo Repository, req *model.Reque
 		return nil, apierr.FailedChangingTaskStatus.New("",
 			"task_id", taskID, "current_status", current, "new_status", statusPublish)
 	}
-	fields := make(map[string]any, len(set))
-	for k, v := range set {
-		if t, ok := v.(time.Time); ok {
-			v = model.Timestamp(t)
-		}
-		fields[k] = v
+	fields := make(map[string]any, len(set)+len(stamped))
+	maps.Copy(fields, set)
+	for _, k := range stamped {
+		fields[k] = model.Timestamp(at)
 	}
 	return map[string]any{"updated": updated, "fields": fields}, nil
 }
@@ -390,7 +379,7 @@ func (s *Service) setArchived(ctx context.Context, repo Repository, req *model.R
 		return nil, err
 	}
 	ops := map[string]map[string]any{"$set": {
-		"status_message": message, "status_reason": "", "last_change": s.now(), "last_changed_by": user,
+		"status_message": message, "status_reason": "", "last_changed_by": user,
 	}}
 	key := "unarchived"
 	if archive {
@@ -399,7 +388,7 @@ func (s *Service) setArchived(ctx context.Context, repo Repository, req *model.R
 	} else {
 		ops["$pull"] = map[string]any{"system_tags": archivedTag}
 	}
-	n, err := repo.UpdateTask(ctx, taskID, ops)
+	n, err := repo.UpdateTask(ctx, taskID, ops, []string{"last_change"})
 	if err != nil {
 		return nil, err
 	}
