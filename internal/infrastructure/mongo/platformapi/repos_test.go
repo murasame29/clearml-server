@@ -127,7 +127,7 @@ func TestServerRepository(t *testing.T) {
 	fake.on("aggregate", func(cmd bson.M) bson.M {
 		return batch("backend.queue", bson.M{"_id": int32(1), "n": int32(7)})
 	})
-	repo := NewServerRepository(db(client, "backend"), db(client, "auth"))
+	repo := NewServerRepository(db(client, "backend"), db(client, "auth"), nil)
 	if uuid, err := repo.ServerUUID(t.Context()); err != nil || uuid != "uuid-1" {
 		t.Fatalf("uuid %q, %v", uuid, err)
 	}
@@ -145,7 +145,7 @@ func TestServerRepository(t *testing.T) {
 
 func TestServerRepositoryServerUUIDMissing(t *testing.T) {
 	_, client := newFakeMongo(t)
-	uuid, err := NewServerRepository(db(client, "backend"), db(client, "auth")).ServerUUID(t.Context())
+	uuid, err := NewServerRepository(db(client, "backend"), db(client, "auth"), nil).ServerUUID(t.Context())
 	if err != nil || uuid != "" {
 		t.Fatalf("uuid %q, %v", uuid, err)
 	}
@@ -159,7 +159,7 @@ func TestServerRepositoryExperimentStats(t *testing.T) {
 			bson.M{"_id": "w2", "count": int32(1), "avg_run_time_sec": 5.0, "avg_iterations": 3.0},
 		)
 	})
-	repo := NewServerRepository(db(client, "backend"), db(client, "auth"))
+	repo := NewServerRepository(db(client, "backend"), db(client, "auth"), nil)
 	stats, order, err := repo.ExperimentStats(t.Context(), "c1", []string{"w1", "w2"})
 	if err != nil {
 		t.Fatal(err)
@@ -244,7 +244,7 @@ func TestWorkerDirectoryTouchTask(t *testing.T) {
 	fake.on("findAndModify", func(bson.M) bson.M {
 		return bson.M{"ok": 1.0, "value": bson.M{"_id": "t1", "name": "train", "project": "p1", "active_duration": int32(3)}}
 	})
-	brief, err := dir.TouchTask(t.Context(), "c1", "t1", "w1", "u1", now)
+	brief, err := dir.TouchTask(t.Context(), "c1", "t1", "w1", "u1")
 	if err != nil || brief == nil || brief.Project != "p1" || brief.Name != "train" || brief.ActiveDuration != 3 {
 		t.Fatalf("brief %+v, %v", brief, err)
 	}
@@ -261,7 +261,7 @@ func TestWorkerDirectoryTouchTask(t *testing.T) {
 	}
 
 	fake.on("findAndModify", func(bson.M) bson.M { return bson.M{"ok": 1.0, "value": nil} })
-	if brief, err := dir.TouchTask(t.Context(), "c1", "gone", "w1", "u1", now); err != nil || brief != nil {
+	if brief, err := dir.TouchTask(t.Context(), "c1", "gone", "w1", "u1"); err != nil || brief != nil {
 		t.Fatalf("missing task: %v, %v", brief, err)
 	}
 }

@@ -15,6 +15,18 @@ type Time struct{ time.Time }
 
 func NewTime(t time.Time) Time { return Time{t.UTC()} }
 
+// Stamp selects the entry timestamps a store sets to its current time while saving.
+type Stamp uint8
+
+const (
+	StampRegister Stamp = 1 << iota
+	StampActivity
+	StampReport
+)
+
+// Has reports whether s includes every flag in f.
+func (s Stamp) Has(f Stamp) bool { return s&f == f }
+
 var timeLayouts = []string{
 	time.RFC3339Nano,
 	"2006-01-02T15:04:05.999999999",

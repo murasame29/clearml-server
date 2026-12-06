@@ -335,14 +335,12 @@ func (s *Service) reportStatsOption(ctx context.Context, req *model.Request) (an
 			return nil, apierr.DataError.New(err.Error())
 		}
 	} else {
-		now := s.now()
-		option = port.StatsOption{
+		option, err = s.Repo.SetStatsOption(ctx, identity.CompanyID, port.StatsOption{
 			Enabled:        *request.Enabled,
-			EnabledTime:    &now,
 			EnabledVersion: s.Settings.Version,
 			EnabledUser:    identity.UserID,
-		}
-		if err := s.Repo.SetStatsOption(ctx, identity.CompanyID, option); err != nil {
+		})
+		if err != nil {
 			return nil, apierr.InternalError.New(fmt.Sprintf("Failed setting report_stats to %v", *request.Enabled))
 		}
 	}

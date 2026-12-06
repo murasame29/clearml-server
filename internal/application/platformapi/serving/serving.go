@@ -134,10 +134,9 @@ func (s *Service) registerContainer(ctx context.Context, req *model.Request) (an
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
 	entry := request.entry(containerKey(identity.CompanyID, request.ContainerID), identity.CompanyID, httpx.RealIP(req))
-	entry.RegisterTime, entry.RegisterTimeout, entry.LastActivityTime = port.NewTime(now), timeout, port.NewTime(now)
-	if err := store.Save(ctx, entry); err != nil {
+	entry.RegisterTimeout = timeout
+	if err := store.Save(ctx, entry, port.StampRegister|port.StampActivity); err != nil {
 		return nil, apierr.GeneralError.New(err.Error())
 	}
 	return nil, nil
@@ -215,18 +214,18 @@ func (s *Service) statusReport(ctx context.Context, req *model.Request) (any, er
 		return nil, err
 	}
 	key := containerKey(identity.CompanyID, request.ContainerID)
-	now := s.now()
 	ip := httpx.RealIP(req)
 	existing, err := store.Get(ctx, key)
 	if err != nil {
 		existing = nil
 	}
-	registerTime, timeout := port.NewTime(now), s.Settings.ServingDefaultTimeoutSec
+	timeout, stamp := s.Settings.ServingDefaultTimeoutSec, port.StampRegister|port.StampActivity
+	var registerTime port.Time
 	if existing != nil {
 		if ip == "" {
 			ip = existing.IP
 		}
-		registerTime, timeout = existing.RegisterTime, existing.RegisterTimeout
+		registerTime, timeout, stamp = existing.RegisterTime, existing.RegisterTimeout, port.StampActivity
 	} else if !s.Settings.ServingAutoRegister {
 		return nil, apierr.ContainerNotRegistered.New("", "container", request.ContainerID)
 	}
@@ -234,8 +233,8 @@ func (s *Service) statusReport(ctx context.Context, req *model.Request) (any, er
 	entry := request.entry(key, identity.CompanyID, ip)
 	entry.UptimeSec, entry.RequestsNum, entry.RequestsMin = request.UptimeSec, request.RequestsNum, request.RequestsMin
 	entry.LatencyMs, entry.MachineStats = request.LatencyMs, request.MachineStats
-	entry.RegisterTime, entry.RegisterTimeout, entry.LastActivityTime = registerTime, timeout, port.NewTime(now)
-	if err := store.Save(ctx, entry); err != nil {
+	entry.RegisterTime, entry.RegisterTimeout = registerTime, timeout
+	if err := store.Save(ctx, entry, stamp); err != nil {
 		return nil, apierr.GeneralError.New(err.Error())
 	}
 	if s.Stats == nil {

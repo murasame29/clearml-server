@@ -19,6 +19,7 @@ var fixedNow = time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
 type fakeStore struct {
 	entries map[string]*port.ServingContainer
 	removed []string
+	now     time.Time
 }
 
 func (f *fakeStore) Get(_ context.Context, key string) (*port.ServingContainer, error) {
@@ -29,7 +30,13 @@ func (f *fakeStore) Get(_ context.Context, key string) (*port.ServingContainer, 
 	return nil, nil
 }
 
-func (f *fakeStore) Save(_ context.Context, e *port.ServingContainer) error {
+func (f *fakeStore) Save(_ context.Context, e *port.ServingContainer, stamp port.Stamp) error {
+	if stamp.Has(port.StampRegister) {
+		e.RegisterTime = port.NewTime(f.now)
+	}
+	if stamp.Has(port.StampActivity) {
+		e.LastActivityTime = port.NewTime(f.now)
+	}
 	copied := *e
 	f.entries[e.Key] = &copied
 	return nil
@@ -94,7 +101,7 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	store := &fakeStore{entries: map[string]*port.ServingContainer{}}
+	store := &fakeStore{entries: map[string]*port.ServingContainer{}, now: fixedNow}
 	stats := &fakeStats{}
 	svc := &Service{Settings: settings.Defaults(settings.APIServer{}), Store: store, Stats: stats, Now: func() time.Time { return fixedNow }}
 	return &harness{svc: svc, store: store, stats: stats, reg: testutil.NewRegistry(t, svc.Register)}
@@ -203,7 +210,7 @@ func TestContainerStatusReport(t *testing.T) {
 	t.Run("keeps original registration time", func(t *testing.T) {
 		h := newHarness(t)
 		h.call(t, "serving.register_container", func() map[string]any { d := container("c1", "http://a"); d["timeout"] = 30; return d }())
-		h.svc.Now = func() time.Time { return fixedNow.Add(time.Minute) }
+		h.store.now = fixedNow.Add(time.Minute)
 		h.call(t, "serving.container_status_report", container("c1", "http://a"))
 		entry := h.store.entries["serving_container_company-1_c1"]
 		if entry.RegisterTimeout != 30 || !entry.RegisterTime.Equal(fixedNow) || !entry.LastActivityTime.Equal(fixedNow.Add(time.Minute)) {
@@ -234,7 +241,7 @@ func seed(t *testing.T, h *harness) {
 		assertCode(t, h.call(t, "serving.container_status_report", data), 200, 0)
 	}
 	report("c1", "http://a", 100, 10, 20, 1.234)
-	h.svc.Now = func() time.Time { return fixedNow.Add(time.Minute) }
+	h.store.now = fixedNow.Add(time.Minute)
 	report("c2", "http://a", 300, 5, 31, 2.0)
 	assertCode(t, h.call(t, "serving.register_container", container("c3", "")), 200, 0)
 }

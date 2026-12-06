@@ -10,16 +10,18 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 )
 
 // ServerRepository reads server level data from the backend and auth databases.
 type ServerRepository struct {
 	backend *mongo.Database
 	auth    *mongo.Database
+	now     clock.NowFunc
 }
 
-func NewServerRepository(backend, auth *mongo.Database) *ServerRepository {
-	return &ServerRepository{backend: backend, auth: auth}
+func NewServerRepository(backend, auth *mongo.Database, now clock.NowFunc) *ServerRepository {
+	return &ServerRepository{backend: backend, auth: auth, now: now}
 }
 
 func (r *ServerRepository) ServerUUID(ctx context.Context) (string, error) {
@@ -135,21 +137,21 @@ func (r *ServerRepository) StatsOption(ctx context.Context, companyID string) (p
 	}, nil
 }
 
-func (r *ServerRepository) SetStatsOption(ctx context.Context, companyID string, option port.StatsOption) error {
+func (r *ServerRepository) SetStatsOption(ctx context.Context, companyID string, option port.StatsOption) (port.StatsOption, error) {
+	enabledTime := r.now.Now()
 	values := bson.M{
 		"defaults.stats_option.enabled":         option.Enabled,
 		"defaults.stats_option.enabled_version": option.EnabledVersion,
 		"defaults.stats_option.enabled_user":    option.EnabledUser,
-	}
-	if option.EnabledTime != nil {
-		values["defaults.stats_option.enabled_time"] = *option.EnabledTime
+		"defaults.stats_option.enabled_time":    enabledTime,
 	}
 	result, err := r.backend.Collection("company").UpdateOne(ctx, bson.M{"_id": companyID}, bson.M{"$set": values})
 	if err != nil {
-		return fmt.Errorf("set company stats option: %w", err)
+		return port.StatsOption{}, fmt.Errorf("set company stats option: %w", err)
 	}
 	if result.MatchedCount == 0 {
-		return fmt.Errorf("company %s not found", companyID)
+		return port.StatsOption{}, fmt.Errorf("company %s not found", companyID)
 	}
-	return nil
+	option.EnabledTime = &enabledTime
+	return option, nil
 }

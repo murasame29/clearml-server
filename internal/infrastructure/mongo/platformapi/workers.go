@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -94,11 +93,11 @@ func (d *WorkerDirectory) SetQueueResources(ctx context.Context, companyID strin
 	return nil
 }
 
-func (d *WorkerDirectory) TouchTask(ctx context.Context, companyID, taskID, workerID, userID string, now time.Time) (*port.TaskBrief, error) {
+func (d *WorkerDirectory) TouchTask(ctx context.Context, companyID, taskID, workerID, userID string) (*port.TaskBrief, error) {
 	stamp := d.now.Now()
 	update := bson.M{"$set": bson.M{
 		"last_worker":        workerID,
-		"last_worker_report": now,
+		"last_worker_report": stamp,
 		"last_update":        stamp,
 		"last_change":        stamp,
 		"last_changed_by":    userID,

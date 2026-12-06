@@ -37,7 +37,17 @@ func (f *fakeStore) Get(_ context.Context, key string) (*port.Worker, error) {
 	return nil, nil
 }
 
-func (f *fakeStore) Save(_ context.Context, w *port.Worker, _ string) error {
+func (f *fakeStore) Save(_ context.Context, w *port.Worker, _ string, stamp port.Stamp) error {
+	now := port.NewTime(fixedNow)
+	if stamp.Has(port.StampRegister) {
+		w.RegisterTime = now
+	}
+	if stamp.Has(port.StampActivity) {
+		w.LastActivityTime = now
+	}
+	if stamp.Has(port.StampReport) {
+		w.LastReportTime = &now
+	}
 	copied := *w
 	f.workers[w.Key] = &copied
 	f.saved++
@@ -106,7 +116,7 @@ func (d *fakeDir) SetQueueResources(_ context.Context, _ string, _ []string, r p
 	return nil
 }
 
-func (d *fakeDir) TouchTask(_ context.Context, _, taskID, _, _ string, _ time.Time) (*port.TaskBrief, error) {
+func (d *fakeDir) TouchTask(_ context.Context, _, taskID, _, _ string) (*port.TaskBrief, error) {
 	task, ok := d.tasks[taskID]
 	if !ok {
 		return nil, nil

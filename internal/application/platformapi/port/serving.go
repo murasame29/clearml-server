@@ -45,7 +45,8 @@ type ServingContainer struct {
 // ServingStore persists serving container entries (Redis).
 type ServingStore interface {
 	Get(ctx context.Context, key string) (*ServingContainer, error)
-	Save(ctx context.Context, entry *ServingContainer) error
+	// Save stamps the timestamps selected by stamp on entry and stores it.
+	Save(ctx context.Context, entry *ServingContainer, stamp Stamp) error
 	Delete(ctx context.Context, key string) (bool, error)
 	// RemoveFromURL drops a container key from the endpoint url index.
 	RemoveFromURL(ctx context.Context, companyID string, endpointURL *string, key string) error

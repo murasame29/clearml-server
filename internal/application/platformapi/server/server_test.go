@@ -44,8 +44,10 @@ func (f *fakeRepo) StatsOption(context.Context, string) (port.StatsOption, error
 	return port.StatsOption{}, nil
 }
 
-func (f *fakeRepo) SetStatsOption(context.Context, string, port.StatsOption) error {
-	return nil
+func (f *fakeRepo) SetStatsOption(_ context.Context, _ string, option port.StatsOption) (port.StatsOption, error) {
+	stamped := time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
+	option.EnabledTime = &stamped
+	return option, nil
 }
 
 type fakeAgents struct {

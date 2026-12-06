@@ -28,7 +28,8 @@ type ServerRepository interface {
 	// ExperimentStats groups by last worker when workers is non-empty, otherwise returns a single "" group.
 	ExperimentStats(ctx context.Context, companyID string, workers []string) (map[string]ExperimentStats, []string, error)
 	StatsOption(ctx context.Context, companyID string) (StatsOption, error)
-	SetStatsOption(ctx context.Context, companyID string, option StatsOption) error
+	// SetStatsOption stores the option, stamps EnabledTime and returns the stored option.
+	SetStatsOption(ctx context.Context, companyID string, option StatsOption) (StatsOption, error)
 }
 
 // AgentStats is the per-agent statistics block (ordered as returned by the store).

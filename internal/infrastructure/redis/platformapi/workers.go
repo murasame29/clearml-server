@@ -54,7 +54,18 @@ func (s *WorkerStore) Get(ctx context.Context, key string) (*port.Worker, error)
 	return &worker, nil
 }
 
-func (s *WorkerStore) Save(ctx context.Context, worker *port.Worker, companyID string) error {
+func (s *WorkerStore) Save(ctx context.Context, worker *port.Worker, companyID string, stamp port.Stamp) error {
+	now := s.now()
+	if stamp.Has(port.StampRegister) {
+		worker.RegisterTime = port.NewTime(now)
+	}
+	if stamp.Has(port.StampActivity) {
+		worker.LastActivityTime = port.NewTime(now)
+	}
+	if stamp.Has(port.StampReport) {
+		reported := port.NewTime(now)
+		worker.LastReportTime = &reported
+	}
 	payload, err := json.Marshal(worker)
 	if err != nil {
 		return fmt.Errorf("encode worker: %w", err)
@@ -63,7 +74,7 @@ func (s *WorkerStore) Save(ctx context.Context, worker *port.Worker, companyID s
 	if err := s.client.SetEx(ctx, worker.Key, payload, timeout).Err(); err != nil {
 		return fmt.Errorf("save worker: %w", err)
 	}
-	member := redis.Z{Score: float64(s.now().Unix() + int64(worker.RegisterTimeout)), Member: worker.Key}
+	member := redis.Z{Score: float64(now.Unix() + int64(worker.RegisterTimeout)), Member: worker.Key}
 	if err := s.client.ZAdd(ctx, allWorkersKey(companyID), member).Err(); err != nil {
 		return fmt.Errorf("index worker: %w", err)
 	}
