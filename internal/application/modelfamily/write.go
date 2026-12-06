@@ -628,7 +628,7 @@ func (s *Service) setReady(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]any{"updated": updated}
+	out := map[string]any{"updated": updated, "fields": map[string]any{}}
 	if task != nil {
 		out["published_task"] = task
 	}

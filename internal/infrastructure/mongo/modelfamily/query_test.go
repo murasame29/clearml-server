@@ -1,6 +1,7 @@
 package modelfamily
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"strings"
@@ -267,6 +268,8 @@ func TestPaging(t *testing.T) {
 	}{
 		{"defaults", map[string]any{}, 0, 500, true, 0, 0},
 		{"page and size", map[string]any{"page": float64(2), "page_size": float64(10)}, 20, 10, true, 0, 0},
+		{"json number paging", map[string]any{"page": json.Number("2"), "page_size": json.Number("10")}, 20, 10, true, 0, 0},
+		{"non integer size", map[string]any{"page_size": "x"}, 0, 0, false, 400, 12},
 		{"size capped", map[string]any{"page_size": float64(5000)}, 0, 500, true, 0, 0},
 		{"scroll", map[string]any{"start": float64(30), "size": float64(15)}, 30, 15, true, 0, 0},
 		{"null page size", map[string]any{"page_size": nil}, 0, 0, false, 400, 11},

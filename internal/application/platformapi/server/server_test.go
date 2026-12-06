@@ -190,7 +190,7 @@ func TestGetStats(t *testing.T) {
 	data := testutil.Data(t, resp)
 	srv := data["server"].(map[string]any)
 	experiments := srv["experiments"].(map[string]any)
-	if data["company_id"] != "company-1" || data["time"] != "2024-05-06T07:08:09Z" || srv["version"] != "9.9.9-test" || srv["uuid"] != "uuid-1" {
+	if data["company_id"] != "company-1" || data["time"] != "2024-05-06T07:08:09+00:00" || srv["version"] != "9.9.9-test" || srv["uuid"] != "uuid-1" {
 		t.Fatalf("data %v", data)
 	}
 	if srv["queues"].(map[string]any)["count"] != float64(3) || srv["users"].(map[string]any)["count"] != float64(5) || srv["resources"].(map[string]any)["num_cores"] != float64(4) {

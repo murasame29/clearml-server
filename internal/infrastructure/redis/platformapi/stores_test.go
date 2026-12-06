@@ -48,7 +48,7 @@ func TestWorkerStoreRoundTrip(t *testing.T) {
 	if err := json.Unmarshal([]byte(fake.strings[entry.Key]), &stored); err != nil {
 		t.Fatal(err)
 	}
-	if stored["register_time"] != "2024-05-06T07:08:09.123000Z" || stored["tags"].([]any)[0] != "gpu" {
+	if stored["register_time"] != "2024-05-06T07:08:09.123000+00:00" || stored["tags"].([]any)[0] != "gpu" {
 		t.Fatalf("stored %v", stored)
 	}
 	got, err := store.Get(ctx, entry.Key)

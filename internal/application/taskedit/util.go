@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
+	"github.com/clearml/clearml-server/internal/model"
 )
 
 const deletedPrefix = "__DELETED__"
@@ -328,10 +329,8 @@ func unescapeMapKeys(m map[string]any) map[string]any {
 	return out
 }
 
-// formatTime renders a time like the legacy server JSON encoder.
-func formatTime(t time.Time) string {
-	return t.UTC().Format("2006-01-02T15:04:05.000000") + "+00:00"
-}
+// formatTime renders a time like the legacy server JSON encoder (fraction only when set).
+func formatTime(t time.Time) string { return model.FormatTime(t) }
 
 // jsonSafe converts values in a response so that datetimes are serialized as strings.
 func jsonSafe(v any) any {

@@ -389,7 +389,7 @@ func normalizeDoc(d bson.M) map[string]any {
 			k = "id"
 		}
 		if dt, ok := v.(bson.DateTime); ok {
-			v = dt.Time().UTC().Format("2006-01-02T15:04:05.000Z")
+			v = model.FormatTime(dt.Time())
 		}
 		out[k] = v
 	}

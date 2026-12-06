@@ -36,6 +36,8 @@ type Case struct {
 	// this response, e.g. {"task_id": "data.id"}. Later cases reference them as
 	// {{task_id}}; each target substitutes its own captured value.
 	Capture map[string]string
+	// ExpectStatus is the HTTP status the reference must return; 0 skips the check.
+	ExpectStatus int
 	// After runs sequentially once this case was sent, to check side effects.
 	After []Case
 	// CompareHeaders lists response headers compared in addition to Content-Type.
@@ -125,6 +127,7 @@ func (r *Runner) SetVar(target, name, value string) {
 // Run executes the case and its After steps and returns all mismatches.
 func (r *Runner) Run(ctx context.Context, c Case) ([]Mismatch, error) {
 	var out []Mismatch
+	refIDs, candIDs := newIDTable(), newIDTable()
 	for _, step := range append([]Case{c}, c.After...) {
 		a, err := r.Do(ctx, r.Ref, step)
 		if err != nil {
@@ -148,7 +151,10 @@ func (r *Runner) Run(ctx context.Context, c Case) ([]Mismatch, error) {
 				return out, fmt.Errorf("candidate %s: %w", step.Name, err)
 			}
 		}
-		out = append(out, Compare(step, a, b)...)
+		if err := checkExpected(step, a); err != nil {
+			return out, fmt.Errorf("reference %s: %w", step.Name, err)
+		}
+		out = append(out, compareWith(step, a, b, refIDs, candIDs)...)
 		if err := r.capture(r.Ref, step, a); err != nil {
 			return out, err
 		}
@@ -157,6 +163,23 @@ func (r *Runner) Run(ctx context.Context, c Case) ([]Mismatch, error) {
 		}
 	}
 	return out, nil
+}
+
+// checkExpected fails when the reference did not return the declared status
+// or a result_code in meta that disagrees with it.
+func checkExpected(c Case, resp *Response) error {
+	if c.ExpectStatus == 0 {
+		return nil
+	}
+	if resp.Status != c.ExpectStatus {
+		return fmt.Errorf("status %d, expected %d: %s", resp.Status, c.ExpectStatus, describe(resp.Body))
+	}
+	if code, ok := LookupPath(resp.Body, "meta.result_code"); ok {
+		if n, isNum := code.(float64); isNum && int(n) != c.ExpectStatus {
+			return fmt.Errorf("meta.result_code %d, expected %d", int(n), c.ExpectStatus)
+		}
+	}
+	return nil
 }
 
 func (r *Runner) capture(t Target, c Case, resp *Response) error {
@@ -180,7 +203,12 @@ func (r *Runner) Do(ctx context.Context, t Target, c Case) (*Response, error) {
 }
 
 func (r *Runner) newRequest(ctx context.Context, t Target, c Case) (*http.Request, error) {
-	subst := func(s string) string { return substitute(s, r.vars[t.Name]) }
+	var missing []string
+	subst := func(s string) string {
+		out, m := substitute(s, r.vars[t.Name])
+		missing = append(missing, m...)
+		return out
+	}
 	var body io.Reader
 	switch {
 	case c.RawBody != "":
@@ -221,6 +249,9 @@ func (r *Runner) newRequest(ctx context.Context, t Target, c Case) (*http.Reques
 	for k, v := range c.Cookies {
 		req.AddCookie(&http.Cookie{Name: k, Value: subst(v)})
 	}
+	if len(missing) > 0 {
+		return nil, fmt.Errorf("%s %s: unresolved variables %v", t.Name, c.Name, missing)
+	}
 	return req, nil
 }
 
@@ -239,14 +270,18 @@ func (r *Runner) do(req *http.Request) (*Response, error) {
 
 var reVar = regexp.MustCompile(`\{\{([A-Za-z0-9_]+)\}\}`)
 
-func substitute(s string, vars map[string]string) string {
-	return reVar.ReplaceAllStringFunc(s, func(m string) string {
+// substitute replaces {{var}} and returns the names that had no value.
+func substitute(s string, vars map[string]string) (string, []string) {
+	var missing []string
+	out := reVar.ReplaceAllStringFunc(s, func(m string) string {
 		name := reVar.FindStringSubmatch(m)[1]
 		if v, ok := vars[name]; ok {
 			return v
 		}
+		missing = append(missing, name)
 		return m
 	})
+	return out, missing
 }
 
 // LookupPath resolves a dotted path ("data.id", "data.items[0].name").
@@ -335,21 +370,62 @@ var (
 	timeKey    = regexp.MustCompile(`(?i)(^|_)(time|timestamp|created|last_update|last_change|last_login|last_iteration|started|completed|first_seen|last_seen)(_|$)`)
 )
 
-// Normalize replaces non-deterministic values with stable placeholders.
-func Normalize(v any) any { return normalize("", v) }
+// idTable numbers entity IDs in order of first appearance, so a server that
+// returns a different entity where the other returned the same one differs.
+type idTable struct{ seen map[string]int }
 
-func normalize(key string, v any) any {
+func newIDTable() *idTable { return &idTable{seen: map[string]int{}} }
+
+func (t *idTable) placeholder(id string) string {
+	n, ok := t.seen[id]
+	if !ok {
+		n = len(t.seen) + 1
+		t.seen[id] = n
+	}
+	return fmt.Sprintf("<ID#%d>", n)
+}
+
+// timeClass keeps a timestamp's layout (separator, zone style, 3 digit or full
+// fraction) and drops its value. Python omits a zero fraction, so no fraction
+// counts as the full layout.
+func timeClass(s string) string {
+	m := reTime.FindStringSubmatch(s)
+	sep := "T"
+	if strings.Contains(s, " ") {
+		sep = " "
+	}
+	frac := "full"
+	if len(m[1]) == 4 {
+		frac = "ms"
+	}
+	zone := m[2]
+	if zone == "" {
+		zone = "naive"
+	}
+	return fmt.Sprintf("<TIME sep=%q frac=%s zone=%s>", sep, frac, zone)
+}
+
+// Normalize replaces non-deterministic values with stable placeholders; IDs are
+// numbered by first appearance.
+func Normalize(v any) any { return normalize(newIDTable(), "", v) }
+
+func normalize(ids *idTable, key string, v any) any {
 	switch x := v.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(x))
-		for k, e := range x {
-			out[k] = normalize(k, e)
+		keys := make([]string, 0, len(x))
+		for k := range x {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			out[k] = normalize(ids, k, x[k])
 		}
 		return out
 	case []any:
 		out := make([]any, len(x))
 		for i, e := range x {
-			out[i] = normalize(key, e)
+			out[i] = normalize(ids, key, e)
 		}
 		return out
 	case string:
@@ -357,14 +433,14 @@ func normalize(key string, v any) any {
 		case x != "" && tokenKey.MatchString(key):
 			return "<TOKEN>"
 		case reUUID.MatchString(x), reHex32.MatchString(x):
-			return "<ID>"
+			return ids.placeholder(x)
 		case reTime.MatchString(x):
-			return "<TIME>"
+			return timeClass(x)
 		case reJWT.MatchString(x) && len(x) > 40:
 			return "<TOKEN>"
 		}
-		x = reUUIDAny.ReplaceAllString(x, "<ID>")
-		x = reHex32Any.ReplaceAllString(x, "<ID>")
+		x = reUUIDAny.ReplaceAllStringFunc(x, ids.placeholder)
+		x = reHex32Any.ReplaceAllStringFunc(x, ids.placeholder)
 		return x
 	case float64:
 		// Epoch seconds/milliseconds under time-like keys.
@@ -377,6 +453,10 @@ func normalize(key string, v any) any {
 
 // Compare diffs status, selected headers and normalized body of two responses.
 func Compare(c Case, ref, cand *Response) []Mismatch {
+	return compareWith(c, ref, cand, newIDTable(), newIDTable())
+}
+
+func compareWith(c Case, ref, cand *Response, refIDs, candIDs *idTable) []Mismatch {
 	var out []Mismatch
 	add := func(path, a, b string) { out = append(out, Mismatch{Case: c.Name, Path: path, Ref: a, Cand: b}) }
 	if ref.Status != cand.Status {
@@ -396,7 +476,7 @@ func Compare(c Case, ref, cand *Response) []Mismatch {
 	for _, p := range c.UnorderedPaths {
 		unordered[p] = true
 	}
-	diff("body", Normalize(ref.Body), Normalize(cand.Body), ignore, unordered, add)
+	diff("body", normalize(refIDs, "", ref.Body), normalize(candIDs, "", cand.Body), ignore, unordered, add)
 	return out
 }
 

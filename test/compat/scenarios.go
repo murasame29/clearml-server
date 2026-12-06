@@ -3,10 +3,26 @@ package compat
 // ScenarioCases returns stateful, authenticated end-to-end scenarios. Each
 // scenario creates resources on both targets and captures the per-target IDs
 // so follow-up requests address the same logical resources. The {{run}}
-// placeholder is replaced with a per-run unique suffix.
+// placeholder is replaced with a per-run unique suffix. Every step must return
+// 200 on the reference unless it declares ExpectStatus.
 func ScenarioCases() []Case {
-	typesUnordered := []string{"data.types"}
-	frameworksUnordered := []string{"data.frameworks"}
+	return withDefaultStatus(scenarioCases(), 200)
+}
+
+func withDefaultStatus(cases []Case, status int) []Case {
+	for i := range cases {
+		if cases[i].ExpectStatus == 0 {
+			cases[i].ExpectStatus = status
+		}
+		cases[i].After = withDefaultStatus(cases[i].After, status)
+	}
+	return cases
+}
+
+func scenarioCases() []Case {
+	// The two servers hold different pre-existing data, so these lists cannot match.
+	ignoredTypes := []string{"data.types"}
+	ignoredFrameworks := []string{"data.frameworks"}
 	return []Case{
 		{
 			Name: "auth get credentials", Path: "/auth.get_credentials", Body: map[string]any{},
@@ -63,7 +79,7 @@ func ScenarioCases() []Case {
 				{Name: "task get hyper params", Path: "/tasks.get_hyper_params", Body: map[string]any{
 					"tasks": []any{"{{tid}}"},
 				}},
-				{Name: "task get types", Path: "/tasks.get_types", Body: map[string]any{}, UnorderedPaths: typesUnordered},
+				{Name: "task get types", Path: "/tasks.get_types", Body: map[string]any{}, IgnorePaths: ignoredTypes},
 				{Name: "task started", Path: "/tasks.started", Body: map[string]any{"task": "{{tid}}"}},
 				{Name: "task stopped", Path: "/tasks.stopped", Body: map[string]any{"task": "{{tid}}"}},
 				{Name: "task close", Path: "/tasks.close", Body: map[string]any{"task": "{{tid}}"}},
@@ -77,7 +93,7 @@ func ScenarioCases() []Case {
 			Name: "model lifecycle",
 			Path: "/models.create",
 			Body: map[string]any{
-				"name": "compat-model-{{run}}", "uri": "file:///tmp/model", "labels": map[string]any{"a": 1}, "tags": []any{"x"},
+				"name": "compat-model-{{run}}", "uri": "file:///tmp/model", "ready": false, "labels": map[string]any{"a": 1}, "tags": []any{"x"},
 			},
 			Capture: map[string]string{"mid": "data.id"},
 			After: []Case{
@@ -92,7 +108,7 @@ func ScenarioCases() []Case {
 						map[string]any{"key": "k", "value": "v", "type": "str"},
 					},
 				}},
-				{Name: "model get frameworks", Path: "/models.get_frameworks", Body: map[string]any{}, UnorderedPaths: frameworksUnordered},
+				{Name: "model get frameworks", Path: "/models.get_frameworks", Body: map[string]any{}, IgnorePaths: ignoredFrameworks},
 				{Name: "model delete", Path: "/models.delete", Body: map[string]any{"model": "{{mid}}"}},
 			},
 		},
@@ -142,11 +158,27 @@ func ScenarioCases() []Case {
 					"task": "{{etid}}", "type": "training_stats_scalar", "metric": "m", "variant": "v", "value": 1.5, "iter": 1,
 				}},
 				{Name: "events get task log", Path: "/events.get_task_log", Body: map[string]any{"task": "{{etid}}"}},
-				{Name: "events get task metrics", Path: "/events.get_task_metrics", Body: map[string]any{"task": "{{etid}}"}},
+				{Name: "events get task metrics", Path: "/events.get_task_metrics", Body: map[string]any{
+					"tasks": []any{"{{etid}}"}, "event_type": "training_stats_scalar",
+				}},
 				{Name: "events task delete", Path: "/tasks.delete", Body: map[string]any{"task": "{{etid}}", "force": true}},
 				{Name: "events project delete", Path: "/projects.delete", Body: map[string]any{
 					"project": "{{event_pid}}", "force": true, "delete_contents": true,
 				}},
+			},
+		},
+		{
+			Name: "worker lifecycle",
+			Path: "/workers.register",
+			Body: map[string]any{"worker": "compat-worker-{{run}}", "timeout": 60, "tags": []any{"compat-{{run}}"}},
+			After: []Case{
+				{Name: "worker get all", Path: "/workers.get_all", Body: map[string]any{
+					"last_seen": 60, "tags": []any{"compat-{{run}}"},
+				}, IgnorePaths: []string{"data.workers[0].ip"}},
+				{Name: "worker status report", Path: "/workers.status_report", Body: map[string]any{
+					"worker": "compat-worker-{{run}}", "timestamp": 1700000000000,
+				}},
+				{Name: "worker unregister", Path: "/workers.unregister", Body: map[string]any{"worker": "compat-worker-{{run}}"}},
 			},
 		},
 		{

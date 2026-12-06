@@ -3,6 +3,8 @@ package contract
 import (
 	"encoding/json"
 	"strings"
+
+	"github.com/clearml/clearml-server/internal/model"
 )
 
 // BackendUserMap renders a backend user as the API dict. Preferences are included on request.
@@ -18,7 +20,7 @@ func BackendUserMap(u *BackendUser, withPreferences bool) map[string]any {
 	set("avatar", u.Avatar)
 	set("created_in_version", u.CreatedInVersion)
 	if u.Created != nil {
-		m["created"] = u.Created.UTC().Format("2006-01-02T15:04:05.000Z")
+		m["created"] = model.FormatTime(*u.Created)
 	}
 	if withPreferences {
 		m["preferences"] = u.Preferences

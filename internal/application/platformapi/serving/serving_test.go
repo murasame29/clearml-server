@@ -258,7 +258,7 @@ func TestGetEndpointsSummarisesByURL(t *testing.T) {
 			t.Errorf("%s=%v, want %v", key, ep[key], value)
 		}
 	}
-	if ep["last_update"] != "2024-05-06T07:09:09Z" {
+	if ep["last_update"] != "2024-05-06T07:09:09+00:00" {
 		t.Errorf("last_update=%v", ep["last_update"])
 	}
 }
