@@ -75,3 +75,19 @@ export function displayValue(value: unknown): string {
   if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return value.toString();
   return JSON.stringify(value) ?? '';
 }
+
+const pad2 = (value: number) => String(value).padStart(2, '0');
+
+/** Port of the official duration pipe: the two most significant units, such as "1:05h". */
+export function durationText(value?: number | null): string {
+  if (!value && value !== 0) return '';
+  if (value === 0) return '>1 s';
+  const days = Math.floor(value / 86400);
+  const hours = Math.floor((value % 86400) / 3600) % 100;
+  const minutes = Math.floor((value % 3600) / 60) % 100;
+  const seconds = Math.floor(value % 60) % 100;
+  if (days) return hours ? `${days}:${pad2(hours)}d` : `${days}d`;
+  if (hours) return minutes ? `${hours}:${pad2(minutes)}h` : `${hours}h`;
+  if (minutes) return seconds ? `${minutes}:${pad2(seconds)}m` : `${minutes}m`;
+  return seconds ? `${seconds}s` : 's';
+}

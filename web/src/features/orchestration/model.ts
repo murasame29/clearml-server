@@ -34,16 +34,19 @@ const queueFields = ['display_name', 'last_update', 'name', 'tags', 'workers', '
 
 const withCaption = (queues: QueueRow[]): QueueRow[] => queues.map((queue) => ({ ...queue, caption: queue.display_name || queue.name }));
 
+/** Lists workers. */
 export async function fetchWorkers(): Promise<WorkerRow[]> {
   const res = await api<{ workers: WorkerRow[] }>('workers.get_all', {});
   return (res.workers ?? []).map((worker) => ({ ...worker, name: worker.id }));
 }
 
+/** Lists queues with their stats. */
 export async function fetchQueues(): Promise<QueueRow[]> {
   const res = await api<{ queues: QueueRow[] }>('queues.get_all_ex', { only_fields: queueFields, count_task_entries: true, max_task_entries: 1 });
   return withCaption(res.queues ?? []);
 }
 
+/** Loads one queue with its entries. */
 export async function fetchQueue(id: string): Promise<QueueRow | null> {
   const res = await api<{ queues?: QueueRow[] }>('queues.get_all_ex', { id: [id] });
   const queue = withCaption(res.queues ?? [])[0];
@@ -57,6 +60,7 @@ export async function fetchQueue(id: string): Promise<QueueRow | null> {
   return queue;
 }
 
+/** Lists queue ids and names. */
 export async function fetchQueueNames(): Promise<QueueRow[]> {
   const res = await api<{ queues: QueueRow[] }>('queues.get_all_ex', { only_fields: ['name', 'display_name', 'id'] });
   return withCaption(res.queues ?? []);

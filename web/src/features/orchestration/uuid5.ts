@@ -1,6 +1,7 @@
 // RFC 4122 name-based UUID v5 (SHA-1), same as uuid.v5(url, uuid.v5.URL) used by the official serving effects.
 const URL_NAMESPACE = '6ba7b811-9dad-11d1-80b4-00c04fd430c8';
 
+/* eslint-disable no-restricted-syntax -- SHA-1 is a word-level state machine; mutable registers are the algorithm. */
 function sha1(bytes: number[]): number[] {
   const words: number[] = [];
   const length = bytes.length;
@@ -35,7 +36,9 @@ function sha1(bytes: number[]): number[] {
   [h0, h1, h2, h3, h4].forEach((h) => { for (let s = 24; s >= 0; s -= 8) out.push((h >>> s) & 0xff); });
   return out;
 }
+/* eslint-enable no-restricted-syntax */
 
+/** RFC 4122 name-based UUID v5 of a URL. */
 export function uuidV5Url(name: string): string {
   const namespace = URL_NAMESPACE.replace(/-/g, '').match(/../g)?.map((hex) => parseInt(hex, 16)) ?? [];
   const hash = sha1([...namespace, ...new TextEncoder().encode(name)]).slice(0, 16);

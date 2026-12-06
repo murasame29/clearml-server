@@ -5,18 +5,19 @@ export { errorMessage };
 
 type Toast = { id: number; severity: 'success' | 'error' | 'warn'; message: string };
 
-let toasts: Toast[] = [];
-let nextId = 1;
+const store: { toasts: Toast[]; nextId: number } = { toasts: [], nextId: 1 };
 const listeners = new Set<() => void>();
 
 const emit = () => listeners.forEach((listener) => listener());
 
+/** Shows a toast on the orchestration pages. */
 export function showToast(severity: Toast['severity'], message: string) {
-  const id = nextId++;
-  toasts = [...toasts, { id, severity, message }];
+  const id = store.nextId;
+  store.nextId += 1;
+  store.toasts = [...store.toasts, { id, severity, message }];
   emit();
   window.setTimeout(() => {
-    toasts = toasts.filter((toast) => toast.id !== id);
+    store.toasts = store.toasts.filter((toast) => toast.id !== id);
     emit();
   }, 5000);
 }
@@ -26,8 +27,9 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener); };
 };
 
+/** Renders the orchestration toasts. */
 export function ToastHost() {
-  const items = useSyncExternalStore(subscribe, () => toasts);
+  const items = useSyncExternalStore(subscribe, () => store.toasts);
   if (!items.length) return null;
   return (
     <div className="orch-toasts" role="status" aria-live="polite">

@@ -1,4 +1,6 @@
 // Task detail / hyper-parameter diff model (port of jsonToDiffConvertor + experiment-compare-base).
+import { durationText } from '../../lib/format';
+
 export type JsonValue = string | number | boolean | null | undefined | JsonValue[] | JsonObject;
 export type JsonObject = { [key: string]: JsonValue };
 type Container = JsonObject | JsonValue[];
@@ -124,19 +126,8 @@ export function formatDetailDate(value?: string | null): string {
   return `${month} ${date.getDate()} ${date.getFullYear()} ${date.getHours()}:${pad(date.getMinutes())}`;
 }
 
-/** Port of the official duration pipe: the two most significant units, such as "1:05h". */
-export function durationPipe(value?: number | null): string {
-  if (!value && value !== 0) return '';
-  if (value === 0) return '>1 s';
-  const days = Math.floor(value / 86400);
-  const hours = Math.floor((value % 86400) / 3600) % 100;
-  const minutes = Math.floor((value % 3600) / 60) % 100;
-  const seconds = Math.floor(value % 60) % 100;
-  if (days) return hours ? `${days}:${pad(hours)}d` : `${days}d`;
-  if (hours) return minutes ? `${hours}:${pad(minutes)}h` : `${hours}h`;
-  if (minutes) return seconds ? `${minutes}:${pad(seconds)}m` : `${minutes}m`;
-  return seconds ? `${seconds}s` : 's';
-}
+/** Port of the official duration pipe; see durationText. */
+export const durationPipe = durationText;
 
 // ---- raw API task -> details structure (experiment-details-reverter) ----
 type RawModel = { id?: string; name?: string; framework?: string; project?: { id?: string }; design?: JsonValue };

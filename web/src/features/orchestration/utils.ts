@@ -1,4 +1,6 @@
 import { formatDistance } from 'date-fns';
+import { durationText } from '../../lib/format';
+import { fieldOf } from '../../lib/json';
 
 export const SORT_ASC = 1;
 export const SORT_DESC = -1;
@@ -6,6 +8,7 @@ export const SORT_DESC = -1;
 export type SortField = { field: string; order: number };
 
 // Port of addMultipleSortColumns (webapp-common/shared/utils/shared-utils.ts).
+/** Next sort order after a header click; shift adds a secondary sort. */
 export function nextSort(old: SortField[], colId: string, isShift: boolean): SortField[] {
   const current = old.find((field) => field.field === colId);
   const next = { field: colId, order: current?.order ? current.order * -1 : SORT_DESC };
@@ -13,28 +16,27 @@ export function nextSort(old: SortField[], colId: string, isShift: boolean): Sor
   return current ? old.map((field) => (field.field === colId ? next : field)) : [...old, next];
 }
 
+/** Reads a nested value by a dotted path such as "a.b[0].c". */
 export function getPath(entry: unknown, path: string): unknown {
   const parts = path.replace(/\[(\d+)\]/g, '.$1').split('.');
-  let value: unknown = entry;
-  for (const part of parts) {
-    if (value === null || value === undefined) return undefined;
-    value = (value as Record<string, unknown>)[part];
-  }
-  return value;
+  return parts.reduce<unknown>((value, part) => (typeof value === 'object' && value !== null ? fieldOf(value, part) : undefined), entry);
 }
 
+/** Sorts rows by several fields; missing values go last. */
 export function sortRows<T>(rows: T[], fields: SortField[]): T[] {
-  const keyOf = (row: T, field: string) => {
+  const keyOf = (row: T, field: string): string | number | undefined => {
     const value = getPath(row, field);
-    return typeof value === 'string' ? value.toLowerCase() : value;
+    if (typeof value === 'string') return value.toLowerCase();
+    if (typeof value === 'number') return value;
+    return typeof value === 'boolean' ? Number(value) : undefined;
   };
   return [...rows].sort((a, b) => {
     for (const { field, order } of fields) {
-      const av = keyOf(a, field) as number | string | undefined | null;
-      const bv = keyOf(b, field) as number | string | undefined | null;
+      const av = keyOf(a, field);
+      const bv = keyOf(b, field);
       if (av === bv) continue;
-      if (av === undefined || av === null) return 1;
-      if (bv === undefined || bv === null) return -1;
+      if (av === undefined) return 1;
+      if (bv === undefined) return -1;
       if (av < bv) return -order;
       if (av > bv) return order;
     }
@@ -43,12 +45,11 @@ export function sortRows<T>(rows: T[], fields: SortField[]): T[] {
 }
 
 // Port of TimeAgoPipe (moment-style fromNow).
+/** "x minutes ago" text like the official TimeAgoPipe. */
 export function timeAgo(value?: string | number | null): string | null {
   if (value === undefined || value === null || value === '') return null;
-  let date: Date;
-  if (typeof value === 'number') date = new Date(value);
-  else if (Date.parse(value) > 0) date = new Date(/(\+00:00|Z)$/.test(value) ? value : `${value}+00:00`);
-  else return value;
+  if (typeof value === 'string' && !(Date.parse(value) > 0)) return value;
+  const date = typeof value === 'number' ? new Date(value) : new Date(/(\+00:00|Z)$/.test(value) ? value : `${value}+00:00`);
   const seconds = Math.round((Date.now() - date.getTime()) / 1000);
   const minutes = Math.round(seconds / 60);
   const hours = Math.round(minutes / 60);
@@ -69,6 +70,7 @@ export function timeAgo(value?: string | number | null): string | null {
 }
 
 // Port of DurationFormaterPipe 'ms' + 'ddhhmmss'.
+/** Formats milliseconds as "01d 02h 03m 04s". */
 export function formatRunTime(ms?: number | null): string {
   if (!ms) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -76,54 +78,21 @@ export function formatRunTime(ms?: number | null): string {
   const minutes = Math.floor((ms / 60000) % 60);
   const hours = Math.floor((ms / 3600000) % 24);
   const days = Math.floor(ms / 86400000);
-  const parts: string[] = [];
-  if (days) parts.push(`${pad(days)}d`);
-  if (days || hours) parts.push(`${pad(hours)}h`);
-  if (days || hours || minutes) parts.push(`${pad(minutes)}m`);
-  parts.push(`${pad(seconds)}s`);
-  return parts.join(' ');
+  return [
+    days ? `${pad(days)}d` : '',
+    days || hours ? `${pad(hours)}h` : '',
+    days || hours || minutes ? `${pad(minutes)}m` : '',
+    `${pad(seconds)}s`,
+  ].filter(Boolean).join(' ');
 }
 
-// Port of DurationPipe (webapp-common/shared/pipes/duration.pipe.ts).
-export function formatDuration(value?: number | null): string {
-  if (!value && value !== 0) return '';
-  if (value === 0) return '>1 s';
-  const result: string[] = [];
-  let units = 's';
-  let rest = value;
-  const days = Math.floor(rest / 86400);
-  if (days) {
-    units = 'd';
-    result.push(String(days));
-  }
-  rest %= 86400;
-  const hours = Math.floor(rest / 3600) % 100;
-  if (days && !hours) return `${result}${units}`;
-  if (hours) {
-    result.push(units === 'd' ? String(hours).padStart(2, '0') : String(hours));
-    if (result.length === 2) return `${result.join(':')}${units}`;
-    units = 'h';
-  }
-  rest %= 3600;
-  const minutes = Math.floor(rest / 60) % 100;
-  if (hours && !minutes) return `${result}${units}`;
-  if (minutes) {
-    result.push(result.length > 0 ? String(minutes).padStart(2, '0') : String(minutes));
-    if (result.length === 2) return `${result.join(':')}${units}`;
-    units = 'm';
-  }
-  rest %= 60;
-  const seconds = Math.floor(rest) % 100;
-  if (seconds) {
-    result.push(result.length > 0 ? String(seconds).padStart(2, '0') : String(seconds));
-    if (result.length === 2) return `${result.join(':')}${units}`;
-    units = 's';
-  }
-  return `${result.join(':')}${units}`;
-}
+/** Port of DurationPipe (webapp-common/shared/pipes/duration.pipe.ts). */
+export const formatDuration = durationText;
 
+/** Formats a number with thousands separators. */
 export const formatNumber = (value?: number | null) => (value === undefined || value === null ? '' : value.toLocaleString('en-US'));
 
+/** Human wait time, such as "5 minutes". */
 export const waitTimeFormatter = (value: number) => formatDistance(0, value * 1000, { includeSeconds: true });
 
 const HOUR = 3600;
@@ -139,17 +108,14 @@ export const timeFrameOptions = [
 ];
 
 // Port of humanizeUsage for byte-like units used by the worker charts.
+/** Formats a value with byte or K/M/B units. */
 export function humanizeValue(unit: string | undefined, value: number): string {
   if (unit === 'Byte' || unit === 'B/s') {
     const suffix = unit === 'B/s' ? '/s' : '';
     const steps = ['B', 'KB', 'MB', 'GB', 'TB'];
-    let v = value;
-    let i = 0;
-    while (Math.abs(v) >= 1024 && i < steps.length - 1) {
-      v /= 1024;
-      i += 1;
-    }
-    return `${Number(v.toFixed(2))} ${steps[i]}${suffix}`;
+    const abs = Math.abs(value);
+    const i = abs >= 1024 ? Math.min(steps.length - 1, Math.floor(Math.log2(abs) / 10)) : 0;
+    return `${Number((value / 1024 ** i).toFixed(2))} ${steps[i]}${suffix}`;
   }
   const abs = Math.abs(value);
   const suffixes: [number, string][] = [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
@@ -159,6 +125,7 @@ export function humanizeValue(unit: string | undefined, value: number): string {
   return `${Number(value.toFixed(3))}`;
 }
 
+/** Project id of a task reference, or "*". */
 export const projectIdOf = (task?: { project?: { id?: string } | string } | null): string => {
   const project = task?.project;
   if (!project) return '*';

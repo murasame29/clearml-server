@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { CopyButton, SelectBox } from './common';
@@ -42,7 +42,6 @@ const toTopic = (series: HistorySeries | undefined, index: number, forceTitle?: 
 function ServingChart({ label, metric, url, timeFrame, legends }: { label: string; metric: string; url: string; timeFrame: string; legends: React.MutableRefObject<string[]> }) {
   const [data, setData] = useState<Topic[] | null>(null);
   const dataRef = useRef<Topic[] | null>(null);
-  const [colorsVersion, setColorsVersion] = useState(0);
 
   const load = useCallback(async (refresh: boolean, signal: { cancelled: boolean }) => {
     const now = Math.floor(Date.now() / 1000);
@@ -51,38 +50,30 @@ function ServingChart({ label, metric, url, timeFrame, legends }: { label: strin
     const current = dataRef.current;
     const first = current?.find((topic) => topic.dates.length > 0)?.dates.at(-1)?.originalDate;
     const doRefresh = refresh && !!current && first !== undefined;
-    const from = doRefresh ? (first as number) / 1000 + granularity : now - range;
+    const from = doRefresh ? first / 1000 + granularity : now - range;
     try {
       const res = await api<HistoryResponse>('serving.get_endpoint_metrics_history', { endpoint_url: url, metric_type: metric, from_date: from, to_date: now, interval: granularity });
       if (signal.cancelled) return;
       const title = MEAN_METRICS.includes(metric) ? 'Mean' : 'Total';
-      let result: Topic[] = [];
       const instances = res.instances ?? {};
-      if (metric === 'cpu_count' || metric === 'gpu_count') {
-        const t = toTopic(res.total, 0, title);
-        if (t) result.push(t);
-      } else {
-        if (Object.keys(instances).length > 1) {
-          const t = toTopic(res.total, 0, title);
-          if (t) result.push(t);
-        }
-        Object.keys(instances).forEach((key, index) => {
-          const t = toTopic(instances[key], index + 1);
-          if (t) result.push(t);
-        });
-      }
-      if (doRefresh && current) {
+      const totalOnly = metric === 'cpu_count' || metric === 'gpu_count';
+      const fetched = [
+        ...(totalOnly || Object.keys(instances).length > 1 ? [toTopic(res.total, 0, title)] : []),
+        ...(totalOnly ? [] : Object.keys(instances).map((key, index) => toTopic(instances[key], index + 1))),
+      ].filter((topic) => topic !== null);
+      const merge = (base: Topic[]): Topic[] => {
+        if (!(doRefresh && current)) return base;
         const rangeStart = (now - range) * 1000;
-        const oldTopics = current.filter((topic) => !result.some((t) => t.topicID === topic.topicID));
-        result = result.map((topic) => ({
+        const oldTopics = current.filter((topic) => !base.some((t) => t.topicID === topic.topicID));
+        return base.map((topic) => ({
           ...topic,
           dates: [...(current.find((t) => t.topicName === topic.topicName)?.dates.filter((d) => (d.originalDate ?? 0) > rangeStart) ?? []), ...topic.dates].sort((a, b) => (a.originalDate ?? 0) - (b.originalDate ?? 0)),
         })).concat(oldTopics);
-      }
-      result.forEach((topic) => { if (!legends.current.includes(topic.topicName)) legends.current.push(topic.topicName); });
+      };
+      const result = merge(fetched);
+      legends.current = [...legends.current, ...result.map((topic) => topic.topicName).filter((name, index, all) => !legends.current.includes(name) && all.indexOf(name) === index)];
       dataRef.current = result;
       setData(result);
-      setColorsVersion((v) => v + 1);
     } catch {
       if (signal.cancelled) return;
       if (!refresh) { dataRef.current = []; setData([]); }
@@ -98,8 +89,8 @@ function ServingChart({ label, metric, url, timeFrame, legends }: { label: strin
     return () => { signal.cancelled = true; window.clearInterval(timer); };
   }, [load]);
 
-  const colors = useMemo(() => (data ?? []).map((topic) => PRESET_COLORS[Math.max(0, legends.current.indexOf(topic.topicName)) % PRESET_COLORS.length]),
-    [data, colorsVersion, legends]);
+  // legends is a shared ref filled while loading, so the colors are read on every render.
+  const colors = (data ?? []).map((topic) => PRESET_COLORS[Math.max(0, legends.current.indexOf(topic.topicName)) % PRESET_COLORS.length]);
   return (
     <section className="orch-stats serving-stats" aria-label={label}>
       <div className="orch-stats__header"><div className="orch-stats__title primary">{label}</div></div>
@@ -243,10 +234,11 @@ function General({ endpoint }: { endpoint: EndpointDetails }) {
   );
 }
 
+/** Model endpoint detail panel with general info and monitor charts. */
 export function EndpointInfo({ endpoint, subTab, onTab, onClose, missing }: { endpoint: Endpoint | null; subTab: 'general' | 'monitor'; onTab: (tab: 'general' | 'monitor') => void; onClose: () => void; missing?: boolean }) {
   const details = useQuery({
     queryKey: ['orch-endpoint-details', endpoint?.url],
-    queryFn: () => fetchEndpointDetails(endpoint?.url as string),
+    queryFn: () => fetchEndpointDetails(endpoint?.url ?? ''),
     enabled: !!endpoint?.url,
     refetchInterval: REFRESH_INTERVAL,
   });

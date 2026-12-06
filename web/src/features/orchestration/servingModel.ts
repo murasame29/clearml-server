@@ -46,14 +46,17 @@ export type EndpointDetails = Endpoint & {
 export type HistorySeries = { title?: string; dates?: number[]; values?: number[] };
 export type HistoryResponse = { total?: HistorySeries; instances?: Record<string, HistorySeries> };
 
+/** Lists active model endpoints. */
 export async function fetchEndpoints(): Promise<Endpoint[]> {
   const res = await api<{ endpoints?: Endpoint[] }>('serving.get_endpoints', {});
   return (res.endpoints ?? []).map((endpoint) => ({ ...endpoint, id: uuidV5Url(endpoint.url ?? '') }));
 }
 
+/** Lists model instances that are still loading. */
 export async function fetchLoadingInstances(): Promise<LoadingInstance[]> {
   const res = await api<{ instances?: LoadingInstance[] }>('serving.get_loading_instances', {});
   return res.instances ?? [];
 }
 
+/** Loads one endpoint with its instances. */
 export const fetchEndpointDetails = (url: string) => api<EndpointDetails>('serving.get_endpoint_details', { endpoint_url: url });

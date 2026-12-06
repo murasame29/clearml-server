@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Plotly from 'plotly.js-dist-min';
 import type { Topic } from './stats';
 import { humanizeValue } from './utils';
+import { fireAndForget } from '../../lib/async';
 
 const DEFAULT_COLORS = ['#a4a1fb', '#ff8a15', '#1da9ff', '#a5dcff', '#3f3f3f', '#464b37', '#848871', '#52489f', '#4c7273', '#ffd4a8'];
 
@@ -22,6 +23,7 @@ function niceStep(raw: number): number {
   return nice * exp;
 }
 
+/** Time series chart of statistics topics, with legend visibility kept across redraws. */
 export function LineChart({
   data,
   colors = DEFAULT_COLORS,
@@ -72,8 +74,8 @@ export function LineChart({
     const base = yMax > 0 ? yMax : 1;
     const step = integerTicks && !yTickFormatter ? Math.max(1, niceStep(base / 4)) : niceStep(base / 4);
     const top = Math.ceil(Math.max(yMax, step) / step) * step;
-    const tickvals: number[] = [];
-    for (let v = 0; v <= top + step / 1000; v += step) tickvals.push(Number(v.toFixed(6)));
+    const tickCount = Math.floor((top + step / 1000) / step) + 1;
+    const tickvals = Array.from({ length: tickCount }, (_, index) => Number((index * step).toFixed(6)));
     const format = yTickFormatter ?? ((value: number) => humanizeValue(unit, value));
     const layout: Partial<Plotly.Layout> = {
       margin: { l: yTickFormatter ? 150 : yLabel ? 60 : 40, r: 24, t: 12, b: 48 },
@@ -100,12 +102,14 @@ export function LineChart({
       },
     };
     const visibleTraces = traces.map((trace) => ({ ...trace, visible: hidden.current[trace.name] ? ('legendonly' as const) : true }));
-    void Plotly.react(node, visibleTraces, layout, { displayModeBar: false, responsive: true });
-    const onLegend = () => {
-      const current = (node as unknown as { data?: { name: string; visible?: unknown }[] }).data ?? [];
-      current.forEach((trace) => { hidden.current[trace.name] = trace.visible === 'legendonly'; });
-    };
-    (node as unknown as { on: (name: string, cb: () => void) => void }).on('plotly_restyle', onLegend);
+    fireAndForget(async () => {
+      const plotted = await Plotly.react(node, visibleTraces, layout, { displayModeBar: false, responsive: true });
+      plotted.on('plotly_restyle', () => {
+        plotted.data.forEach((trace) => {
+          if ('name' in trace && typeof trace.name === 'string') hidden.current[trace.name] = 'visible' in trace && trace.visible === 'legendonly';
+        });
+      });
+    });
   }, [traces, dark, yMax, yValues, yLabel, yTickFormatter, unit, integerTicks, range]);
 
   useEffect(() => {

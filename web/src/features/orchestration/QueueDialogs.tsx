@@ -8,6 +8,7 @@ import { containsTarget } from '../../lib/dom';
 
 const trimmedLength = (value: string) => value.trim().length;
 
+/** Dialog to create or rename a queue. */
 export function QueueFormDialog({ queue, onClose, onDone }: { queue?: QueueRow; onClose: () => void; onDone: () => void }) {
   const isEdit = !!queue;
   const [name, setName] = useState(queue?.name ?? '');
@@ -68,6 +69,7 @@ export function QueueFormDialog({ queue, onClose, onDone }: { queue?: QueueRow; 
   );
 }
 
+/** Dialog to choose the queue a task is moved to. */
 export function SelectQueueDialog({ taskName, excludeQueueId, onClose, onSelect }: { taskName?: string; excludeQueueId?: string; onClose: () => void; onSelect: (queue: QueueRow) => void }) {
   const queues = useQuery({ queryKey: ['orch-queue-select'], queryFn: fetchQueueNames });
   const [text, setText] = useState('');

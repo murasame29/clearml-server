@@ -19,6 +19,15 @@ type Dialog =
   | { type: 'clear'; queue: QueueRow }
   | { type: 'move'; entry: QueueEntry };
 
+function searchExpression(source: string): RegExp | null {
+  try {
+    return new RegExp(source, 'i');
+  } catch {
+    return null;
+  }
+}
+
+/** Queues table with the selected queue's tasks. */
 export function QueuesView() {
   const [params, setParams] = useSearchParams();
   const queueId = params.get('id');
@@ -33,25 +42,15 @@ export function QueuesView() {
   const queues = useQuery({ queryKey: ['orch-queues'], queryFn: fetchQueues, refetchInterval: REFRESH_INTERVAL });
   const selected = useQuery({
     queryKey: ['orch-queue', queueId],
-    queryFn: () => fetchQueue(queueId as string),
+    queryFn: () => fetchQueue(queueId ?? ''),
     enabled: !!queueId,
     refetchInterval: REFRESH_INTERVAL,
   });
 
   const rows = useMemo(() => {
-    let list = queues.data ?? [];
-    if (search) {
-      let expression: RegExp | null = null;
-      try {
-        expression = new RegExp(regExp ? search : search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      } catch {
-        expression = null;
-      }
-      if (expression) {
-        const exp = expression;
-        list = list.filter((queue) => [queue.id, queue.name, queue.display_name].some((value) => exp.test(value ?? '')));
-      }
-    }
+    const all = queues.data ?? [];
+    const expression = search ? searchExpression(regExp ? search : search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) : null;
+    const list = expression ? all.filter((queue) => [queue.id, queue.name, queue.display_name].some((value) => expression.test(value ?? ''))) : all;
     return sortRows(list, sort);
   }, [queues.data, search, regExp, sort]);
 
