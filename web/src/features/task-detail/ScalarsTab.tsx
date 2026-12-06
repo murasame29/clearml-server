@@ -10,6 +10,7 @@ import { useTaskDetailContext } from './context';
 import { GraphChart } from '../graphs/GraphChart';
 import { GraphViewer, type ViewerScalarSettings, type ViewerSpec } from '../graphs/GraphViewer';
 import { copyEmbedCode, type EmbedConf } from '../graphs/embed';
+import { seriesColor, useTraceColors } from './traceColors';
 
 type Histogram = Record<string, Record<string, { name: string; x: number[]; y: number[] }>>;
 type XAxis = 'iter' | 'timestamp' | 'iso_time';
@@ -41,25 +42,6 @@ function loadSettings(): Settings {
   } catch {
     return DEFAULTS;
   }
-}
-
-/** Same color derivation as the official string-to-color hash. */
-export function seriesColor(name: string): string {
-  const text = JSON.stringify(`${name.trim()}?`);
-  const seed = 16777215;
-  const factor = 49979693;
-  let b = 1;
-  let d = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    const c = text.charCodeAt(i);
-    if (c > d) d = c;
-    b = (b + c * Math.trunc(seed / d) * factor) % seed;
-  }
-  let hex = ((b * text.length) % seed).toString(16);
-  while (hex.length < 6) hex += hex;
-  let rgb = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  if ((rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 > 210) rgb = rgb.map((v) => Math.round(v * 0.88));
-  return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
 }
 
 function gaussian(data: number[], sigma: number, size: number): number[] {
@@ -98,7 +80,7 @@ function timeUnit(spanMs: number) {
 type Trace = { name: string; variant: string; x: number[]; y: number[] };
 type ChartSpec = { id: string; metric: string; title: string; traces: Trace[] };
 
-export function buildChart(spec: ChartSpec, settings: Settings, minimized: boolean): { data: Plotly.Data[]; layout: Partial<Plotly.Layout> } {
+export function buildChart(spec: ChartSpec, settings: Settings, minimized: boolean, colorFor: (name: string) => string = seriesColor): { data: Plotly.Data[]; layout: Partial<Plotly.Layout> } {
   let xTitle = 'Iterations';
   let allX = spec.traces.map((t) => t.x);
   if (settings.xAxis === 'timestamp') {
@@ -113,7 +95,7 @@ export function buildChart(spec: ChartSpec, settings: Settings, minimized: boole
   const smoothed = settings.smoothType !== 'any' && settings.weight > 0;
   const data: Plotly.Data[] = [];
   spec.traces.forEach((trace, index) => {
-    const color = seriesColor(trace.name);
+    const color = colorFor(trace.name);
     const x = allX[index];
     if (smoothed) {
       if (settings.showOriginals) {
@@ -241,6 +223,7 @@ function MetricValuesTable({ task }: { task: TaskFull }) {
 export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: number }) {
   const { minimized, navExtra } = useTaskDetailContext();
   const [settings, setSettings] = useState<Settings>(loadSettings);
+  const { colorFor, openPicker, picker } = useTraceColors();
   const [tableView, setTableView] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -305,9 +288,12 @@ export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
   };
   const built_ = useMemo(() => {
     const result: Record<string, ReturnType<typeof buildChart>> = {};
-    Object.values(charts).flat().forEach((spec) => { result[spec.id] = buildChart(spec, settings, minimized); });
+    Object.values(charts).flat().forEach((spec) => {
+      const built = buildChart(spec, settings, minimized, (name) => colorFor(name));
+      result[spec.id] = spec.traces.length === 1 ? { ...built, layout: { ...built.layout, showlegend: false } } : built;
+    });
     return result;
-  }, [charts, settings, minimized]);
+  }, [charts, settings, minimized, colorFor]);
   const visibleMetrics = metrics.filter((metric) => !hidden.has(metric));
   const toolbar = navExtra ? createPortal(
     <div className="td-scalar-buttons">
@@ -330,6 +316,7 @@ export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
   return (
     <div className={`td-scalars ${wide ? 'td-scalars--max' : ''}`}>
       {toolbar}
+      {picker}
       {viewer ? <GraphViewer spec={viewer} onClose={() => setViewer(null)} /> : null}
       {wide || drawerOpen ? (
         <aside className={`td-scalars__drawer ${wide ? 'td-scalars__drawer--side' : ''}`}>
@@ -389,6 +376,10 @@ export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
                             layout={built.layout}
                             height={450}
                             scalar
+                            title={spec.title}
+                            titleColor={spec.traces.length === 1 ? colorFor(spec.traces[0].name) : null}
+                            onTitleColor={(position) => openPicker(spec.traces[0].name, colorFor(spec.traces[0].name), position)}
+                            onLegendColor={(index, position) => { const trace = spec.traces[Math.min(index, spec.traces.length - 1)]; openPicker(trace.name, colorFor(trace.name), position); }}
                             exportName={spec.title}
                             onEmbed={() => embed(spec.metric, spec.traces.map((trace) => trace.variant))}
                             onMaximize={() => openViewer(spec)}

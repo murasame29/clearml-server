@@ -21,6 +21,15 @@ export type GraphChartProps = {
   exportName?: string;
   onEmbed?: () => void;
   onMaximize?: () => void;
+  /** HTML title above the plot (official .graph-title); the Plotly title is then left empty. */
+  title?: string;
+  /** Color dot shown before the title of single series charts. */
+  titleColor?: string | null;
+  onTitleColor?: (event: { x: number; y: number }) => void;
+  /** Indices of traces hidden through the legend (official hiddenTracesChanged). */
+  onHiddenChange?: (indices: number[]) => void;
+  /** Click on a legend swatch (official color picker entry point). */
+  onLegendColor?: (index: number, event: { x: number; y: number }) => void;
   onReady?: (element: HTMLDivElement) => void;
 };
 
@@ -36,15 +45,28 @@ function download(content: string, name: string) {
 }
 
 /** Plotly chart with the official modebar extras: hover mode, log scale, legend, JSON, embed code and maximize. */
-export function GraphChart({ data, layout, config, height = 450, className = '', highlighted, hoverMode = 'x', scalar, exportName = 'graph', onEmbed, onMaximize, onReady }: GraphChartProps) {
+export function GraphChart({ data, layout, config, height = 450, className = '', highlighted, hoverMode = 'x', scalar, exportName = 'graph', onEmbed, onMaximize, title, titleColor, onTitleColor, onHiddenChange, onLegendColor, onReady }: GraphChartProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<HoverMode>(hoverMode);
   const [log, setLog] = useState(false);
   const [legend, setLegend] = useState<boolean | null>(null);
+  // Like the official @defer (on viewport): a chart is drawn once it first scrolls into view.
+  const [seen, setSeen] = useState(typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    const element = ref.current;
+    if (seen || !element) return undefined;
+    const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) setSeen(true); });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [seen]);
   const embedRef = useRef(onEmbed);
   const maximizeRef = useRef(onMaximize);
   embedRef.current = onEmbed;
   maximizeRef.current = onMaximize;
+  const hiddenRef = useRef(onHiddenChange);
+  hiddenRef.current = onHiddenChange;
+  const legendColorRef = useRef(onLegendColor);
+  legendColorRef.current = onLegendColor;
   const hasEmbed = Boolean(onEmbed);
   const hasMaximize = Boolean(onMaximize);
   const dataRef = useRef(data);
@@ -108,17 +130,54 @@ export function GraphChart({ data, layout, config, height = 450, className = '',
     const element = ref.current;
     if (!element) return undefined;
     let disposed = false;
+    if (!seen) return undefined;
     const draw = () => {
       if (disposed || !element.isConnected) return;
       const width = element.clientWidth;
       if (width === 0) return;
       const yaxis = scalar && log ? { ...(layout.yaxis ?? {}), type: 'log' as const } : layout.yaxis;
+      try {
       void Plotly.react(
         element,
         data,
-        { font: PLOT_FONT, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', autosize: false, width, height, ...layout, hovermode: hover, showlegend: showLegend, ...(yaxis ? { yaxis } : {}) },
+        {
+          font: PLOT_FONT, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', autosize: false, width, height, uirevision: 'static', hoverlabel: { namelength: -1 },
+          margin: { l: 70, r: 50, t: 80, b: 90, pad: 0 },
+          ...layout,
+          legend: { traceorder: 'normal', xanchor: 'left', yanchor: 'top', orientation: 'h', y: -0.2, borderwidth: 2, valign: 'top', bgcolor: 'transparent', bordercolor: 'transparent', font: { size: 12, family: 'sans-serif', color: PLOT_FONT.color }, ...(layout.legend ?? {}) },
+          ...(title !== undefined ? { title: { text: '' } } : {}),
+          hovermode: hover, showlegend: showLegend, ...(yaxis ? { yaxis } : {}),
+        },
         { displaylogo: false, displayModeBar: 'hover', responsive: false, modeBarButtonsToRemove: ['toggleHover', 'sendDataToCloud', 'hoverClosestCartesian', 'hoverCompareCartesian'], modeBarButtonsToAdd, toImageButtonOptions: { filename: exportName, scale: 3 }, ...config },
-      ).then(() => onReady?.(element));
+      ).then(() => {
+        if (disposed) return;
+        const gd = element as unknown as { on?: (name: string, cb: (data: unknown[]) => void) => void; removeAllListeners?: (name: string) => void };
+        gd.removeAllListeners?.('plotly_restyle');
+        gd.on?.('plotly_restyle', (restyle) => {
+          const change = restyle[0] as { visible?: unknown } | undefined;
+          if (!change || !('visible' in change) || !hiddenRef.current) return;
+          const traces = (element as unknown as { data?: { visible?: unknown; isSmoothed?: boolean }[] }).data ?? [];
+          hiddenRef.current(traces.map((trace, i) => ({ trace, i })).filter(({ trace }) => trace.visible === 'legendonly' && !trace.isSmoothed).map(({ i }) => i));
+        });
+        element.querySelectorAll<SVGGElement>('.legend .traces').forEach((entry) => {
+          if (entry.dataset.grColor) return;
+          entry.dataset.grColor = '1';
+          entry.addEventListener('click', (event) => {
+            const layers = entry.querySelector<SVGGElement>('.layers');
+            if (!layers || !legendColorRef.current) return;
+            const box = layers.getBoundingClientRect();
+            const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+            const index = (entry as unknown as { __data__?: { trace?: { index?: number } }[] }).__data__?.[0]?.trace?.index;
+            if (!inside || index === undefined) return;
+            event.stopPropagation();
+            legendColorRef.current(index, { x: event.clientX, y: event.clientY });
+          }, true);
+        });
+        onReady?.(element);
+      }).catch(() => undefined);
+      } catch {
+        // A chart that cannot be drawn (for example without WebGL) must not unmount the page.
+      }
     };
     draw();
     const observer = new ResizeObserver(() => draw());
@@ -127,7 +186,7 @@ export function GraphChart({ data, layout, config, height = 450, className = '',
       disposed = true;
       observer.disconnect();
     };
-  }, [data, layout, config, height, hover, log, showLegend, scalar, modeBarButtonsToAdd, exportName, onReady]);
+  }, [seen, data, layout, config, height, hover, log, showLegend, scalar, modeBarButtonsToAdd, exportName, onReady]);
 
   useEffect(() => () => {
     if (ref.current) Plotly.purge(ref.current);
@@ -144,5 +203,15 @@ export function GraphChart({ data, layout, config, height = 450, className = '',
     void Plotly.restyle(element, { opacity: opacities } as never);
   }, [highlighted, data]);
 
-  return <div ref={ref} className={`gr-plot ${className}`} style={{ height }} />;
+  return (
+    <div className="gr-graph" style={{ height }}>
+      {title !== undefined ? (
+        <div className="gr-graph-title" data-id="graphTitle">
+          {titleColor ? <span className="gr-title-color" data-id="graphTitleColor" style={{ backgroundColor: titleColor }} onClick={(event) => onTitleColor?.({ x: event.clientX, y: event.clientY })} /> : null}
+          <div className="ellipsis" title={title} data-id="graphTitleName">{title}</div>
+        </div>
+      ) : null}
+      <div ref={ref} className={`gr-plot ${className}`} style={{ height }} />
+    </div>
+  );
 }

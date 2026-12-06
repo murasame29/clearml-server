@@ -1,5 +1,9 @@
 /* Shared graph viewer, embed toast, debug sample viewer and color picker. */
 .gr-plot { width: 100%; }
+.gr-graph { position: relative; width: 100%; }
+.gr-graph-title { position: absolute; display: flex; gap: 12px; align-items: center; top: 36px; width: fit-content; max-width: 100%; left: 50%; transform: translateX(-50%); padding: 0 60px; pointer-events: none; z-index: 1; font-size: 16px; color: #43474e; box-sizing: border-box; }
+.gr-graph-title .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-title-color { display: inline-block; width: 10px; height: 10px; flex: 0 0 10px; margin-right: 6px; cursor: pointer; pointer-events: all; }
 .gr-toast { position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 3000; background: #2f3033; color: #fff; padding: 12px 24px; border-radius: 4px; transition: opacity 0.2s, transform 0.2s; font-size: 14px; }
 .gr-toast.show { opacity: 1; transform: translate(-50%, 0); }
 .gr-viewer-root .ellipsis, .gr-dialog .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -52,6 +56,20 @@
   .gr-graph-controls .gr-field:not(.gr-field--toggle) { flex-direction: column; align-items: flex-start; }
   .gr-graph-controls .gr-label { font-size: 12px; }
 }
+
+/* Legend swatches and modebar as in the official single-graph component. */
+.gr-plot g.layers .legendlines path, .gr-plot g.layers .legendpoints path { cursor: pointer; }
+.gr-plot g.layers .legendlines path { stroke-width: 12px !important; transform: scale(0.7) translate(16px, 2px); }
+.gr-plot g.layers .legendpoints path:not(.scatterpts) { d: path('M8,8H-8V-8H8Z') !important; transform: scale(0.7) translate(28px, 2px); }
+.gr-plot g.layers .legendpoints path.scatterpts { transform: scale(1.2) translate(18px, 1px); }
+.gr-plot .modebar-container { top: 24px !important; }
+.gr-plot .modebar-container svg.icon { height: 1em; width: 1em; font-size: 16px; }
+.gr-plot .modebar { display: flex; flex-wrap: wrap; justify-content: flex-end; top: 6px !important; padding-right: 12px; }
+.gr-plot .modebar-group { padding-left: 8px; padding-right: 0; margin-left: 8px; border-left: 1px solid #f0f3fc; background-color: transparent !important; }
+.gr-plot .modebar-btn { display: inline-flex; align-items: center; justify-content: center; }
+.gr-plot .modebar-group:last-child .modebar-btn:last-child { margin-left: 12px; padding-left: 12px; border-left: 1px solid #f0f3fc; }
+.gr-plot .modebar-group:last-child .modebar-btn:last-child:only-child { border-left: none; margin-left: 0; padding-left: 0; }
+.gr-plot .main-svg { background: transparent !important; }
 
 /* Modebar buttons added by GraphChart */
 .gr-plot .modebar-btn[data-title='Copy embed code'] svg path, .gr-plot .modebar-btn[data-title='Maximize Graph'] svg path { fill: rgb(77, 102, 255); }

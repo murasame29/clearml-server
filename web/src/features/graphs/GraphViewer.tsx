@@ -29,7 +29,13 @@ export type PlotViewerSpec = Common & {
   variant: string;
   iter: number;
   initial: ViewerChart;
-  convert: (event: PlotEvent) => ViewerChart | null;
+  /** Groups and converts the events of one iteration like the plots tab does. */
+  convertAll: (events: PlotEvent[]) => ViewerChart[];
+  /** Indices of traces hidden in the opened chart; the viewer keeps them hidden while navigating. */
+  hidden?: number[];
+  showLegend?: boolean;
+  /** Dot color for single series charts, shown before the header title. */
+  titleColor?: (chart: ViewerChart) => string | null;
 };
 export type StaticViewerSpec = Common & { kind: 'static'; data: Data[]; layout: Partial<Layout> };
 export type ViewerSpec = ScalarViewerSpec | PlotViewerSpec | StaticViewerSpec;
@@ -53,8 +59,9 @@ function ViewerSelect<T extends string>({ value, options, onChange, disabled, te
   );
 }
 
-function Frame({ title, center, loading, onRefresh, onClose, controls, children, containerRef }: {
+function Frame({ title, titleColor, center, loading, onRefresh, onClose, controls, children, containerRef }: {
   title: string;
+  titleColor?: string | null;
   center?: React.ReactNode;
   loading?: boolean;
   onRefresh?: () => void;
@@ -67,7 +74,10 @@ function Frame({ title, center, loading, onRefresh, onClose, controls, children,
     <div className="gr-dialog-backdrop" data-id="graphViewer" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="gr-dialog" ref={containerRef}>
         <div className="gr-viewer-header">
-          <div className="gr-viewer-title ellipsis" title={title} data-id="graphViewerTitle">{title}</div>
+          <div className="gr-viewer-title ellipsis" title={title} data-id="graphViewerTitle">
+            {titleColor ? <span className="gr-title-color" data-id="graphViewerDot" style={{ backgroundColor: titleColor }} /> : null}
+            <span>{title}</span>
+          </div>
           <div className="gr-viewer-iteration">{center}</div>
           <div className="gr-viewer-actions">
             {loading ? <div className="gr-spinner" /> : null}
@@ -205,10 +215,11 @@ function PlotViewer({ spec, onClose }: { spec: PlotViewerSpec; onClose: () => vo
   const stateRef = useRef(state);
   stateRef.current = state;
   const debounce = useRef<number>(0);
-  const { taskId, convert } = spec;
+  const { taskId, convertAll } = spec;
+  const [hidden, setHidden] = useState<number[]>(spec.hidden ?? []);
 
   const apply = useCallback((res: SampleResponse, keep?: { metric: string; variant: string }) => {
-    const charts = (res.events ?? []).map(convert).filter((chart): chart is ViewerChart => Boolean(chart));
+    const charts = convertAll(res.events ?? []);
     if (charts.length === 0) return false;
     let index = keep ? charts.findIndex((chart) => chart.metric === keep.metric && chart.variant === keep.variant) : Math.max(charts.findIndex((chart) => chart.variant === spec.variant), 0);
     if (index === -1) index = forward.current ? 0 : charts.length - 1;
@@ -216,7 +227,7 @@ function PlotViewer({ spec, onClose }: { spec: PlotViewerSpec; onClose: () => vo
     setIteration(charts[index].iter);
     setLoaded(true);
     return true;
-  }, [convert, spec.variant]);
+  }, [convertAll, spec.variant]);
 
   useEffect(() => {
     let cancelled = false;
@@ -286,14 +297,17 @@ function PlotViewer({ spec, onClose }: { spec: PlotViewerSpec; onClose: () => vo
 
   const layout = useMemo(() => {
     const base = current?.layout ?? {};
-    return { ...base, title: { text: '' }, margin: { ...(base.margin ?? {}), t: 60 } } as Partial<Layout>;
-  }, [current]);
+    return { ...base, title: { text: '' }, showlegend: spec.showLegend ?? false, margin: { ...(base.margin ?? {}), t: 80 } } as Partial<Layout>;
+  }, [current, spec.showLegend]);
+  const data = useMemo(() => (current?.data ?? []).map((trace, i) => ({ ...trace, visible: hidden.includes(i) ? 'legendonly' : true } as Data)), [current, hidden]);
+  const dotColor = current && spec.titleColor ? spec.titleColor(current) : null;
   const header = current ? `${current.metric}${current.variant && current.variant !== current.metric ? ` - ${current.variant}` : ''}` : spec.title;
   const showIteration = state.max !== state.min || state.min > 0;
 
   return (
     <Frame
       title={header}
+      titleColor={dotColor}
       onClose={onClose}
       containerRef={containerRef}
       center={showIteration ? (
@@ -304,7 +318,7 @@ function PlotViewer({ spec, onClose }: { spec: PlotViewerSpec; onClose: () => vo
       ) : null}
     >
       <div className="gr-graph-container">
-        {current && size.width > 0 ? <GraphChart key={current.id} data={current.data} layout={layout} height={size.height} exportName={spec.exportName ?? header} onEmbed={spec.onEmbed} hoverMode="x unified" /> : null}
+        {current && size.width > 0 ? <GraphChart key={current.id} data={data} layout={layout} height={size.height} exportName={spec.exportName ?? header} onEmbed={spec.onEmbed} onHiddenChange={setHidden} hoverMode="x unified" /> : null}
         <div className="gr-navigation">
           <button type="button" className={`gr-nav gr-nav--next${end ? ' disabled' : ''}`} data-id="nextButton" onClick={next}><i className="al-icon al-ico-next" /></button>
           <button type="button" className={`gr-nav gr-nav--previous${beginning ? ' disabled' : ''}`} data-id="previousButton" onClick={previous}><i className="al-icon al-ico-previous" /></button>
