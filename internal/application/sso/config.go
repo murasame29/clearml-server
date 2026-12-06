@@ -155,6 +155,9 @@ func (p ProviderConfig) validate() error {
 	if (p.SPCertificateFile == "") != (p.SPPrivateKeyFile == "") {
 		return errors.New("sp_certificate_file and sp_private_key_file must be set together")
 	}
+	if p.SLOEnabled && p.SPPrivateKeyFile == "" {
+		return errors.New("slo_enabled needs sp_certificate_file and sp_private_key_file: logout requests are always signed")
+	}
 	if p.SignRequests && p.SPPrivateKeyFile == "" {
 		return errors.New("sign_requests needs sp_certificate_file and sp_private_key_file")
 	}
