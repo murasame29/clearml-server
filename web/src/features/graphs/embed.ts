@@ -24,14 +24,13 @@ export function encodeEmbedSrc(conf: EmbedConf): string {
   conf.seriesName?.forEach((name) => { if (name) url.searchParams.append('series', name); });
   if (conf.valueType) url.searchParams.set('value_type', conf.valueType);
   if (conf.xaxis) url.searchParams.set('xaxis', conf.xaxis);
-  let urlStr = url.toString();
-  (['objects', 'metrics', 'variants'] as const).forEach((key) => {
+  const lists = (['objects', 'metrics', 'variants'] as const).flatMap((key) => {
     const values = conf[key];
-    if (values && values.filter((value) => !!value || typeof value === 'string').length > 0) {
-      urlStr += `&${values.map((value) => `${key}=${encodeURIComponent(value)}`).join('&')}`;
-    }
+    return values && values.filter((value) => !!value || typeof value === 'string').length > 0
+      ? [`&${values.map((value) => `${key}=${encodeURIComponent(value)}`).join('&')}`]
+      : [];
   });
-  return urlStr;
+  return url.toString() + lists.join('');
 }
 
 /** Report embed code of one chart. */

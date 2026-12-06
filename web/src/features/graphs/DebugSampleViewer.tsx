@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { api } from '../../lib/api';
 import { fileName, isFileserverUrl, isVideoOrAudio, mediaKind, type DebugSampleRef } from './debugMedia';
 import './graphs.css';
+import { fireAndForget } from '../../lib/async';
 
 type SampleResponse = { event?: DebugSampleRef; min_iteration?: number; max_iteration?: number; scroll_id?: string };
 const VIEWER_AUTO_REFRESH_INTERVAL = 60 * 1000;
@@ -58,9 +59,10 @@ export function DebugSampleViewer({ sample, isAllMetrics = false, withoutNavigat
 
   useEffect(() => {
     if (withoutNavigation) return;
-    void api<SampleResponse>('events.get_debug_image_sample', { task: sample.task, metric: sample.metric, variant: sample.variant, iteration: sample.iter, scroll_id: null, navigate_current_metric: !isAllMetrics })
-      .then((res) => { if (res.event) apply({ ...res, event: { ...res.event, task: res.event.task ?? sample.task } }); })
-      .catch(() => undefined);
+    fireAndForget(async () => {
+      const res = await api<SampleResponse>('events.get_debug_image_sample', { task: sample.task, metric: sample.metric, variant: sample.variant, iteration: sample.iter, scroll_id: null, navigate_current_metric: !isAllMetrics });
+      if (res.event) apply({ ...res, event: { ...res.event, task: res.event.task ?? sample.task } });
+    });
   }, [sample, isAllMetrics, withoutNavigation, apply]);
 
   useEffect(() => {
@@ -69,9 +71,10 @@ export function DebugSampleViewer({ sample, isAllMetrics = false, withoutNavigat
       if (document.visibilityState === 'hidden') return;
       const item = currentRef.current;
       setEnd(false);
-      void api<SampleResponse>('events.get_debug_image_sample', { task: item.task, metric: item.metric, variant: item.variant, iteration: item.iter, scroll_id: null, navigate_current_metric: !isAllMetrics })
-        .then((res) => { if (res.event) apply({ ...res, event: { ...res.event, task: res.event.task ?? item.task } }); })
-        .catch(() => undefined);
+      fireAndForget(async () => {
+        const res = await api<SampleResponse>('events.get_debug_image_sample', { task: item.task, metric: item.metric, variant: item.variant, iteration: item.iter, scroll_id: null, navigate_current_metric: !isAllMetrics });
+        if (res.event) apply({ ...res, event: { ...res.event, task: res.event.task ?? item.task } });
+      });
     }, VIEWER_AUTO_REFRESH_INTERVAL);
     return () => window.clearInterval(timer);
   }, [withoutNavigation, autoRefresh, isAllMetrics, apply]);
@@ -145,9 +148,13 @@ export function DebugSampleViewer({ sample, isAllMetrics = false, withoutNavigat
     window.clearTimeout(debounce.current);
     debounce.current = window.setTimeout(() => {
       const item = currentRef.current;
-      void api<SampleResponse>('events.get_debug_image_sample', { task: item.task, metric: item.metric, variant: item.variant, iteration: value, scroll_id: scrollId.current, navigate_current_metric: !isAllMetrics })
-        .then((res) => { if (res.event) { apply({ ...res, event: { ...res.event, task: res.event.task ?? item.task } }); setBeginning(false); setEnd(false); } })
-        .catch(() => undefined);
+      fireAndForget(async () => {
+        const res = await api<SampleResponse>('events.get_debug_image_sample', { task: item.task, metric: item.metric, variant: item.variant, iteration: value, scroll_id: scrollId.current, navigate_current_metric: !isAllMetrics });
+        if (!res.event) return;
+        apply({ ...res, event: { ...res.event, task: res.event.task ?? item.task } });
+        setBeginning(false);
+        setEnd(false);
+      });
     }, 100);
   };
 

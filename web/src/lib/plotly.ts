@@ -1,6 +1,6 @@
 import Plotly from 'plotly.js-dist-min';
 import type { Data, Layout, PlotData } from 'plotly.js-dist-min';
-import { parseJson } from './json';
+import { fieldOf, isRecord, parseJson } from './json';
 
 /** One axis of a parallel-coordinates trace (not modeled by @types/plotly.js). */
 export type ParcoordsDimension = { label: string; ticktext: string[]; tickvals: number[]; values: number[]; range: number[] };
@@ -44,3 +44,17 @@ export async function restyleOpacity(root: HTMLElement, opacities: number[]): Pr
   const groups = opacities.reduce((acc, opacity, index) => acc.set(opacity, [...(acc.get(opacity) ?? []), index]), new Map<number, number[]>());
   for (const [opacity, traces] of groups) await Plotly.restyle(root, { opacity }, traces);
 }
+
+/** Mode bar icon; plotly also reads `fill`, which @types/plotly.js does not declare. */
+export type ModeBarIcon = { width?: number; height?: number; path?: string; ascent?: number; descent?: number; transform?: string; fill?: string };
+
+/** Index of the trace a legend entry belongs to, read from the d3 data plotly binds to it. */
+export function legendTraceIndex(entry: Element): number | undefined {
+  const bound = fieldOf(entry, '__data__');
+  const first: unknown = Array.isArray(bound) ? bound[0] : undefined;
+  const trace = isRecord(first) ? first.trace : undefined;
+  return isRecord(trace) && typeof trace.index === 'number' ? trace.index : undefined;
+}
+
+/** Reads a trace attribute that the trace type may not declare, such as `visible` or the app's `isSmoothed`. */
+export const traceField = (trace: Data, key: string): unknown => fieldOf(trace, key);

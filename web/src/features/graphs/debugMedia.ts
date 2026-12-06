@@ -27,4 +27,4 @@ export function isFileserverUrl(url: string): boolean {
 }
 
 /** File name part of a URL. */
-export const fileName = (url: string) => decodeURIComponent(url.split('?')[0].split('/').pop() ?? url);
+export const fileName = (url: string) => decodeURIComponent(url.split('?')[0].split('/').at(-1) ?? url);
