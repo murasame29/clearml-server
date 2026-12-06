@@ -167,6 +167,47 @@ func (m *Memory) SetName(_ context.Context, id, name string) error {
 type memCompanies struct{ m *Memory }
 
 // CompanyStore returns the company view of the memory store.
+// GetMany returns the users of the company with the given IDs.
+func (m *Memory) GetMany(_ context.Context, company string, ids []string) ([]*contract.User, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []*contract.User
+	for _, id := range ids {
+		if u, ok := m.Users[id]; ok && u.Company == company {
+			c := *u
+			out = append(out, &c)
+		}
+	}
+	return out, nil
+}
+
+// SetEmail stores the e-mail address; an empty address removes it.
+func (m *Memory) SetEmail(_ context.Context, id, email string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if email != "" {
+		for _, u := range m.Users {
+			if u.ID != id && u.Email == email {
+				return model.ErrDuplicate
+			}
+		}
+	}
+	if u, ok := m.Users[id]; ok {
+		u.Email = email
+	}
+	return nil
+}
+
+// ClearCredentials removes every API key of the user.
+func (m *Memory) ClearCredentials(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if u, ok := m.Users[id]; ok {
+		u.Credentials = nil
+	}
+	return nil
+}
+
 func (m *Memory) CompanyStore() contract.CompanyStore { return memCompanies{m} }
 
 func (c memCompanies) Get(_ context.Context, id string) (*contract.Company, error) {

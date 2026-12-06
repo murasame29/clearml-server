@@ -26,6 +26,8 @@ var driverPrefixes = []string{
 var testImportAllowlist = map[string][]string{
 	module + "/internal/application/auth": {module + "/internal/infrastructure/auth"},
 	module + "/internal/application/user": {module + "/internal/infrastructure/auth"},
+	// The identity tests run the real auth service on the in-memory auth stores.
+	module + "/internal/application/identity": {module + "/internal/infrastructure/auth"},
 }
 
 type pkg struct {

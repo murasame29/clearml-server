@@ -135,3 +135,15 @@ type TokenService interface {
 	IsRevoked(ctx context.Context, token *Token) (bool, error)
 	Revoke(ctx context.Context, token *Token) error
 }
+
+// Access is the sign-in state of a user that the SSO and SCIM layers manage.
+type Access struct {
+	Active bool
+	// NotBefore invalidates every token issued before it (zero means no limit).
+	NotBefore time.Time
+}
+
+// AccessGate tells whether a user may authenticate. A user it does not manage is active.
+type AccessGate interface {
+	Check(ctx context.Context, userID string) (Access, error)
+}

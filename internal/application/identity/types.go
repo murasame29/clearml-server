@@ -1,0 +1,109 @@
+// Package identity holds the SSO and SCIM managed identity of a user: provisioning, role mapping and the access gate.
+package identity
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Sources of an identity.
+const (
+	SourceSCIM = "scim"
+	SourceSAML = "saml"
+)
+
+// SAMLLink binds a user to the subject an identity provider asserts for it.
+type SAMLLink struct {
+	Provider string
+	Subject  string
+	// Groups are the group names of the latest login through this provider.
+	Groups []string
+}
+
+// Identity is the SSO/SCIM state of a user. Its ID is the auth user ID.
+type Identity struct {
+	ID           string
+	Company      string
+	Active       bool
+	Deleted      bool
+	UserName     string
+	ExternalID   string
+	Source       string
+	SAML         []SAMLLink
+	NotBefore    time.Time
+	Created      time.Time
+	LastModified time.Time
+	Version      int64
+	DeletedAt    time.Time
+	DeletedEmail string
+}
+
+// Link returns the link of the provider, if any.
+func (i *Identity) Link(provider string) (*SAMLLink, bool) {
+	for n := range i.SAML {
+		if i.SAML[n].Provider == provider {
+			return &i.SAML[n], true
+		}
+	}
+	return nil, false
+}
+
+// Group is a SCIM group.
+type Group struct {
+	ID           string
+	Company      string
+	DisplayName  string
+	ExternalID   string
+	Members      []string
+	Created      time.Time
+	LastModified time.Time
+	Version      int64
+}
+
+// Store keeps identities. Get methods return model.ErrNotFound; writes return model.ErrDuplicate on a unique index violation.
+type Store interface {
+	Get(ctx context.Context, id string) (*Identity, error)
+	GetByUserName(ctx context.Context, company, userName string) (*Identity, error)
+	GetByExternalID(ctx context.Context, company, externalID string) (*Identity, error)
+	GetBySAML(ctx context.Context, provider, subject string) (*Identity, error)
+	// List returns the identities of the company that are not deleted, ordered by user name.
+	List(ctx context.Context, company string) ([]*Identity, error)
+	// Insert stamps Created, LastModified and Version.
+	Insert(ctx context.Context, ident *Identity) error
+	// Update writes the mutable fields and bumps Version and LastModified. With invalidate the store also sets NotBefore to now;
+	// with Deleted it stamps DeletedAt.
+	Update(ctx context.Context, ident *Identity, invalidate bool) error
+}
+
+// GroupStore keeps SCIM groups.
+type GroupStore interface {
+	Get(ctx context.Context, id string) (*Group, error)
+	GetByName(ctx context.Context, company, displayName string) (*Group, error)
+	List(ctx context.Context, company string) ([]*Group, error)
+	Insert(ctx context.Context, g *Group) error
+	Update(ctx context.Context, g *Group) error
+	Delete(ctx context.Context, id string) error
+	// RemoveMember drops the user from every group and returns the IDs of the groups that changed.
+	RemoveMember(ctx context.Context, company, userID string) ([]string, error)
+}
+
+// ConflictError reports a violated uniqueness constraint on a SCIM attribute.
+type ConflictError struct{ Attribute string }
+
+func (e *ConflictError) Error() string { return fmt.Sprintf("%s is already in use", e.Attribute) }
+
+// InvalidError reports a value that cannot be stored.
+type InvalidError struct{ Message string }
+
+func (e *InvalidError) Error() string { return e.Message }
+
+var (
+	// ErrUserDisabled is returned when a deactivated or deleted user signs in.
+	ErrUserDisabled = errors.New("user is deactivated")
+	// ErrNotProvisioned is returned when the user is unknown and just-in-time provisioning is off.
+	ErrNotProvisioned = errors.New("user is not provisioned")
+	// ErrLinkConflict is returned when the user exists but cannot be bound to the asserted subject.
+	ErrLinkConflict = errors.New("user cannot be linked to the identity provider subject")
+)
