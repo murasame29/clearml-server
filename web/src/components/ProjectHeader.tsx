@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink } from 'react-router-dom';
 import { api } from '../lib/api';
 import { routes } from '../lib/routes';
+import { containsTarget } from '../lib/dom';
 
 // Official sm-breadcrumbs + sm-header-navbar-tabs for project-scoped pages.
 type Scope = { section: 'projects' | 'datasets' | 'pipelines' | 'reports'; projectId: string; page: string };
@@ -14,6 +15,7 @@ const sectionRoot: Record<Scope['section'], { label: string; to: string }> = {
   reports: { label: 'REPORTS', to: '/reports' },
 };
 
+/** Extracts the project scope of a project-scoped URL, or null for other pages. */
 export function parseScope(pathname: string): Scope | null {
   const parts = pathname.split('/').filter(Boolean);
   if (parts[0] === 'projects' && parts[1]) return { section: 'projects', projectId: decodeURIComponent(parts[1]), page: (parts[2] ?? '').split(';')[0] };
@@ -47,7 +49,7 @@ function AncestorsMenu({ ancestors, section }: { ancestors: Ancestor[]; section:
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!open) return undefined;
-    const onDown = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) setOpen(false); };
+    const onDown = (event: PointerEvent) => { if (!containsTarget(ref.current, event.target)) setOpen(false); };
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
   }, [open]);
@@ -70,6 +72,7 @@ function AncestorsMenu({ ancestors, section }: { ancestors: Ancestor[]; section:
   );
 }
 
+/** Breadcrumbs "SECTION / ancestors / project" like the official sm-breadcrumbs. */
 export function ProjectBreadcrumbs({ scope }: { scope: Scope }) {
   const trail = useProjectTrail(scope.projectId);
   const root = sectionRoot[scope.section];
@@ -109,10 +112,12 @@ const projectTabs = [
   { page: 'models', label: 'MODELS', to: (id: string) => routes.models(id) },
 ];
 
+/** Tells whether the page shows the project navbar tabs. */
 export function hasProjectTabs(scope: Scope | null): scope is Scope {
   return Boolean(scope && scope.section === 'projects' && projectTabs.some((tab) => tab.page === scope.page));
 }
 
+/** Project navbar tabs: overview, workloads, tasks and models. */
 export function ProjectTabs({ scope }: { scope: Scope }) {
   const tabs = scope.projectId === '*' ? projectTabs.filter((tab) => tab.page === 'tasks' || tab.page === 'models') : projectTabs;
   return (

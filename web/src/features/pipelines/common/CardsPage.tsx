@@ -21,6 +21,7 @@ import { KINDS, PAGE_SIZE, getDefaultNested, kindRoutes, setDefaultNested, type 
 import { RunPipelineDialog, type RunResult } from './RunDialog';
 import { startPipeline } from './ops';
 import { EmptyTags, MenuButton, Tag, ToggleGroup, timeAgo, type MenuItem } from './ui';
+import { errorMessage } from '../../../lib/json';
 
 const cleanPath = (name: string, showLast = true) => {
   const clean = name.replace('.datasets/', '').replace('.pipelines/', '').replace('/.reports', '').replace('.reports', 'Root project');
@@ -424,7 +425,7 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
       await action();
       refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
     }
   };
 

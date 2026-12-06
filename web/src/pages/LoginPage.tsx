@@ -2,7 +2,9 @@ import { useState, useTransition } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { Button, Loading, TextField } from '../components/ui';
+import { isRecord } from '../lib/json';
 
+/** Login page for simple and fixed-user modes. */
 export function LoginPage() {
   const { user, loading, loginMode, simpleUsers, login, simpleLogin } = useAuth();
   const navigate = useNavigate();
@@ -11,7 +13,8 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, startSubmitting] = useTransition();
-  const from = (location.state as { from?: string } | null)?.from || '/dashboard';
+  const state: unknown = location.state;
+  const from = isRecord(state) && typeof state.from === 'string' && state.from ? state.from : '/dashboard';
 
   if (user) return <Navigate to={from} replace />;
 

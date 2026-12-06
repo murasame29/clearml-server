@@ -234,7 +234,7 @@ export function ServingView({ mode, endpointId, subTab }: { mode: 'active' | 'lo
         </div>
         {minimized ? (
           <div className="orch-split__side">
-            <EndpointInfo endpoint={selected} subTab={subTab === 'monitor' ? 'monitor' : 'general'} onTab={(tab) => navigate(`/endpoints/active/${endpointId}/${tab}${params.toString() ? `?${params}` : ''}`)} onClose={closePanel} missing={!isLoading && !selected} />
+            <EndpointInfo endpoint={selected} subTab={subTab === 'monitor' ? 'monitor' : 'general'} onTab={(tab) => { navigate(`/endpoints/active/${endpointId}/${tab}${params.toString() ? `?${params}` : ''}`); }} onClose={closePanel} missing={!isLoading && !selected} />
           </div>
         ) : null}
       </div>

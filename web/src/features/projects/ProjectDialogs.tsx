@@ -16,11 +16,12 @@ import {
 } from './api';
 import { EntitySelector, type EntityOption } from './EntitySelector';
 import { ConfirmDialog, OutlinedField, toast } from './widgets';
+import { errorMessage } from '../../lib/json';
 
 export const PROJECTS_ROOT = 'Projects root';
 
 function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
+  return errorMessage(error);
 }
 
 /** Options for the project-path selector, including the virtual "Projects root" entry. */
@@ -77,10 +78,10 @@ export function NewProjectDialog({
   const debouncedFull = useDebouncedValue(fullName, 300);
 
   useEffect(() => {
-    let cancelled = false;
+    const scope = { cancelled: false };
     if (!debouncedFull.trim() || name.includes('/')) { setExists(false); return undefined; }
-    projectExists(debouncedFull).then((value) => { if (!cancelled) setExists(value); }).catch(() => undefined);
-    return () => { cancelled = true; };
+    projectExists(debouncedFull).then((value) => { if (!scope.cancelled) setExists(value); }).catch(() => undefined);
+    return () => { scope.cancelled = true; };
   }, [debouncedFull, name]);
 
   let nameError: string | null = null;
@@ -157,10 +158,10 @@ export function MoveProjectDialog({ project, onClose }: { project: ProjectRow; o
   const debounced = useDebouncedValue(target, 300);
 
   useEffect(() => {
-    let cancelled = false;
+    const scope = { cancelled: false };
     if (!debounced.trim()) { setConflict(false); return undefined; }
-    projectExists(`${debounced}/${base}`).then((value) => { if (!cancelled) setConflict(value); }).catch(() => undefined);
-    return () => { cancelled = true; };
+    projectExists(`${debounced}/${base}`).then((value) => { if (!scope.cancelled) setConflict(value); }).catch(() => undefined);
+    return () => { scope.cancelled = true; };
   }, [debounced, base]);
 
   let error: string | null = null;
@@ -224,11 +225,11 @@ export function DeleteProjectFlow({ project, onClose }: { project: ProjectRow; o
   const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    const scope = { cancelled: false };
     validateProjectDelete(project.id)
-      .then((value) => { if (!cancelled) setStats(value); })
-      .catch((error) => { if (!cancelled) setFailure(errorText(error)); });
-    return () => { cancelled = true; };
+      .then((value) => { if (!scope.cancelled) setStats(value); })
+      .catch((error) => { if (!scope.cancelled) setFailure(errorText(error)); });
+    return () => { scope.cancelled = true; };
   }, [project.id]);
 
   if (failure) {

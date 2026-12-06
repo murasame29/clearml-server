@@ -142,10 +142,10 @@ export function CustomColsMenu({ cols, projectId, onToggle, onRemove, onAdd, onC
   const [params, setParams] = useState<HyperParam[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    let cancelled = false;
-    void fetchMetricVariants(projectId).then((items) => { if (!cancelled) setVariants(items); }).catch(() => { if (!cancelled) { setVariants([]); setFailed(true); } });
-    void fetchHyperParams(projectId).then((items) => { if (!cancelled) setParams(items); }).catch(() => { if (!cancelled) setParams([]); });
-    return () => { cancelled = true; };
+    const scope = { cancelled: false };
+    void fetchMetricVariants(projectId).then((items) => { if (!scope.cancelled) setVariants(items); }).catch(() => { if (!scope.cancelled) { setVariants([]); setFailed(true); } });
+    void fetchHyperParams(projectId).then((items) => { if (!scope.cancelled) setParams(items); }).catch(() => { if (!scope.cancelled) setParams([]); });
+    return () => { scope.cancelled = true; };
   }, [projectId]);
 
   if (mode === 'metrics') return <MetricsPicker cols={cols} variants={variants} onBack={() => setMode('standard')} onAdd={onAdd} onRemove={onRemove} />;

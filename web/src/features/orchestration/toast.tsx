@@ -1,4 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { errorMessage } from '../../lib/json';
+
+export { errorMessage };
 
 type Toast = { id: number; severity: 'success' | 'error' | 'warn'; message: string };
 
@@ -35,4 +38,3 @@ export function ToastHost() {
   );
 }
 
-export const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));

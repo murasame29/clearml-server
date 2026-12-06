@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, useTransition } f
 import { Modal, useDebouncedValue } from '../../components/ui';
 import { fetchProjectOptions, fetchQueues, fetchTasksForEnqueue, type CloneData, type ProjectOption, type QueueRef } from './api';
 import { isDevelopment, isReadOnly, type TaskRow } from './model';
+import { containsTarget } from '../../lib/dom';
+import { errorMessage } from '../../lib/json';
 
 export const DIALOG_MD = 640;
 
@@ -73,7 +75,7 @@ export function useOutsideClose(onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const handler = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) onClose();
+      if (ref.current && !containsTarget(ref.current, event.target)) onClose();
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
@@ -138,9 +140,9 @@ function useProjectSearch(initial: string) {
   const debounced = useDebouncedValue(search, 250);
   const [options, setOptions] = useState<ProjectOption[] | null>(null);
   useEffect(() => {
-    let cancelled = false;
-    void fetchProjectOptions(debounced).then((projects) => { if (!cancelled) setOptions(projects); }).catch(() => { if (!cancelled) setOptions([]); });
-    return () => { cancelled = true; };
+    const scope = { cancelled: false };
+    void fetchProjectOptions(debounced).then((projects) => { if (!scope.cancelled) setOptions(projects); }).catch(() => { if (!scope.cancelled) setOptions([]); });
+    return () => { scope.cancelled = true; };
   }, [debounced]);
   return { search, setSearch, options };
 }
@@ -238,7 +240,7 @@ export function DeleteResetDialog({
       if (result.length === 0) onResult(true);
       else setFailed(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
       setFailed([]);
     }
   });

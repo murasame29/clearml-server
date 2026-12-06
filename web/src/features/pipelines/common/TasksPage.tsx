@@ -15,6 +15,7 @@ import { Checkbox, ContextMenu, MenuButton, ToggleGroup, tagColors, timeAgo, typ
 import { TagPicker } from './CardsPage';
 import { EMPTY_CLIENT_FILTERS, TaskTags, StatusLabel, columnsFor, hasClientFilters, matchesClient, TasksTable, type ClientFilters, type ColumnId } from './TasksTable';
 import { fetchTasks, isArchived, isReadOnly, type TaskFilters, type TaskRow } from './tasksApi';
+import { errorMessage } from '../../../lib/json';
 
 
 const PAGE = 50;
@@ -116,7 +117,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
     try {
       await action();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
     }
   };
 
@@ -207,7 +208,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
       onClick: () => setRemove(deleteAvailable),
     }] : [];
     const details: MenuItem[] = tableMode ? [
-      { label: 'Details', icon: 'al-ico-experiment-view', testId: 'detailsButton', onClick: () => navigate(kindRoutes.tasks(kind, projectId, task.id)) },
+      { label: 'Details', icon: 'al-ico-experiment-view', testId: 'detailsButton', onClick: () => { navigate(kindRoutes.tasks(kind, projectId, task.id)); } },
       { divider: true },
     ] : [];
     if (kind === 'datasets') {
@@ -310,7 +311,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
       checked={checked}
       setChecked={setChecked}
       selectedId={taskId}
-      onRowClick={(task) => navigate(kindRoutes.tasks(kind, projectId, task.id))}
+      onRowClick={(task) => { navigate(kindRoutes.tasks(kind, projectId, task.id)); }}
       onContext={(task, x, y) => setContext({ task, x, y })}
       rowMenu={(task) => menuFor(task, true)}
       hasMore={Boolean(tasksQuery.data?.hasMore)}
@@ -375,7 +376,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
               key={task.id}
               className={`dp-task-card${taskId === task.id ? ' selected' : ''}${checked.has(task.id) && taskId !== task.id ? ' checked' : ''}${cardsCollapsed ? ' collapsed' : ''}`}
               data-id="cardPanel"
-              onClick={() => navigate(kindRoutes.tasks(kind, projectId, task.id))}
+              onClick={() => { navigate(kindRoutes.tasks(kind, projectId, task.id)); }}
               onContextMenu={(event) => { event.preventDefault(); if (!checked.has(task.id)) setChecked(new Set([task.id])); setContext({ task, x: event.clientX, y: event.clientY }); }}
             >
               <div className="dp-task-card__inner">
@@ -511,7 +512,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
         {minimized ? (
           <>
             <div className="dp-body__left" style={{ width: `${100 - splitSize}%` }}>{cardsView}</div>
-            <div className="dp-gutter" onMouseDown={gutterDown} onDoubleClick={() => navigate(kindRoutes.tasks(kind, projectId))} role="separator" aria-orientation="vertical" />
+            <div className="dp-gutter" onMouseDown={gutterDown} onDoubleClick={() => { navigate(kindRoutes.tasks(kind, projectId)); }} role="separator" aria-orientation="vertical" />
             <div className="dp-body__right" style={{ width: `${splitSize}%` }}>
               {taskId ? <InfoPane kind={kind} taskId={taskId} onRefresh={refresh} /> : null}
             </div>

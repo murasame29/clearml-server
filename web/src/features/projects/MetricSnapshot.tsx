@@ -249,7 +249,7 @@ export function MetricSnapshot({ projectId }: { projectId: string }) {
                 </button>
                 <span className="al-icon al-ico-info-circle" title="Use the mouse wheel to zoom. Shift + Click and drag the graph to pan." />
               </div>
-              {data.isLoading ? <div className="pr-scalars__empty">Loading…</div> : <ScatterPlot points={data.data ?? []} selection={selection} onPointClick={(id) => navigate(routes.task(id, projectId))} />}
+              {data.isLoading ? <div className="pr-scalars__empty">Loading…</div> : <ScatterPlot points={data.data ?? []} selection={selection} onPointClick={(id) => { navigate(routes.task(id, projectId)); }} />}
             </>
           ) : (
             <div className="pr-overview__placeholder">

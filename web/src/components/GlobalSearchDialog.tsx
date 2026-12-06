@@ -82,13 +82,20 @@ async function search(tab: TabId, query: string, regExp: boolean, users: string[
     }
     case 'endpoints': {
       const data = await api<{ endpoints?: { id?: string; endpoint?: string; url?: string; model?: string; last_update?: string }[] }>('serving.get_endpoints', {});
-      let pattern: RegExp | null = null;
-      try { pattern = query ? new RegExp(regExp ? query : escapeRegex(query), 'i') : null; } catch { pattern = null; }
+      const pattern = query ? safeRegExp(regExp ? query : escapeRegex(query)) : null;
       return (data.endpoints ?? [])
         .filter((item) => !pattern || pattern.test(item.endpoint ?? '') || pattern.test(item.model ?? ''))
         .slice(0, PAGE_SIZE)
         .map((item) => ({ id: item.id ?? item.endpoint ?? '', name: item.endpoint ?? '', path: item.model, updated: item.last_update, link: '/endpoints/active', icon: 'al-ico-model-endpoints' }));
     }
+  }
+}
+
+function safeRegExp(source: string): RegExp | null {
+  try {
+    return new RegExp(source, 'i');
+  } catch {
+    return null;
   }
 }
 
@@ -104,6 +111,7 @@ const viewAll: Record<TabId, (query: string) => string> = {
 
 type User = { id: string; name: string };
 
+/** Global search across projects, tasks, models and other entities. */
 export function GlobalSearchDialog({ onClose, initialQuery = '' }: { onClose: () => void; initialQuery?: string }) {
   const navigate = useNavigate();
   const [input, setInput] = useState(initialQuery);
@@ -136,7 +144,7 @@ export function GlobalSearchDialog({ onClose, initialQuery = '' }: { onClose: ()
     queryFn: async () => (await api<{ users: User[] }>('users.get_all_ex', { only_fields: ['id', 'name'], order_by: ['name'] })).users ?? [],
   });
 
-  const go = (path: string) => { onClose(); navigate(path); };
+  const go = (path: string) => { onClose(); void navigate(path); };
   const tabLabel = tabs.find((item) => item.id === tab)?.label ?? '';
 
   return (

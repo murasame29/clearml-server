@@ -10,6 +10,7 @@ function ToTasks() {
 }
 
 // Official: /pipelines, /pipelines/:projectId/{pipelines,projects,tasks,compare-tasks}.
+/** Routes under /pipelines. */
 export function PipelinesRoutes() {
   return (
     <Routes>

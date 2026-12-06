@@ -6,6 +6,7 @@ import { TextEditModal } from './dialogs';
 import { isEditable, isExample, useTaskMutation } from './api';
 import type { HyperParam, TaskFull } from './api';
 import { ConfirmModal, EditableSection, Icon, LabeledRow, ScrollTextarea, SectionHeader } from './widgets';
+import { errorMessage } from '../../lib/json';
 
 const SECTION_LABELS: Record<string, string> = { _legacy: 'General', properties: 'User Properties', design: 'General' };
 const label = (section: string) => SECTION_LABELS[section] ?? section;
@@ -62,7 +63,7 @@ function HyperParamSection({ task, section, editable }: { task: TaskFull; sectio
         setEditing(false);
         if (!rows.length) navigate(`${basePath}/hyper-params`);
       },
-      onError: (err) => setError(err instanceof Error ? err.message : String(err)),
+      onError: (err) => setError(errorMessage(err)),
     });
   };
   const filtered = params.filter((p) => !search || p.name.includes(search) || (p.value ?? '').includes(search));

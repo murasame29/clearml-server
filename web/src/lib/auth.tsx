@@ -27,6 +27,15 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+async function loginModeOrNull(): Promise<LoginMode | null> {
+  try {
+    return await getLoginMode();
+  } catch {
+    return null;
+  }
+}
+
+/** Provides the signed-in user and the login and logout actions. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,37 +44,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const webCredentials = useRef<WebCredentials | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    const scope = { cancelled: false };
     const initialize = async () => {
-      let mode: LoginMode | null = null;
-      try {
-        mode = await getLoginMode();
-        if (!cancelled) setLoginMode(mode);
-      } catch {
-        if (!cancelled) setLoginMode(null);
-      }
+      const mode = await loginModeOrNull();
+      if (!scope.cancelled) setLoginMode(mode);
 
       if (mode?.mode === 'simple') {
         try {
           const credentials = await getWebCredentials();
           webCredentials.current = credentials;
           const users = await getLoginUsers(credentials);
-          if (!cancelled) setSimpleUsers(users);
+          if (!scope.cancelled) setSimpleUsers(users);
         } catch {
-          if (!cancelled) setSimpleUsers([]);
+          if (!scope.cancelled) setSimpleUsers([]);
         }
       }
 
       if (getToken()) {
         try {
           const data = await api<{ user: User }>('users.get_current_user', {});
-          if (!cancelled) setUser(data.user);
+          if (!scope.cancelled) setUser(data.user);
         } catch {
           setToken(null);
-          if (!cancelled) setUser(null);
+          if (!scope.cancelled) setUser(null);
         }
       }
-      if (!cancelled) setLoading(false);
+      if (!scope.cancelled) setLoading(false);
     };
 
     void initialize();
@@ -75,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener('clearml:unauthorized', onUnauthorized);
     return () => {
-      cancelled = true;
+      scope.cancelled = true;
       window.removeEventListener('clearml:unauthorized', onUnauthorized);
     };
   }, []);
@@ -87,21 +91,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   }, []);
 
+  const createUser = useCallback(async (credentials: WebCredentials, name: string) => {
+    const id = await createLoginUser(credentials, name);
+    setSimpleUsers((users) => [...users, { id, name }]);
+    return id;
+  }, []);
+
   const simpleLogin = useCallback(async (name: string) => {
     const credentials = webCredentials.current ?? await getWebCredentials();
     webCredentials.current = credentials;
     const existing = simpleUsers.find((candidate) => candidate.name === name);
-    let userID = existing?.id;
-    if (!userID) {
-      const createdID = await createLoginUser(credentials, name);
-      userID = createdID;
-      setSimpleUsers((users) => [...users, { id: createdID, name }]);
-    }
+    const userID = existing?.id ?? await createUser(credentials, name);
     const token = await apiLogin(credentials.userKey, credentials.userSecret, userID);
     setToken(token);
     const data = await api<{ user: User }>('users.get_current_user', {}, { token });
     setUser(data.user);
-  }, [simpleUsers]);
+  }, [simpleUsers, createUser]);
 
   const logout = useCallback(async () => {
     try {
@@ -120,6 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+/** Returns the authentication context. */
 export function useAuth(): AuthContextValue {
   const context = useContext(AuthContext);
   if (!context) throw new Error('useAuth must be used inside AuthProvider');

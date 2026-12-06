@@ -8,6 +8,7 @@ import type { Kind } from './kinds';
 import {
   CodeView, ConsoleView, ContentView, PreviewView, ResultsPanel, RunInfoPanel, VersionPanel, useTaskInfo, type ResultsMode, type TaskInfo,
 } from './Panels';
+import { errorMessage } from '../../../lib/json';
 
 function EditDescriptionDialog({ entity, onClose, onSaved }: { entity: TaskInfo; onClose: () => void; onSaved: () => void }) {
   const [text, setText] = useState(entity.comment ?? '');
@@ -19,7 +20,7 @@ function EditDescriptionDialog({ entity, onClose, onSaved }: { entity: TaskInfo;
       onSaved();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
     }
   });
   return (

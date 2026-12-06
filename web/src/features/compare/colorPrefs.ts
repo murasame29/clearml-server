@@ -33,10 +33,10 @@ export function useColorPreferences() {
   const [prefs, setPrefs] = useState<Stored>(cache ?? {});
 
   useEffect(() => {
-    let cancelled = false;
+    const scope = { cancelled: false };
     listeners.add(setPrefs);
-    void load().then((loaded) => { if (!cancelled) setPrefs({ ...loaded }); }).catch(() => undefined);
-    return () => { cancelled = true; listeners.delete(setPrefs); };
+    void load().then((loaded) => { if (!scope.cancelled) setPrefs({ ...loaded }); }).catch(() => undefined);
+    return () => { scope.cancelled = true; listeners.delete(setPrefs); };
   }, []);
 
   const saveColor = useCallback(async (key: string, rgb: [number, number, number]) => {

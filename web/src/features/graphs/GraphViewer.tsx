@@ -179,10 +179,10 @@ function ScalarViewer({ spec, onClose }: { spec: ScalarViewerSpec; onClose: () =
 
   useEffect(() => {
     if (!loadFull) return undefined;
-    let cancelled = false;
+    const scope = { cancelled: false };
     setLoading(true);
-    void loadFull(settings.xAxis).then((result) => { if (!cancelled) setFull(result); }).catch(() => undefined).finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    void loadFull(settings.xAxis).then((result) => { if (!scope.cancelled) setFull(result); }).catch(() => undefined).finally(() => { if (!scope.cancelled) setLoading(false); });
+    return () => { scope.cancelled = true; };
     // The raw data only depends on whether x is iteration or time based.
   }, [loadFull, xAxisKey, reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -236,11 +236,11 @@ function PlotViewer({ spec, onClose }: { spec: PlotViewerSpec; onClose: () => vo
   }, [convertAll, spec.variant]);
 
   useEffect(() => {
-    let cancelled = false;
+    const scope = { cancelled: false };
     void api<SampleResponse>('events.get_plot_sample', { task: taskId, iteration: spec.iter, metric: spec.metric, scroll_id: null, navigate_current_metric: false })
-      .then((res) => { if (!cancelled && !apply(res)) setLoaded(true); })
-      .catch(() => { if (!cancelled) setLoaded(true); });
-    return () => { cancelled = true; };
+      .then((res) => { if (!scope.cancelled && !apply(res)) setLoaded(true); })
+      .catch(() => { if (!scope.cancelled) setLoaded(true); });
+    return () => { scope.cancelled = true; };
   }, [taskId, spec.iter, spec.metric, apply]);
 
   const current = state.charts[state.index];

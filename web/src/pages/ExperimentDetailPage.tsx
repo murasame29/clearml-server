@@ -17,7 +17,7 @@ export function ExperimentDetailPage({ menuSlot }: { menuSlot?: ReactNode }) {
         projectId={projectId}
         minimized={!maximized}
         menuSlot={menuSlot}
-        onClose={() => navigate(routes.tasks(projectId))}
+        onClose={() => { navigate(routes.tasks(projectId)); }}
       />
     </div>
   );

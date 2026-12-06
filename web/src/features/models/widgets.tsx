@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { createPortal } from 'react-dom';
 import { Button, Modal } from '../../components/ui';
 import './models.css';
+import { containsTarget } from '../../lib/dom';
 
 export const Icon = ({ name, size = '', className = '', ...rest }: { name: string; size?: '' | 'xs' | 'sm' | 'md' | 'lg'; className?: string } & React.HTMLAttributes<HTMLElement>) => (
   <i className={`al-icon ${name} ${size} ${className}`} {...rest} />
@@ -129,7 +130,7 @@ export function Popup({ anchor, onClose, children, className = '', align = 'left
   }, [anchor, align, children]);
   useEffect(() => {
     if (!anchor) return undefined;
-    const down = (event: MouseEvent) => { if (ref.current && !ref.current.contains(event.target as Node)) onClose(); };
+    const down = (event: MouseEvent) => { if (ref.current && !containsTarget(ref.current, event.target)) onClose(); };
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     document.addEventListener('mousedown', down, true);
     document.addEventListener('keydown', key);

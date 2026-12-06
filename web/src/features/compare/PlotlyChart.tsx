@@ -22,9 +22,9 @@ export function PlotlyChart({ data, layout, config, className = '', height = 450
   useEffect(() => {
     const element = ref.current;
     if (!element) return undefined;
-    let disposed = false;
+    const scope = { disposed: false };
     const draw = () => {
-      if (disposed || !element.isConnected) return;
+      if (scope.disposed || !element.isConnected) return;
       const width = element.clientWidth;
       if (width === 0) return;
       void Plotly.react(element, data, { font: PLOT_FONT, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', autosize: false, width, height, ...layout }, { ...BASE_CONFIG, ...config }).then(() => onReady?.(element));
@@ -33,7 +33,7 @@ export function PlotlyChart({ data, layout, config, className = '', height = 450
     const observer = new ResizeObserver(() => draw());
     observer.observe(element);
     return () => {
-      disposed = true;
+      scope.disposed = true;
       observer.disconnect();
     };
   }, [data, layout, config, height, onReady]);

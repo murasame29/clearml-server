@@ -129,10 +129,10 @@ export function GraphChart({ data, layout, config, height = 450, className = '',
   useEffect(() => {
     const element = ref.current;
     if (!element) return undefined;
-    let disposed = false;
+    const scope = { disposed: false };
     if (!seen) return undefined;
     const draw = () => {
-      if (disposed || !element.isConnected) return;
+      if (scope.disposed || !element.isConnected) return;
       const width = element.clientWidth;
       if (width === 0) return;
       const yaxis = scalar && log ? { ...(layout.yaxis ?? {}), type: 'log' as const } : layout.yaxis;
@@ -150,7 +150,7 @@ export function GraphChart({ data, layout, config, height = 450, className = '',
         },
         { displaylogo: false, displayModeBar: 'hover', responsive: false, modeBarButtonsToRemove: ['toggleHover', 'sendDataToCloud', 'hoverClosestCartesian', 'hoverCompareCartesian'], modeBarButtonsToAdd, toImageButtonOptions: { filename: exportName, scale: 3 }, ...config },
       ).then(() => {
-        if (disposed) return;
+        if (scope.disposed) return;
         const gd = element as unknown as { on?: (name: string, cb: (data: unknown[]) => void) => void; removeAllListeners?: (name: string) => void };
         gd.removeAllListeners?.('plotly_restyle');
         gd.on?.('plotly_restyle', (restyle) => {
@@ -182,7 +182,7 @@ export function GraphChart({ data, layout, config, height = 450, className = '',
     const observer = new ResizeObserver(() => draw());
     observer.observe(element);
     return () => {
-      disposed = true;
+      scope.disposed = true;
       observer.disconnect();
     };
   }, [seen, data, layout, config, height, hover, log, showLegend, scalar, modeBarButtonsToAdd, exportName, onReady]);

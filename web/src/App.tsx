@@ -27,6 +27,7 @@ function LegacyRedirect({ to }: { to: (id: string) => string }) {
   return <Navigate to={`${to(id ?? '')}${search}`} replace />;
 }
 
+/** Root component: providers and the route tree. */
 export function App() {
   const { search } = useLocation();
   return (

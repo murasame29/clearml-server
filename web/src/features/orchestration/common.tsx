@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Button, Modal } from '../../components/ui';
 import { SORT_ASC, type SortField } from './utils';
+import { containsTarget } from '../../lib/dom';
 
 export function HeaderTabs({ tabs }: { tabs: { to: string; label: string }[] }) {
   const [host, setHost] = useState<Element | null>(null);
@@ -37,7 +38,7 @@ function FilterPopover({ column }: { column: Column<unknown> }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return undefined;
-    const close = (event: Event) => { if (!ref.current?.contains(event.target as Node)) setOpen(false); };
+    const close = (event: Event) => { if (!containsTarget(ref.current, event.target)) setOpen(false); };
     document.addEventListener('pointerdown', close);
     return () => document.removeEventListener('pointerdown', close);
   }, [open]);
@@ -156,7 +157,7 @@ export function ContextMenu({ position, items, onClose, dark }: { position: { x:
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const close = (event: Event) => {
-      if (!ref.current?.contains(event.target as Node)) onClose();
+      if (!containsTarget(ref.current, event.target)) onClose();
     };
     const key = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
     document.addEventListener('pointerdown', close);

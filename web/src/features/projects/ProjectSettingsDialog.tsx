@@ -5,6 +5,7 @@ import { api } from '../../lib/api';
 import { OUTPUT_DEST_PATTERN, locationOf, shortName, useInvalidateProjects, type ProjectRow } from './api';
 import { PROJECTS_ROOT } from './ProjectDialogs';
 import { OutlinedField, toast } from './widgets';
+import { errorMessage } from '../../lib/json';
 
 export type ScalarSettings = {
   groupBy: 'metric' | 'none';
@@ -88,16 +89,16 @@ export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRo
   const [details, setDetails] = useState<ProjectRow | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    const scope = { cancelled: false };
     api<{ projects: ProjectRow[] }>('projects.get_all_ex', { id: [project.id], only_fields: ['name', 'default_output_destination', 'company', 'basename'] })
       .then((res) => {
         const found = res.projects?.[0];
-        if (cancelled || !found) return;
+        if (scope.cancelled || !found) return;
         setDetails(found);
         setDestination(found.default_output_destination ?? '');
       })
       .catch(() => undefined);
-    return () => { cancelled = true; };
+    return () => { scope.cancelled = true; };
   }, [project.id]);
 
   const parent = locationOf(project.name);
@@ -142,7 +143,7 @@ export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRo
       await invalidate();
       onClose(true);
     } catch (error) {
-      toast(`Project update failed: ${error instanceof Error ? error.message : String(error)}`, 'error');
+      toast(`Project update failed: ${errorMessage(error)}`, 'error');
     }
   });
 

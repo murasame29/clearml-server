@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { Modal } from './ui';
 import '../features/app/app-shell.css';
+import { errorMessage } from '../lib/json';
 
 export { ProTipsDialog } from '../features/app/tips';
 
@@ -12,16 +13,21 @@ const integrateCode = 'from clearml import Task\ntask = Task.init(project_name="
 
 function CodeStep({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    await navigator.clipboard?.writeText(code);
+    setCopied(true);
+  };
   return (
     <div className="code-step">
       <pre>{code}</pre>
-      <button type="button" className="icon-only code-step__copy" aria-label="Copy to clipboard" title={copied ? 'Copied' : 'Copy to clipboard'} onClick={() => { void navigator.clipboard?.writeText(code).then(() => setCopied(true)); }}>
+      <button type="button" className="icon-only code-step__copy" aria-label="Copy to clipboard" title={copied ? 'Copied' : 'Copy to clipboard'} onClick={() => { void copy(); }}>
         <span className="al-icon al-ico-copy-to-clipboard" />
       </button>
     </div>
   );
 }
 
+/** "Getting started" dialog with the SDK setup steps. */
 export function GettingStartedDialog({ onClose, initialStep = 2 }: { onClose: () => void; initialStep?: 1 | 2 }) {
   const [step, setStep] = useState<1 | 2>(initialStep);
   const queryClient = useQueryClient();
@@ -35,7 +41,7 @@ export function GettingStartedDialog({ onClose, initialStep = 2 }: { onClose: ()
       setCredential(data.credentials);
       await queryClient.invalidateQueries({ queryKey: ['credentials'] });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(errorMessage(caught));
     }
   };
   const configure = target === 'python'

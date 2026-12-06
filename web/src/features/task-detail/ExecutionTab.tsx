@@ -5,6 +5,7 @@ import type { ClearChoice } from './dialogs';
 import { isEditable, requirementText, tasksEdit, useTaskMutation } from './api';
 import type { TaskFull } from './api';
 import { ConfirmModal, EditableSection, Icon, LabeledRow, ScrollTextarea, SectionHeader } from './widgets';
+import { errorMessage } from '../../lib/json';
 
 type ScriptType = 'version_num' | 'tag' | 'branch';
 type SectionName = 'source' | 'container' | 'output' | null;
@@ -52,7 +53,7 @@ export function ExecutionTab({ task }: { task: TaskFull }) {
   const save = useTaskMutation(task.id, (changes: Record<string, unknown>) => tasksEdit(task.id, changes));
   const run = (changes: Record<string, unknown>, after?: () => void) => {
     setError('');
-    save.mutate(changes, { onSuccess: () => { setEditing(null); after?.(); }, onError: (err) => { setError(err instanceof Error ? err.message : String(err)); } });
+    save.mutate(changes, { onSuccess: () => { setEditing(null); after?.(); }, onError: (err) => { setError(errorMessage(err)); } });
   };
 
   const startSource = () => {

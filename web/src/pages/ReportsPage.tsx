@@ -15,12 +15,13 @@ import {
   useReportTags,
   useReportsPage,
   type IReport,
-  type ReportSortField,
 } from '../features/reports/api';
 import { NestedReportCard } from '../features/reports/NestedReportCard';
 import { MoveReportDialog, NewReportDialog, ReportCard } from '../features/reports/ReportParts';
 import '../features/projects/projects.css';
 import '../features/reports/reports.css';
+import { errorMessage } from '../lib/json';
+import { fireAndForget } from '../lib/async';
 
 const STATUS_OPTIONS = [{ label: 'Draft', value: 'created' }, { label: 'Published', value: 'published' }];
 
@@ -43,6 +44,7 @@ function ViewToggle({ nested, disabled, onChange }: { nested: boolean; disabled:
 }
 
 // Official: reports-page (flat list) and nested-reports-page (project view), webapp-common/reports.
+/** Report cards, flat or grouped by project. */
 export function ReportsPage({ nested = false }: { nested?: boolean }) {
   const { projectId: routeProjectId } = useParams<{ projectId?: string }>();
   const projectId = routeProjectId && routeProjectId !== '*' ? routeProjectId : undefined;
@@ -64,7 +66,7 @@ export function ReportsPage({ nested = false }: { nested?: boolean }) {
 
   const flat = useReportsPage({
     archive,
-    orderBy: (sort.field === 'basename' ? 'name' : sort.field === 'name' ? 'name' : 'last_update') as ReportSortField,
+    orderBy: sort.field === 'basename' || sort.field === 'name' ? 'name' : 'last_update',
     desc: sort.desc,
     search: debouncedSearch,
     projectId,
@@ -112,7 +114,7 @@ export function ReportsPage({ nested = false }: { nested?: boolean }) {
       await action();
       await invalidate();
     } catch (error) {
-      toast(`${failure}: ${error instanceof Error ? error.message : String(error)}`, 'error');
+      toast(`${failure}: ${errorMessage(error)}`, 'error');
     }
   };
 
@@ -120,16 +122,16 @@ export function ReportsPage({ nested = false }: { nested?: boolean }) {
   const addTag = (report: IReport, tag: string) => void act(() => reportsApi.update(report.id, { tags: [...(report.tags ?? []), tag].sort() }), 'failed to update report');
   const removeTag = (report: IReport, tag: string) => void act(() => reportsApi.update(report.id, { tags: (report.tags ?? []).filter((item) => item !== tag) }), 'failed to update report');
   const share = (report: IReport) => {
-    void navigator.clipboard?.writeText(`${window.location.origin}/reports/${report.project?.id ?? '*'}/${report.id}`)
-      .then(() => toast('Report link copied to clipboard'))
-      .catch(() => toast('Failed to copy link', 'error'));
+    fireAndForget(async () => {
+      await navigator.clipboard?.writeText(`${window.location.origin}/reports/${report.project?.id ?? '*'}/${report.id}`);
+      toast('Report link copied to clipboard');
+    }, () => toast('Failed to copy link', 'error'));
   };
   const moveToArchive = (report: IReport, toArchive: boolean) => {
-    const run = (item: IReport, archiveIt: boolean, skipUndo: boolean): Promise<void> => (
-      act(() => (archiveIt ? reportsApi.archive(item.id) : reportsApi.unarchive(item.id)), archiveIt ? 'Failed To Archive reports' : 'Failed To restore reports').then(() => {
-        if (!skipUndo) toast(archiveIt ? 'Report archived successfully' : 'Report restored successfully', 'success', { label: 'Undo', run: () => void run(item, !archiveIt, true) });
-      })
-    );
+    const run = async (item: IReport, archiveIt: boolean, skipUndo: boolean): Promise<void> => {
+      await act(() => (archiveIt ? reportsApi.archive(item.id) : reportsApi.unarchive(item.id)), archiveIt ? 'Failed To Archive reports' : 'Failed To restore reports');
+      if (!skipUndo) toast(archiveIt ? 'Report archived successfully' : 'Report restored successfully', 'success', { label: 'Undo', run: () => void run(item, !archiveIt, true) });
+    };
     void run(report, toArchive, false);
   };
   const open = (report: IReport) => navigate(`/reports/${report.project?.id ?? '*'}/${report.id}${archive ? '?archive=true' : ''}`);
@@ -189,8 +191,8 @@ export function ReportsPage({ nested = false }: { nested?: boolean }) {
             key={project.id}
             project={project}
             to={(project.sub_projects?.length ?? 0) > 0 ? `/reports/${project.id}/projects` : routes.reportsInProject(project.id)}
-            onOpen={(item, hasSubs) => navigate(hasSubs ? `/reports/${item.id}/projects` : routes.reportsInProject(item.id))}
-            onOpenSub={(id) => navigate(`/reports/${id}/projects`)}
+            onOpen={(item, hasSubs) => { navigate(hasSubs ? `/reports/${item.id}/projects` : routes.reportsInProject(item.id)); }}
+            onOpenSub={(id) => { navigate(`/reports/${id}/projects`); }}
           />
         )) : null}
         {hasNext ? (
@@ -226,7 +228,7 @@ export function ReportsPage({ nested = false }: { nested?: boolean }) {
             const report = dialog.report;
             closeDialog();
             if (confirmed && isArchived(report)) {
-              void act(() => reportsApi.remove(report.id), 'Failed To delete reports').then(() => toast('Report deleted successfully'));
+              fireAndForget(async () => { await act(() => reportsApi.remove(report.id), 'Failed To delete reports'); toast('Report deleted successfully'); });
             }
           }}
         />

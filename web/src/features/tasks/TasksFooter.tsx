@@ -4,6 +4,7 @@ import { ICONS, type TaskRow } from './model';
 import { allArchived, allReadOnly, commonTags, computeAvailabilities, hasReadOnly, menuText } from './selection';
 import { TagsPanel } from './TaskMenu';
 import { useTaskActions, type TaskDoneInfo } from './useTaskActions';
+import { containsTarget } from '../../lib/dom';
 
 const COMPARE_LIMIT = 100;
 
@@ -127,7 +128,7 @@ function FooterTags({ anchor, onClose, ...rest }: {
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const down = (event: MouseEvent) => { if (ref.current && !ref.current.contains(event.target as Node)) onClose(); };
+    const down = (event: MouseEvent) => { if (ref.current && !containsTarget(ref.current, event.target)) onClose(); };
     document.addEventListener('mousedown', down);
     return () => document.removeEventListener('mousedown', down);
   }, [onClose]);

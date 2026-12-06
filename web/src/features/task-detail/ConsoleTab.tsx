@@ -35,18 +35,18 @@ export function ConsoleTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
   }, [task.id]);
 
   useEffect(() => {
-    let cancelled = false;
+    const scope = { cancelled: false };
     setLoading(true);
     fetchPage(null, true).then((res) => {
-      if (cancelled) return;
+      if (scope.cancelled) return;
       const sorted = (res.events ?? []).slice().sort((a, b) => a.timestamp - b.timestamp);
       setEvents(sorted);
       setTotal(res.total ?? sorted.length);
       setAtStart((res.events ?? []).length === 0 || (res.total ?? 0) <= sorted.length);
       setLoading(false);
       stickToEnd.current = true;
-    }).catch(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+    }).catch(() => { if (!scope.cancelled) setLoading(false); });
+    return () => { scope.cancelled = true; };
   }, [fetchPage, refreshKey]);
 
   useEffect(() => {

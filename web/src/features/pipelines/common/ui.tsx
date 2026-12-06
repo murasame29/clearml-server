@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { targetElement } from '../../../lib/dom';
 
 export type MenuItem = {
   label?: string;
@@ -110,7 +111,7 @@ export function useDismiss(active: boolean, close: () => void) {
   useEffect(() => {
     if (!active) return undefined;
     const onDown = (event: MouseEvent) => {
-      if (!(event.target as HTMLElement).closest('.dp-menu')) close();
+      if (!targetElement(event.target)?.closest('.dp-menu')) close();
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close();

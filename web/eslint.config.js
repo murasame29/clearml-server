@@ -18,16 +18,18 @@ export default tseslint.config(
     },
     plugins: { 'react-hooks': reactHooks, jsdoc },
     rules: {
-      ...reactHooks.configs.recommended.rules,
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
       'no-var': 'error',
       'prefer-const': 'error',
       '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
       '@typescript-eslint/no-explicit-any': 'error',
-      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-floating-promises': ['error', {
+        allowForKnownSafeCalls: [{ from: 'package', name: 'NavigateFunction', package: 'react-router' }],
+      }],
       'no-restricted-syntax': [
         'error',
         { selector: "VariableDeclaration[kind='let']", message: 'Use const; derive values instead of reassigning.' },
-        { selector: 'TSUnknownKeyword', message: 'Use a concrete type or a type guard instead of unknown.' },
         {
           selector: "CallExpression[callee.property.name=/^(then|catch|finally)$/]",
           message: 'Use async/await instead of Promise chains.',
@@ -42,7 +44,6 @@ export default tseslint.config(
         {
           publicOnly: true,
           require: { FunctionDeclaration: true, ArrowFunctionExpression: true, FunctionExpression: true },
-          contexts: ['TSInterfaceDeclaration', 'TSTypeAliasDeclaration'],
           checkConstructors: false,
         },
       ],

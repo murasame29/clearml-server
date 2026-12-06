@@ -4,6 +4,7 @@ import { Button, Modal } from '../../components/ui';
 import { api } from '../../lib/api';
 import { fetchQueueNames, type QueueRow } from './model';
 import { errorMessage, showToast } from './toast';
+import { containsTarget } from '../../lib/dom';
 
 const trimmedLength = (value: string) => value.trim().length;
 
@@ -79,7 +80,7 @@ export function SelectQueueDialog({ taskName, excludeQueueId, onClose, onSelect 
   }, [queues.data, text, excludeQueueId]);
 
   useEffect(() => {
-    const close = (event: Event) => { if (!wrapRef.current?.contains(event.target as Node)) setOpen(false); };
+    const close = (event: Event) => { if (!containsTarget(wrapRef.current, event.target)) setOpen(false); };
     document.addEventListener('pointerdown', close);
     return () => document.removeEventListener('pointerdown', close);
   }, []);

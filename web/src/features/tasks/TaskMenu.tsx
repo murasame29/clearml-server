@@ -6,6 +6,7 @@ import { ICONS, isArchived, type TaskRow } from './model';
 import { commonTags, computeAvailabilities, menuText } from './selection';
 import { useTaskActions, type TaskDoneInfo } from './useTaskActions';
 import './tasks.css';
+import { containsTarget } from '../../lib/dom';
 
 type Anchor = { x: number; y: number };
 
@@ -104,7 +105,7 @@ export function MenuSurface({ anchor, onClose, children, align = 'left' }: { anc
     setPos({ x, y });
   }, [anchor, align]);
   useEffect(() => {
-    const down = (event: MouseEvent) => { if (ref.current && !ref.current.contains(event.target as Node)) onClose(); };
+    const down = (event: MouseEvent) => { if (ref.current && !containsTarget(ref.current, event.target)) onClose(); };
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     const scroll = () => onClose();
     document.addEventListener('mousedown', down);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { containsTarget } from '../../lib/dom';
 
 export const Icon = ({ name, className = '', size, onClick, title }: { name: string; className?: string; size?: 'sm' | 'md' | 'lg' | 'xl' | 'xxl'; onClick?: (event: React.MouseEvent) => void; title?: string }) => (
   <i className={`al-icon al-ico-${name}${size ? ` ${size}` : ''}${className ? ` ${className}` : ''}`} onClick={onClick} title={title} />
@@ -33,7 +34,7 @@ export function useClickOutside<T extends HTMLElement>(open: boolean, close: () 
   useEffect(() => {
     if (!open) return undefined;
     const handler = (event: MouseEvent) => {
-      if (!ref.current?.contains(event.target as Node)) close();
+      if (!containsTarget(ref.current, event.target)) close();
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);

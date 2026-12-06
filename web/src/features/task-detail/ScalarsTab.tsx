@@ -13,6 +13,7 @@ import { copyEmbedCode, type EmbedConf } from '../graphs/embed';
 import { seriesColor, useTraceColors } from './traceColors';
 import { legendToTitle } from './plotGroups';
 import './scalars.css';
+import { containsTarget } from '../../lib/dom';
 
 type Histogram = Record<string, Record<string, { name: string; x: number[]; y: number[] }>>;
 type XAxis = 'iter' | 'timestamp' | 'iso_time';
@@ -256,7 +257,7 @@ export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
 
   useEffect(() => {
     if (!settingsOpen) return undefined;
-    const close = (event: MouseEvent) => { if (!menuRef.current?.contains(event.target as Node)) setSettingsOpen(false); };
+    const close = (event: MouseEvent) => { if (!containsTarget(menuRef.current, event.target)) setSettingsOpen(false); };
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, [settingsOpen]);

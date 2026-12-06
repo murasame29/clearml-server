@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode, useTransition } from 'rea
 import { Modal } from '../../../components/ui';
 import { CodeBlock, Checkbox } from './ui';
 import { KINDS, type Kind } from './kinds';
+import { errorMessage } from '../../../lib/json';
 
 const DOCS = 'https://clear.ml/docs';
 
@@ -195,7 +196,7 @@ export function DeleteDialog({
         setOpen(true);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
     }
   });
 

@@ -59,7 +59,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
     <div className="dp-compare" data-id="compare">
       <div className="dp-toolbar">
         <div className="dp-toolbar__left">
-          <button type="button" className="dp-archive-toggle" onClick={() => navigate(kindRoutes.tasks(kind, projectId))}><span className="al-icon al-ico-arrow-left" />BACK</button>
+          <button type="button" className="dp-archive-toggle" onClick={() => { navigate(kindRoutes.tasks(kind, projectId)); }}><span className="al-icon al-ico-arrow-left" />BACK</button>
           <div className="dp-tabs" role="tablist">
             {(['details', 'hyperparams', 'metrics'] as Tab[]).map((value) => (
               <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>

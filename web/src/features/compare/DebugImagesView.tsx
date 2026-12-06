@@ -40,19 +40,19 @@ function TaskColumn({ taskId, task, multi, first, last, bound, onToggleBound, ti
   }, [taskId]);
 
   useEffect(() => {
-    let cancelled = false;
+    const scope = { cancelled: false };
     void (async () => {
       const res = await api<{ metrics: { task: string; metrics: string[] }[] }>('events.get_task_metrics', { tasks: [taskId], event_type: 'training_debug_image' });
-      if (cancelled) return;
+      if (scope.cancelled) return;
       const metrics = res.metrics?.find((item) => item.task === taskId)?.metrics ?? [];
       setState((prev) => ({ ...prev, metrics, loaded: true }));
       const metric = metrics.includes(state.metric ?? '') ? state.metric : metrics[0];
       if (metric !== undefined) {
         const images = await fetchImages(metric, 'refresh');
-        if (!cancelled) setState((prev) => ({ ...prev, metric, iterations: images.iterations, scrollId: images.scrollId, beginning: false, now: true }));
+        if (!scope.cancelled) setState((prev) => ({ ...prev, metric, iterations: images.iterations, scrollId: images.scrollId, beginning: false, now: true }));
       }
     })();
-    return () => { cancelled = true; };
+    return () => { scope.cancelled = true; };
   }, [taskId, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = async (mode: 'refresh' | 'older' | 'newer', metric = state.metric) => {

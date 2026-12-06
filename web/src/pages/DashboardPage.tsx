@@ -10,6 +10,7 @@ import { useShowOnlyUserWork } from '../lib/workScope';
 import { Button, Modal, QueryBoundary, TextAreaField, TextField } from '../components/ui';
 import { ProjectCard } from './ProjectsPage';
 import { routes } from '../lib/routes';
+import { errorMessage } from '../lib/json';
 
 const CARD_WIDTH = 352;
 const CARD_GAP = 24;
@@ -79,7 +80,7 @@ function CreateProjectModal({ onClose }: { onClose: () => void }) {
       onClose();
       navigate(routes.project(data.id));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(errorMessage(caught));
     }
   });
   return (
@@ -107,7 +108,7 @@ function CreateReportModal({ onClose }: { onClose: () => void }) {
       onClose();
       navigate(routes.report(data.id));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(errorMessage(caught));
     }
   });
   return (
@@ -126,6 +127,7 @@ function CreateReportModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Dashboard with recent projects, tasks and reports. */
 export function DashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -193,7 +195,7 @@ export function DashboardPage() {
         <section className="recent-tasks" style={{ width: rowWidth }}>
           <div className="recent-header">
             <div className="recent-title">RECENT TASKS</div>
-            <Button className="projects-new" variant="primary" icon={<span className="al-ico-queues" />} onClick={() => navigate(routes.workers())}>MANAGE WORKERS AND QUEUES</Button>
+            <Button className="projects-new" variant="primary" icon={<span className="al-ico-queues" />} onClick={() => { navigate(routes.workers()); }}>MANAGE WORKERS AND QUEUES</Button>
           </div>
           <div className="table-container">
             <QueryBoundary loading={tasks.isLoading} error={tasks.error}>
@@ -201,7 +203,7 @@ export function DashboardPage() {
                 <thead><tr><th>TYPE</th><th>TITLE</th><th>PROJECT</th><th>STARTED</th><th>UPDATED</th><th>STATUS</th></tr></thead>
                 <tbody>
                   {(tasks.data ?? []).map((task) => (
-                    <tr key={task.id} data-row-link="true" onClick={() => navigate(routes.task(task.id))}>
+                    <tr key={task.id} data-row-link="true" onClick={() => { navigate(routes.task(task.id)); }}>
                       <td><span className="task-type"><span className={`al-icon al-ico-type-${(task.type ?? 'training').replace(/_/g, '-')}`} /><span>{titleCase(task.type)}</span></span></td>
                       <td><div className="experiment-name">{task.name}</div></td>
                       <td><div className="experiment-name">{task.project?.name ?? ''}</div></td>

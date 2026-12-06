@@ -9,8 +9,10 @@ export type ApiEnvelope<T> = {
   data: T;
 };
 
+import { parseJson, readJson } from './json';
+
 const TOKEN_KEY = 'clearml-react-token';
-const API_ROOT = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '/api';
+const API_ROOT = import.meta.env.VITE_API_URL?.replace(/\/$/, '') ?? '/api';
 
 export class ApiError extends Error {
   constructor(
@@ -23,10 +25,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Returns the stored session token. */
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
 
+/** Stores or clears the session token. */
 export function setToken(token: string | null): void {
   if (token) {
     localStorage.setItem(TOKEN_KEY, token);
@@ -35,10 +39,12 @@ export function setToken(token: string | null): void {
   }
 }
 
+/** Builds the URL of an API endpoint. */
 export function apiUrl(endpoint: string): string {
   return `${API_ROOT}/${endpoint.replace(/^\//, '')}`;
 }
 
+/** Calls an API endpoint and returns `data`, throwing ApiError on HTTP or `meta.result_code` failures. */
 export async function api<T>(
   endpoint: string,
   body: Record<string, unknown> = {},
@@ -62,12 +68,7 @@ export async function api<T>(
     signal: options.signal,
   });
   const text = await response.text();
-  let payload: ApiEnvelope<T> | undefined;
-  try {
-    payload = text ? (JSON.parse(text) as ApiEnvelope<T>) : undefined;
-  } catch {
-    payload = undefined;
-  }
+  const payload = parseEnvelope<T>(text);
   if (!response.ok || !payload || (payload.meta?.result_code ?? 200) >= 400) {
     if (response.status === 401) {
       setToken(null);
@@ -80,6 +81,15 @@ export async function api<T>(
     );
   }
   return payload.data;
+}
+
+function parseEnvelope<T>(text: string): ApiEnvelope<T> | undefined {
+  if (!text) return undefined;
+  try {
+    return parseJson<ApiEnvelope<T>>(text);
+  } catch {
+    return undefined;
+  }
 }
 
 export type LoginMode = {
@@ -111,6 +121,7 @@ const DEFAULT_WEB_CREDENTIALS: WebCredentials = {
   companyID: 'd1bd92a3b039400cbafc60a7a5b1e52b',
 };
 
+/** Reads which login mode the server supports. */
 export async function getLoginMode(): Promise<LoginMode> {
   const data = await api<{
     basic: { enabled: boolean; guest?: LoginMode['guest'] };
@@ -124,12 +135,13 @@ export async function getLoginMode(): Promise<LoginMode> {
   };
 }
 
+/** Loads the web app credentials, falling back to the official built-in ones. */
 export async function getWebCredentials(): Promise<WebCredentials> {
   try {
     const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
     const response = await fetch(`${base}credentials.json`, { cache: 'no-store' });
     if (!response.ok) throw new Error('credentials.json unavailable');
-    const data = (await response.json()) as Partial<WebCredentials>;
+    const data = await readJson<Partial<WebCredentials>>(response);
     if (data.userKey && data.userSecret && data.companyID) {
       return { userKey: data.userKey, userSecret: data.userSecret, companyID: data.companyID };
     }
@@ -139,6 +151,7 @@ export async function getWebCredentials(): Promise<WebCredentials> {
   return DEFAULT_WEB_CREDENTIALS;
 }
 
+/** Lists the users offered on the simple login page. */
 export async function getLoginUsers(credentials: WebCredentials): Promise<LoginUser[]> {
   const data = await api<{ users: Array<{ id: string; name: string }> }>(
     'users.get_all',
@@ -148,6 +161,7 @@ export async function getLoginUsers(credentials: WebCredentials): Promise<LoginU
   return data.users.map((user) => ({ id: user.id, name: user.name }));
 }
 
+/** Creates a user for simple login and returns its id. */
 export async function createLoginUser(credentials: WebCredentials, name: string): Promise<string> {
   const [givenName, ...familyParts] = name.split(/\s+/);
   const id = typeof crypto.randomUUID === 'function'
@@ -167,6 +181,7 @@ export async function createLoginUser(credentials: WebCredentials, name: string)
   return data.id;
 }
 
+/** Logs in with key and secret and returns the session token. */
 export async function login(accessKey: string, secretKey: string, impersonateUser?: string): Promise<string> {
   const credentials = btoa(`${accessKey}:${secretKey}`);
   const headers: Record<string, string> = {
@@ -179,13 +194,14 @@ export async function login(accessKey: string, secretKey: string, impersonateUse
     headers,
     body: '{}',
   });
-  const payload = (await response.json()) as ApiEnvelope<{ token: string }>;
+  const payload = await readJson<ApiEnvelope<{ token: string }>>(response);
   if (!response.ok || (payload.meta?.result_code ?? 200) >= 400 || !payload.data?.token) {
     throw new ApiError(payload.meta?.result_msg || 'Login failed', response.status, 'auth.login');
   }
   return payload.data.token;
 }
 
+/** Logs out and clears the stored token. */
 export async function logout(): Promise<void> {
   try {
     await api('auth.logout', {});

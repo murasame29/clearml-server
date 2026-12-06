@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import { EXCLUDED_KEY, type FilterValue, type TaskCol } from './model';
 import { Checkbox } from './TaskCells';
+import { containsTarget } from '../../lib/dom';
 
 export type FilterOption = { label: string; value: string | null };
 
@@ -18,7 +19,7 @@ export function Popover({ anchorRect, onClose, children, className = '' }: { anc
     setPos({ left, top });
   }, [anchorRect]);
   useEffect(() => {
-    const down = (event: MouseEvent) => { if (ref.current && !ref.current.contains(event.target as Node)) onClose(); };
+    const down = (event: MouseEvent) => { if (ref.current && !containsTarget(ref.current, event.target)) onClose(); };
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     document.addEventListener('mousedown', down);
     window.addEventListener('keydown', key);

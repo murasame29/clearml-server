@@ -10,6 +10,8 @@ import { AddTagMenu, MoveReportDialog } from '../features/reports/ReportParts';
 import { isArchived, isExampleReport, reportsApi, useInvalidateReports, useReportDetail, useReportTags } from '../features/reports/api';
 import '../features/projects/projects.css';
 import '../features/reports/reports.css';
+import { errorMessage } from '../lib/json';
+import { fireAndForget } from '../lib/async';
 
 const filesBase = () => `${window.location.origin}/files`;
 const safeName = (name: string) => name.replace(/[\\/]/g, '_');
@@ -23,6 +25,7 @@ function IconButton({ icon, title, onClick, dataId, disabled }: { icon: string; 
 }
 
 // Official: webapp-common/reports/report (header, description drawer, markdown editor).
+/** Report viewer and markdown editor. */
 export function ReportDetailPage() {
   const { id } = useParams<{ id: string; projectId?: string }>();
   const navigate = useNavigate();
@@ -56,19 +59,19 @@ export function ReportDetailPage() {
       await reportsApi.update(report.id, changes);
       await refresh();
     } catch (error) {
-      toast(`${failure}: ${error instanceof Error ? error.message : String(error)}`, 'error');
+      toast(`${failure}: ${errorMessage(error)}`, 'error');
       throw error;
     }
   };
 
-  const addTag = (tag: string) => { if (report) void update({ tags: [...(report.tags ?? []), tag].sort() }).catch(() => undefined); };
-  const removeTag = (tag: string) => { if (report) void update({ tags: (report.tags ?? []).filter((item) => item !== tag) }).catch(() => undefined); };
+  const addTag = (tag: string) => { if (report) fireAndForget(() => update({ tags: [...(report.tags ?? []), tag].sort() })); };
+  const removeTag = (tag: string) => { if (report) fireAndForget(() => update({ tags: (report.tags ?? []).filter((item) => item !== tag) })); };
 
   const copyMarkdown = () => {
-    void navigator.clipboard?.writeText(report?.report ?? '').then(() => toast('Report markdown copied to clipboard'));
+    fireAndForget(async () => { await navigator.clipboard?.writeText(report?.report ?? ''); toast('Report markdown copied to clipboard'); });
   };
   const share = () => {
-    void navigator.clipboard?.writeText(window.location.href).then(() => toast('Report link copied to clipboard'));
+    fireAndForget(async () => { await navigator.clipboard?.writeText(window.location.href); toast('Report link copied to clipboard'); });
   };
   const printReport = () => {
     document.body.classList.add('pr-printing');
@@ -89,7 +92,7 @@ export function ReportDetailPage() {
       }
       await refresh();
     } catch (error) {
-      toast(`${archived ? 'Failed To restore reports' : 'Failed To Archive reports'}: ${error instanceof Error ? error.message : String(error)}`, 'error');
+      toast(`${archived ? 'Failed To restore reports' : 'Failed To Archive reports'}: ${errorMessage(error)}`, 'error');
     }
   };
 
@@ -99,7 +102,7 @@ export function ReportDetailPage() {
       await reportsApi.publish(report.id);
       await refresh();
     } catch (error) {
-      toast(`failed to publish report: ${error instanceof Error ? error.message : String(error)}`, 'error');
+      toast(`failed to publish report: ${errorMessage(error)}`, 'error');
     }
   };
 
@@ -111,7 +114,7 @@ export function ReportDetailPage() {
       await invalidate();
       navigate(routes.reports());
     } catch (error) {
-      toast(`Failed To delete reports: ${error instanceof Error ? error.message : String(error)}`, 'error');
+      toast(`Failed To delete reports: ${errorMessage(error)}`, 'error');
     }
   };
 
@@ -143,7 +146,11 @@ export function ReportDetailPage() {
     if (!report) return;
     try { await fetch(url, { method: 'DELETE', credentials: 'include' }); } catch { toast('failed to delete resource', 'error'); }
     setResources((current) => current.filter((item) => item.url !== url));
-    await update({ report_assets: (report.report_assets ?? []).filter((item) => item !== url) }).catch(() => undefined);
+    try {
+      await update({ report_assets: (report.report_assets ?? []).filter((item) => item !== url) });
+    } catch {
+      // update() already reported the failure.
+    }
   };
 
   const calculateUnused = (markdown: string) => {
@@ -210,7 +217,7 @@ export function ReportDetailPage() {
               {editDesc ? (
                 <div className="buttons">
                   <Button variant="outlined" data-id="cancelButton" onClick={() => setEditDesc(false)}>CANCEL</Button>
-                  <Button variant="primary" data-id="saveButton" disabled={desc === (report.comment ?? '')} onClick={() => void update({ comment: desc }).then(() => setEditDesc(false)).catch(() => undefined)}>SAVE</Button>
+                  <Button variant="primary" data-id="saveButton" disabled={desc === (report.comment ?? '')} onClick={() => fireAndForget(async () => { await update({ comment: desc }); setEditDesc(false); })}>SAVE</Button>
                 </div>
               ) : null}
             </div>
@@ -228,7 +235,7 @@ export function ReportDetailPage() {
               onEditModeChange={setEditing}
               onSave={async (markdown) => {
                 await update({ report: markdown });
-                (Array.from(window.frames) as Window[]).forEach((frame) => frame.postMessage('renderPlot', '*'));
+                Array.from(window.frames).forEach((frame) => frame.postMessage('renderPlot', '*'));
               }}
               upload={!example && draft ? upload : undefined}
               resources={resources}

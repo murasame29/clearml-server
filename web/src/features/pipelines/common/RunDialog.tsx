@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Modal } from '../../../components/ui';
 import { api } from '../../../lib/api';
+import { containsTarget } from '../../../lib/dom';
+import { errorMessage } from '../../../lib/json';
 
 export const PIPELINE_INFO_ONLY_FIELDS = [
   'id', 'name', 'user.name', 'company', 'type', 'status', 'status_changed', 'created', 'started', 'last_update', 'last_change',
@@ -57,7 +59,7 @@ function ComboBox<T extends { key: string; label: string }>({
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onDown = (event: MouseEvent) => {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+      if (!containsTarget(ref.current, event.target)) setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
@@ -236,7 +238,7 @@ export function RunPipelineDialog({
         existingPipeline: existing,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
     }
   });
 

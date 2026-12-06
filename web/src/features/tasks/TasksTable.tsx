@@ -7,6 +7,7 @@ import { customCellValue, fetchHyperParamValues } from './customCols';
 import { Checkbox, TagList, StatusLabel, TypeLabel, cellText, formatRunTime, fullDate, timeAgo } from './TaskCells';
 import { STATUS_FILTER_OPTIONS, STATUS_LABELS, TYPE_LABELS, isDevelopment, type FilterValue, type SortField, type TableFilters, type TaskCol, type TaskRow } from './model';
 import { routes } from '../../lib/routes';
+import {  } from '../../lib/dom';
 
 type Props = {
   rows: TaskRow[];
@@ -42,19 +43,19 @@ export function useFilterOptions(col: TaskCol | undefined, projectId: string | u
   const page = pageState.key === key ? pageState.page : 0;
   useEffect(() => {
     if (!col) return undefined;
-    let cancelled = false;
+    const scope = { cancelled: false };
     setLoading(true);
-    const set = (items: FilterOption[]) => { if (!cancelled) { setOptions(items); setLoading(false); } };
+    const set = (items: FilterOption[]) => { if (!scope.cancelled) { setOptions(items); setLoading(false); } };
     const fail = () => set([]);
     if (col.custom === 'param') {
       void fetchHyperParamValues(col, projectId ?? '*', search, page).then((values) => {
-        if (cancelled) return;
+        if (scope.cancelled) return;
         setNoMore(values.length < 50);
         const items = values.map((value) => ({ value, label: value }));
         setOptions((current) => (page > 0 && current ? [...current, ...items] : [{ value: null, label: '(No Value)' }, ...items]));
         setLoading(false);
       }).catch(fail);
-      return () => { cancelled = true; };
+      return () => { scope.cancelled = true; };
     }
     setNoMore(true);
     switch (col.id) {
@@ -66,7 +67,7 @@ export function useFilterOptions(col: TaskCol | undefined, projectId: string | u
       case 'parent.name': void fetchParents(projectId, archived, search).then((parents) => set(parents.map((parent) => ({ value: parent.id, label: parent.project?.name ? `${parent.project.name} / ${parent.name}` : parent.name })))).catch(fail); break;
       default: set([]);
     }
-    return () => { cancelled = true; };
+    return () => { scope.cancelled = true; };
   }, [col, projectId, archived, search, page]);
   return { options, loading, noMore, loadMore: () => setPageState({ key, page: page + 1 }) };
 }
@@ -111,7 +112,7 @@ function HeaderCell({ col, index, sort, filters, projectId, archived, onSort, on
             type="button"
             className="tk-filter-button"
             data-id="OpenMenu"
-            onClick={(event) => setOpen(open ? null : (event.currentTarget as HTMLElement).getBoundingClientRect())}
+            onClick={(event) => setOpen(open ? null : event.currentTarget.getBoundingClientRect())}
           >
             <span className={`al-icon ${filtered ? 'al-ico-filter-on' : 'al-ico-filter-off'} sm`}><span className="path1" /><span className="path2" /></span>
           </button>
@@ -148,7 +149,7 @@ function SelectionHeader({ rows, checked, onChecked, onSelectAllMatching }: { ro
   return (
     <div className="tk-select-header">
       <Checkbox checked={all} indeterminate={some} testId="Select All Loaded Tasks" onChange={() => onChecked(all || some ? [] : selectable.map((row) => row.id))} />
-      <button type="button" className="tk-dropdown-arrow al-icon al-ico-dropdown-arrow" data-id="Checkbox Dropdown" disabled={rows.length === 0} onClick={(event) => setAnchor(anchor ? null : (event.currentTarget as HTMLElement).getBoundingClientRect())} aria-label="Selection options" />
+      <button type="button" className="tk-dropdown-arrow al-icon al-ico-dropdown-arrow" data-id="Checkbox Dropdown" disabled={rows.length === 0} onClick={(event) => setAnchor(anchor ? null : event.currentTarget.getBoundingClientRect())} aria-label="Selection options" />
       {anchor ? (
         <Popover anchorRect={anchor} onClose={() => setAnchor(null)} className="tk-selection-menu">
           <div className="tk-menu__title">Select from project</div>

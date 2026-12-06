@@ -6,6 +6,7 @@ function matches(value: string | undefined, search: string): boolean {
   return !search || (value ?? '').toLowerCase().includes(search.toLowerCase());
 }
 
+/** Lists projects with stats, filtered client-side by name or description. */
 export function useProjects(search = '', pageSize = 100, userId?: string) {
   return useQuery({
     queryKey: ['projects', pageSize, 'stats', userId ?? ''],
@@ -27,6 +28,7 @@ export function useProjects(search = '', pageSize = 100, userId?: string) {
   });
 }
 
+/** Loads one project by id. */
 export function useProject(id?: string) {
   return useQuery({
     queryKey: ['project', id],
@@ -38,6 +40,7 @@ export function useProject(id?: string) {
   });
 }
 
+/** Lists tasks for the given filters. */
 export function useTasks({
   search = '',
   project,
@@ -66,6 +69,7 @@ export function useTasks({
   });
 }
 
+/** Loads one task by id. */
 export function useTask(id?: string) {
   return useQuery({
     queryKey: ['task', id],
@@ -77,6 +81,7 @@ export function useTask(id?: string) {
   });
 }
 
+/** Lists models filtered client-side by name. */
 export function useModels(search = '', pageSize = 100) {
   return useQuery({
     queryKey: ['models', pageSize],
@@ -89,6 +94,7 @@ export function useModels(search = '', pageSize = 100) {
   });
 }
 
+/** Loads one model by id. */
 export function useModel(id?: string) {
   return useQuery({
     queryKey: ['model', id],
@@ -100,6 +106,7 @@ export function useModel(id?: string) {
   });
 }
 
+/** Lists all queues. */
 export function useQueues() {
   return useQuery({
     queryKey: ['queues'],
@@ -111,6 +118,7 @@ export function useQueues() {
   });
 }
 
+/** Lists all workers. */
 export function useWorkers() {
   return useQuery({
     queryKey: ['workers'],
@@ -122,6 +130,7 @@ export function useWorkers() {
   });
 }
 
+/** Lists reports, optionally limited to one user. */
 export function useReports(search = '', pageSize = 100, userId?: string) {
   return useQuery({
     queryKey: ['reports', pageSize, userId ?? ''],
@@ -137,6 +146,7 @@ export function useReports(search = '', pageSize = 100, userId?: string) {
   });
 }
 
+/** Loads one report by id. */
 export function useReport(id?: string) {
   return useQuery({
     queryKey: ['report', id],
@@ -148,6 +158,7 @@ export function useReport(id?: string) {
   });
 }
 
+/** Reads the server version information. */
 export function useServerInfo() {
   return useQuery({
     queryKey: ['server-info'],

@@ -9,6 +9,7 @@ const tabs = [
   { to: '/endpoints/loading', label: 'LOADING' },
 ];
 
+/** Model endpoints page. */
 export function ServingPage() {
   const { tab, '*': rest } = useParams<{ tab: string; '*': string }>();
   if (tab !== 'active' && tab !== 'loading') return <Navigate to="/endpoints/active" replace />;

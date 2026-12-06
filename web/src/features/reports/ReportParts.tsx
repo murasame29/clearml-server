@@ -7,6 +7,7 @@ import { EntitySelector } from '../projects/EntitySelector';
 import { PROJECTS_ROOT, useProjectPathOptions } from '../projects/ProjectDialogs';
 import { Menu, MenuDivider, MenuItem, OutlinedField, TagList, toast, useMenuClose } from '../projects/widgets';
 import { isExampleReport, projectPathName, type IReport } from './api';
+import { errorMessage } from '../../lib/json';
 
 /* ---------- Tags menu (sm-tags-menu) ---------- */
 
@@ -227,7 +228,7 @@ export function NewReportDialog({ defaultProjectId, defaultProjectName, onClose 
       });
       onClose(created);
     } catch (error) {
-      setServerError(error instanceof Error ? error.message : String(error));
+      setServerError(errorMessage(error));
       toast('failed to create a new report', 'error');
     }
   });
@@ -286,7 +287,7 @@ export function MoveReportDialog({ report, onClose }: { report: IReport; onClose
       toast(`Report moved successfully to ${target.name ?? 'Projects root'}`);
       onClose({ project_id: res.project_id, project_name: target.name ?? 'Projects root' });
     } catch (e) {
-      toast(`failed to move report: ${e instanceof Error ? e.message : String(e)}`, 'error');
+      toast(`failed to move report: ${errorMessage(e)}`, 'error');
     }
   });
 

@@ -8,8 +8,10 @@ import { MarkdownEditor } from '../features/reports/MarkdownEditor';
 import { ToastHost, toast } from '../features/projects/widgets';
 import { usePreferences } from '../lib/preferences';
 import '../features/projects/projects.css';
+import { errorMessage } from '../lib/json';
 
 // Official: webapp-common/project-info (Metric Snapshot panel + markdown description).
+/** Project overview page with the editable description. */
 export function ProjectDetailPage() {
   const { projectId: id } = useParams<{ projectId: string }>();
   const project = useProjectDetail(id);
@@ -27,7 +29,7 @@ export function ProjectDetailPage() {
         queryClient.invalidateQueries({ queryKey: ['project-ex'] }),
       ]);
     } catch (error) {
-      toast(`Failed to update project: ${error instanceof Error ? error.message : String(error)}`, 'error');
+      toast(`Failed to update project: ${errorMessage(error)}`, 'error');
       throw error;
     }
   };

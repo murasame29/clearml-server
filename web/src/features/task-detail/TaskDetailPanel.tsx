@@ -16,6 +16,7 @@ import { IconButton, IdBadge, Icon } from './widgets';
 import { TaskMenu } from '../tasks/TaskMenu';
 import type { TaskRow } from '../tasks/model';
 import './task-detail.css';
+import { containsTarget } from '../../lib/dom';
 
 export const TASK_TABS = [
   { key: 'execution', label: 'EXECUTION', path: 'execution' },
@@ -121,7 +122,7 @@ function DescriptionPopover({ task, editable }: { task: TaskFull; editable: bool
   const mutation = useTaskMutation(task.id, (comment: string) => tasksEdit(task.id, { comment }));
   useEffect(() => {
     if (!open) return undefined;
-    const close = (event: MouseEvent) => { if (!ref.current?.contains(event.target as Node)) { setOpen(false); setEditing(false); } };
+    const close = (event: MouseEvent) => { if (!containsTarget(ref.current, event.target)) { setOpen(false); setEditing(false); } };
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
@@ -256,7 +257,7 @@ export function TaskDetailPanel({ taskId, projectId = '*', minimized = true, men
         <nav className="td-tabs" aria-label="Task sections">
           <div className="td-tabs__links">
             {TASK_TABS.map((item) => (
-              <button type="button" key={item.key} className={`td-tab ${tab === item.key ? 'is-active' : ''}`} onClick={() => navigate(`${basePath}/${item.path}`)} data-id={item.key}>
+              <button type="button" key={item.key} className={`td-tab ${tab === item.key ? 'is-active' : ''}`} onClick={() => { navigate(`${basePath}/${item.path}`); }} data-id={item.key}>
                 {item.label}
               </button>
             ))}

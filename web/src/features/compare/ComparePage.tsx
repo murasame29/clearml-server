@@ -12,6 +12,7 @@ import { taskColor, taskColorKey } from './colors';
 import { ColorPicker } from './ColorPicker';
 import { hexToRgb, rgbaToHex, useColorPreferences } from './colorPrefs';
 import './compare.css';
+import {  } from '../../lib/dom';
 
 const ScalarValues = lazy(() => import('./ScalarValues'));
 const ScalarGraphs = lazy(() => import('./ScalarGraphs'));
@@ -199,7 +200,7 @@ function Legend({ ctx, onRemove }: { ctx: CompareCtx; onRemove: (id: string) => 
               <span className="experiment-name">
                 <Link className="experiment-name-button ellipsis" to={`${routes.task(task.id, task.project?.id ?? '*')}${task.system_tags?.includes('archived') ? '?archive=true' : ''}`} title={duplicates[task.name] > 1 ? `${task.name} - ${task.id}` : 'View task'}>{task.name}</Link>
               </span>
-              <IconButton icon="bars-menu" small data-id="closeLegend" onClick={(event) => { const rect = (event.currentTarget as HTMLElement).getBoundingClientRect(); setMenu({ task, x: rect.left, y: rect.bottom + 4 }); }} />
+              <IconButton icon="bars-menu" small data-id="closeLegend" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setMenu({ task, x: rect.left, y: rect.bottom + 4 }); }} />
             </div>
           ))}
         </div>
