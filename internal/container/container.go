@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -198,10 +198,7 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (model.Dependencies
 // bootstrapDatabase initializes Elasticsearch and MongoDB under a Redis lock so that replicas starting together run once.
 func bootstrapDatabase(ctx context.Context, deps model.Dependencies, logger *slog.Logger) error {
 	cfg := deps.Config
-	hosts := []string{cfg.Mongo.BackendURI, cfg.Mongo.AuthURI}
-	sort.Strings(hosts)
-	sum := md5.Sum([]byte(strings.Join(hosts, ";")))
-	lockName := "db_init_" + hex.EncodeToString(sum[:])
+	lockName := dbInitLockName(cfg.Mongo.BackendURI, cfg.Mongo.AuthURI)
 	ttl := time.Duration(cfg.APIServer.DBInitTimeoutSec) * time.Second
 
 	var empty bool
@@ -220,6 +217,13 @@ func bootstrapDatabase(ctx context.Context, deps model.Dependencies, logger *slo
 		return nil
 	}
 	return prePopulateDatabase(deps, logger)
+}
+
+// dbInitLockName matches AppSequence._get_db_instance_key in the Python server so that mixed replicas exclude each other.
+func dbInitLockName(mongoURIs ...string) string {
+	hosts := slices.Sorted(slices.Values(mongoURIs))
+	sum := md5.Sum([]byte(strings.Join(hosts, ";")))
+	return "db_init_" + hex.EncodeToString(sum[:])
 }
 
 func initDatabase(ctx context.Context, deps model.Dependencies, logger *slog.Logger) (bool, error) {
