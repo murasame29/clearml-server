@@ -94,7 +94,7 @@ func decodeDocs(ctx context.Context, cur *mongo.Cursor) ([]domain.Doc, error) {
 	defer cur.Close(ctx)
 	var raw []bson.M
 	if err := cur.All(ctx, &raw); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decode docs: all: %w", err)
 	}
 	docs := make([]domain.Doc, len(raw))
 	for i, r := range raw {
@@ -180,7 +180,7 @@ func updateMany(ctx context.Context, coll *mongo.Collection, f domain.Filter, u 
 	}
 	res, err := coll.UpdateMany(ctx, filter, update)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("update many: %w", err)
 	}
 	return res.MatchedCount, nil
 }
@@ -192,7 +192,7 @@ func findDocs(ctx context.Context, coll *mongo.Collection, f domain.Filter) ([]d
 	}
 	cur, err := coll.Find(ctx, filter)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("find docs: find: %w", err)
 	}
 	return decodeDocs(ctx, cur)
 }
@@ -203,7 +203,7 @@ func deleteByIDs(ctx context.Context, coll *mongo.Collection, ids []string) (int
 	}
 	res, err := coll.DeleteMany(ctx, bson.M{"_id": bson.M{"$in": ids}})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("delete by ids: delete many: %w", err)
 	}
 	return res.DeletedCount, nil
 }

@@ -96,7 +96,7 @@ func resolveZipFiles(opts Options) ([]string, error) {
 func importZip(ctx context.Context, backend, auth *mongo.Database, events EventSink, opts Options, path string) error {
 	reader, err := zip.OpenReader(path)
 	if err != nil {
-		return err
+		return fmt.Errorf("import zip: open reader: %w", err)
 	}
 	defer reader.Close()
 
@@ -234,10 +234,14 @@ func readEntityDocs(file *zip.File) ([]bson.M, error) {
 func readZipFile(file *zip.File) ([]byte, error) {
 	r, err := file.Open()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read zip file: open: %w", err)
 	}
 	defer r.Close()
-	return io.ReadAll(r)
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return nil, fmt.Errorf("read zip file: read all: %w", err)
+	}
+	return data, nil
 }
 
 func findFile(files []*zip.File, name string) *zip.File {
@@ -298,16 +302,16 @@ func extractArtifactsFile(zipPath, dest string) error {
 		return nil
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("extract artifacts file: open: %w", err)
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil {
-		return err
+		return fmt.Errorf("extract artifacts file: stat: %w", err)
 	}
 	archive, err := zip.NewReader(file, info.Size())
 	if err != nil {
-		return err
+		return fmt.Errorf("extract artifacts file: new reader: %w", err)
 	}
 	for _, item := range archive.File {
 		name := filepath.Clean(item.Name)
@@ -317,30 +321,30 @@ func extractArtifactsFile(zipPath, dest string) error {
 		target := filepath.Join(dest, name)
 		if item.FileInfo().IsDir() {
 			if err := os.MkdirAll(target, 0o755); err != nil {
-				return err
+				return fmt.Errorf("extract artifacts file: mkdir all: %w", err)
 			}
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return err
+			return fmt.Errorf("extract artifacts file: mkdir all: %w", err)
 		}
 		src, err := item.Open()
 		if err != nil {
-			return err
+			return fmt.Errorf("extract artifacts file: open: %w", err)
 		}
 		dst, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, item.Mode())
 		if err != nil {
 			src.Close()
-			return err
+			return fmt.Errorf("extract artifacts file: open file: %w", err)
 		}
 		_, copyErr := io.Copy(dst, src)
 		closeErr := dst.Close()
 		src.Close()
 		if copyErr != nil {
-			return copyErr
+			return fmt.Errorf("extract artifacts file: copy: %w", copyErr)
 		}
 		if closeErr != nil {
-			return closeErr
+			return fmt.Errorf("extract artifacts file: close: %w", closeErr)
 		}
 	}
 	return nil

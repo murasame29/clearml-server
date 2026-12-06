@@ -3,6 +3,7 @@ package taskedit
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -24,7 +25,7 @@ func (r *queues) RemoveTask(ctx context.Context, company, queueID, taskID string
 			domain.A("task", taskID), domain.A("id", queueID), domain.A("company", company))
 	}
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("remove task: decode: %w", err)
 	}
 	removed := 0
 	for _, e := range queue.Entries {
@@ -36,7 +37,7 @@ func (r *queues) RemoveTask(ctx context.Context, company, queueID, taskID string
 		bson.M{"_id": queueID, "company": company, "entries.task": taskID},
 		bson.M{"$pull": bson.M{"entries": bson.M{"task": taskID}}, "$set": bson.M{"last_update": now}})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("remove task: update one: %w", err)
 	}
 	if res.MatchedCount == 0 {
 		return 0, nil
@@ -52,7 +53,7 @@ func (r *queues) RemoveTaskFromAll(ctx context.Context, company, taskID, exclude
 	res, err := r.coll.UpdateMany(ctx, filter,
 		bson.M{"$pull": bson.M{"entries": bson.M{"task": taskID}}, "$set": bson.M{"last_update": now}})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("remove task from all: update many: %w", err)
 	}
 	return res.MatchedCount, nil
 }
@@ -97,11 +98,11 @@ func (c *tagsCache) deleteKeys(ctx context.Context, company string, projects []s
 			seen[pattern] = true
 			keys, err := c.redis.Keys(ctx, escapeGlob(pattern)).Result()
 			if err != nil {
-				return err
+				return fmt.Errorf("delete keys: result: %w", err)
 			}
 			if len(keys) > 0 {
 				if err := c.redis.Del(ctx, keys...).Err(); err != nil {
-					return err
+					return fmt.Errorf("delete keys: err: %w", err)
 				}
 			}
 		}

@@ -2,6 +2,7 @@ package tasklifecycle
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"sort"
 	"strings"
@@ -103,7 +104,7 @@ func (s *URLScheduler) store(ctx context.Context, company, user, taskID, target,
 		"created": now, "storage_type": storage, "type": fileType, "retry_count": 0, "status": "created",
 	})
 	if !mongo.IsDuplicateKeyError(err) {
-		return err
+		return fmt.Errorf("store: insert one: %w", err)
 	}
 	_, err = s.coll.UpdateOne(ctx, bson.M{"company": company, "url": target}, bson.M{
 		"$set": bson.M{
@@ -111,5 +112,8 @@ func (s *URLScheduler) store(ctx context.Context, company, user, taskID, target,
 		},
 		"$unset": bson.M{"last_failure_time": 1, "last_failure_reason": 1},
 	})
-	return err
+	if err != nil {
+		return fmt.Errorf("store: update one: %w", err)
+	}
+	return nil
 }

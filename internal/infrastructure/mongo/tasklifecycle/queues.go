@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -42,7 +43,7 @@ func (r *QueueRepository) findOne(ctx context.Context, filter bson.M) (*domain.Q
 		return nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("find one: decode: %w", err)
 	}
 	q := doc.toDomain()
 	return &q, nil
@@ -63,11 +64,11 @@ func (r *QueueRepository) GetWithTask(ctx context.Context, company, queueID, tas
 func (r *QueueRepository) FindDefaults(ctx context.Context, company string) ([]domain.Queue, error) {
 	cur, err := r.coll.Find(ctx, bson.M{"company": company, "system_tags": "default"})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("find defaults: find: %w", err)
 	}
 	var docs []queueDoc
 	if err := cur.All(ctx, &docs); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("find defaults: all: %w", err)
 	}
 	out := make([]domain.Queue, len(docs))
 	for i, d := range docs {
@@ -80,7 +81,7 @@ func (r *QueueRepository) FindDefaults(ctx context.Context, company string) ([]d
 func NewID() (string, error) {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		return "", err
+		return "", fmt.Errorf("new id: read: %w", err)
 	}
 	b[6] = (b[6] & 0x0f) | 0x40
 	b[8] = (b[8] & 0x3f) | 0x80
@@ -103,7 +104,7 @@ func (r *QueueRepository) Create(ctx context.Context, company, name string, at t
 		{Key: "last_update", Value: at},
 	}
 	if _, err := r.coll.InsertOne(ctx, doc); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create: insert one: %w", err)
 	}
 	return &domain.Queue{ID: id, Name: name}, nil
 }
@@ -116,7 +117,7 @@ func (r *QueueRepository) PushEntry(ctx context.Context, company, queueID, taskI
 			"$set":  bson.M{"last_update": at},
 		})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("push entry: update one: %w", err)
 	}
 	return res.MatchedCount, nil
 }
@@ -129,7 +130,7 @@ func (r *QueueRepository) PullEntries(ctx context.Context, company, queueID, tas
 			"$set":  bson.M{"last_update": at},
 		})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("pull entries: update one: %w", err)
 	}
 	return res.MatchedCount, nil
 }
@@ -144,7 +145,7 @@ func (r *QueueRepository) PullFromAll(ctx context.Context, company, taskID, excl
 		"$set":  bson.M{"last_update": at},
 	})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("pull from all: update many: %w", err)
 	}
 	return res.MatchedCount, nil
 }

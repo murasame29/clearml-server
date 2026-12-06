@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"strings"
 	"time"
 
@@ -28,7 +29,10 @@ func (r *projects) Touch(ctx context.Context, ids []string, now time.Time) error
 		return nil
 	}
 	_, err := r.coll.UpdateMany(ctx, bson.M{"_id": bson.M{"$in": ids}}, bson.M{"$set": bson.M{"last_update": now}})
-	return err
+	if err != nil {
+		return fmt.Errorf("touch: update many: %w", err)
+	}
+	return nil
 }
 
 func newID() string {
@@ -148,7 +152,7 @@ func (r *projects) ensure(ctx context.Context, company, user, name string) (doma
 		project["path"] = append(append([]any(nil), path...), parentID)
 	}
 	if _, err := r.coll.InsertOne(ctx, project); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("ensure: insert one: %w", err)
 	}
 	if parent != nil {
 		if err := r.Touch(ctx, []string{project["parent"].(string)}, now); err != nil {

@@ -2,6 +2,7 @@ package mongoqueue
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/queue/domain"
@@ -56,7 +57,10 @@ func (r *TaskRepository) Get(ctx context.Context, taskID string) (*domain.TaskRe
 
 func (r *TaskRepository) SetExecutionQueue(ctx context.Context, taskID, queueID string) error {
 	_, err := r.tasks.UpdateOne(ctx, bson.D{{Key: "_id", Value: taskID}}, bson.D{{Key: "$set", Value: bson.D{{Key: "execution.queue", Value: queueID}}}})
-	return err
+	if err != nil {
+		return fmt.Errorf("set execution queue: update one: %w", err)
+	}
+	return nil
 }
 
 func (r *TaskRepository) ResetFromQueue(ctx context.Context, task domain.TaskRef, newStatus, reason, userID string, now time.Time) error {
@@ -77,7 +81,7 @@ func (r *TaskRepository) ResetFromQueue(ctx context.Context, task domain.TaskRef
 	}
 	res, err := r.tasks.UpdateOne(ctx, bson.D{{Key: "_id", Value: task.ID}, {Key: "status", Value: task.Status}}, update)
 	if err != nil {
-		return err
+		return fmt.Errorf("reset from queue: update one: %w", err)
 	}
 	if res.MatchedCount == 0 {
 		return domain.ErrStatusChanged
@@ -85,10 +89,16 @@ func (r *TaskRepository) ResetFromQueue(ctx context.Context, task domain.TaskRef
 	if task.Project != "" {
 		_, err = r.projects.UpdateOne(ctx, bson.D{{Key: "_id", Value: task.Project}}, bson.D{{Key: "$set", Value: bson.D{{Key: "last_update", Value: now}}}})
 	}
-	return err
+	if err != nil {
+		return fmt.Errorf("reset from queue: update one: %w", err)
+	}
+	return nil
 }
 
 func (r *TaskRepository) MarkQueued(ctx context.Context, taskID string) error {
 	_, err := r.tasks.UpdateOne(ctx, bson.D{{Key: "_id", Value: taskID}}, bson.D{{Key: "$set", Value: bson.D{{Key: "status", Value: "queued"}}}})
-	return err
+	if err != nil {
+		return fmt.Errorf("mark queued: update one: %w", err)
+	}
+	return nil
 }

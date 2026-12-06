@@ -16,7 +16,10 @@ import (
 )
 
 func jsonUnmarshal(raw []byte, out any) error {
-	return json.Unmarshal(raw, out)
+	if err := json.Unmarshal(raw, out); err != nil {
+		return fmt.Errorf("unmarshal json: %w", err)
+	}
+	return nil
 }
 
 func asMap(value any) (map[string]any, bool) {
@@ -484,7 +487,7 @@ func importEntity(
 	}
 	if kind == "task" && events != nil {
 		if err := events.DeleteTaskEvents(ctx, companyID, []string{stringField(doc, "_id")}); err != nil {
-			return err
+			return fmt.Errorf("import entity: delete task events: %w", err)
 		}
 	}
 	return nil
@@ -496,17 +499,23 @@ func renameConflictingProjects(ctx context.Context, backend *mongo.Database, com
 		bson.M{"company": companyID, "name": name, "_id": bson.M{"$ne": id}},
 		bson.M{"$set": bson.M{"name": name + "_" + suffix}},
 	)
-	return err
+	if err != nil {
+		return fmt.Errorf("rename conflicting projects: update many: %w", err)
+	}
+	return nil
 }
 
 func ensureBackendUser(ctx context.Context, backend *mongo.Database, id, name, companyID string) error {
 	count, err := backend.Collection("user").CountDocuments(ctx, bson.M{"_id": id})
 	if err != nil {
-		return err
+		return fmt.Errorf("ensure backend user: count documents: %w", err)
 	}
 	if count > 0 {
 		return nil
 	}
 	_, err = backend.Collection("user").InsertOne(ctx, bson.M{"_id": id, "name": name, "company": companyID})
-	return err
+	if err != nil {
+		return fmt.Errorf("ensure backend user: insert one: %w", err)
+	}
+	return nil
 }

@@ -46,7 +46,7 @@ func (e *events) DeleteEvents(ctx context.Context, company string, ids []string,
 			e.es.DeleteByQuery.WithRefresh(true),
 		)
 		if err != nil {
-			return err
+			return fmt.Errorf("delete events: delete by query: %w", err)
 		}
 		if _, err := decode(res, true); err != nil {
 			return err
@@ -83,14 +83,14 @@ func decode(res *esapi.Response, ignoreMissing bool) (map[string]any, error) {
 	}
 	raw, err := io.ReadAll(res.Body)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decode: read all: %w", err)
 	}
 	if res.IsError() {
 		return nil, fmt.Errorf("elasticsearch: %s", strings.TrimSpace(string(raw)))
 	}
 	var out map[string]any
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decode: unmarshal: %w", err)
 	}
 	return out, nil
 }
@@ -98,7 +98,7 @@ func decode(res *esapi.Response, ignoreMissing bool) (map[string]any, error) {
 func (e *events) indexExists(ctx context.Context, index string) (bool, error) {
 	res, err := e.es.Indices.Exists([]string{index}, e.es.Indices.Exists.WithContext(ctx))
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("index exists: %w", err)
 	}
 	defer res.Body.Close()
 	return res.StatusCode == 200, nil
@@ -125,7 +125,7 @@ func (e *events) debugImageURLs(ctx context.Context, company string, ids []strin
 		})
 		res, err := e.es.Search(e.es.Search.WithContext(ctx), e.es.Search.WithIndex(index), e.es.Search.WithBody(bytes.NewReader(body)))
 		if err != nil {
-			return err
+			return fmt.Errorf("debug image urls: search: %w", err)
 		}
 		out, err := decode(res, true)
 		if err != nil || out == nil {
@@ -163,7 +163,7 @@ func (e *events) plotURLs(ctx context.Context, company string, ids []string, url
 	res, err := e.es.Search(e.es.Search.WithContext(ctx), e.es.Search.WithIndex(index),
 		e.es.Search.WithBody(bytes.NewReader(body)), e.es.Search.WithScroll(10*time.Minute))
 	if err != nil {
-		return err
+		return fmt.Errorf("plot urls: search: %w", err)
 	}
 	out, err := decode(res, true)
 	for err == nil && out != nil {
@@ -188,7 +188,7 @@ func (e *events) plotURLs(ctx context.Context, company string, ids []string, url
 		var next *esapi.Response
 		next, err = e.es.Scroll(e.es.Scroll.WithContext(ctx), e.es.Scroll.WithScrollID(scrollID), e.es.Scroll.WithScroll(10*time.Minute))
 		if err != nil {
-			return err
+			return fmt.Errorf("plot urls: scroll: %w", err)
 		}
 		out, err = decode(next, true)
 	}
@@ -219,14 +219,14 @@ func (e *events) ScheduleForDelete(ctx context.Context, company, user, taskID st
 		}
 		if _, err := e.urls.InsertOne(ctx, doc); err != nil {
 			if !mongo.IsDuplicateKeyError(err) {
-				return err
+				return fmt.Errorf("schedule for delete: insert one: %w", err)
 			}
 			_, err = e.urls.UpdateOne(ctx, bson.M{"company": company, "url": url}, bson.M{
 				"$set":   bson.M{"user": user, "task": taskID, "created": now, "retry_count": int64(0), "status": "created"},
 				"$unset": bson.M{"last_failure_time": "", "last_failure_reason": ""},
 			})
 			if err != nil {
-				return err
+				return fmt.Errorf("schedule for delete: update one: %w", err)
 			}
 		}
 	}

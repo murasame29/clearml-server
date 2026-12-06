@@ -224,7 +224,11 @@ func (r *Repository) ReportsProjectIDs(ctx context.Context, ids []any) ([]string
 
 // ProjectsWithChildren returns the ids together with all their sub project ids.
 func (r *Repository) ProjectsWithChildren(ctx context.Context, ids []string) ([]string, error) {
-	return r.orgs.IDsWithChildren(ctx, ids)
+	children, err := r.orgs.IDsWithChildren(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("projects with children: %w", err)
+	}
+	return children, nil
 }
 
 // GetReports ports Task.get_many_with_join for reports.get_all_ex.
@@ -233,14 +237,17 @@ func (r *Repository) GetReports(ctx context.Context, company string, params map[
 	docs, err := org.GetManyWithJoin(ctx, r.db, org.TaskEntity, org.FindParams{
 		Company: company, Params: params, AllowPublic: allowPublic, Scroll: r.orgs, NewID: org.NewID,
 	}, ret)
-	return docs, ret, err
+	if err != nil {
+		return docs, ret, fmt.Errorf("get reports: get many with join: %w", err)
+	}
+	return docs, ret, nil
 }
 
 // GetTaskData ports the entity retrieval of reports.get_task_data (task paths are escaped for models too).
 func (r *Repository) GetTaskData(ctx context.Context, company string, params map[string]any, allowPublic, modelEvents bool) ([]map[string]any, map[string]any, error) {
 	escaped, err := org.EscapeQuery(params, org.EscapeTaskPaths)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("get task data: escape query: %w", err)
 	}
 	entity := org.TaskEntity
 	if modelEvents {
@@ -259,7 +266,10 @@ func (r *Repository) GetTaskData(ctx context.Context, company string, params map
 		Company: company, Params: escaped, Extra: extra, AllowPublic: allowPublic, Scroll: r.orgs, NewID: org.NewID,
 		DefaultOrder: defaultOrder,
 	}, ret)
-	return docs, ret, err
+	if err != nil {
+		return docs, ret, fmt.Errorf("get task data: get many with join: %w", err)
+	}
+	return docs, ret, nil
 }
 
 func truthy(v any) bool {

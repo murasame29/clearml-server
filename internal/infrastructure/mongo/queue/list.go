@@ -2,6 +2,7 @@ package mongoqueue
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -306,11 +307,11 @@ func (r *QueueRepository) List(ctx context.Context, q domain.ListQuery) ([]map[s
 		opts.SetLimit(int64(limit))
 		cur, err := r.queues.Find(ctx, f, opts)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("list: find: %w", err)
 		}
 		var batch []bson.M
 		if err := cur.All(ctx, &batch); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("list: all: %w", err)
 		}
 		raw = append(raw, batch...)
 		if len(batch) > 0 {
@@ -319,7 +320,7 @@ func (r *QueueRepository) List(ctx context.Context, q domain.ListQuery) ([]map[s
 		} else if i != len(filters)-1 {
 			cnt, err := r.queues.CountDocuments(ctx, f)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("list: count documents: %w", err)
 			}
 			if int(cnt) < skip {
 				skip -= int(cnt)
@@ -380,11 +381,11 @@ func (r *QueueRepository) join(ctx context.Context, docs []map[string]any, proj 
 		}
 		cur, err := r.tasks.Find(ctx, bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: taskIDs}}}}, opts)
 		if err != nil {
-			return err
+			return fmt.Errorf("join: find: %w", err)
 		}
 		var tasks []bson.M
 		if err := cur.All(ctx, &tasks); err != nil {
-			return err
+			return fmt.Errorf("join: all: %w", err)
 		}
 		for _, t := range tasks {
 			doc := properDoc(t)

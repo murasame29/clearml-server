@@ -3,6 +3,7 @@ package mongoqueue
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/queue/domain"
@@ -34,7 +35,10 @@ func (r *QueueRepository) Insert(ctx context.Context, q domain.Queue) error {
 	if mongo.IsDuplicateKeyError(err) {
 		return model.ErrDuplicate
 	}
-	return err
+	if err != nil {
+		return fmt.Errorf("insert: insert one: %w", err)
+	}
+	return nil
 }
 
 func (r *QueueRepository) findOne(ctx context.Context, filter bson.D, projection any) (*domain.Queue, error) {
@@ -72,11 +76,11 @@ func (r *QueueRepository) ListByIDs(ctx context.Context, company string, ids []s
 	}
 	cur, err := r.queues.Find(ctx, filter)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list by ids: find: %w", err)
 	}
 	var docs []queueDoc
 	if err := cur.All(ctx, &docs); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list by ids: all: %w", err)
 	}
 	out := make([]domain.Queue, len(docs))
 	for i, d := range docs {
@@ -89,11 +93,11 @@ func (r *QueueRepository) FindDefault(ctx context.Context, company string) ([]do
 	cur, err := r.queues.Find(ctx, bson.D{{Key: "company", Value: company}, {Key: "system_tags", Value: "default"}},
 		options.Find().SetProjection(bson.D{{Key: "_id", Value: 1}, {Key: "name", Value: 1}}))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("find default: find: %w", err)
 	}
 	var docs []queueDoc
 	if err := cur.All(ctx, &docs); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("find default: all: %w", err)
 	}
 	refs := make([]domain.QueueRef, len(docs))
 	for i, d := range docs {
@@ -112,11 +116,11 @@ func (r *QueueRepository) ListIDs(ctx context.Context, company string, ids, hidd
 	}
 	cur, err := r.queues.Find(ctx, filter, options.Find().SetProjection(bson.D{{Key: "_id", Value: 1}}))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list ids: find: %w", err)
 	}
 	var docs []queueDoc
 	if err := cur.All(ctx, &docs); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list ids: all: %w", err)
 	}
 	out := make([]string, len(docs))
 	for i, d := range docs {
@@ -135,14 +139,14 @@ func (r *QueueRepository) countPipeline(match bson.D) mongo.Pipeline {
 func (r *QueueRepository) EntryCounts(ctx context.Context, ids []string) (map[string]int, error) {
 	cur, err := r.queues.Aggregate(ctx, r.countPipeline(bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: ids}}}}))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("entry counts: aggregate: %w", err)
 	}
 	var rows []struct {
 		ID    string `bson:"_id"`
 		Count int    `bson:"count"`
 	}
 	if err := cur.All(ctx, &rows); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("entry counts: all: %w", err)
 	}
 	out := make(map[string]int, len(rows))
 	for _, row := range rows {
@@ -155,13 +159,13 @@ func (r *QueueRepository) CountEntries(ctx context.Context, company, id string) 
 	match := bson.D{{Key: "company", Value: bson.D{{Key: "$in", Value: bson.A{"", company}}}}, {Key: "_id", Value: id}}
 	cur, err := r.queues.Aggregate(ctx, r.countPipeline(match))
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("count entries: aggregate: %w", err)
 	}
 	var rows []struct {
 		Count int `bson:"count"`
 	}
 	if err := cur.All(ctx, &rows); err != nil {
-		return 0, err
+		return 0, fmt.Errorf("count entries: all: %w", err)
 	}
 	if len(rows) == 0 {
 		return 0, model.ErrNotFound
@@ -179,14 +183,17 @@ func (r *QueueRepository) Update(ctx context.Context, company, id string, fields
 		return 0, model.ErrDuplicate
 	}
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("update: update one: %w", err)
 	}
 	return int(res.MatchedCount), nil
 }
 
 func (r *QueueRepository) Delete(ctx context.Context, company, id string) error {
 	_, err := r.queues.DeleteOne(ctx, idFilter(company, id))
-	return err
+	if err != nil {
+		return fmt.Errorf("delete: delete one: %w", err)
+	}
+	return nil
 }
 
 func (r *QueueRepository) PushEntry(ctx context.Context, company, id string, e domain.Entry) (bool, error) {
@@ -197,7 +204,7 @@ func (r *QueueRepository) PushEntry(ctx context.Context, company, id string, e d
 	}
 	res, err := r.queues.UpdateOne(ctx, filter, update)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("push entry: update one: %w", err)
 	}
 	return res.MatchedCount > 0, nil
 }
@@ -210,7 +217,7 @@ func (r *QueueRepository) PullTask(ctx context.Context, company, id, taskID stri
 	}
 	res, err := r.queues.UpdateOne(ctx, filter, update)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("pull task: update one: %w", err)
 	}
 	return res.MatchedCount > 0, nil
 }
@@ -228,7 +235,7 @@ func (r *QueueRepository) PopFirst(ctx context.Context, company, id, taskID stri
 		return nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("pop first: decode: %w", err)
 	}
 	q := doc.toDomain()
 	return &q, nil
@@ -236,12 +243,18 @@ func (r *QueueRepository) PopFirst(ctx context.Context, company, id, taskID stri
 
 func (r *QueueRepository) ClearEntries(ctx context.Context, company, id string) error {
 	_, err := r.queues.UpdateOne(ctx, idFilter(company, id), bson.D{{Key: "$set", Value: bson.D{{Key: "entries", Value: bson.A{}}}}})
-	return err
+	if err != nil {
+		return fmt.Errorf("clear entries: update one: %w", err)
+	}
+	return nil
 }
 
 func (r *QueueRepository) TouchLastUpdate(ctx context.Context, company, id string, now time.Time) error {
 	_, err := r.queues.UpdateOne(ctx, idFilter(company, id), bson.D{{Key: "$set", Value: bson.D{{Key: "last_update", Value: now}}}})
-	return err
+	if err != nil {
+		return fmt.Errorf("touch last update: update one: %w", err)
+	}
+	return nil
 }
 
 func metadataValue(item domain.MetadataItem) bson.D {
@@ -266,7 +279,7 @@ func (r *QueueRepository) SetMetadata(ctx context.Context, id string, items map[
 	}
 	res, err := r.queues.UpdateOne(ctx, bson.D{{Key: "_id", Value: id}}, bson.D{{Key: "$set", Value: set}})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("set metadata: update one: %w", err)
 	}
 	return int(res.MatchedCount), nil
 }
@@ -281,7 +294,7 @@ func (r *QueueRepository) DeleteMetadata(ctx context.Context, id string, escaped
 	}
 	res, err := r.queues.UpdateOne(ctx, bson.D{{Key: "_id", Value: id}}, bson.D{{Key: "$unset", Value: unset}})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("delete metadata: update one: %w", err)
 	}
 	return int(res.MatchedCount), nil
 }

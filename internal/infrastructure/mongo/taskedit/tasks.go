@@ -2,6 +2,7 @@ package taskedit
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
@@ -20,7 +21,10 @@ func (r *tasks) Find(ctx context.Context, f domain.Filter) ([]domain.Doc, error)
 
 func (r *tasks) Insert(ctx context.Context, doc domain.Doc) error {
 	_, err := r.coll.InsertOne(ctx, orderedTaskDoc(doc))
-	return err
+	if err != nil {
+		return fmt.Errorf("insert: insert one: %w", err)
+	}
+	return nil
 }
 
 func (r *tasks) Update(ctx context.Context, f domain.Filter, u domain.Update) (int64, error) {
@@ -32,7 +36,7 @@ func (r *tasks) UpdateModelItem(ctx context.Context, id, kind, name string, item
 		bson.M{"_id": id, "models." + kind + ".name": name},
 		bson.M{"$set": bson.M{"models." + kind + ".$": item}})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("update model item: update one: %w", err)
 	}
 	return res.MatchedCount, nil
 }
@@ -49,7 +53,7 @@ func (r *tasks) BulkSet(ctx context.Context, ops []domain.SetOp) (int64, error) 
 	}
 	res, err := r.coll.BulkWrite(ctx, models)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("bulk set: bulk write: %w", err)
 	}
 	return res.ModifiedCount, nil
 }
@@ -83,7 +87,7 @@ func (r *tasks) DistinctProjects(ctx context.Context, company string, ids []stri
 	var values []any
 	res := r.coll.Distinct(ctx, "project", bson.M{"company": company, "_id": bson.M{"$in": ids}})
 	if err := res.Decode(&values); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("distinct projects: decode: %w", err)
 	}
 	out := make([]string, 0, len(values))
 	for _, v := range values {
