@@ -199,16 +199,16 @@ func (k scalarKey) aggregation(interval int64) obj {
 }
 
 // iterationsData converts the histogram buckets of a variant into x and y arrays.
-func (k scalarKey) iterationsData(variantBucket obj) obj {
-	xs := []any{}
-	ys := []any{}
-	for _, bucket := range bucketsOf(variantBucket[k.name]) {
+func (k scalarKey) iterationsData(buckets []HistogramBucket) obj {
+	xs := make([]any, 0, len(buckets))
+	ys := make([]any, 0, len(buckets))
+	for _, bucket := range buckets {
 		if k.enum == scalarKeyISOTime {
-			xs = append(xs, bucket["key_as_string"])
+			xs = append(xs, bucket.KeyAsString)
 		} else {
-			xs = append(xs, intOr(bucket["key"], 0))
+			xs = append(xs, intOr(bucket.Key, 0))
 		}
-		ys = append(ys, nget(bucket, "avg_val", "value"))
+		ys = append(ys, bucket.Avg)
 	}
 	return obj{"x": xs, "y": ys}
 }

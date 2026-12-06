@@ -13,6 +13,8 @@ import (
 
 	elasticsearch "github.com/elastic/go-elasticsearch/v8"
 	"github.com/elastic/go-elasticsearch/v8/esapi"
+
+	"github.com/clearml/clearml-server/internal/infrastructure/elastic/esjson"
 )
 
 // ErrNoClient is returned when the store has no Elasticsearch client.
@@ -156,10 +158,12 @@ func decodeResponse(res *esapi.Response, ignoreMissing bool) (map[string]any, er
 		_, _ = raw.ReadFrom(res.Body)
 		return nil, fmt.Errorf("elasticsearch error %s: %s", res.Status(), strings.TrimSpace(raw.String()))
 	}
-	decoder := json.NewDecoder(res.Body)
-	decoder.UseNumber()
-	out := map[string]any{}
-	if err := decoder.Decode(&out); err != nil {
+	var out map[string]any
+	err := esjson.ReadBody(res.Body, func(body []byte) (err error) {
+		out, err = esjson.DecodeMap(body)
+		return err
+	})
+	if err != nil {
 		return nil, fmt.Errorf("decode elasticsearch response: %w", err)
 	}
 	return out, nil

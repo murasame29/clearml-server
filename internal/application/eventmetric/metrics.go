@@ -325,17 +325,17 @@ func (s *Service) scalarAverage(ctx context.Context, group intervalGroup, task, 
 			}},
 		}},
 	}
-	res, err := s.search(ctx, []string{company}, EventTypeScalar, body, SearchOptions{})
+	res, err := s.store.SearchHistogram(ctx, eventIndexName([]string{company}, EventTypeScalar), body, key.name)
 	if err != nil {
 		return nil, err
 	}
-	var out []metricData
-	for _, mb := range bucketsOf(nget(res, "aggregations", "metrics")) {
-		md := metricData{Metric: asString(mb["key"]), Variants: map[string]obj{}}
-		for _, vb := range bucketsOf(mb["variants"]) {
-			data := key.iterationsData(vb)
-			data["name"] = vb["key"]
-			md.Variants[asString(vb["key"])] = data
+	out := make([]metricData, 0, len(res))
+	for _, mb := range res {
+		md := metricData{Metric: asString(mb.Key), Variants: make(map[string]obj, len(mb.Variants))}
+		for _, vb := range mb.Variants {
+			data := key.iterationsData(vb.Buckets)
+			data["name"] = vb.Key
+			md.Variants[asString(vb.Key)] = data
 		}
 		out = append(out, md)
 	}

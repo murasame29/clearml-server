@@ -1,5 +1,7 @@
 package compat
 
+import "time"
+
 // ScenarioCases returns stateful, authenticated end-to-end scenarios. Each
 // scenario creates resources on both targets and captures the per-target IDs
 // so follow-up requests address the same logical resources. The {{run}}
@@ -162,7 +164,17 @@ func scenarioCases() []Case {
 				{Name: "events add scalar", Path: "/events.add", Body: map[string]any{
 					"task": "{{etid}}", "type": "training_stats_scalar", "metric": "m", "variant": "v", "value": 1.5, "iter": 1,
 				}},
-				{Name: "events get task log", Path: "/events.get_task_log", Body: map[string]any{"task": "{{etid}}"}},
+				{Name: "events add batch", Path: "/events.add_batch", RawBody: eventsBatchBody, Headers: map[string]string{"Content-Type": "application/json-lines"}},
+				{Name: "events get task log", Path: "/events.get_task_log", Wait: 2 * time.Second, Body: map[string]any{"task": "{{etid}}"}},
+				{Name: "events get task log batch", Path: "/events.get_task_log", Body: map[string]any{
+					"task": "{{etid}}", "batch_size": 3, "navigate_earlier": false,
+				}},
+				{Name: "events scalar histogram", Path: "/events.scalar_metrics_iter_histogram", Body: map[string]any{
+					"task": "{{etid}}", "samples": 3, "key": "iter",
+				}},
+				{Name: "events scalar histogram all", Path: "/events.scalar_metrics_iter_histogram", Body: map[string]any{
+					"task": "{{etid}}",
+				}},
 				{Name: "events get task metrics", Path: "/events.get_task_metrics", Body: map[string]any{
 					"tasks": []any{"{{etid}}"}, "event_type": "training_stats_scalar",
 				}},
@@ -206,3 +218,16 @@ func scenarioCases() []Case {
 		},
 	}
 }
+
+// eventsBatchBody holds scalars over several iterations (fractional and tiny values) and a few log lines.
+const eventsBatchBody = `{"task":"{{etid}}","type":"training_stats_scalar","metric":"loss","variant":"train","value":0.5,"iter":0}
+{"task":"{{etid}}","type":"training_stats_scalar","metric":"loss","variant":"train","value":0.25,"iter":1}
+{"task":"{{etid}}","type":"training_stats_scalar","metric":"loss","variant":"train","value":1.25e-7,"iter":2}
+{"task":"{{etid}}","type":"training_stats_scalar","metric":"loss","variant":"train","value":3,"iter":5}
+{"task":"{{etid}}","type":"training_stats_scalar","metric":"loss","variant":"val","value":0.1,"iter":2}
+{"task":"{{etid}}","type":"training_stats_scalar","metric":"loss","variant":"val","value":0.30000000000000004,"iter":9}
+{"task":"{{etid}}","type":"log","msg":"line one","level":"info","timestamp":1700000000001}
+{"task":"{{etid}}","type":"log","msg":"line two \u00e9","level":"warning","timestamp":1700000000002}
+{"task":"{{etid}}","type":"log","msg":"line three","level":"error","timestamp":1700000000002}
+{"task":"{{etid}}","type":"log","msg":"line four","level":"info","timestamp":1700000000003}
+`
