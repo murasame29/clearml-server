@@ -2,6 +2,7 @@ package migration
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -23,6 +24,11 @@ func EnsureIndexes(ctx context.Context, backend, auth Database) error {
 		{collection: "url_to_delete", indexes: urlToDeleteIndexes()},
 		{collection: "versions", indexes: []mongo.IndexModel{index("created_-1_num_-1", bson.D{{Key: "created", Value: -1}, {Key: "num", Value: -1}})}},
 	} {
+		if item.collection == "url_to_delete" {
+			if err := dedupeURLsToDelete(ctx, backend); err != nil {
+				return err
+			}
+		}
 		if err := createIndexes(ctx, backend, item.collection, item.indexes); err != nil {
 			return err
 		}
@@ -32,14 +38,81 @@ func EnsureIndexes(ctx context.Context, backend, auth Database) error {
 	return createIndexes(ctx, auth, "user", []mongo.IndexModel{email})
 }
 
+// MongoDB codes for an existing index with the same name but different options or keys.
+const (
+	codeIndexOptionsConflict  = 85
+	codeIndexKeySpecsConflict = 86
+)
+
 func createIndexes(ctx context.Context, db Database, collection string, indexes []mongo.IndexModel) error {
-	if len(indexes) == 0 {
-		return nil
-	}
-	if _, err := db.Collection(collection).Indexes().CreateMany(ctx, indexes); err != nil {
-		return fmt.Errorf("create indexes for %s: %w", collection, err)
+	view := db.Collection(collection).Indexes()
+	for _, model := range indexes {
+		_, err := view.CreateOne(ctx, model)
+		if isIndexConflict(err) {
+			// Earlier Go builds created some indexes with a different spec; replace them with the Python one.
+			name := indexName(model)
+			if dropErr := view.DropOne(ctx, name); dropErr != nil {
+				return fmt.Errorf("drop conflicting index %s.%s: %w", collection, name, dropErr)
+			}
+			_, err = view.CreateOne(ctx, model)
+		}
+		if err != nil {
+			return fmt.Errorf("create indexes for %s: %w", collection, err)
+		}
 	}
 	return nil
+}
+
+// dedupeURLsToDelete keeps the newest row per (url, company), matching the Python
+// overwrite-on-duplicate behavior, so the unique index can be built on databases
+// written by earlier Go builds.
+func dedupeURLsToDelete(ctx context.Context, backend Database) error {
+	coll := backend.Collection("url_to_delete")
+	cur, err := coll.Aggregate(ctx, mongo.Pipeline{
+		{{Key: "$sort", Value: bson.D{{Key: "created", Value: -1}, {Key: "_id", Value: -1}}}},
+		{{Key: "$group", Value: bson.D{
+			{Key: "_id", Value: bson.D{{Key: "url", Value: "$url"}, {Key: "company", Value: "$company"}}},
+			{Key: "ids", Value: bson.D{{Key: "$push", Value: "$_id"}}},
+			{Key: "count", Value: bson.D{{Key: "$sum", Value: 1}}},
+		}}},
+		{{Key: "$match", Value: bson.D{{Key: "count", Value: bson.D{{Key: "$gt", Value: 1}}}}}},
+	}, options.Aggregate().SetAllowDiskUse(true))
+	if err != nil {
+		return fmt.Errorf("find duplicate url_to_delete rows: %w", err)
+	}
+	var groups []struct {
+		IDs []any `bson:"ids"`
+	}
+	if err := cur.All(ctx, &groups); err != nil {
+		return fmt.Errorf("read duplicate url_to_delete rows: %w", err)
+	}
+	var stale []any
+	for _, group := range groups {
+		stale = append(stale, group.IDs[1:]...)
+	}
+	if len(stale) == 0 {
+		return nil
+	}
+	if _, err := coll.DeleteMany(ctx, bson.M{"_id": bson.M{"$in": stale}}); err != nil {
+		return fmt.Errorf("delete duplicate url_to_delete rows: %w", err)
+	}
+	return nil
+}
+
+func indexName(model mongo.IndexModel) string {
+	var opts options.IndexOptions
+	for _, apply := range model.Options.List() {
+		_ = apply(&opts) // setters only assign fields and never fail
+	}
+	if opts.Name == nil {
+		return ""
+	}
+	return *opts.Name
+}
+
+func isIndexConflict(err error) bool {
+	var cmdErr mongo.CommandError
+	return errors.As(err, &cmdErr) && (cmdErr.Code == codeIndexOptionsConflict || cmdErr.Code == codeIndexKeySpecsConflict)
 }
 
 func key(fields ...string) bson.D {
