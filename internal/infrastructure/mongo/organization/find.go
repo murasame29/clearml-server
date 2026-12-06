@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"maps"
 	"math"
 	"sort"
@@ -119,7 +120,7 @@ func truthy(v any) bool {
 func validateScrollSize(params map[string]any) (int, error) {
 	size, ok := toInt(params["size"])
 	if !ok || size < 1 {
-		return 0, ValidationError("Integer size parameter greater than 1 should be provided when working with scroll")
+		return 0, apierr.ValidationError.New("Integer size parameter greater than 1 should be provided when working with scroll")
 	}
 	return size, nil
 }
@@ -135,21 +136,21 @@ func validatePaging(params map[string]any) (start, size int, err error) {
 	if v, ok := params["page"]; ok && v != nil {
 		p, ok := toInt(v)
 		if !ok {
-			return 0, 0, ValidationError("page must be an integer", "field", "page")
+			return 0, 0, apierr.ValidationError.New("page must be an integer", "field", "page")
 		}
 		page = p
 	}
 	if page < 0 {
-		return 0, 0, ValidationError("page must be >=0", "field", "page")
+		return 0, 0, apierr.ValidationError.New("page must be >=0", "field", "page")
 	}
 	size = maxPageSize
 	if v, ok := params["page_size"]; ok && v != nil {
 		ps, ok := toInt(v)
 		if !ok {
-			return 0, 0, ValidationError("page_size must be an integer", "field", "page_size")
+			return 0, 0, apierr.ValidationError.New("page_size must be an integer", "field", "page_size")
 		}
 		if ps < 1 {
-			return 0, 0, ValidationError("page_size must be >0", "field", "page_size")
+			return 0, 0, apierr.ValidationError.New("page_size must be >0", "field", "page_size")
 		}
 		size = min(ps, maxPageSize)
 	}
@@ -173,7 +174,7 @@ func orderBy(params map[string]any, searchText bool) ([]string, error) {
 		}
 	}
 	if hasScore && !searchText {
-		return nil, FieldsValueError("text score cannot be used in order_by when search text is not used")
+		return nil, apierr.FieldsValueError.New("text score cannot be used in order_by when search text is not used")
 	}
 	if !hasID {
 		order = append(order, "id")
@@ -437,7 +438,7 @@ func withScroll(ctx context.Context, p FindParams, params map[string]any, ret ma
 			return nil, err
 		}
 		if p.Scroll == nil {
-			return nil, DataError("scroll storage is not available")
+			return nil, apierr.DataError.New("scroll storage is not available")
 		}
 		id, _ := params["scroll_id"].(string)
 		position := 0
@@ -555,11 +556,11 @@ func findMany(ctx context.Context, db *mongo.Database, e Entity, query bson.M, p
 		}
 		cur, err := coll_.Find(ctx, q, opts)
 		if err != nil {
-			return nil, DataError(err.Error())
+			return nil, apierr.DataError.New(err.Error())
 		}
 		var raw []bson.M
 		if err := cur.All(ctx, &raw); err != nil {
-			return nil, DataError(err.Error())
+			return nil, apierr.DataError.New(err.Error())
 		}
 		for _, r := range raw {
 			doc := normalizeMap(map[string]any(r))
@@ -574,7 +575,7 @@ func findMany(ctx context.Context, db *mongo.Database, e Entity, query bson.M, p
 		} else if i != len(queries)-1 {
 			n, err := coll_.CountDocuments(ctx, q)
 			if err != nil {
-				return nil, DataError(err.Error())
+				return nil, apierr.DataError.New(err.Error())
 			}
 			start -= min(start, int(n))
 		}
@@ -635,11 +636,11 @@ func joinRefs(ctx context.Context, db *mongo.Database, e Entity, docs []map[stri
 			}
 			cur, err := db.Collection(j.ref.Coll).Find(ctx, bson.M{"_id": bson.M{"$in": idList}}, opts)
 			if err != nil {
-				return DataError(err.Error())
+				return apierr.DataError.New(err.Error())
 			}
 			var raw []bson.M
 			if err := cur.All(ctx, &raw); err != nil {
-				return DataError(err.Error())
+				return apierr.DataError.New(err.Error())
 			}
 			for _, r := range raw {
 				doc := normalizeMap(map[string]any(r))
@@ -686,5 +687,5 @@ func wrapErr(err error) error {
 	if err == nil {
 		return nil
 	}
-	return DataError(fmt.Sprint(err))
+	return apierr.DataError.New(fmt.Sprint(err))
 }

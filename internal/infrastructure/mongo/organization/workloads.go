@@ -3,6 +3,7 @@ package organization
 import (
 	"context"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"slices"
 	"sort"
 	"strings"
@@ -63,7 +64,7 @@ func ParseISODate(s string) (time.Time, error) {
 			return t, nil
 		}
 	}
-	return time.Time{}, ValidationError(fmt.Sprintf("Invalid ISO 8601 date %s", s))
+	return time.Time{}, apierr.ValidationError.New(fmt.Sprintf("Invalid ISO 8601 date %s", s))
 }
 
 func (c WorkloadsConfig) selectTasks(p WorkloadsParams, projectIDs []string, start, end time.Time) bson.M {
@@ -370,7 +371,7 @@ func ProjectWorkloads(ctx context.Context, db *mongo.Database, cfg WorkloadsConf
 	p.BreakdownKeys, p.UsageFields = breakdown, usage
 	for _, k := range breakdown {
 		if k != "project" && k != "user" && k != "queue" {
-			return nil, ValidationError("Unsupported breakdown fields", "fields", []string{k})
+			return nil, apierr.ValidationError.New("Unsupported breakdown fields", "fields", []string{k})
 		}
 	}
 	from, err := ParseISODate(p.FromDate)
@@ -385,7 +386,7 @@ func ProjectWorkloads(ctx context.Context, db *mongo.Database, cfg WorkloadsConf
 		p.Now = time.Now()
 	}
 	if from.After(to) {
-		return nil, ValidationError("from_date cannot be later than to_date")
+		return nil, apierr.ValidationError.New("from_date cannot be later than to_date")
 	}
 	empty := map[string]any{}
 	for _, k := range breakdown {
@@ -411,11 +412,11 @@ func ProjectWorkloads(ctx context.Context, db *mongo.Database, cfg WorkloadsConf
 		cur, err := db.Collection("project").Find(ctx, bson.M{"path": bson.M{"$in": projectIDs}},
 			optionsProjection(bson.M{"path": 1}))
 		if err != nil {
-			return nil, DataError(err.Error())
+			return nil, apierr.DataError.New(err.Error())
 		}
 		var subs []bson.M
 		if err := cur.All(ctx, &subs); err != nil {
-			return nil, DataError(err.Error())
+			return nil, apierr.DataError.New(err.Error())
 		}
 		for _, pid := range projectIDs {
 			for _, s := range subs {
@@ -450,11 +451,11 @@ func ProjectWorkloads(ctx context.Context, db *mongo.Database, cfg WorkloadsConf
 
 	cur, err := db.Collection("task").Aggregate(ctx, cfg.pipeline(p, allIDs, start, end, tz))
 	if err != nil {
-		return nil, DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	var res []bson.M
 	if err := cur.All(ctx, &res); err != nil {
-		return nil, DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	if len(res) == 0 {
 		return empty, nil
@@ -594,11 +595,11 @@ func workloadNames(ctx context.Context, db *mongo.Database, field string, ids []
 	cur, err := db.Collection(coll).Find(ctx, bson.M{"_id": bson.M{"$in": ids}},
 		optionsProjection(bson.M{"name": 1, "display_name": 1}))
 	if err != nil {
-		return nil, DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	var docs []bson.M
 	if err := cur.All(ctx, &docs); err != nil {
-		return nil, DataError(err.Error())
+		return nil, apierr.DataError.New(err.Error())
 	}
 	for _, d := range docs {
 		id, _ := d["_id"].(string)

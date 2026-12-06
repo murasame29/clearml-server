@@ -2,6 +2,7 @@ package organization
 
 import (
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"regexp"
 	"slices"
 	"strconv"
@@ -159,7 +160,7 @@ func buildParamsQuery(in map[string]any, opts Options) (query bson.M, err error)
 	var field string
 	defer func() {
 		if r := recover(); r != nil {
-			err = FieldsValueError("failed parsing query field", appendField(field, "error", fmt.Sprint(r))...)
+			err = apierr.FieldsValueError.New("failed parsing query field", appendField(field, "error", fmt.Sprint(r))...)
 		}
 	}()
 	fail := func(e error) { panic(e.Error()) }
@@ -170,7 +171,7 @@ func buildParamsQuery(in map[string]any, opts Options) (query bson.M, err error)
 		if f != nil {
 			m, ok := f.(map[string]any)
 			if !ok {
-				return nil, FieldsValueError("invalid value type, string expected", "field", f, "value", fmt.Sprint(f))
+				return nil, apierr.FieldsValueError.New("invalid value type, string expected", "field", f, "value", fmt.Sprint(f))
 			}
 			filters = m
 		}
@@ -249,7 +250,7 @@ func appendField(field string, kv ...any) []any {
 
 func multiFieldQuery(value any, isAll bool, opts Options) (bson.M, error) {
 	m, ok := value.(map[string]any)
-	bad := FieldsValueError("incorrect field format", "field", "_any_")
+	bad := apierr.FieldsValueError.New("incorrect field format", "field", "_any_")
 	if !ok {
 		return nil, bad
 	}
@@ -346,11 +347,11 @@ func fieldValue(field string, v any) (any, error) {
 func RangeFieldQuery(field string, data any) (bson.M, error) {
 	list, ok := data.([]any)
 	if !ok || len(list) != 2 {
-		return nil, ValidationError(fmt.Sprintf("Min and max values should be specified for range field %s", field))
+		return nil, apierr.ValidationError.New(fmt.Sprintf("Min and max values should be specified for range field %s", field))
 	}
 	minV, maxV := list[0], list[1]
 	if minV == nil && maxV == nil {
-		return nil, ValidationError(fmt.Sprintf("At least one of min or max values should be provided for field %s", field))
+		return nil, apierr.ValidationError.New(fmt.Sprintf("At least one of min or max values should be provided for field %s", field))
 	}
 	cond := bson.M{}
 	for op, v := range map[string]any{"$gte": minV, "$lte": maxV} {
@@ -448,7 +449,7 @@ func ListFieldQuery(field string, data any) (bson.M, error) {
 		}
 		s, ok := item.(string)
 		if !ok {
-			return nil, FieldsValueError("invalid value type, string expected", "field", field, "value", fmt.Sprint(item))
+			return nil, apierr.FieldsValueError.New("invalid value type, string expected", "field", field, "value", fmt.Sprint(item))
 		}
 		if s == opPrefix+"nop" {
 			unary = false
@@ -461,7 +462,7 @@ func ListFieldQuery(field string, data any) (bson.M, error) {
 		include := true
 		if strings.HasPrefix(s, opPrefix) {
 			if unary {
-				return nil, FieldsValueError("Value is expected after", "field", field, "operator", opPrefix+"not")
+				return nil, apierr.FieldsValueError.New("Value is expected after", "field", field, "operator", opPrefix+"not")
 			}
 			switch s {
 			case opPrefix + "not":
@@ -477,7 +478,7 @@ func ListFieldQuery(field string, data any) (bson.M, error) {
 					globalOp = "or"
 				}
 			default:
-				return nil, FieldsValueError("Unsupported operator", "field", field, "operator", s)
+				return nil, apierr.FieldsValueError.New("Unsupported operator", "field", field, "operator", s)
 			}
 			continue
 		}
@@ -487,7 +488,7 @@ func ListFieldQuery(field string, data any) (bson.M, error) {
 		if !unary && support && strings.HasPrefix(s, "-") {
 			s = s[1:]
 			if s == "" {
-				return nil, FieldsValueError("Missing value after the exclude prefix -", "field", field, "value", s)
+				return nil, apierr.FieldsValueError.New("Missing value after the exclude prefix -", "field", field, "value", s)
 			}
 			include = false
 		} else if unary {
@@ -500,7 +501,7 @@ func ListFieldQuery(field string, data any) (bson.M, error) {
 		actions[mod] = append(actions[mod], s)
 	}
 	if unary {
-		return nil, FieldsValueError("Value is expected after", "operator", opPrefix+"not")
+		return nil, apierr.FieldsValueError.New("Value is expected after", "operator", opPrefix+"not")
 	}
 	if globalOp == "" {
 		globalOp = "and"
@@ -533,7 +534,7 @@ func uniq(in []string) []string {
 func ListFilterQuery(field string, data any) (bson.M, error) {
 	m, ok := data.(map[string]any)
 	if !ok {
-		return nil, ValidationError("invalid filter for field, dictionary expected", "field", field, "value", fmt.Sprint(data))
+		return nil, apierr.ValidationError.New("invalid filter for field, dictionary expected", "field", field, "value", fmt.Sprint(data))
 	}
 	if len(m) == 0 {
 		return bson.M{}, nil
@@ -542,13 +543,13 @@ func ListFilterQuery(field string, data any) (bson.M, error) {
 	if v, ok := m["op"]; ok && v != nil {
 		op, _ = v.(string)
 		if op != "and" && op != "or" {
-			return nil, ValidationError("", "field", field,
+			return nil, apierr.ValidationError.New("", "field", field,
 				"value", fmt.Sprintf("Invalid list query filter operator: %v. Should be one of ['and', 'or']", v))
 		}
 	}
 	for k := range m {
 		if k != "any" && k != "all" && k != "op" {
-			return nil, ValidationError("", "field", field, "value", fmt.Sprintf("unexpected keyword argument '%s'", k))
+			return nil, apierr.ValidationError.New("", "field", field, "value", fmt.Sprintf("unexpected keyword argument '%s'", k))
 		}
 	}
 	dbField := DBField(field)

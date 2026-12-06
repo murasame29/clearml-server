@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"sort"
 	"strings"
 	"sync"
@@ -71,7 +72,7 @@ func randomID() string {
 
 func (s *Service) repo() (Repository, error) {
 	if s.Repo == nil {
-		return nil, DataError("database is not available")
+		return nil, apierr.DataError.New("database is not available")
 	}
 	return s.Repo, nil
 }
@@ -80,7 +81,7 @@ func (s *Service) repo() (Repository, error) {
 func (s *Service) handle(fn func(ctx context.Context, req *model.Request, company string) (*model.Response, error)) model.Handler {
 	return func(ctx context.Context, req *model.Request) *model.Response {
 		if req.Identity == nil {
-			return ErrorResponse(Unauthorized())
+			return ErrorResponse(apierr.InvalidCredentials.New(""))
 		}
 		data := req.Data
 		if data == nil {
@@ -111,11 +112,11 @@ func (s *Service) GetTags(ctx context.Context, req *model.Request, company strin
 		for _, name := range []string{"tags", "system_tags"} {
 			vals, ok := f[name].([]any)
 			if f[name] != nil && !ok {
-				return nil, ValidationError(fmt.Sprintf("Field '%s' should be a list of strings", name))
+				return nil, apierr.ValidationError.New(fmt.Sprintf("Field '%s' should be a list of strings", name))
 			}
 			for _, v := range vals {
 				if _, isStr := v.(string); !isStr && v != nil {
-					return nil, ValidationError(fmt.Sprintf("Field '%s' should be a list of strings", name))
+					return nil, apierr.ValidationError.New(fmt.Sprintf("Field '%s' should be a list of strings", name))
 				}
 			}
 			if len(vals) > 0 {
@@ -335,7 +336,7 @@ func (s *Service) GetProjectWorkloads(ctx context.Context, req *model.Request, c
 		return nil, err
 	}
 	if !present || len(projects) < 1 {
-		return nil, ValidationError("Field 'projects' is required and should not be empty")
+		return nil, apierr.ValidationError.New("Field 'projects' is required and should not be empty")
 	}
 	from, err := ReqString(req.Data, "from_date")
 	if err != nil {
@@ -355,7 +356,7 @@ func (s *Service) GetProjectWorkloads(ctx context.Context, req *model.Request, c
 	}
 	for _, k := range breakdown {
 		if k != "project" && k != "user" && k != "queue" {
-			return nil, ValidationError(fmt.Sprintf("Value '%s' of field 'breakdown_keys' is not one of project, user, queue", k))
+			return nil, apierr.ValidationError.New(fmt.Sprintf("Value '%s' of field 'breakdown_keys' is not one of project, user, queue", k))
 		}
 	}
 	usage, _, err := OptStringList(req.Data, "usage_fields")
@@ -364,7 +365,7 @@ func (s *Service) GetProjectWorkloads(ctx context.Context, req *model.Request, c
 	}
 	for _, k := range usage {
 		if k != "duration" && k != "cpu_usage" && k != "gpu_usage" {
-			return nil, ValidationError(fmt.Sprintf("Value '%s' of field 'usage_fields' is not one of duration, cpu_usage, gpu_usage", k))
+			return nil, apierr.ValidationError.New(fmt.Sprintf("Value '%s' of field 'usage_fields' is not one of duration, cpu_usage, gpu_usage", k))
 		}
 	}
 	res, err := repo.Workloads(ctx, company, projects, from, to, includeDev, breakdown, usage)

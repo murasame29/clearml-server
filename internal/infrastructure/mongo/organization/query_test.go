@@ -2,6 +2,7 @@ package organization
 
 import (
 	"errors"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"reflect"
 	"testing"
 	"time"
@@ -50,7 +51,7 @@ func TestListFieldQueryErrors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := ListFieldQuery("tags", tt.in)
-			var apiErr *APIError
+			var apiErr *apierr.Error
 			if !errors.As(err, &apiErr) || apiErr.Code != 400 || apiErr.Subcode != 16 {
 				t.Fatalf("want 400/16 error, got %v", err)
 			}

@@ -2,6 +2,7 @@ package organization
 
 import (
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"maps"
 	"math"
 )
@@ -14,7 +15,7 @@ func OptString(data map[string]any, key string) (val string, present bool, err e
 	}
 	s, ok := v.(string)
 	if !ok {
-		return "", false, ValidationError(fmt.Sprintf("Field '%s' should be a string", key))
+		return "", false, apierr.ValidationError.New(fmt.Sprintf("Field '%s' should be a string", key))
 	}
 	return s, true, nil
 }
@@ -26,7 +27,7 @@ func ReqString(data map[string]any, key string) (string, error) {
 		return "", err
 	}
 	if !present {
-		return "", ValidationError(fmt.Sprintf("Field '%s' is required", key))
+		return "", apierr.ValidationError.New(fmt.Sprintf("Field '%s' is required", key))
 	}
 	return s, nil
 }
@@ -39,7 +40,7 @@ func OptBool(data map[string]any, key string, def bool) (bool, error) {
 	}
 	b, ok := v.(bool)
 	if !ok {
-		return false, ValidationError(fmt.Sprintf("Field '%s' should be a boolean", key))
+		return false, apierr.ValidationError.New(fmt.Sprintf("Field '%s' should be a boolean", key))
 	}
 	return b, nil
 }
@@ -60,7 +61,7 @@ func OptInt(data map[string]any, key string) (val int, present bool, err error) 
 			return int(t), true, nil
 		}
 	}
-	return 0, false, ValidationError(fmt.Sprintf("Field '%s' should be an integer", key))
+	return 0, false, apierr.ValidationError.New(fmt.Sprintf("Field '%s' should be an integer", key))
 }
 
 // OptStringList reads an optional list of strings.
@@ -77,13 +78,13 @@ func OptStringList(data map[string]any, key string) (vals []string, present bool
 		for i, x := range t {
 			s, ok := x.(string)
 			if !ok {
-				return nil, false, ValidationError(fmt.Sprintf("Field '%s' should be a list of strings", key))
+				return nil, false, apierr.ValidationError.New(fmt.Sprintf("Field '%s' should be a list of strings", key))
 			}
 			out[i] = s
 		}
 		return out, true, nil
 	}
-	return nil, false, ValidationError(fmt.Sprintf("Field '%s' should be a list of strings", key))
+	return nil, false, apierr.ValidationError.New(fmt.Sprintf("Field '%s' should be a list of strings", key))
 }
 
 // OptMap reads an optional object field.
@@ -94,7 +95,7 @@ func OptMap(data map[string]any, key string) (val map[string]any, present bool, 
 	}
 	m, ok := v.(map[string]any)
 	if !ok {
-		return nil, false, ValidationError(fmt.Sprintf("Field '%s' should be an object", key))
+		return nil, false, apierr.ValidationError.New(fmt.Sprintf("Field '%s' should be an object", key))
 	}
 	return m, true, nil
 }

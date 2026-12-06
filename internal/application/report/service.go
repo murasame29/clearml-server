@@ -4,6 +4,7 @@ package report
 import (
 	"context"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"maps"
 	"sort"
 	"strings"
@@ -63,7 +64,7 @@ type Service struct {
 
 func (s *Service) repo() (Repository, error) {
 	if s.Repo == nil {
-		return nil, org.DataError("database is not available")
+		return nil, apierr.DataError.New("database is not available")
 	}
 	return s.Repo, nil
 }
@@ -80,7 +81,7 @@ type handlerFunc func(ctx context.Context, repo Repository, req *model.Request, 
 func (s *Service) handle(fn handlerFunc) model.Handler {
 	return func(ctx context.Context, req *model.Request) *model.Response {
 		if req.Identity == nil {
-			return org.ErrorResponse(org.Unauthorized())
+			return org.ErrorResponse(apierr.InvalidCredentials.New(""))
 		}
 		if req.Data == nil {
 			req.Data = map[string]any{}
@@ -98,11 +99,11 @@ func (s *Service) handle(fn handlerFunc) model.Handler {
 }
 
 func invalidTaskID(company, id string) error {
-	return org.NewError(400, 101, "invalid task id", "", "id", id, "company", company)
+	return apierr.InvalidTaskID.New("", "id", id, "company", company)
 }
 
 func invalidProjectID(id string) error {
-	return org.NewError(400, 401, "invalid project id", "", "id", id)
+	return apierr.InvalidProjectID.New("", "id", id)
 }
 
 // assertReport ports _assert_report: the task must exist, be writable and be a report.
@@ -118,7 +119,7 @@ func assertReport(ctx context.Context, repo Repository, company, id string, only
 		return nil, invalidTaskID(company, id)
 	}
 	if t, _ := task["type"].(string); t != typeReport {
-		return nil, org.NewError(400, 150, "passed task is not report", "", "id", id)
+		return nil, apierr.OperationSupportedOnReportsOnly.New("", "id", id)
 	}
 	return task, nil
 }
@@ -135,10 +136,10 @@ func validateReportFields(data map[string]any, nameRequired bool) error {
 		return err
 	}
 	if nameRequired && !present {
-		return org.ValidationError("Field 'name' is required")
+		return apierr.ValidationError.New("Field 'name' is required")
 	}
 	if present && len([]rune(name)) < minNameLength {
-		return org.ValidationError(fmt.Sprintf("Field 'name' should be at least %d characters long", minNameLength))
+		return apierr.ValidationError.New(fmt.Sprintf("Field 'name' should be at least %d characters long", minNameLength))
 	}
 	for _, key := range []string{"comment", "report", "project"} {
 		if _, _, err := org.OptString(data, key); err != nil {
@@ -206,7 +207,7 @@ func (s *Service) Update(ctx context.Context, repo Repository, req *model.Reques
 		}
 	}
 	if status := str(task, "status"); status != statusCreated && !allowedForPublished {
-		return nil, org.NewError(400, 110, "invalid task status", "", "expected", statusCreated, "status", status)
+		return nil, apierr.InvalidTaskStatus.New("", "expected", statusCreated, "status", status)
 	}
 	now := s.now()
 	set := map[string]any{"last_change": now, "last_changed_by": user, "last_update": now}
@@ -302,7 +303,7 @@ func (s *Service) Move(ctx context.Context, repo Repository, req *model.Request,
 		return nil, err
 	}
 	if _, hasProject := req.Data["project"]; !hasProject && projectName == "" {
-		return nil, org.MissingRequiredFields("project or project_name is required")
+		return nil, apierr.MissingRequiredFields.New("project or project_name is required")
 	}
 	task, err := assertReport(ctx, repo, company, taskID, []string{"project"})
 	if err != nil {
@@ -361,7 +362,7 @@ func (s *Service) Publish(ctx context.Context, repo Repository, req *model.Reque
 		return nil, err
 	}
 	if updated == 0 {
-		return nil, org.NewError(400, 121, "failed changing task status. probably someone changed it before you", "",
+		return nil, apierr.FailedChangingTaskStatus.New("",
 			"task_id", taskID, "current_status", current, "new_status", statusPublish)
 	}
 	fields := make(map[string]any, len(set))
@@ -554,13 +555,13 @@ func validateEventsRequest(data map[string]any) (needEvents bool, err error) {
 		if iters, ok, err := org.OptInt(m, "iters"); err != nil {
 			return false, err
 		} else if ok && iters < 1 {
-			return false, org.ValidationError("Field 'iters' should be at least 1")
+			return false, apierr.ValidationError.New("Field 'iters' should be at least 1")
 		}
 		if metrics, ok := m["metrics"].([]any); ok {
 			for _, item := range metrics {
 				mv, isMap := item.(map[string]any)
 				if !isMap {
-					return false, org.ValidationError("Field 'metrics' items should be objects")
+					return false, apierr.ValidationError.New("Field 'metrics' items should be objects")
 				}
 				if _, err := org.ReqString(mv, "metric"); err != nil {
 					return false, err
@@ -570,13 +571,13 @@ func validateEventsRequest(data map[string]any) (needEvents bool, err error) {
 				}
 			}
 		} else if m["metrics"] != nil {
-			return false, org.ValidationError("Field 'metrics' should be a list")
+			return false, apierr.ValidationError.New("Field 'metrics' should be a list")
 		}
 		if key == "scalar_metrics_iter_histogram" {
 			if samples, ok, err := org.OptInt(m, "samples"); err != nil {
 				return false, err
 			} else if ok && (samples < 1 || samples > 6000) {
-				return false, org.ValidationError("Field 'samples' should be between 1 and 6000")
+				return false, apierr.ValidationError.New("Field 'samples' should be between 1 and 6000")
 			}
 		}
 	}
@@ -611,7 +612,7 @@ func (s *Service) GetTaskData(ctx context.Context, repo Repository, req *model.R
 		return res, nil
 	}
 	if s.Events == nil {
-		return nil, org.DataError("events backend is not available")
+		return nil, apierr.DataError.New("events backend is not available")
 	}
 	ids := make([]string, 0, len(docs))
 	for _, d := range docs {

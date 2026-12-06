@@ -2,10 +2,9 @@ package report
 
 import (
 	"errors"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"reflect"
 	"testing"
-
-	org "github.com/clearml/clearml-server/internal/infrastructure/mongo/organization"
 )
 
 func TestValidateProjectName(t *testing.T) {
@@ -27,7 +26,7 @@ func TestValidateProjectName(t *testing.T) {
 				t.Fatalf("err = %v", err)
 			}
 			if err != nil {
-				var apiErr *org.APIError
+				var apiErr *apierr.Error
 				if !errors.As(err, &apiErr) || apiErr.Code != 400 || apiErr.Subcode != 407 {
 					t.Fatalf("want invalid project name error, got %v", err)
 				}
@@ -52,7 +51,7 @@ func TestProjectDepthAndBasename(t *testing.T) {
 		t.Fatalf("basename = %q, %v", base, err)
 	}
 	_, err := basenameOf("a/ab")
-	var apiErr *org.APIError
+	var apiErr *apierr.Error
 	if !errors.As(err, &apiErr) || apiErr.Code != 400 || apiErr.Subcode != 12 {
 		t.Fatalf("want validation error for short name, got %v", err)
 	}
