@@ -19,7 +19,9 @@ type Authenticator struct {
 	Companies contract.CompanyStore
 	Tokens    *Tokens
 	Settings  contract.Settings
-	Now       func() time.Time
+	// Gate rejects deactivated users and sessions issued before a forced sign-out. Nil allows everyone.
+	Gate contract.AccessGate
+	Now  func() time.Time
 }
 
 var _ model.Authenticator = (*Authenticator)(nil)
@@ -77,6 +79,9 @@ func (a *Authenticator) Authenticate(ctx context.Context, headers http.Header, c
 func (a *Authenticator) authorizeToken(ctx context.Context, encoded string) (*model.Identity, error) {
 	tok, err := a.Tokens.Authorize(ctx, encoded)
 	if err != nil {
+		return nil, err
+	}
+	if err := a.checkAccess(ctx, tok.Identity.User, tok.Iat); err != nil {
 		return nil, err
 	}
 	return &model.Identity{
@@ -139,10 +144,31 @@ func (a *Authenticator) authorizeCredentials(ctx context.Context, data string, h
 	if err != nil || company == nil {
 		return nil, contract.InvalidCredentials("invalid user company")
 	}
+	if err := a.checkAccess(ctx, user.ID, 0); err != nil {
+		return nil, err
+	}
 	return &model.Identity{
 		UserID: user.ID, CompanyID: user.Company, Role: user.Role,
 		UserName: user.Name, CompanyName: company.Name,
 	}, nil
+}
+
+// checkAccess applies the SSO/SCIM gate. iat is the token issue time, or 0 for API keys.
+func (a *Authenticator) checkAccess(ctx context.Context, userID string, iat int64) error {
+	if a.Gate == nil {
+		return nil
+	}
+	access, err := a.Gate.Check(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("check user access: %w", err)
+	}
+	if !access.Active {
+		return contract.InvalidCredentials("user is deactivated")
+	}
+	if iat > 0 && !access.NotBefore.IsZero() && iat < access.NotBefore.Unix() {
+		return contract.InvalidToken("session was invalidated")
+	}
+	return nil
 }
 
 func realIP(h http.Header) string {
@@ -197,6 +223,9 @@ func (a *Authenticator) impersonate(ctx context.Context, id *model.Identity, h h
 	}
 	if err != nil || comp == nil {
 		return nil, contract.ImpersonationError("unknown company for user", "id", userID, "company", user.Company)
+	}
+	if err := a.checkAccess(ctx, user.ID, 0); err != nil {
+		return nil, contract.ImpersonationError("user is deactivated", "id", userID)
 	}
 	if actAs != "" {
 		return &model.Identity{

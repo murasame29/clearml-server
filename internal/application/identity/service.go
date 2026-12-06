@@ -169,6 +169,33 @@ func (s *Service) GetUser(ctx context.Context, company, id string) (*User, error
 	return users[0], nil
 }
 
+// FindUser looks one user up by id, userName or externalId; a missing user is model.ErrNotFound.
+func (s *Service) FindUser(ctx context.Context, company, attr, value string) (*User, error) {
+	var ident *Identity
+	var err error
+	switch strings.ToLower(attr) {
+	case "id":
+		ident, err = s.Identities.Get(ctx, value)
+	case "username":
+		ident, err = s.Identities.GetByUserName(ctx, company, value)
+	case "externalid":
+		ident, err = s.Identities.GetByExternalID(ctx, company, value)
+	default:
+		return nil, &InvalidError{Message: "unsupported attribute " + attr}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if ident.Company != company || ident.Deleted {
+		return nil, model.ErrNotFound
+	}
+	users, err := s.hydrate(ctx, company, []*Identity{ident})
+	if err != nil {
+		return nil, err
+	}
+	return users[0], nil
+}
+
 // ListUsers returns every live user of the company ordered by user name.
 func (s *Service) ListUsers(ctx context.Context, company string) ([]*User, error) {
 	idents, err := s.Identities.List(ctx, company)
