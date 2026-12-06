@@ -39,6 +39,9 @@ func registerPlatformAPIs(registry model.Registry, deps Dependencies, tasks port
 
 func registerLogin(registry model.Registry, deps Dependencies) error {
 	svc := &login.Service{Settings: platformSettings(deps.Config), Auth: deps.Authenticator, Now: deps.Now}
+	if deps.Identity != nil && deps.Identity.SSO != nil {
+		svc.SSO = deps.Identity.SSO
+	}
 	svc.Revoker = infraauth.TokenRevoker{Revocations: infraauth.Revocations{Store: sharedstate.New(deps.Backend, deps.Now)}}
 	return svc.Register(registry)
 }

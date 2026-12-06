@@ -135,7 +135,10 @@ func TestAuthentication(t *testing.T) {
 		t.Fatalf("status = %d, want 401 with WWW-Authenticate", resp.StatusCode)
 	}
 	req.Header.Set("Authorization", "Bearer wrong")
-	resp2, _ := http.DefaultClient.Do(req)
+	resp2, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer resp2.Body.Close()
 	if resp2.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("a wrong token got %d", resp2.StatusCode)

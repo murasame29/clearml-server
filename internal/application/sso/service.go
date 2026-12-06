@@ -93,6 +93,7 @@ type Flow struct {
 // SessionRecord links a ClearML session to the identity provider session.
 type SessionRecord struct {
 	SessionID    string `json:"session_id"`
+	UserID       string `json:"user_id"`
 	Provider     string `json:"provider"`
 	Subject      string `json:"subject"`
 	SessionIndex string `json:"session_index"`
@@ -107,12 +108,15 @@ type FlowStore interface {
 	FirstUse(ctx context.Context, key string, ttl time.Duration) (bool, error)
 	SaveSession(ctx context.Context, rec SessionRecord, ttl time.Duration) error
 	SessionByID(ctx context.Context, sessionID string) (*SessionRecord, error)
+	// SessionByUser returns the latest SSO session of the user through the provider.
+	SessionByUser(ctx context.Context, provider, userID string) (*SessionRecord, error)
 }
 
 // Session is a ClearML session token.
 type Session struct {
 	Token   string
 	ID      string
+	UserID  string
 	Expires time.Time
 }
 
@@ -280,7 +284,7 @@ func (s *Service) Complete(ctx context.Context, id, samlResponse, relayState str
 	if ttl <= 0 || session.Expires.IsZero() {
 		ttl = 30 * 24 * time.Hour
 	}
-	rec := SessionRecord{SessionID: session.ID, Provider: id, Subject: login.Subject, SessionIndex: a.SessionIndex}
+	rec := SessionRecord{SessionID: session.ID, UserID: res.UserID, Provider: id, Subject: login.Subject, SessionIndex: a.SessionIndex}
 	if err := s.Flows.SaveSession(ctx, rec, ttl); err != nil {
 		s.logger().Warn("cannot record sso session", "provider", id, "error", err)
 	}
@@ -372,7 +376,8 @@ func loginFailure(err error) error {
 	return &Failure{Code: CodeProvisioning, Err: err}
 }
 
-// Logout revokes the ClearML session. It returns a redirect to the identity provider when single logout applies.
+// Logout revokes the ClearML session and the session the login issued. It returns a redirect to the identity provider
+// when single logout applies.
 func (s *Service) Logout(ctx context.Context, id, token string) (*Redirect, error) {
 	p, err := s.provider(id)
 	if err != nil {
@@ -388,11 +393,20 @@ func (s *Service) Logout(ctx context.Context, id, token string) (*Redirect, erro
 	if err := s.Sessions.Revoke(ctx, sess.ID, sess.Expires); err != nil {
 		return nil, fmt.Errorf("revoke session: %w", err)
 	}
-	if !p.Config.SLOEnabled {
+	rec, err := s.Flows.SessionByID(ctx, sess.ID)
+	if err != nil && sess.UserID != "" {
+		// The web UI exchanges the login token for a new one, so look the login up by user.
+		rec, err = s.Flows.SessionByUser(ctx, id, sess.UserID)
+	}
+	if err != nil || rec.Provider != id {
 		return nil, nil
 	}
-	rec, err := s.Flows.SessionByID(ctx, sess.ID)
-	if err != nil || rec.Provider != id {
+	if rec.SessionID != sess.ID {
+		if err := s.Sessions.Revoke(ctx, rec.SessionID, time.Time{}); err != nil {
+			s.logger().Warn("cannot revoke the sso login session", "provider", id, "error", err)
+		}
+	}
+	if !p.Config.SLOEnabled {
 		return nil, nil
 	}
 	return p.SAML.NewLogoutRequest(ctx, rec.Subject, rec.SessionIndex, randomToken(16))

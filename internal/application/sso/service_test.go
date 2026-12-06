@@ -66,6 +66,14 @@ func (m *memFlows) SaveSession(_ context.Context, r sso.SessionRecord, _ time.Du
 	m.sessions[r.SessionID] = r
 	return nil
 }
+func (m *memFlows) SessionByUser(_ context.Context, provider, user string) (*sso.SessionRecord, error) {
+	for _, r := range m.sessions {
+		if r.Provider == provider && r.UserID == user {
+			return &r, nil
+		}
+	}
+	return nil, model.ErrNotFound
+}
 func (m *memFlows) SessionByID(_ context.Context, id string) (*sso.SessionRecord, error) {
 	r, ok := m.sessions[id]
 	if !ok {
@@ -96,7 +104,7 @@ func (f *fakeSessions) Inspect(token string) (sso.Session, error) {
 	if token == "bad" {
 		return sso.Session{}, errors.New("bad token")
 	}
-	return sso.Session{Token: token, ID: "sess-u1", Expires: time.Now().Add(time.Hour)}, nil
+	return sso.Session{Token: token, ID: "sess-" + token, UserID: "u1", Expires: time.Now().Add(time.Hour)}, nil
 }
 func (f *fakeSessions) Revoke(_ context.Context, id string, _ time.Time) error {
 	f.revoked = append(f.revoked, id)
@@ -295,7 +303,7 @@ func TestLogout(t *testing.T) {
 	if err != nil || red == nil || red.URL != "https://idp.example/slo?name=ada@example.com&idx=idx1" {
 		t.Fatalf("redirect = %+v, %v", red, err)
 	}
-	if len(r.sessions.revoked) != 1 || r.sessions.revoked[0] != "sess-u1" {
+	if len(r.sessions.revoked) != 2 || r.sessions.revoked[0] != "sess-tok-u1" || r.sessions.revoked[1] != "sess-u1" {
 		t.Fatalf("revoked = %v", r.sessions.revoked)
 	}
 	if red, err := r.svc.Logout(context.Background(), "kc", "bad"); red != nil || err != nil {
@@ -306,8 +314,8 @@ func TestLogout(t *testing.T) {
 	if red, _ := r.svc.Logout(context.Background(), "kc", "tok-u1"); red != nil {
 		t.Fatal("single logout is off by default: only the local session ends")
 	}
-	if len(r.sessions.revoked) != 1 {
-		t.Fatal("the local session must still be revoked")
+	if len(r.sessions.revoked) != 2 {
+		t.Fatal("the local sessions must still be revoked")
 	}
 }
 

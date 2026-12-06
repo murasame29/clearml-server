@@ -23,5 +23,7 @@ type Dependencies struct {
 	Cache         *memcache.Cache
 	Elastic       *elasticsearch.Client
 	Authenticator model.Authenticator
-	Now           func() time.Time
+	// Identity is nil unless SSO or SCIM is enabled.
+	Identity *IdentityStack
+	Now      func() time.Time
 }

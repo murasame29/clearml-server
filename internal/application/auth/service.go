@@ -4,8 +4,10 @@ package auth
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"strings"
+	"time"
 
 	infra "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"github.com/clearml/clearml-server/internal/model"
@@ -136,4 +138,26 @@ func (s *Service) RevokeToken(ctx context.Context, headers http.Header) error {
 // RegisterWithService registers the auth endpoints on a prebuilt service.
 func RegisterWithService(registry model.Registry, svc *Service) error {
 	return registerWith(registry, svc)
+}
+
+// SessionCookie builds the session cookie; an empty value clears it.
+func (s *Service) SessionCookie(value string) *http.Cookie {
+	st := s.Settings
+	c := &http.Cookie{
+		Name: s.CookieName, Value: value, Path: "/", HttpOnly: st.CookieHTTPOnly, Secure: st.CookieSecure,
+		Domain: st.CookieDomain, MaxAge: int(min(st.CookieMaxAge, math.MaxInt32)),
+	}
+	switch strings.ToLower(st.CookieSameSite) {
+	case "strict":
+		c.SameSite = http.SameSiteStrictMode
+	case "none":
+		c.SameSite = http.SameSiteNoneMode
+	default:
+		c.SameSite = http.SameSiteLaxMode
+	}
+	if value == "" {
+		c.MaxAge = -1
+		c.Expires = time.Unix(0, 0)
+	}
+	return c
 }

@@ -12,16 +12,25 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/httpx"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
+	"github.com/clearml/clearml-server/internal/application/sso"
 	"github.com/clearml/clearml-server/internal/model"
 	"github.com/clearml/clearml-server/internal/model/apierr"
 )
+
+// SSOProviders lists the SAML providers shown on the login page.
+type SSOProviders interface {
+	ListProviders(prefix string) []sso.ProviderInfo
+	Exclusive() bool
+}
 
 // Service holds the login use cases.
 type Service struct {
 	Settings settings.Settings
 	Auth     model.Authenticator
 	Revoker  port.TokenRevoker
-	Now      func() time.Time
+	// SSO is nil when SSO is disabled.
+	SSO SSOProviders
+	Now func() time.Time
 }
 
 // Register adds the login endpoints to the registry.
@@ -60,6 +69,7 @@ type supportedModes struct {
 	ServerErrors  serverErrors   `json:"server_errors"`
 	SSO           map[string]any `json:"sso"`
 	SSOProviders  []any          `json:"sso_providers"`
+	SSOExclusive  *bool          `json:"sso_exclusive,omitempty"`
 	Authenticated bool           `json:"authenticated"`
 }
 
@@ -70,13 +80,22 @@ func (s *Service) supportedModes(ctx context.Context, req *model.Request) (any, 
 		guest = guestMode{Enabled: true, Name: g.Name, Username: g.Username, Password: g.Password}
 	}
 	identity := httpx.OptionalIdentity(ctx, req, s.Auth, s.Settings.SessionCookieName)
-	return supportedModes{
+	modes := supportedModes{
 		Basic:         basicMode{Enabled: s.Settings.FixedUsersEnabled, Guest: guest},
 		ServerErrors:  serverErrors{MissedESUpgrade: s.Settings.MissedESUpgrade, ESConnectionError: s.Settings.ESConnectionError},
 		SSO:           map[string]any{},
 		SSOProviders:  []any{},
 		Authenticated: identity != nil,
-	}, nil
+	}
+	if s.SSO != nil {
+		for _, p := range s.SSO.ListProviders("") {
+			modes.SSO[p.Name] = p.URL
+			modes.SSOProviders = append(modes.SSOProviders, map[string]any{"name": p.Name, "display_name": p.DisplayName, "url": p.URL})
+		}
+		exclusive := s.SSO.Exclusive()
+		modes.SSOExclusive = &exclusive
+	}
+	return modes, nil
 }
 
 func (s *Service) logout(ctx context.Context, req *model.Request) *model.Response {

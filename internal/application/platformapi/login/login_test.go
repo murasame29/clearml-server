@@ -10,6 +10,7 @@ import (
 
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/application/platformapi/testutil"
+	"github.com/clearml/clearml-server/internal/application/sso"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -169,5 +170,30 @@ func TestRegisterWithoutDependencies(t *testing.T) {
 	resp := testutil.Call(t, reg, "login.supported_modes", testutil.Latest, nil)
 	if resp.Code != 200 {
 		t.Fatalf("code=%d", resp.Code)
+	}
+}
+
+type fakeSSO struct{ exclusive bool }
+
+func (f fakeSSO) ListProviders(string) []sso.ProviderInfo {
+	return []sso.ProviderInfo{{Name: "kc", DisplayName: "Keycloak", URL: "https://clearml.example/api/sso/saml/kc/login"}}
+}
+func (f fakeSSO) Exclusive() bool { return f.exclusive }
+
+func TestSupportedModesListsSSOProviders(t *testing.T) {
+	svc := &Service{Settings: settings.Load(settings.APIServer{}, func(string) string { return "" }), SSO: fakeSSO{exclusive: true}}
+	reg := testutil.NewRegistry(t, svc.Register)
+	data := testutil.Data(t, testutil.Call(t, reg, "login.supported_modes", testutil.Latest, nil))
+	providers := data["sso_providers"].([]any)
+	if len(providers) != 1 || data["sso"].(map[string]any)["kc"] != "https://clearml.example/api/sso/saml/kc/login" || data["sso_exclusive"] != true {
+		t.Fatalf("data %v", data)
+	}
+	p := providers[0].(map[string]any)
+	if p["name"] != "kc" || p["display_name"] != "Keycloak" {
+		t.Fatalf("provider %v", p)
+	}
+	plain := testutil.Data(t, testutil.Call(t, testutil.NewRegistry(t, (&Service{Settings: svc.Settings}).Register), "login.supported_modes", testutil.Latest, nil))
+	if _, has := plain["sso_exclusive"]; has {
+		t.Fatalf("without SSO the response must match the Python server: %v", plain)
 	}
 }
