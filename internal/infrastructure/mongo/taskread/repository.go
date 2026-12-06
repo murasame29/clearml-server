@@ -18,7 +18,6 @@ import (
 )
 
 const (
-	backendDatabase  = "backend"
 	defaultPageSize  = 500
 	defaultScrollTTL = 600 * time.Second
 )
@@ -43,7 +42,7 @@ type Repository struct {
 
 var _ contract.Repository = (*Repository)(nil)
 
-func NewRepository(client *mongo.Client, rdb *redis.Client, opts Options) *Repository {
+func NewRepository(db *mongo.Database, rdb *redis.Client, opts Options) *Repository {
 	if opts.MaxPageSize <= 0 {
 		opts.MaxPageSize = defaultPageSize
 	}
@@ -51,7 +50,7 @@ func NewRepository(client *mongo.Client, rdb *redis.Client, opts Options) *Repos
 		opts.ScrollTTL = defaultScrollTTL
 	}
 	return &Repository{
-		db:          client.Database(backendDatabase),
+		db:          db,
 		scroll:      newScrollStore(rdb, opts.ScrollTTL),
 		maxPageSize: opts.MaxPageSize,
 	}

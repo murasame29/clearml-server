@@ -18,9 +18,6 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-// DatabaseName is the ClearML backend database name.
-const DatabaseName = "backend"
-
 const (
 	scrollKeyPrefix    = "<class 'apiserver.database.model.base.GetMixin.GetManyScrollState'>/"
 	scrollTTL          = 600 * time.Second
@@ -40,11 +37,11 @@ type Repository struct {
 }
 
 // NewRepository builds a repository; redis may be nil when only Mongo backed calls are needed.
-func NewRepository(client *mongo.Client, rc *redis.Client, now func() time.Time) *Repository {
+func NewRepository(db *mongo.Database, rc *redis.Client, now func() time.Time) *Repository {
 	if now == nil {
 		now = time.Now
 	}
-	return &Repository{db: client.Database(DatabaseName), redis: rc, workloads: DefaultWorkloadsConfig(), now: now}
+	return &Repository{db: db, redis: rc, workloads: DefaultWorkloadsConfig(), now: now}
 }
 
 // DB exposes the backend database for sibling repositories.

@@ -55,12 +55,7 @@ func registerLogin(registry model.Registry, deps Dependencies) error {
 func registerServer(registry model.Registry, deps Dependencies) error {
 	svc := &server.Service{Settings: platformSettings(deps.Config), Now: deps.Now, Sampler: server.NewProcSampler()}
 	if deps.Mongo != nil {
-		backend := deps.Mongo.Database(mongostore.DatabaseName(deps.Config.Mongo.BackendURI, backendDB))
-		authClient := deps.AuthMongo
-		if authClient == nil {
-			authClient = deps.Mongo
-		}
-		auth := authClient.Database(mongostore.DatabaseName(deps.Config.Mongo.AuthURI, "auth"))
+		backend, auth := deps.Backend, deps.Auth
 		svc.Repo = mongostore.NewServerRepository(backend, auth)
 	}
 	if deps.WorkersElastic != nil {
@@ -72,7 +67,7 @@ func registerServer(registry model.Registry, deps Dependencies) error {
 func registerStorage(registry model.Registry, deps Dependencies) error {
 	svc := &storage.Service{Settings: platformSettings(deps.Config), Getenv: os.Getenv}
 	if deps.Mongo != nil {
-		db := deps.Mongo.Database(mongostore.DatabaseName(deps.Config.Mongo.BackendURI, backendDB))
+		db := deps.Backend
 		svc.Repo = mongostore.NewStorageRepository(db, deps.Now)
 	}
 	return svc.Register(registry)
@@ -97,12 +92,7 @@ func registerWorkers(registry model.Registry, deps Dependencies) error {
 		svc.Store = redisstore.NewWorkerStore(deps.WorkersRedis, deps.Now)
 	}
 	if deps.Mongo != nil {
-		backend := deps.Mongo.Database(mongostore.DatabaseName(deps.Config.Mongo.BackendURI, backendDB))
-		authClient := deps.AuthMongo
-		if authClient == nil {
-			authClient = deps.Mongo
-		}
-		auth := authClient.Database(mongostore.DatabaseName(deps.Config.Mongo.AuthURI, "auth"))
+		backend, auth := deps.Backend, deps.Auth
 		svc.Dir = mongostore.NewWorkerDirectory(backend, auth, clock.NowFunc(deps.Now))
 	}
 	if deps.WorkersElastic != nil {
@@ -116,7 +106,7 @@ func registerWorkers(registry model.Registry, deps Dependencies) error {
 func registerPipelines(registry model.Registry, deps Dependencies, tasks port.TaskOperations) error {
 	svc := &pipelines.Service{Tasks: tasks}
 	if deps.Mongo != nil {
-		db := deps.Mongo.Database(mongostore.DatabaseName(deps.Config.Mongo.BackendURI, backendDB))
+		db := deps.Backend
 		svc.Repo = mongostore.NewPipelineRepository(db)
 	}
 	if deps.WorkersRedis != nil {

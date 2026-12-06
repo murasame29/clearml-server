@@ -33,11 +33,11 @@ type Repository struct {
 }
 
 // NewRepository builds a repository on top of the organization repository helpers.
-func NewRepository(client *mongo.Client, rc *redis.Client, now func() time.Time) *Repository {
+func NewRepository(db *mongo.Database, rc *redis.Client, now func() time.Time) *Repository {
 	if now == nil {
 		now = time.Now
 	}
-	return &Repository{db: client.Database(org.DatabaseName), orgs: org.NewRepository(client, rc, now), now: now}
+	return &Repository{db: db, orgs: org.NewRepository(db, rc, now), now: now}
 }
 
 func dbErr(err error) error {

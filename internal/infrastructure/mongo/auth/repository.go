@@ -16,11 +16,6 @@ import (
 	"github.com/clearml/clearml-server/internal/model"
 )
 
-const (
-	AuthDatabase    = "auth"
-	BackendDatabase = "backend"
-)
-
 var errNotConfigured = errors.New("mongodb client is not configured")
 
 type credentialDoc struct {
@@ -68,12 +63,12 @@ type Users struct {
 	now  clock.NowFunc
 }
 
-// NewUsers returns the auth user store; a nil client yields a store that fails on use.
-func NewUsers(client *mongo.Client, now clock.NowFunc) *Users {
-	if client == nil {
+// NewUsers returns the auth user store; a nil database yields a store that fails on use.
+func NewUsers(db *mongo.Database, now clock.NowFunc) *Users {
+	if db == nil {
 		return &Users{}
 	}
-	return &Users{coll: client.Database(AuthDatabase).Collection("user"), now: now}
+	return &Users{coll: db.Collection("user"), now: now}
 }
 
 func (s *Users) ready() error {
@@ -219,11 +214,11 @@ func (s *Users) SetName(ctx context.Context, id, name string) error {
 // Companies implements infra.CompanyStore on the backend database.
 type Companies struct{ coll *mongo.Collection }
 
-func NewCompanies(client *mongo.Client) *Companies {
-	if client == nil {
+func NewCompanies(db *mongo.Database) *Companies {
+	if db == nil {
 		return &Companies{}
 	}
-	return &Companies{coll: client.Database(BackendDatabase).Collection("company")}
+	return &Companies{coll: db.Collection("company")}
 }
 
 func (s *Companies) Get(ctx context.Context, id string) (*infra.Company, error) {
@@ -262,11 +257,11 @@ type BackendUsers struct {
 	now clock.NowFunc
 }
 
-func NewBackendUsers(client *mongo.Client, now clock.NowFunc) *BackendUsers {
-	if client == nil {
+func NewBackendUsers(db *mongo.Database, now clock.NowFunc) *BackendUsers {
+	if db == nil {
 		return &BackendUsers{}
 	}
-	return &BackendUsers{db: client.Database(BackendDatabase), now: now}
+	return &BackendUsers{db: db, now: now}
 }
 
 func (s *BackendUsers) users() (*mongo.Collection, error) {

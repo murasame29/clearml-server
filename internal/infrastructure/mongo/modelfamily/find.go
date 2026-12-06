@@ -33,9 +33,9 @@ type Store struct {
 	now   func() time.Time
 }
 
-// New creates a Store over the backend database. redisClient may be nil.
-func New(client *mongo.Client, redisClient *redis.Client, now clock.NowFunc) *Store {
-	return &Store{db: client.Database("backend"), redis: redisClient, now: now.Now}
+// New creates a Store over the backend database db. redisClient may be nil.
+func New(db *mongo.Database, redisClient *redis.Client, now clock.NowFunc) *Store {
+	return &Store{db: db, redis: redisClient, now: now.Now}
 }
 
 func (s *Store) coll(name string) *mongo.Collection { return s.db.Collection(name) }

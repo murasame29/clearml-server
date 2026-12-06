@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"strings"
 	"time"
 
@@ -33,19 +32,9 @@ type Repository struct {
 
 var _ domain.Repository = (*Repository)(nil)
 
-// New creates a repository; the database name is taken from the backend URI (default "backend").
-func New(client *mongo.Client, backendURI string, now clock.NowFunc) *Repository {
-	return &Repository{db: client.Database(DatabaseName(backendURI)), now: now}
-}
-
-// DatabaseName extracts the database name from a MongoDB URI.
-func DatabaseName(uri string) string {
-	if u, err := url.Parse(uri); err == nil {
-		if name := strings.Trim(u.Path, "/"); name != "" {
-			return name
-		}
-	}
-	return "backend"
+// New creates a repository over the backend database db.
+func New(db *mongo.Database, now clock.NowFunc) *Repository {
+	return &Repository{db: db, now: now}
 }
 
 func (r *Repository) coll(kind domain.Kind) *mongo.Collection {

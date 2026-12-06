@@ -31,8 +31,6 @@ import (
 	"go.uber.org/dig"
 )
 
-const backendDB = "backend"
-
 type Registrations struct {
 	dig.In
 
@@ -88,7 +86,7 @@ func newEventService(deps Dependencies) *eventingest.Service {
 		service.Store = esevent.NewStore(deps.Elastic)
 	}
 	if deps.Mongo != nil {
-		service.Repo = eventmongo.NewRepository(deps.Mongo.Database(backendDB), clock.NowFunc(deps.Now))
+		service.Repo = eventmongo.NewRepository(deps.Backend, clock.NowFunc(deps.Now))
 	}
 	return service
 }
@@ -114,7 +112,7 @@ func newURLScheduler(deps Dependencies) *tasklifecyclemongo.URLScheduler {
 	if deps.Mongo == nil {
 		return nil
 	}
-	return tasklifecyclemongo.NewRepositories(deps.Mongo, deps.Config.AsyncDel.FileserverPrefixes(), clock.NowFunc(deps.Now)).URLs
+	return tasklifecyclemongo.NewRepositories(deps.Backend, deps.Config.AsyncDel.FileserverPrefixes(), clock.NowFunc(deps.Now)).URLs
 }
 
 func newEventAdapter(deps Dependencies) *eventadapter.EventService {
@@ -179,6 +177,8 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, erro
 		_ = deps.Mongo.Disconnect(ctx)
 		return Dependencies{}, err
 	}
+	deps.Backend = deps.Mongo.Database(database.BackendName(cfg.Mongo.BackendURI))
+	deps.Auth = deps.AuthMongo.Database(database.AuthName(cfg.Mongo.AuthURI))
 	if deps.Redis, err = database.ConnectRedis(ctx, cfg.Redis.Host, cfg.Redis.Port, cfg.Redis.APIServerDB); err != nil {
 		_ = deps.Mongo.Disconnect(ctx)
 		_ = deps.AuthMongo.Disconnect(ctx)
@@ -276,8 +276,8 @@ func initDatabase(ctx context.Context, deps Dependencies, logger *slog.Logger) (
 		DeleteMissingAutocreatedUsers: settings.DeleteMissingAutocreatedUsers,
 		Now:                           now,
 	}
-	backend := deps.Mongo.Database(backendDB)
-	auth := deps.AuthMongo.Database("auth")
+	backend := deps.Backend
+	auth := deps.Auth
 	state := &migration.MongoState{Auth: auth, Backend: backend}
 	empty, err := state.IsEmpty(ctx)
 	if err != nil {
@@ -313,7 +313,7 @@ func prePopulateDatabase(deps Dependencies, logger *slog.Logger) error {
 		Logger:                logger,
 		Now:                   now,
 	}
-	backend, auth := deps.Mongo.Database(backendDB), deps.AuthMongo.Database("auth")
+	backend, auth := deps.Backend, deps.Auth
 	if err := prepopulate.Run(ctx, backend, auth, prePopulateEvents{service: newEventService(deps)}, opts); err != nil {
 		return fmt.Errorf("pre-populate database: %w", err)
 	}

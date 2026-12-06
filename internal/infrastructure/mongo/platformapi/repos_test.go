@@ -28,23 +28,6 @@ func asJSON(t *testing.T, doc bson.M) map[string]any {
 
 func db(client *mongo.Client, name string) *mongo.Database { return client.Database(name) }
 
-func TestDatabaseName(t *testing.T) {
-	tests := []struct {
-		uri, fallback, want string
-	}{
-		{"mongodb://host:27017/backend", "x", "backend"},
-		{"mongodb://user:pw@host:27017/auth?authSource=admin", "x", "auth"},
-		{"mongodb://host:27017", "backend", "backend"},
-		{"mongodb://host:27017/", "backend", "backend"},
-		{"://bad", "fallback", "fallback"},
-	}
-	for _, tt := range tests {
-		if got := DatabaseName(tt.uri, tt.fallback); got != tt.want {
-			t.Errorf("%s: got %q, want %q", tt.uri, got, tt.want)
-		}
-	}
-}
-
 func TestStorageRepositoryGet(t *testing.T) {
 	fake, client := newFakeMongo(t)
 	updated := now

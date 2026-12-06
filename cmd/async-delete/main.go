@@ -6,11 +6,9 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
@@ -64,8 +62,8 @@ func run(args []string) error {
 		return err
 	}
 	defer disconnect(authClient)
-	backend := backendClient.Database(dbName(cfg.Mongo.BackendURI, "backend"))
-	auth := authClient.Database(dbName(cfg.Mongo.AuthURI, "auth"))
+	backend := backendClient.Database(database.BackendName(cfg.Mongo.BackendURI))
+	auth := authClient.Database(database.AuthName(cfg.Mongo.AuthURI))
 
 	if fileserverHost == "" {
 		fileserverHost = envOr("CLEARML__hosts__fileserver", "http://localhost:8081")
@@ -131,15 +129,6 @@ func disconnect(c *mongo.Client) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = c.Disconnect(ctx)
-}
-
-func dbName(uri, fallback string) string {
-	if u, err := url.Parse(uri); err == nil {
-		if name := strings.Trim(u.Path, "/"); name != "" {
-			return name
-		}
-	}
-	return fallback
 }
 
 func envOr(key, fallback string) string {

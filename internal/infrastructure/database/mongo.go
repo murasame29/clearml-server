@@ -3,6 +3,8 @@ package database
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"strings"
 
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -20,3 +22,19 @@ func ConnectMongo(ctx context.Context, uri string) (*mongo.Client, error) {
 	}
 	return client, nil
 }
+
+// Name returns the database named in the URI path, or fallback (the config key) when absent, as mongoengine does.
+func Name(uri, fallback string) string {
+	if u, err := url.Parse(uri); err == nil {
+		if name := strings.Trim(u.Path, "/"); name != "" {
+			return name
+		}
+	}
+	return fallback
+}
+
+// BackendName is the backend database of the given connection URI.
+func BackendName(uri string) string { return Name(uri, "backend") }
+
+// AuthName is the auth database of the given connection URI.
+func AuthName(uri string) string { return Name(uri, "auth") }

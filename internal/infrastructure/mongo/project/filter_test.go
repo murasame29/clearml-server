@@ -158,17 +158,3 @@ func TestToDBDoc(t *testing.T) {
 		t.Fatal("id must be stored as _id")
 	}
 }
-
-func TestDatabaseName(t *testing.T) {
-	for uri, want := range map[string]string{
-		"mongodb://host:27017/backend":       "backend",
-		"mongodb://host:27017/custom?x=1":    "custom",
-		"mongodb://host:27017":               "backend",
-		"://bad":                             "backend",
-		"mongodb://u:p@host:27017/db?a=b&c=": "db",
-	} {
-		if got := DatabaseName(uri); got != want {
-			t.Errorf("%q: got %q want %q", uri, got, want)
-		}
-	}
-}

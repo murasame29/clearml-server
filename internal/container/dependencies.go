@@ -17,6 +17,8 @@ type Dependencies struct {
 	Logger         *slog.Logger
 	Mongo          *mongo.Client
 	AuthMongo      *mongo.Client
+	Backend        *mongo.Database
+	Auth           *mongo.Database
 	Redis          *redis.Client
 	WorkersRedis   *redis.Client
 	Elastic        *elasticsearch.Client
