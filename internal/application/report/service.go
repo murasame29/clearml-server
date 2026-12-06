@@ -40,7 +40,7 @@ type Repository interface {
 	ProjectForWrite(ctx context.Context, company, id string) (name string, found bool, err error)
 	EnsureReportsProject(ctx context.Context, company, user, name string) (string, error)
 	DeleteReportsProjectIfEmpty(ctx context.Context, projectID string) error
-	MoveTask(ctx context.Context, company, user, taskID, projectID string, now time.Time) error
+	MoveTask(ctx context.Context, company, user, taskID, projectID string) error
 	ReportsProjectIDs(ctx context.Context, ids []any) ([]string, error)
 	ProjectsWithChildren(ctx context.Context, ids []string) ([]string, error)
 	GetReports(ctx context.Context, company string, params map[string]any, allowPublic bool) (docs []map[string]any, ret map[string]any, err error)
@@ -322,7 +322,7 @@ func (s *Service) Move(ctx context.Context, repo Repository, req *model.Request,
 	if err != nil {
 		return nil, err
 	}
-	if err := repo.MoveTask(ctx, company, user, taskID, projectID, s.now()); err != nil {
+	if err := repo.MoveTask(ctx, company, user, taskID, projectID); err != nil {
 		return nil, err
 	}
 	if old := str(task, "project"); old != "" {

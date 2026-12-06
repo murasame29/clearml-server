@@ -82,7 +82,7 @@ func newEventService(deps model.Dependencies) *eventingest.Service {
 		service.Store = esevent.NewStore(deps.Elastic)
 	}
 	if deps.Mongo != nil {
-		service.Repo = eventmongo.NewRepository(deps.Mongo.Database("backend"))
+		service.Repo = eventmongo.NewRepository(deps.Mongo.Database("backend"), clock.NowFunc(deps.Now))
 	}
 	return service
 }

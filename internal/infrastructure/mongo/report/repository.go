@@ -186,7 +186,7 @@ func (r *Repository) DeleteReportsProjectIfEmpty(ctx context.Context, projectID 
 }
 
 // MoveTask moves the task under an existing company project.
-func (r *Repository) MoveTask(ctx context.Context, company, user, taskID, projectID string, now time.Time) error {
+func (r *Repository) MoveTask(ctx context.Context, company, user, taskID, projectID string) error {
 	n, err := r.db.Collection("project").CountDocuments(ctx, bson.M{"_id": projectID, "company": company})
 	if err != nil {
 		return dbErr(err)
@@ -195,7 +195,7 @@ func (r *Repository) MoveTask(ctx context.Context, company, user, taskID, projec
 		return org.InvalidProjectID("id", projectID)
 	}
 	_, err = r.db.Collection("task").UpdateMany(ctx, bson.M{"company": company, "_id": bson.M{"$in": []string{taskID}}},
-		bson.M{"$set": bson.M{"project": projectID, "last_change": now.UTC(), "last_changed_by": user}})
+		bson.M{"$set": bson.M{"project": projectID, "last_change": r.now().UTC(), "last_changed_by": user}})
 	return dbErr(err)
 }
 

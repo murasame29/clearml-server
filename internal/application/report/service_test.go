@@ -98,7 +98,7 @@ func (f *fakeRepo) DeleteReportsProjectIfEmpty(_ context.Context, id string) err
 	return nil
 }
 
-func (f *fakeRepo) MoveTask(_ context.Context, _, _, taskID, projectID string, _ time.Time) error {
+func (f *fakeRepo) MoveTask(_ context.Context, _, _, taskID, projectID string) error {
 	f.moved = append(f.moved, taskID+"->"+projectID)
 	return nil
 }

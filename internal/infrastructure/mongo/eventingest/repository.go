@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/eventingest"
+	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/clearml/clearml-server/internal/model"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -18,10 +19,11 @@ import (
 
 type Repository struct {
 	backend *mongo.Database
+	now     clock.NowFunc
 }
 
-func NewRepository(backend *mongo.Database) *Repository {
-	return &Repository{backend: backend}
+func NewRepository(backend *mongo.Database, now clock.NowFunc) *Repository {
+	return &Repository{backend: backend, now: now}
 }
 
 func (r *Repository) collection(kind eventingest.EntityKind) *mongo.Collection {
@@ -135,11 +137,12 @@ func (r *Repository) UpdateStatistics(ctx context.Context, kind eventingest.Enti
 }
 
 func (r *Repository) updateTaskStatistics(ctx context.Context, companyID, userID string, update eventingest.StatisticsUpdate) (bool, error) {
+	now := r.now.Now()
 	set := bson.D{
-		{Key: "last_update", Value: update.Now},
-		{Key: "last_change", Value: update.Now},
+		{Key: "last_update", Value: now},
+		{Key: "last_change", Value: now},
 		{Key: "last_changed_by", Value: userID},
-		{Key: "active_duration", Value: activeDurationExpr(update.Now)},
+		{Key: "active_duration", Value: activeDurationExpr(now)},
 	}
 	if update.IterMax != nil {
 		set = append(set, bson.E{Key: "last_iteration", Value: maxExpr("$last_iteration", *update.IterMax)})
@@ -163,9 +166,10 @@ func (r *Repository) updateTaskStatistics(ctx context.Context, companyID, userID
 }
 
 func (r *Repository) updateModelStatistics(ctx context.Context, companyID, userID string, update eventingest.StatisticsUpdate) (bool, error) {
+	now := r.now.Now()
 	set := bson.D{
-		{Key: "last_update", Value: update.Now},
-		{Key: "last_change", Value: update.Now},
+		{Key: "last_update", Value: now},
+		{Key: "last_change", Value: now},
 		{Key: "last_changed_by", Value: userID},
 	}
 	if update.IterMax != nil {
@@ -186,10 +190,11 @@ func (r *Repository) updateModelStatistics(ctx context.Context, companyID, userI
 	return result.MatchedCount > 0, nil
 }
 
-func (r *Repository) SetLastUpdate(ctx context.Context, companyID, userID string, taskIDs []string, at time.Time) error {
+func (r *Repository) SetLastUpdate(ctx context.Context, companyID, userID string, taskIDs []string) error {
 	if len(taskIDs) == 0 {
 		return nil
 	}
+	at := r.now.Now()
 	filter := bson.D{
 		{Key: "_id", Value: bson.D{{Key: "$in", Value: taskIDs}}},
 		{Key: "company", Value: companyID},

@@ -110,7 +110,7 @@ func (r *fakeRepo) UpdateStatistics(_ context.Context, _ EntityKind, _, _ string
 	return true, nil
 }
 
-func (r *fakeRepo) SetLastUpdate(_ context.Context, _, _ string, ids []string, _ time.Time) error {
+func (r *fakeRepo) SetLastUpdate(_ context.Context, _, _ string, ids []string) error {
 	r.touched = append(r.touched, ids...)
 	sort.Strings(r.touched)
 	return nil
