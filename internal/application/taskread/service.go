@@ -10,6 +10,7 @@ import (
 	"maps"
 	"sort"
 
+	"github.com/clearml/clearml-server/internal/application/access"
 	"github.com/clearml/clearml-server/internal/application/taskread/contract"
 	"github.com/clearml/clearml-server/internal/model"
 )
@@ -37,14 +38,38 @@ var endpointSpecs = []endpointSpec{
 type service struct {
 	repo   contract.Repository
 	logger *slog.Logger
+	access access.Policy
+}
+
+// Option customizes RegisterWithRepository.
+type Option func(*service)
+
+// WithAccess hides tasks of projects the caller cannot read; nil keeps RBAC off.
+func WithAccess(p access.Policy) Option {
+	return func(s *service) {
+		if p != nil {
+			s.access = p
+		}
+	}
+}
+
+// denied returns the project IDs hidden from the caller (nil when RBAC is off).
+func (s *service) denied(ctx context.Context, req *model.Request) ([]string, error) {
+	if !s.access.Enabled() {
+		return nil, nil
+	}
+	return s.access.DeniedProjects(ctx, req.Identity)
 }
 
 // RegisterWithRepository registers the endpoints on top of the given repository (nil is allowed).
-func RegisterWithRepository(registry model.Registry, logger *slog.Logger, repo contract.Repository) error {
+func RegisterWithRepository(registry model.Registry, logger *slog.Logger, repo contract.Repository, opts ...Option) error {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	s := &service{repo: repo, logger: logger}
+	s := &service{repo: repo, logger: logger, access: access.Disabled{}}
+	for _, opt := range opts {
+		opt(s)
+	}
 	for _, spec := range endpointSpecs {
 		for _, minVersion := range spec.versions {
 			spec, minVersion := spec, minVersion
@@ -99,7 +124,11 @@ func (s *service) getByID(ctx context.Context, req *model.Request, _ model.Versi
 		return nil, err
 	}
 	id := req.Data["task"].(string)
-	docs, err := s.repo.FindTasksByID(ctx, company(req), []string{id}, true, nil)
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	docs, err := s.repo.FindTasksByID(ctx, company(req), denied, []string{id}, true, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -161,12 +190,17 @@ func (s *service) list(ctx context.Context, req *model.Request, schema model.Ver
 		}
 	}
 
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
 	res, err := s.repo.ListTasks(ctx, contract.ListRequest{
-		Company:       company(req),
-		Params:        data,
-		AllowPublic:   allowPublic,
-		ExcludeHidden: mode.hidden && !(truthy(data["search_hidden"]) || truthy(data["id"])),
-		Join:          mode.join,
+		DeniedProjects: denied,
+		Company:        company(req),
+		Params:         data,
+		AllowPublic:    allowPublic,
+		ExcludeHidden:  mode.hidden && !(truthy(data["search_hidden"]) || truthy(data["id"])),
+		Join:           mode.join,
 	})
 	if err != nil {
 		return nil, err
@@ -215,7 +249,11 @@ func (s *service) getTypes(ctx context.Context, req *model.Request, _ model.Vers
 		return nil, err
 	}
 	projects, _ := asStringList(req.Data["projects"])
-	types, err := s.repo.TaskTypes(ctx, company(req), projects)
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	types, err := s.repo.TaskTypes(ctx, company(req), denied, projects)
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +268,11 @@ func (s *service) getHyperParams(ctx context.Context, req *model.Request, _ mode
 	if err != nil {
 		return nil, err
 	}
-	docs, err := s.repo.FindTasksByID(ctx, company(req), ids, true, []string{"id", "hyperparams"})
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	docs, err := s.repo.FindTasksByID(ctx, company(req), denied, ids, true, []string{"id", "hyperparams"})
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +349,11 @@ func (s *service) getConfigurations(ctx context.Context, req *model.Request, _ m
 	} else {
 		only = append(only, "configuration")
 	}
-	docs, err := s.repo.FindTasksByID(ctx, company(req), ids, true, only)
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	docs, err := s.repo.FindTasksByID(ctx, company(req), denied, ids, true, only)
 	if err != nil {
 		return nil, err
 	}
@@ -346,7 +392,11 @@ func (s *service) getConfigurationNames(ctx context.Context, req *model.Request,
 	if b, ok := req.Data["skip_empty"].(bool); ok {
 		skipEmpty = b
 	}
-	byTask, err := s.repo.ConfigurationNames(ctx, company(req), ids, skipEmpty)
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	byTask, err := s.repo.ConfigurationNames(ctx, company(req), denied, ids, skipEmpty)
 	if err != nil {
 		return nil, err
 	}

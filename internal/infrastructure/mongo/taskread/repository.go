@@ -83,6 +83,14 @@ func permFilter(spec *classSpec, company string, allowPublic bool) bson.M {
 	return bson.M{"company": company}
 }
 
+// withDenied adds project $nin to the company filter; no denied projects leaves the filter untouched.
+func withDenied(spec *classSpec, filter bson.M, denied []string) bson.M {
+	if len(denied) == 0 || !spec.hasField("project") {
+		return filter
+	}
+	return combine(opAnd, filter, bson.M{"project": bson.M{"$nin": toAnySlice(denied)}})
+}
+
 func toAnySlice(in []string) bson.A {
 	out := make(bson.A, len(in))
 	for i, s := range in {
@@ -91,16 +99,16 @@ func toAnySlice(in []string) bson.A {
 	return out
 }
 
-func findByIDsFilter(unique []any, company string, allowPublic bool) bson.M {
-	return combine(opAnd, bson.M{"_id": bson.M{"$in": unique}}, permFilter(taskClass, company, allowPublic))
+func findByIDsFilter(unique []any, company string, allowPublic bool, denied []string) bson.M {
+	return combine(opAnd, bson.M{"_id": bson.M{"$in": unique}}, withDenied(taskClass, permFilter(taskClass, company, allowPublic), denied))
 }
 
-func (r *Repository) FindTasksByID(ctx context.Context, company string, ids []string, allowPublic bool, only []string) ([]contract.Document, error) {
+func (r *Repository) FindTasksByID(ctx context.Context, company string, denied []string, ids []string, allowPublic bool, only []string) ([]contract.Document, error) {
 	unique := uniqueStrings(ids)
 	if len(unique) == 0 {
 		return []contract.Document{}, nil
 	}
-	filter := findByIDsFilter(unique, company, allowPublic)
+	filter := findByIDsFilter(unique, company, allowPublic, denied)
 	coll := r.db.Collection(taskClass.collection)
 
 	// A limited find can validate the entire request unless there are more IDs than the page can hold.
@@ -149,15 +157,15 @@ func (r *Repository) FindTasksByID(ctx context.Context, company string, ids []st
 	return docs, nil
 }
 
-func taskTypesFilter(company string, withProjects bool, allProjects []string) bson.M {
-	filter := permFilter(taskClass, company, true)
+func taskTypesFilter(company string, denied []string, withProjects bool, allProjects []string) bson.M {
+	filter := withDenied(taskClass, permFilter(taskClass, company, true), denied)
 	if withProjects {
 		filter = combine(opAnd, filter, bson.M{"project": bson.M{"$in": toAnySlice(allProjects)}})
 	}
 	return filter
 }
 
-func (r *Repository) TaskTypes(ctx context.Context, company string, projects []string) ([]string, error) {
+func (r *Repository) TaskTypes(ctx context.Context, company string, denied []string, projects []string) ([]string, error) {
 	var all []string
 	if len(projects) > 0 {
 		var err error
@@ -166,7 +174,7 @@ func (r *Repository) TaskTypes(ctx context.Context, company string, projects []s
 			return nil, err
 		}
 	}
-	filter := taskTypesFilter(company, len(projects) > 0, all)
+	filter := taskTypesFilter(company, denied, len(projects) > 0, all)
 	var types []string
 	if err := r.db.Collection(taskClass.collection).Distinct(ctx, "type", filter).Decode(&types); err != nil {
 		return nil, toAPIError(err)
@@ -208,9 +216,13 @@ func (r *Repository) ProjectsWithChildren(ctx context.Context, ids []string) ([]
 	return sortedKeys(set), nil
 }
 
-func configurationNamesPipeline(company string, ids []string, skipEmpty bool) bson.A {
+func configurationNamesPipeline(company string, denied []string, ids []string, skipEmpty bool) bson.A {
+	match := bson.M{"company": bson.M{"$in": bson.A{"", company}}, "_id": bson.M{"$in": toAnySlice(ids)}}
+	if len(denied) > 0 {
+		match["project"] = bson.M{"$nin": toAnySlice(denied)}
+	}
 	pipeline := bson.A{
-		bson.M{"$match": bson.M{"company": bson.M{"$in": bson.A{"", company}}, "_id": bson.M{"$in": toAnySlice(ids)}}},
+		bson.M{"$match": match},
 		bson.M{"$project": bson.M{"items": bson.M{"$objectToArray": "$configuration"}}},
 		bson.M{"$unwind": "$items"},
 	}
@@ -220,8 +232,8 @@ func configurationNamesPipeline(company string, ids []string, skipEmpty bool) bs
 	return append(pipeline, bson.M{"$group": bson.M{"_id": "$_id", "names": bson.M{"$addToSet": "$items.k"}}})
 }
 
-func (r *Repository) ConfigurationNames(ctx context.Context, company string, ids []string, skipEmpty bool) (map[string][]string, error) {
-	pipeline := configurationNamesPipeline(company, ids, skipEmpty)
+func (r *Repository) ConfigurationNames(ctx context.Context, company string, denied []string, ids []string, skipEmpty bool) (map[string][]string, error) {
+	pipeline := configurationNamesPipeline(company, denied, ids, skipEmpty)
 	cur, err := r.db.Collection(taskClass.collection).Aggregate(ctx, pipeline, options.Aggregate().SetAllowDiskUse(true))
 	if err != nil {
 		return nil, toAPIError(err)
@@ -246,8 +258,8 @@ func (r *Repository) ConfigurationNames(ctx context.Context, company string, ids
 	return out, nil
 }
 
-func listScopeFilter(filter bson.M, company string, allowPublic, excludeHidden bool) bson.M {
-	filter = combine(opAnd, filter, permFilter(taskClass, company, allowPublic))
+func listScopeFilter(filter bson.M, company string, denied []string, allowPublic, excludeHidden bool) bson.M {
+	filter = combine(opAnd, filter, withDenied(taskClass, permFilter(taskClass, company, allowPublic), denied))
 	if excludeHidden {
 		filter = combine(opAnd, filter, bson.M{"system_tags": bson.M{"$ne": "hidden"}})
 	}
@@ -262,7 +274,7 @@ func (r *Repository) ListTasks(ctx context.Context, req contract.ListRequest) (c
 	if err != nil {
 		return contract.ListResult{}, err
 	}
-	filter = listScopeFilter(filter, req.Company, req.AllowPublic, req.ExcludeHidden)
+	filter = listScopeFilter(filter, req.Company, req.DeniedProjects, req.AllowPublic, req.ExcludeHidden)
 
 	var helper *projectionHelper
 	var override []string
@@ -326,7 +338,7 @@ func (r *Repository) ListTasks(ctx context.Context, req contract.ListRequest) (c
 
 	if helper != nil {
 		fetch := func(cls *classSpec, projection []string, ids []string) ([]map[string]any, error) {
-			return r.fetchByIDs(ctx, cls, req.Company, req.AllowPublic, projection, ids)
+			return r.fetchByIDs(ctx, cls, req.Company, req.DeniedProjects, req.AllowPublic, projection, ids)
 		}
 		if err := helper.project(docs, fetch); err != nil {
 			return contract.ListResult{}, err
@@ -335,17 +347,17 @@ func (r *Repository) ListTasks(ctx context.Context, req contract.ListRequest) (c
 	return contract.ListResult{Tasks: docs, ScrollID: scrollID}, nil
 }
 
-func fetchByIDsFilter(spec *classSpec, company string, allowPublic bool, ids []string) bson.M {
-	return combine(opAnd, bson.M{"_id": bson.M{"$in": toAnySlice(ids)}}, permFilter(spec, company, allowPublic))
+func fetchByIDsFilter(spec *classSpec, company string, denied []string, allowPublic bool, ids []string) bson.M {
+	return combine(opAnd, bson.M{"_id": bson.M{"$in": toAnySlice(ids)}}, withDenied(spec, permFilter(spec, company, allowPublic), denied))
 }
 
 // fetchByIDs is the join sub-query: get_many_with_join(query=id__in) of a referenced class.
-func (r *Repository) fetchByIDs(ctx context.Context, spec *classSpec, company string, allowPublic bool, projection, ids []string) ([]map[string]any, error) {
+func (r *Repository) fetchByIDs(ctx context.Context, spec *classSpec, company string, denied []string, allowPublic bool, projection, ids []string) ([]map[string]any, error) {
 	helper, err := newProjectionHelper(spec, projection, true)
 	if err != nil {
 		return nil, err
 	}
-	filter := fetchByIDsFilter(spec, company, allowPublic, ids)
+	filter := fetchByIDsFilter(spec, company, denied, allowPublic, ids)
 	args := manyArgs{spec: spec, filter: filter, params: map[string]any{}}
 	if helper.hasProjection {
 		args.override, args.hasOverride = helper.docProjection, true
@@ -355,7 +367,7 @@ func (r *Repository) fetchByIDs(ctx context.Context, spec *classSpec, company st
 		return nil, err
 	}
 	fetch := func(cls *classSpec, proj []string, sub []string) ([]map[string]any, error) {
-		return r.fetchByIDs(ctx, cls, company, allowPublic, proj, sub)
+		return r.fetchByIDs(ctx, cls, company, denied, allowPublic, proj, sub)
 	}
 	if err := helper.project(docs, fetch); err != nil {
 		return nil, err

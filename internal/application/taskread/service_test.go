@@ -22,10 +22,12 @@ type fakeRepo struct {
 	findOnly    []string
 	typesArgs   []string
 	namesSkip   bool
+	deniedSeen  [][]string
 }
 
-func (f *fakeRepo) FindTasksByID(_ context.Context, _ string, ids []string, _ bool, only []string) ([]contract.Document, error) {
+func (f *fakeRepo) FindTasksByID(_ context.Context, _ string, denied []string, ids []string, _ bool, only []string) ([]contract.Document, error) {
 	f.findOnly = only
+	f.deniedSeen = append(f.deniedSeen, denied)
 	var out []contract.Document
 	for _, id := range f.order {
 		for _, want := range ids {
@@ -45,13 +47,15 @@ func (f *fakeRepo) ListTasks(_ context.Context, req contract.ListRequest) (contr
 	return f.listResult, nil
 }
 
-func (f *fakeRepo) TaskTypes(_ context.Context, _ string, projects []string) ([]string, error) {
+func (f *fakeRepo) TaskTypes(_ context.Context, _ string, denied []string, projects []string) ([]string, error) {
 	f.typesArgs = projects
+	f.deniedSeen = append(f.deniedSeen, denied)
 	return f.types, nil
 }
 
-func (f *fakeRepo) ConfigurationNames(_ context.Context, _ string, _ []string, skipEmpty bool) (map[string][]string, error) {
+func (f *fakeRepo) ConfigurationNames(_ context.Context, _ string, denied []string, _ []string, skipEmpty bool) (map[string][]string, error) {
 	f.namesSkip = skipEmpty
+	f.deniedSeen = append(f.deniedSeen, denied)
 	return f.configNames, nil
 }
 

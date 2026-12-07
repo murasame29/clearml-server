@@ -87,7 +87,7 @@ func TestFilterGoldens(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return listScopeFilter(f, company, allowPublic, hidden)
+		return listScopeFilter(f, company, nil, allowPublic, hidden)
 	}
 	t.Run("list_plain", func(t *testing.T) {
 		assertGolden(t, "list_plain", listFilter(t, map[string]any{}, "c1", true, false))
@@ -105,27 +105,27 @@ func TestFilterGoldens(t *testing.T) {
 		assertGolden(t, "list_no_company_public", listFilter(t, map[string]any{"type": "training"}, "", true, true))
 	})
 	t.Run("find_by_ids", func(t *testing.T) {
-		assertGolden(t, "find_by_ids", findByIDsFilter([]any{"t1", "t2"}, "c1", true))
+		assertGolden(t, "find_by_ids", findByIDsFilter([]any{"t1", "t2"}, "c1", true, nil))
 	})
 	t.Run("task_types", func(t *testing.T) {
-		assertGolden(t, "task_types", taskTypesFilter("c1", false, nil))
+		assertGolden(t, "task_types", taskTypesFilter("c1", nil, false, nil))
 	})
 	t.Run("task_types_projects", func(t *testing.T) {
-		assertGolden(t, "task_types_projects", taskTypesFilter("c1", true, []string{"p1", "p2"}))
+		assertGolden(t, "task_types_projects", taskTypesFilter("c1", nil, true, []string{"p1", "p2"}))
 	})
 	t.Run("configuration_names", func(t *testing.T) {
-		assertGolden(t, "configuration_names", configurationNamesPipeline("c1", []string{"t1"}, false))
+		assertGolden(t, "configuration_names", configurationNamesPipeline("c1", nil, []string{"t1"}, false))
 	})
 	t.Run("configuration_names_skip_empty", func(t *testing.T) {
-		assertGolden(t, "configuration_names_skip_empty", configurationNamesPipeline("c1", []string{"t1"}, true))
+		assertGolden(t, "configuration_names_skip_empty", configurationNamesPipeline("c1", nil, []string{"t1"}, true))
 	})
 	t.Run("fetch_task", func(t *testing.T) {
-		assertGolden(t, "fetch_task", fetchByIDsFilter(taskClass, "c1", true, []string{"t1"}))
+		assertGolden(t, "fetch_task", fetchByIDsFilter(taskClass, "c1", nil, true, []string{"t1"}))
 	})
 	t.Run("fetch_model", func(t *testing.T) {
-		assertGolden(t, "fetch_model", fetchByIDsFilter(modelClass, "c1", true, []string{"m1"}))
+		assertGolden(t, "fetch_model", fetchByIDsFilter(modelClass, "c1", nil, true, []string{"m1"}))
 	})
 	t.Run("fetch_project", func(t *testing.T) {
-		assertGolden(t, "fetch_project", fetchByIDsFilter(projectClass, "c1", false, []string{"p1"}))
+		assertGolden(t, "fetch_project", fetchByIDsFilter(projectClass, "c1", nil, false, []string{"p1"}))
 	})
 }
