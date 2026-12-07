@@ -1,0 +1,15 @@
+# Overlay for test/sso: turns RBAC on (docs/auth/rbac.md). Use it together with compose.multicompany.yaml.
+# Usage: docker compose -f compose.yaml -f compose.multicompany.yaml -f compose.rbac.yaml -p <name> up -d --build --wait
+# It also maps `clearml-admins` (the user `ada`) to an admin of the default company, who makes the first grants.
+services:
+  apiserver:
+    environment:
+      CLEARML__apiserver__rbac__enabled: "true"
+      CLEARML__apiserver__auth__sso__providers: >-
+        [{"id":"kc","display_name":"Keycloak",
+          "idp_metadata_url":"http://keycloak:8080/realms/clearml/protocol/saml/descriptor",
+          "sp_certificate_file":"/run/sso/sp.crt","sp_private_key_file":"/run/sso/sp.key","slo_enabled":true,
+          "group_companies":{
+            "clearml-admins":{"company":"d1bd92a3b039400cbafc60a7a5b1e52b","role":"admin"},
+            "team-a":{"company":"d1bd92a3b039400cbafc60a7a5b1e52b","role":"user"},
+            "team-b":{"company":"b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2","role":"admin"}}}]

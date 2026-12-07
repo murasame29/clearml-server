@@ -133,19 +133,24 @@ export function useInvalidateAccess() {
   };
 }
 
+const ADMIN_ROLES = ['admin', 'root', 'system'];
+
+/** True for the roles RBAC treats as administrators. */
+export function isAdminRole(role?: string): boolean {
+  return ADMIN_ROLES.includes(role ?? '');
+}
+
 /** True when RBAC is on and the caller can see and change the project's grants. */
 export function useCanManageAccess(projectId: string): boolean {
   const { user } = useAuth();
   const { enabled } = useMyAccess([projectId]);
   const level = useProjectLevel(projectId);
-  return enabled && (user?.role === 'admin' || level === 'manage');
+  return enabled && (isAdminRole(user?.role) || level === 'manage');
 }
-
-const ADMIN_ROLES = ['admin', 'root', 'system'];
 
 /** True when company-wide resources such as queues may be changed: RBAC is off or the caller is an admin. */
 export function useCanAdminister(): boolean {
   const { user } = useAuth();
   const { enabled } = useRbacStatus();
-  return !enabled || ADMIN_ROLES.includes(user?.role ?? '');
+  return !enabled || isAdminRole(user?.role);
 }

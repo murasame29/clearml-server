@@ -52,3 +52,14 @@ SSO_WEB_URL=http://127.0.0.1:39074 SSO_API_URL=http://127.0.0.1:39008 SSO_KEYCLO
 ```
 
 `KEYCLOAK_REALM_FILE` replaces the realm file when the ports are changed (the realm holds the ACS URL).
+
+## RBAC screens
+
+`compose.rbac.yaml` turns RBAC on and maps `clearml-admins` (`ada`) to an admin of the default company, who makes the
+first grants. Use it with the multicompany overlay on a fresh stack. `e2e/rbac.spec.ts` skips itself when SSO or RBAC is off.
+The server does not enforce access yet, so it only checks what the screens show.
+
+```bash
+SSO_ENABLED=true docker compose -f compose.yaml -f compose.multicompany.yaml -f compose.rbac.yaml -p <name> up -d --build --wait
+(cd ../../web && E2E_BASE_URL=http://127.0.0.1:39074 E2E_API_URL=http://127.0.0.1:39008 npx playwright test e2e/rbac.spec.ts)
+```

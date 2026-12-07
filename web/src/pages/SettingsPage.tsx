@@ -9,7 +9,7 @@ import { useServerInfo } from '../hooks';
 import { useRowKeys } from '../lib/uid';
 import { Button, ErrorBanner, Modal, QueryBoundary } from '../components/ui';
 import { fireAndForget } from '../lib/async';
-import { useRbacStatus } from '../features/access/api';
+import { isAdminRole, useRbacStatus } from '../features/access/api';
 import { AccessRulesSection } from '../features/access/AccessRulesSection';
 
 const sections = [
@@ -262,7 +262,7 @@ export function SettingsPage() {
   const { section } = useParams<{ section?: string }>();
   const { user } = useAuth();
   const { enabled: rbacEnabled, pending: rbacPending } = useRbacStatus();
-  const visible = rbacEnabled && user?.role === 'admin' ? [...sections, ACCESS_RULES_SECTION] : sections;
+  const visible = rbacEnabled && isAdminRole(user?.role) ? [...sections, ACCESS_RULES_SECTION] : sections;
   const waitingForRbac = section === ACCESS_RULES_SECTION.id && rbacPending;
   if (!waitingForRbac && (!section || !visible.some((item) => item.id === section))) return <Navigate to="/settings/profile" replace />;
   return (
