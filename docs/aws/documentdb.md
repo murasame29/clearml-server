@@ -71,14 +71,14 @@ DocumentDB の text インデックスは次の制限を持つ(Text search の�
 DocumentDB の接続 URI に `authMechanism=MONGODB-AWS` と `authSource=$external` を付け、ユーザー名とパスワードは書かない。
 
 ```
-CLEARML_MONGODB_BACKEND_URI=mongodb://<クラスターエンドポイント>:27017/backend?tls=true&tlsCAFile=/etc/ssl/docdb/global-bundle.pem&replicaSet=rs0&readPreference=secondaryPreferred&retryWrites=false&authSource=%24external&authMechanism=MONGODB-AWS
+CLEARML_MONGODB_BACKEND_URI=mongodb://<クラスターエンドポイント>:27017/backend?tls=true&tlsCAFile=/etc/ssl/docdb/global-bundle.pem&replicaSet=rs0&retryWrites=false&authSource=%24external&authMechanism=MONGODB-AWS
 CLEARML_MONGODB_AUTH_URI=mongodb://<クラスターエンドポイント>:27017/auth?...(同じパラメーター)
 CLEARML_MONGODB_DOCUMENTDB_COMPAT=true
 ```
 
 - `tlsCAFile` には [global-bundle.pem](https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem) を渡す。
 - `retryWrites=false` はエンジン 8.0.2 より前だけ必要で、8.0.2 以降は外せる。
-- `readPreference=secondaryPreferred` を付けると読み取りがレプリカに回る。書き込み直後の読み取りが古くなりうるので、既定の primary のままにするか、影響を確認してから付ける。
+- `readPreference` は既定の primary のままにする。`secondaryPreferred` にすると書き込み直後の読み取りが古くなりうる。互換モードの統計更新(`aggregate` で評価して書き戻す処理)は、この設定にかかわらず primary から読む。
 
 ### 認証情報の取得
 

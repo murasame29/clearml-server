@@ -8,6 +8,8 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/mongo/readpref"
 
 	"github.com/clearml/clearml-server/internal/infrastructure/mongo/dialect"
 )
@@ -43,14 +45,24 @@ func updateSet(ctx context.Context, coll *mongo.Collection, filter, set bson.D, 
 // updateSetEvaluated is the DocumentDB form: DocumentDB rejects pipeline updates, so the same $set stage
 // runs in an aggregate and the results are written back as plain $set/$unset. Every set includes
 // last_update, which makes it the compare-and-swap guard against concurrent writers.
+//
+// ponytail: last_update has millisecond precision, so two writers that stamp the same millisecond both
+// pass the guard and the later write wins. A version counter would close this if it shows up in practice.
 func updateSetEvaluated(ctx context.Context, coll *mongo.Collection, filter, set bson.D) (int64, error) {
+	// A secondary can return a stale last_update, which would make every guarded write miss.
+	primary := coll.Clone(options.Collection().SetReadPreference(readpref.Primary()))
+	project := bson.D{{Key: "__prev_last_update", Value: 1}}
+	for _, e := range set {
+		project = append(project, bson.E{Key: e.Key, Value: 1})
+	}
 	var matched int64
 	pending := filter
 	for range casAttempts {
-		cursor, err := coll.Aggregate(ctx, mongo.Pipeline{
+		cursor, err := primary.Aggregate(ctx, mongo.Pipeline{
 			{{Key: "$match", Value: pending}},
 			{{Key: "$addFields", Value: bson.D{{Key: "__prev_last_update", Value: "$last_update"}}}},
 			{{Key: "$addFields", Value: set}},
+			{{Key: "$project", Value: project}},
 		})
 		if err != nil {
 			return matched, fmt.Errorf("evaluate update: %w", err)

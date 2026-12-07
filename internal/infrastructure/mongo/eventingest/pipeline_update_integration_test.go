@@ -33,9 +33,9 @@ func TestDocumentDBUpdateMatchesPipelineUpdate(t *testing.T) {
 	defer dialect.UseDocumentDB(false)
 
 	started := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	seed := func(id string) bson.D {
+	seed := func(id, status string) bson.D {
 		return bson.D{
-			{Key: "_id", Value: id}, {Key: "company", Value: "c"}, {Key: "status", Value: "in_progress"},
+			{Key: "_id", Value: id}, {Key: "company", Value: "c"}, {Key: "status", Value: status},
 			{Key: "started", Value: started}, {Key: "last_iteration", Value: int64(3)}, {Key: "last_update", Value: started},
 			{Key: "last_metrics", Value: bson.D{{Key: "m", Value: bson.D{{Key: "v", Value: bson.D{
 				{Key: "min_value", Value: 0.5}, {Key: "min_value_iteration", Value: int64(1)},
@@ -45,41 +45,48 @@ func TestDocumentDBUpdateMatchesPipelineUpdate(t *testing.T) {
 			{Key: "unique_metrics", Value: bson.A{"old"}},
 		}
 	}
-	if _, err := db.Collection("task").InsertMany(ctx, []any{seed("pipeline"), seed("documentdb")}); err != nil {
-		t.Fatal(err)
-	}
 	update := eventingest.StatisticsUpdate{
 		IterMax: new(int64(7)),
-		LastScalarEvents: map[string]map[string]map[string]any{"m": {"v": {
-			"metric": "loss", "variant": "train", "value": 0.2,
-			"min_value": 0.2, "min_value_iter": int64(7), "max_value": 0.8, "max_value_iter": int64(6),
-			"count": int64(2), "total": 1.0,
-		}}},
+		LastScalarEvents: map[string]map[string]map[string]any{
+			"m": {"v": {
+				"metric": "loss", "variant": "train", "value": 0.2,
+				"min_value": 0.2, "min_value_iter": int64(7), "max_value": 0.8, "max_value_iter": int64(6),
+				"count": int64(2), "total": 1.0,
+			}},
+			"m2": {"w": {"metric": "acc", "variant": "val", "value": 0.4, "first_value": 0.4, "first_value_iter": int64(7)}},
+		},
 	}
 	now := started.Add(90 * time.Second)
 	repo := NewRepository(db, func() time.Time { return now })
 
-	for _, id := range []string{"pipeline", "documentdb"} {
-		dialect.UseDocumentDB(id == "documentdb")
-		update.EntityID = id
-		matched, err := repo.UpdateStatistics(ctx, eventingest.KindTask, "c", "u", update)
-		if err != nil || !matched {
-			t.Fatalf("%s: matched=%v err=%v", id, matched, err)
+	// "created" has no active_duration, so the pipeline $set leaves it missing and the DocumentDB path must $unset it.
+	for _, status := range []string{"in_progress", "created"} {
+		pipelineID, documentDBID := "pipeline-"+status, "documentdb-"+status
+		if _, err := db.Collection("task").InsertMany(ctx, []any{seed(pipelineID, status), seed(documentDBID, status)}); err != nil {
+			t.Fatal(err)
 		}
-	}
+		for _, id := range []string{pipelineID, documentDBID} {
+			dialect.UseDocumentDB(id == documentDBID)
+			update.EntityID = id
+			matched, err := repo.UpdateStatistics(ctx, eventingest.KindTask, "c", "u", update)
+			if err != nil || !matched {
+				t.Fatalf("%s: matched=%v err=%v", id, matched, err)
+			}
+		}
 
-	var want, got bson.M
-	if err := db.Collection("task").FindOne(ctx, bson.D{{Key: "_id", Value: "pipeline"}}).Decode(&want); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Collection("task").FindOne(ctx, bson.D{{Key: "_id", Value: "documentdb"}}).Decode(&got); err != nil {
-		t.Fatal(err)
-	}
-	delete(want, "_id")
-	delete(got, "_id")
-	// Field order inside subdocuments may differ between the two paths; ClearML reads them as maps.
-	if !reflect.DeepEqual(unordered(want), unordered(got)) {
-		t.Fatalf("documents differ\npipeline:   %v\ndocumentdb: %v", want, got)
+		var want, got bson.M
+		if err := db.Collection("task").FindOne(ctx, bson.D{{Key: "_id", Value: pipelineID}}).Decode(&want); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Collection("task").FindOne(ctx, bson.D{{Key: "_id", Value: documentDBID}}).Decode(&got); err != nil {
+			t.Fatal(err)
+		}
+		delete(want, "_id")
+		delete(got, "_id")
+		// Field order inside subdocuments may differ between the two paths; ClearML reads them as maps.
+		if !reflect.DeepEqual(unordered(want), unordered(got)) {
+			t.Fatalf("%s: documents differ\npipeline:   %v\ndocumentdb: %v", status, want, got)
+		}
 	}
 }
 

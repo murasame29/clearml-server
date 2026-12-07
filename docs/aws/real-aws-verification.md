@@ -54,7 +54,7 @@ CLEARML__apiserver__pre_populate__enabled=false
 
 | 症状 | 原因 | 対応 |
 |---|---|---|
-| `events.add` などイベントの送信が 500 を返す(`Pipeline based document update`) | DocumentDB は集計パイプライン形式の更新(`update` に配列を渡す形)を受け付けない。タスクとモデルの統計更新(`internal/infrastructure/mongo/eventingest`)が使う | 互換モードでは、同じ `$set` の式を `aggregate` で評価し、結果を通常の `$set`/`$unset` で書き戻す。読んでから書くまでの間の他の書き込みは `last_update` の一致で検出し、最大 5 回やり直す |
+| `events.add` などイベントの送信が 500 を返す(`Pipeline based document update`) | DocumentDB は集計パイプライン形式の更新(`update` に配列を渡す形)を受け付けない。タスクとモデルの統計更新(`internal/infrastructure/mongo/eventingest`)が使う | 互換モードでは、同じ `$set` の式を `aggregate` で評価し、結果を通常の `$set`/`$unset` で書き戻す。読んでから書くまでの間の他の書き込みは `last_update` の一致で検出し、最大 5 回やり直す。`last_update` はミリ秒精度のため、同じミリ秒に書いた 2 つの更新は検出できず、後の書き込みが残る |
 | text インデックスが作れない(`Field 'default_language' is currently not supported`) | DocumentDB は `default_language` を受け付けない(英語のみ) | 互換モードのインデックスに `default_language` を付けない |
 | task と model の text インデックスが作れない(`Cannot have more than 3 weights in compound text index`) | 重みを付けられるのは 3 フィールドまで | 重みが 3 を超えるインデックスは重みなしで作り、全フィールドを検索対象に残す。`$text_score` の並びが MongoDB と変わる |
 
