@@ -6,6 +6,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -32,8 +33,8 @@ func canonicalJSON(t *testing.T, v any) json.RawMessage {
 
 func TestFilterGoldens(t *testing.T) {
 	got := map[string]json.RawMessage{
-		"find/company": canonicalJSON(t, entityFilter("c1", []string{"a", "b"})),
-		"find/empty":   canonicalJSON(t, entityFilter("", nil)),
+		"find/company": canonicalJSON(t, entityFilter("c1", []string{"a", "b"}, nil)),
+		"find/empty":   canonicalJSON(t, entityFilter("", nil, nil)),
 	}
 	raw, err := json.MarshalIndent(got, "", "  ")
 	if err != nil {
@@ -56,5 +57,18 @@ func TestFilterGoldens(t *testing.T) {
 	}
 	if !bytes.Equal(want, raw) {
 		t.Fatalf("filters differ from %s\ngot:\n%s", path, raw)
+	}
+}
+
+func TestEntityFilterDenied(t *testing.T) {
+	got := entityFilter("c1", []string{"a"}, []string{"p-denied"})
+	clauses, _ := got["$and"].([]bson.M)
+	want := []bson.M{
+		{"_id": bson.M{"$in": []string{"a"}}},
+		{"company": bson.M{"$in": []string{"c1", ""}}},
+		{"project": bson.M{"$nin": []string{"p-denied"}}},
+	}
+	if !reflect.DeepEqual(clauses, want) {
+		t.Fatalf("got %#v", got)
 	}
 }

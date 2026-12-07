@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
+
+	app "github.com/clearml/clearml-server/internal/application/organization"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")
@@ -73,25 +75,25 @@ func mustQuery(t *testing.T, q bson.M, err error) bson.M {
 func TestFilterGoldens(t *testing.T) {
 	got := map[string]any{}
 
-	q, _, err := tagsQuery("c1", nil)
+	q, _, err := tagsQuery("c1", nil, nil)
 	got["tags/plain"] = mustQuery(t, q, err)
-	q, _, err = tagsQuery("c1", map[string][]any{"tags": {"a", "-b"}, "system_tags": {"x"}})
+	q, _, err = tagsQuery("c1", map[string][]any{"tags": {"a", "-b"}, "system_tags": {"x"}}, nil)
 	got["tags/filtered"] = mustQuery(t, q, err)
 
 	for _, entity := range []string{"project", "task", "model"} {
-		q, err = countQuery(entity, "c1", map[string]any{}, true, false)
+		q, err = countQuery(entity, "c1", map[string]any{}, true, false, app.Denied{})
 		got["count/"+entity+"/public"] = mustQuery(t, q, err)
-		q, err = countQuery(entity, "c1", map[string]any{}, false, true)
+		q, err = countQuery(entity, "c1", map[string]any{}, false, true, app.Denied{})
 		got["count/"+entity+"/private_hidden"] = mustQuery(t, q, err)
-		q, err = countQuery(entity, "c1", map[string]any{"user": []any{"u1"}}, true, true)
+		q, err = countQuery(entity, "c1", map[string]any{"user": []any{"u1"}}, true, true, app.Denied{})
 		got["count/"+entity+"/user"] = mustQuery(t, q, err)
-		q, err = countQuery(entity, "c1", map[string]any{"tags": []any{"t"}}, true, false)
+		q, err = countQuery(entity, "c1", map[string]any{"tags": []any{"t"}}, true, false, app.Denied{})
 		got["count/"+entity+"/tags"] = mustQuery(t, q, err)
 	}
 
-	pq, tq, mq := selectedChildrenQueries("c1", []string{"u1", "u2"}, nil, true)
+	pq, tq, mq := selectedChildrenQueries("c1", []string{"u1", "u2"}, nil, true, app.Denied{})
 	got["selected_children/all"] = bson.M{"project": pq, "task": tq, "model": mq}
-	pq, tq, mq = selectedChildrenQueries("c1", []string{"u1"}, []string{"p1", "p2"}, false)
+	pq, tq, mq = selectedChildrenQueries("c1", []string{"u1"}, []string{"p1", "p2"}, false, app.Denied{})
 	got["selected_children/with_ids"] = bson.M{"project": pq, "task": tq, "model": mq}
 
 	for _, entity := range []string{"task", "model"} {
@@ -110,8 +112,8 @@ func TestFilterGoldens(t *testing.T) {
 		}
 	}
 
-	got["join/task"] = joinFilter("task", []string{"a", "b"})
-	got["join/project"] = joinFilter("project", []string{"a", "b"})
+	got["join/task"] = joinFilter("task", []string{"a", "b"}, FindParams{})
+	got["join/project"] = joinFilter("project", []string{"a", "b"}, FindParams{})
 
 	cfg := DefaultWorkloadsConfig()
 	start := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)

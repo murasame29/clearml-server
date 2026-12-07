@@ -30,9 +30,21 @@ type fakeRepo struct {
 	basenames  map[string]string
 	workParams []any
 	workRes    map[string]any
+	// seen records the Denied received by the latest call of each method.
+	seen map[string]Denied
 }
 
-func (f *fakeRepo) Tags(_ context.Context, _, entity string, includeSystem bool, filter map[string][]any) (map[string][]string, error) {
+func (f *fakeRepo) see(method string, d Denied) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.seen == nil {
+		f.seen = map[string]Denied{}
+	}
+	f.seen[method] = d
+}
+
+func (f *fakeRepo) Tags(_ context.Context, _, entity string, includeSystem bool, filter map[string][]any, denied Denied) (map[string][]string, error) {
+	f.see("Tags", denied)
 	f.tagFilter = filter
 	t := f.tags[entity]
 	out := map[string][]string{"tags": t["tags"]}
@@ -44,7 +56,8 @@ func (f *fakeRepo) Tags(_ context.Context, _, entity string, includeSystem bool,
 
 func (f *fakeRepo) Users(context.Context, string) ([]map[string]any, error) { return f.users, nil }
 
-func (f *fakeRepo) Count(_ context.Context, entity, _ string, data map[string]any, _, hide bool, limit int) (int, error) {
+func (f *fakeRepo) Count(_ context.Context, entity, _ string, data map[string]any, _, hide bool, limit int, denied Denied) (int, error) {
+	f.see("Count", denied)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	d := CopyMap(data)
@@ -58,12 +71,14 @@ func (f *fakeRepo) Count(_ context.Context, entity, _ string, data map[string]an
 
 func asStr(v any) string { s, _ := v.(string); return s }
 
-func (f *fakeRepo) ProjectsWithSelectedChildren(_ context.Context, _ string, users, ids []string, _ bool) ([]string, error) {
+func (f *fakeRepo) ProjectsWithSelectedChildren(_ context.Context, _ string, users, ids []string, _ bool, denied Denied) ([]string, error) {
+	f.see("ProjectsWithSelectedChildren", denied)
 	f.selUsers, f.selReq = users, ids
 	return f.selected, nil
 }
 
-func (f *fakeRepo) GetMany(_ context.Context, _, _ string, params map[string]any, _ bool) ([]map[string]any, error) {
+func (f *fakeRepo) GetMany(_ context.Context, _, _ string, params map[string]any, _ bool, denied Denied) ([]map[string]any, error) {
+	f.see("GetMany", denied)
 	f.getCalls = append(f.getCalls, CopyMap(params))
 	page, _ := toInt(params["page"])
 	if page < len(f.pages) {
@@ -79,7 +94,8 @@ func (f *fakeRepo) ProjectBasename(_ context.Context, id string) (string, bool, 
 	return n, ok, nil
 }
 
-func (f *fakeRepo) Workloads(_ context.Context, _ string, ids []string, from, to string, dev bool, bk, uf []string) (map[string]any, error) {
+func (f *fakeRepo) Workloads(_ context.Context, _ string, ids []string, from, to string, dev bool, bk, uf []string, denied Denied) (map[string]any, error) {
+	f.see("Workloads", denied)
 	f.workParams = []any{ids, from, to, dev, bk, uf}
 	return f.workRes, nil
 }

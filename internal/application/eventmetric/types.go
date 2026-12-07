@@ -100,7 +100,8 @@ type MetricKey struct {
 // EntityRepository reads tasks and models.
 type EntityRepository interface {
 	// Find returns the visible (own or public) entities with the given ids, in request order.
-	Find(ctx context.Context, companyID string, ids []string, modelEvents bool) ([]Entity, error)
+	// Entities in deniedProjects are treated as missing.
+	Find(ctx context.Context, companyID string, ids []string, modelEvents bool, deniedProjects []string) ([]Entity, error)
 	// XAxisLabels returns the x_axis_label of last metrics per metric variant.
 	XAxisLabels(ctx context.Context, id string, modelEvents bool) (map[MetricKey]string, error)
 	// MetricUpdateTimes returns, per task and metric, the last update time of events of the type.

@@ -76,6 +76,9 @@ type FindParams struct {
 	NewID       func() string
 	// Projection overrides the request projection when non-nil.
 	Projection []string
+	// DeniedProjects hides tasks and models of these projects, and DeniedListable the projects themselves (also in joins).
+	DeniedProjects []string
+	DeniedListable []string
 	// DefaultOrder is the index order the Python query planner falls back to
 	// when the request has no order_by. It is applied without the empty/non-empty
 	// split used for explicit ordering.
@@ -407,7 +410,7 @@ func GetManyWithJoin(ctx context.Context, db *mongo.Database, e Entity, p FindPa
 	if err != nil {
 		return nil, err
 	}
-	if err := joinRefs(ctx, db, e, docs, plan); err != nil {
+	if err := joinRefs(ctx, db, e, docs, plan, p); err != nil {
 		return nil, err
 	}
 	return docs, nil
@@ -423,7 +426,7 @@ func entityQuery(e Entity, p FindParams) (bson.M, error) {
 	if len(p.Extra) > 0 {
 		query = and(query, p.Extra)
 	}
-	return query, nil
+	return withDenied(query, notIn("project", p.DeniedProjects)), nil
 }
 
 type scrollState struct {
@@ -591,11 +594,18 @@ func findMany(ctx context.Context, db *mongo.Database, e Entity, query bson.M, p
 	return out, nil
 }
 
-func joinFilter(_ string, ids []string) bson.M {
-	return bson.M{"_id": bson.M{"$in": ids}}
+func joinFilter(coll string, ids []string, p FindParams) bson.M {
+	q := bson.M{"_id": bson.M{"$in": ids}}
+	switch coll {
+	case "project":
+		return withDenied(q, notIn("_id", p.DeniedListable))
+	case "task", "model":
+		return withDenied(q, notIn("project", p.DeniedProjects))
+	}
+	return q
 }
 
-func joinRefs(ctx context.Context, db *mongo.Database, e Entity, docs []map[string]any, plan projectionPlan) error {
+func joinRefs(ctx context.Context, db *mongo.Database, e Entity, docs []map[string]any, plan projectionPlan, p FindParams) error {
 	joined := map[string]bool{}
 	for _, j := range plan.joins {
 		joined[j.ref.Path] = true
@@ -638,7 +648,7 @@ func joinRefs(ctx context.Context, db *mongo.Database, e Entity, docs []map[stri
 			if len(proj) > 0 {
 				opts.SetProjection(proj)
 			}
-			cur, err := db.Collection(j.ref.Coll).Find(ctx, joinFilter(j.ref.Coll, idList), opts)
+			cur, err := db.Collection(j.ref.Coll).Find(ctx, joinFilter(j.ref.Coll, idList, p), opts)
 			if err != nil {
 				return apierr.DataError.New(err.Error())
 			}

@@ -48,6 +48,8 @@ type WorkloadsParams struct {
 	BreakdownKeys      []string
 	UsageFields        []string
 	Now                time.Time
+	// DeniedProjects are excluded from the task match.
+	DeniedProjects []string
 }
 
 // ParseISODate ports ProjectWorkloads.fromisoformat (naive values are UTC).
@@ -81,6 +83,14 @@ func (c WorkloadsConfig) selectTasks(p WorkloadsParams, projectIDs []string, sta
 	}
 	if len(projectIDs) > 0 {
 		match["project"] = bson.M{"$in": projectIDs}
+	}
+	if len(p.DeniedProjects) > 0 {
+		proj, _ := match["project"].(bson.M)
+		if proj == nil {
+			proj = bson.M{}
+		}
+		proj["$nin"] = p.DeniedProjects
+		match["project"] = proj
 	}
 	if !p.IncludeDevelopment && c.ExcludeTasksWithoutQueue {
 		match["execution.queue"] = bson.M{"$exists": true, "$nin": bson.A{nil, ""}}

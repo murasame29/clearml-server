@@ -7,13 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
-	"github.com/clearml/clearml-server/internal/model/apierr"
 	"maps"
 	"sort"
 	"strings"
 	"time"
 
+	app "github.com/clearml/clearml-server/internal/application/organization"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
+	"github.com/clearml/clearml-server/internal/model/apierr"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -61,6 +62,30 @@ func NewID() string {
 	var b [16]byte
 	_, _ = rand.Read(b[:])
 	return hex.EncodeToString(b[:])
+}
+
+// notIn returns {field: {$nin: ids}}, or an empty filter when nothing is denied.
+func notIn(field string, ids []string) bson.M {
+	if len(ids) == 0 {
+		return bson.M{}
+	}
+	return bson.M{field: bson.M{"$nin": ids}}
+}
+
+// withDenied adds a denial filter to q; q is returned untouched when there is nothing to add.
+func withDenied(q, denied bson.M) bson.M {
+	if len(denied) == 0 {
+		return q
+	}
+	return and(q, denied)
+}
+
+// deniedFilter hides unreadable projects from a collection: projects by _id, tasks and models by project.
+func deniedFilter(coll string, denied app.Denied) bson.M {
+	if coll == "project" {
+		return notIn("_id", denied.Listable)
+	}
+	return notIn("project", denied.Projects)
 }
 
 func optionsProjection(p bson.M) *options.FindOptionsBuilder {
@@ -142,7 +167,7 @@ func tagsCacheKey(company, field, className string, filter [][2]any) string {
 }
 
 // Tags returns the (cached) distinct tags and optionally system tags of tasks or models.
-func (r *Repository) Tags(ctx context.Context, company, entity string, includeSystem bool, filter map[string][]any) (map[string][]string, error) {
+func (r *Repository) Tags(ctx context.Context, company, entity string, includeSystem bool, filter map[string][]any, denied app.Denied) (map[string][]string, error) {
 	coll, className := "task", tagsCacheNameTask
 	if entity == "model" {
 		coll, className = "model", tagsCacheNameModel
@@ -151,14 +176,15 @@ func (r *Repository) Tags(ctx context.Context, company, entity string, includeSy
 	if includeSystem {
 		fields = append(fields, "system_tags")
 	}
-	query, ordered, err := tagsQuery(company, filter)
+	query, ordered, err := tagsQuery(company, filter, denied.Projects)
 	if err != nil {
 		return nil, err
 	}
 	ret := map[string][]string{}
 	for _, field := range fields {
 		key := tagsCacheKey(company, field, className, ordered)
-		if r.tags != nil {
+		useCache := r.tags != nil && len(denied.Projects) == 0
+		if useCache {
 			cached, err := r.tags.ListGet(ctx, key)
 			if err != nil {
 				return nil, wrapErr(err)
@@ -176,7 +202,7 @@ func (r *Repository) Tags(ctx context.Context, company, entity string, includeSy
 		if err := res.Decode(&tags); err != nil {
 			return nil, wrapErr(err)
 		}
-		if r.tags != nil {
+		if useCache {
 			if err := r.tags.ListSet(ctx, key, append([]string{tagsDummy}, tags...), defaultTagsTTL); err != nil {
 				return nil, wrapErr(err)
 			}
@@ -186,7 +212,7 @@ func (r *Repository) Tags(ctx context.Context, company, entity string, includeSy
 	return ret, nil
 }
 
-func tagsQuery(company string, filter map[string][]any) (bson.M, [][2]any, error) {
+func tagsQuery(company string, filter map[string][]any, denied []string) (bson.M, [][2]any, error) {
 	var ordered [][2]any
 	var clauses []bson.M
 	clauses = append(clauses, bson.M{"company": company})
@@ -209,6 +235,7 @@ func tagsQuery(company string, filter map[string][]any) (bson.M, [][2]any, error
 		}
 		clauses = append(clauses, q)
 	}
+	clauses = append(clauses, notIn("project", denied))
 	return and(clauses...), ordered, nil
 }
 
@@ -233,15 +260,15 @@ func (r *Repository) Users(ctx context.Context, company string) ([]map[string]an
 var entityOptions = map[string]Options{"project": ProjectOptions, "task": TaskOptions, "model": ModelOptions}
 
 // Count ports get_count (and the limited variant) for projects, tasks and models.
-func (r *Repository) Count(ctx context.Context, entity, company string, data map[string]any, allowPublic, excludeHidden bool, limit int) (int, error) {
-	q, err := countQuery(entity, company, data, allowPublic, excludeHidden)
+func (r *Repository) Count(ctx context.Context, entity, company string, data map[string]any, allowPublic, excludeHidden bool, limit int, denied app.Denied) (int, error) {
+	q, err := countQuery(entity, company, data, allowPublic, excludeHidden, denied)
 	if err != nil {
 		return 0, err
 	}
 	return Count(ctx, r.db, entity, q, limit)
 }
 
-func countQuery(entity, company string, data map[string]any, allowPublic, excludeHidden bool) (bson.M, error) {
+func countQuery(entity, company string, data map[string]any, allowPublic, excludeHidden bool, denied app.Denied) (bson.M, error) {
 	opts, ok := entityOptions[entity]
 	if !ok {
 		return nil, apierr.ValidationError.New("unsupported entity", "entity", entity)
@@ -255,11 +282,11 @@ func countQuery(entity, company string, data map[string]any, allowPublic, exclud
 	if excludeHidden {
 		q = and(q, bson.M{"system_tags": bson.M{"$ne": hiddenSystemTag}})
 	}
-	return q, nil
+	return withDenied(q, deniedFilter(entity, denied)), nil
 }
 
 // ProjectsWithSelectedChildren ports ProjectBLL.get_projects_with_selected_children for active users.
-func (r *Repository) ProjectsWithSelectedChildren(ctx context.Context, company string, users, projectIDs []string, allowPublic bool) ([]string, error) {
+func (r *Repository) ProjectsWithSelectedChildren(ctx context.Context, company string, users, projectIDs []string, allowPublic bool, denied app.Denied) ([]string, error) {
 	if len(users) == 0 {
 		return nil, apierr.ValidationError.New("Either active users or children_condition should be specified")
 	}
@@ -270,7 +297,7 @@ func (r *Repository) ProjectsWithSelectedChildren(ctx context.Context, company s
 			return nil, err
 		}
 	}
-	projectQ, taskQ, modelQ := selectedChildrenQueries(company, users, withChildren, allowPublic)
+	projectQ, taskQ, modelQ := selectedChildrenQueries(company, users, withChildren, allowPublic, denied)
 	found := map[string]bool{}
 	ids, err := distinctIDs(ctx, r.db, "project", projectQ)
 	if err != nil {
@@ -321,7 +348,7 @@ func (r *Repository) ProjectsWithSelectedChildren(ctx context.Context, company s
 	return out, nil
 }
 
-func selectedChildrenQueries(company string, users, withChildren []string, allowPublic bool) (projectQ, taskQ, modelQ bson.M) {
+func selectedChildrenQueries(company string, users, withChildren []string, allowPublic bool, denied app.Denied) (projectQ, taskQ, modelQ bson.M) {
 	base := and(PermQuery(company, allowPublic), bson.M{"user": bson.M{"$in": users}})
 	projectQ, taskQ, modelQ = base, base, base
 	if len(withChildren) > 0 {
@@ -329,7 +356,8 @@ func selectedChildrenQueries(company string, users, withChildren []string, allow
 		taskQ = and(taskQ, bson.M{"project": bson.M{"$in": withChildren}})
 		modelQ = and(modelQ, bson.M{"project": bson.M{"$in": withChildren}})
 	}
-	return projectQ, taskQ, modelQ
+	return withDenied(projectQ, deniedFilter("project", denied)), withDenied(taskQ, deniedFilter("task", denied)),
+		withDenied(modelQ, deniedFilter("model", denied))
 }
 
 func (r *Repository) idsWithChildren(ctx context.Context, ids []string) ([]string, error) {
@@ -376,8 +404,14 @@ func (r *Repository) IDsWithChildren(ctx context.Context, ids []string) ([]strin
 }
 
 // GetMany returns task or model documents for download (escaping and conforming included).
-func (r *Repository) GetMany(ctx context.Context, entity, company string, params map[string]any, allowPublic bool) ([]map[string]any, error) {
-	return GetEntitiesWithJoin(ctx, r.db, r, entity, company, params, allowPublic, nil)
+func (r *Repository) GetMany(ctx context.Context, entity, company string, params map[string]any, allowPublic bool, denied app.Denied) ([]map[string]any, error) {
+	e, p, err := entityFind(entity, company, params, allowPublic)
+	if err != nil {
+		return nil, err
+	}
+	p.Scroll, p.NewID = r, NewID
+	p.DeniedProjects, p.DeniedListable = denied.Projects, denied.Listable
+	return GetManyWithJoin(ctx, r.db, e, p, nil)
 }
 
 // GetEntitiesWithJoin implements the shared get_all_ex style retrieval for tasks and models.
@@ -432,9 +466,10 @@ func (r *Repository) ProjectBasename(ctx context.Context, id string) (string, bo
 }
 
 // Workloads returns the project usage breakdown.
-func (r *Repository) Workloads(ctx context.Context, company string, projectIDs []string, from, to string, includeDev bool, breakdown, usage []string) (map[string]any, error) {
+func (r *Repository) Workloads(ctx context.Context, company string, projectIDs []string, from, to string, includeDev bool, breakdown, usage []string, denied app.Denied) (map[string]any, error) {
 	return ProjectWorkloads(ctx, r.db, r.workloads, WorkloadsParams{
 		Company: company, ProjectIDs: projectIDs, FromDate: from, ToDate: to,
 		IncludeDevelopment: includeDev, BreakdownKeys: breakdown, UsageFields: usage, Now: r.now(),
+		DeniedProjects: denied.Projects,
 	})
 }

@@ -12,18 +12,19 @@ import (
 	"sync"
 	"time"
 
+	"github.com/clearml/clearml-server/internal/application/access"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
 // Repository is the data access used by organization.* endpoints.
 type Repository interface {
-	Tags(ctx context.Context, company, entity string, includeSystem bool, filter map[string][]any) (map[string][]string, error)
+	Tags(ctx context.Context, company, entity string, includeSystem bool, filter map[string][]any, denied Denied) (map[string][]string, error)
 	Users(ctx context.Context, company string) ([]map[string]any, error)
-	Count(ctx context.Context, entity, company string, data map[string]any, allowPublic, excludeHidden bool, limit int) (int, error)
-	ProjectsWithSelectedChildren(ctx context.Context, company string, users, projectIDs []string, allowPublic bool) ([]string, error)
-	GetMany(ctx context.Context, entity, company string, params map[string]any, allowPublic bool) ([]map[string]any, error)
+	Count(ctx context.Context, entity, company string, data map[string]any, allowPublic, excludeHidden bool, limit int, denied Denied) (int, error)
+	ProjectsWithSelectedChildren(ctx context.Context, company string, users, projectIDs []string, allowPublic bool, denied Denied) ([]string, error)
+	GetMany(ctx context.Context, entity, company string, params map[string]any, allowPublic bool, denied Denied) ([]map[string]any, error)
 	ProjectBasename(ctx context.Context, id string) (name string, found bool, err error)
-	Workloads(ctx context.Context, company string, projectIDs []string, from, to string, includeDev bool, breakdown, usage []string) (map[string]any, error)
+	Workloads(ctx context.Context, company string, projectIDs []string, from, to string, includeDev bool, breakdown, usage []string, denied Denied) (map[string]any, error)
 }
 
 // KV is the key/value store, shared between replicas, that holds prepared downloads.
@@ -73,6 +74,8 @@ type Service struct {
 	NewID  func() string
 	// Memberships is nil unless providers map groups to companies.
 	Memberships Memberships
+	// Access hides projects the caller cannot read; nil means no restriction.
+	Access access.Policy
 }
 
 // NewService builds a service; repo and kv may be nil until the call time.
@@ -140,9 +143,13 @@ func (s *Service) GetTags(ctx context.Context, req *model.Request, company strin
 			}
 		}
 	}
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
 	merged := map[string]map[string]bool{}
 	for _, entity := range []string{"model", "task"} {
-		tags, err := repo.Tags(ctx, company, entity, includeSystem, filter)
+		tags, err := repo.Tags(ctx, company, entity, includeSystem, filter, denied)
 		if err != nil {
 			return nil, err
 		}
@@ -255,6 +262,10 @@ func (s *Service) GetEntitiesCount(ctx context.Context, req *model.Request, comp
 	if err != nil {
 		return nil, err
 	}
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
 	var jobs []countJob
 	for _, c := range entityCountClasses {
 		data, present, err := OptMap(req.Data, c.field)
@@ -287,7 +298,7 @@ func (s *Service) GetEntitiesCount(ctx context.Context, req *model.Request, comp
 						}
 					}
 				}
-				ids, err := repo.ProjectsWithSelectedChildren(ctx, company, activeUsers, requested, allowPublic)
+				ids, err := repo.ProjectsWithSelectedChildren(ctx, company, activeUsers, requested, allowPublic, denied)
 				if err != nil {
 					return 0, err
 				}
@@ -309,7 +320,7 @@ func (s *Service) GetEntitiesCount(ctx context.Context, req *model.Request, comp
 		}
 		hideHidden := (j.entity == "project" || j.entity == "task") && !searchHidden &&
 			(j.field == "projects" || j.field == "tasks")
-		return repo.Count(ctx, j.entity, company, data, allowPublic, hideHidden, limit)
+		return repo.Count(ctx, j.entity, company, data, allowPublic, hideHidden, limit, denied)
 	}
 
 	type result struct {
@@ -412,7 +423,11 @@ func (s *Service) GetProjectWorkloads(ctx context.Context, req *model.Request, c
 			return nil, apierr.ValidationError.New(fmt.Sprintf("Value '%s' of field 'usage_fields' is not one of duration, cpu_usage, gpu_usage", k))
 		}
 	}
-	res, err := repo.Workloads(ctx, company, projects, from, to, includeDev, breakdown, usage)
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	res, err := repo.Workloads(ctx, company, projects, from, to, includeDev, breakdown, usage, denied)
 	if err != nil {
 		return nil, err
 	}
