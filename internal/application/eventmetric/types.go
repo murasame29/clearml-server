@@ -50,6 +50,28 @@ type EventStore interface {
 	Scroll(ctx context.Context, scrollID, keepAlive string) (map[string]any, error)
 	ClearScroll(ctx context.Context, scrollID string) error
 	Count(ctx context.Context, index string, body map[string]any) (int64, error)
+	// SearchHistogram runs a metrics > variants > histogramAgg search and returns its buckets typed.
+	SearchHistogram(ctx context.Context, index string, body map[string]any, histogramAgg string) ([]MetricHistogram, error)
+}
+
+// HistogramBucket is one histogram or date_histogram bucket with its avg_val value.
+// Fields hold what the generic decoding would hold (json.Number, string or nil).
+type HistogramBucket struct {
+	Key         any
+	KeyAsString any
+	Avg         any
+}
+
+// VariantHistogram is a variant bucket with its histogram buckets.
+type VariantHistogram struct {
+	Key     any
+	Buckets []HistogramBucket
+}
+
+// MetricHistogram is a metric bucket with its variant buckets.
+type MetricHistogram struct {
+	Key      any
+	Variants []VariantHistogram
 }
 
 // Entity is a task or model reduced to the fields needed for event queries.

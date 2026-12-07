@@ -1,6 +1,6 @@
 # 性能ベースライン（Go 実装 vs Python 参照 2.4.0）
 
-最適化の前に「同じ手順で再実行できる計測」と現状の数値を固定するための文書。計測コードは `test/perf/`（バックエンド）と `web/perf/`（フロントエンド）にある。生の結果は `docs/performance/results/` に置いた。
+最適化の前に「同じ手順で再実行できる計測」と現状の数値を固定するための文書。この後に入れたバックエンドの改善と前後の数値は `docs/performance/backend-optimizations.md` にある。計測コードは `test/perf/`（バックエンド）と `web/perf/`（フロントエンド）にある。生の結果は `docs/performance/results/` に置いた。
 
 ## 再実行手順
 

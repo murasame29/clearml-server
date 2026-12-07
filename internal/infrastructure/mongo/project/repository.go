@@ -233,33 +233,24 @@ func idString(v any) string {
 
 var taskStatuses = []string{"created", "queued", "in_progress", "stopped", "publishing", "published", "closed", "failed", "completed", "unknown"}
 
+// TaskStatsByProject ports ProjectBLL.get_project_stats. It groups by project and status so Mongo evaluates
+// four accumulators per task instead of one per status (docs/performance/backend-optimizations.md).
 func (r *Repository) TaskStatsByProject(ctx context.Context, match map[string]any, since time.Time) (map[string]domain.StatusStats, error) {
 	group := bson.D{
-		{Key: "_id", Value: "$project"},
+		{Key: "_id", Value: bson.D{{Key: "p", Value: "$project"}, {Key: "s", Value: "$status"}}},
+		{Key: "count", Value: bson.D{{Key: "$sum", Value: 1}}},
 		{Key: "total_runtime", Value: bson.D{{Key: "$sum", Value: bson.D{{Key: "$cond", Value: bson.D{
 			{Key: "if", Value: bson.D{{Key: "$and", Value: bson.A{"$started", "$completed", bson.D{{Key: "$gt", Value: bson.A{"$completed", "$started"}}}}}}},
 			{Key: "then", Value: bson.D{{Key: "$floor", Value: bson.D{{Key: "$divide", Value: bson.A{bson.D{{Key: "$subtract", Value: bson.A{"$completed", "$started"}}}, 1000.0}}}}}},
 			{Key: "else", Value: 0},
 		}}}}}},
-		{Key: "recently_completed", Value: bson.D{{Key: "$sum", Value: bson.D{{Key: "$cond", Value: bson.D{
-			{Key: "if", Value: bson.D{{Key: "$and", Value: bson.A{
-				"$completed",
-				bson.D{{Key: "$gt", Value: bson.A{"$completed", since}}},
-				bson.D{{Key: "$not", Value: bson.D{{Key: "$in", Value: bson.A{"$status", bson.A{"queued", "in_progress", "failed"}}}}}},
-			}}}},
+		// The status part of the Python condition is applied per group below.
+		{Key: "completed_after", Value: bson.D{{Key: "$sum", Value: bson.D{{Key: "$cond", Value: bson.D{
+			{Key: "if", Value: bson.D{{Key: "$and", Value: bson.A{"$completed", bson.D{{Key: "$gt", Value: bson.A{"$completed", since}}}}}}},
 			{Key: "then", Value: 1},
 			{Key: "else", Value: 0},
 		}}}}}},
 		{Key: "max_task_started", Value: bson.D{{Key: "$max", Value: "$started"}}},
-	}
-	for _, status := range taskStatuses {
-		cond := bson.D{{Key: "$eq", Value: bson.A{"$status", status}}}
-		if status == "unknown" {
-			cond = bson.D{{Key: "$eq", Value: bson.A{bson.D{{Key: "$ifNull", Value: bson.A{"$status", status}}}, status}}}
-		}
-		group = append(group, bson.E{Key: status, Value: bson.D{{Key: "$sum", Value: bson.D{{Key: "$cond", Value: bson.D{
-			{Key: "if", Value: cond}, {Key: "then", Value: 1}, {Key: "else", Value: 0},
-		}}}}}})
 	}
 	pipeline := mongo.Pipeline{
 		{{Key: "$match", Value: rawMatch(match)}},
@@ -272,17 +263,53 @@ func (r *Repository) TaskStatsByProject(ctx context.Context, match map[string]an
 	}
 	out := map[string]domain.StatusStats{}
 	for _, row := range rows {
-		st := domain.StatusStats{StatusCount: map[string]int64{}, TotalRuntime: num(row["total_runtime"]), RecentlyDone: num(row["recently_completed"])}
-		for _, status := range taskStatuses {
-			st.StatusCount[status] = num(row[status])
+		key := docFields(row["_id"])
+		project := idString(key["p"])
+		st, ok := out[project]
+		if !ok {
+			st = domain.StatusStats{StatusCount: make(map[string]int64, len(taskStatuses))}
+			for _, status := range taskStatuses {
+				st.StatusCount[status] = 0
+			}
 		}
-		if t, ok := asTime(row["max_task_started"]); ok {
+		// A missing or null status counts as unknown; other non-string values match no status.
+		status, _ := key["s"].(string)
+		if key["s"] == nil {
+			status = "unknown"
+		}
+		if _, known := st.StatusCount[status]; known {
+			st.StatusCount[status] += num(row["count"])
+		}
+		st.TotalRuntime += num(row["total_runtime"])
+		if !notRecentlyCompleted[status] {
+			st.RecentlyDone += num(row["completed_after"])
+		}
+		if t, ok := asTime(row["max_task_started"]); ok && (!st.HasMaxTaskStarted || t.After(st.MaxTaskStarted)) {
 			st.MaxTaskStarted, st.HasMaxTaskStarted = t, true
 		}
-		out[idString(row["_id"])] = st
+		out[project] = st
 	}
 	return out, nil
 }
+
+func docFields(v any) map[string]any {
+	switch d := v.(type) {
+	case bson.M:
+		return d
+	case map[string]any:
+		return d
+	case bson.D:
+		m := make(map[string]any, len(d))
+		for _, e := range d {
+			m[e.Key] = e.Value
+		}
+		return m
+	}
+	return nil
+}
+
+// notRecentlyCompleted are the statuses excluded from completed_tasks_24h.
+var notRecentlyCompleted = map[string]bool{"queued": true, "in_progress": true, "failed": true}
 
 func (r *Repository) DatasetRuntimeByProject(ctx context.Context, match map[string]any) (map[string]domain.DatasetRuntime, error) {
 	filter := rawMatch(match)
