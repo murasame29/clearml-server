@@ -1,0 +1,40 @@
+{{- $c := dict "root" . "component" "webserver" "cfg" .Values.webserver "port" (int .Values.webserver.service.port) "probe" (dict "path" "/healthz") -}}
+{{- $upstreams := list
+  (dict "name" "CLEARML_WEB_API_UPSTREAM" "value" (printf "%s-apiserver:%d" (include "clearml-server.fullname" .) (int .Values.apiserver.service.port)))
+  (dict "name" "CLEARML_WEB_FILES_UPSTREAM" "value" (printf "%s-fileserver:%d" (include "clearml-server.fullname" .) (int .Values.fileserver.service.port))) -}}
+{{- $_ := set $c "env" (trim (include "clearml-server.env" (dict "root" . "extra" (concat $upstreams .Values.webserver.extraEnv)))) -}}
+{{- $_ := set $c "envFrom" .Values.webserver.envFrom -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "clearml-server.fullname" . }}-webserver
+  labels:
+    {{- include "clearml-server.labels" . | nindent 4 }}
+    app.kubernetes.io/component: webserver
+spec:
+  replicas: {{ .Values.webserver.replicas }}
+  selector:
+    matchLabels:
+      {{- include "clearml-server.selectorLabels" $c | nindent 6 }}
+  template:
+    {{- include "clearml-server.podTemplate" $c | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "clearml-server.fullname" . }}-webserver
+  labels:
+    {{- include "clearml-server.labels" . | nindent 4 }}
+    app.kubernetes.io/component: webserver
+  {{- with .Values.webserver.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.webserver.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.webserver.service.port }}
+      targetPort: http
+  selector:
+    {{- include "clearml-server.selectorLabels" $c | nindent 4 }}

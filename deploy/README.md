@@ -64,6 +64,11 @@ npm run test:e2e
 Playwright は既定で `http://127.0.0.1:5173` の Vite dev server を起動し、
 `E2E_BASE_URL` を指定した場合はその URL に対して実行する。
 
+## Kubernetes
+
+Helm chart は [charts/clearml-server](../charts/clearml-server/README.md) にある。
+イメージは `ghcr.io/murasame29/clearml-server-<component>`、chart は `oci://ghcr.io/murasame29/charts/clearml-server` で配布する。
+
 ## 参照実装（Python stack）との比較
 
 リポジトリに Python 実装は無い。比較対象は `clearml/server` イメージを使う `docker/docker-compose.yml` で起動する。

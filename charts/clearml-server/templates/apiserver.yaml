@@ -1,0 +1,37 @@
+{{- $c := dict "root" . "component" "apiserver" "cfg" .Values.apiserver "port" (int .Values.apiserver.service.port) "probe" (dict "path" "/debug.ping") -}}
+{{- $_ := set $c "env" (trim (include "clearml-server.env" (dict "root" . "global" true "extra" .Values.apiserver.extraEnv))) -}}
+{{- $_ := set $c "envFrom" (concat .Values.global.envFrom .Values.apiserver.envFrom) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "clearml-server.fullname" . }}-apiserver
+  labels:
+    {{- include "clearml-server.labels" . | nindent 4 }}
+    app.kubernetes.io/component: apiserver
+spec:
+  replicas: {{ .Values.apiserver.replicas }}
+  selector:
+    matchLabels:
+      {{- include "clearml-server.selectorLabels" $c | nindent 6 }}
+  template:
+    {{- include "clearml-server.podTemplate" $c | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "clearml-server.fullname" . }}-apiserver
+  labels:
+    {{- include "clearml-server.labels" . | nindent 4 }}
+    app.kubernetes.io/component: apiserver
+  {{- with .Values.apiserver.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.apiserver.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.apiserver.service.port }}
+      targetPort: http
+  selector:
+    {{- include "clearml-server.selectorLabels" $c | nindent 4 }}

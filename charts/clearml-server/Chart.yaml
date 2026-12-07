@@ -1,0 +1,8 @@
+apiVersion: v2
+name: clearml-server
+description: Go implementation of the ClearML server (apiserver, fileserver, webserver, async-delete)
+type: application
+version: 0.1.0
+appVersion: "2.4.0"
+sources:
+  - https://github.com/murasame29/clearml-server

@@ -1,0 +1,20 @@
+{{- if gt (int .Values.asyncDelete.replicas) 0 }}
+{{- $host := default (printf "http://%s-fileserver:%d" (include "clearml-server.fullname" .) (int .Values.fileserver.service.port)) .Values.asyncDelete.fileserverHost -}}
+{{- $c := dict "root" . "component" "async-delete" "cfg" .Values.asyncDelete "args" (list "--fileserver-host" $host) -}}
+{{- $_ := set $c "env" (trim (include "clearml-server.env" (dict "root" . "global" true "extra" .Values.asyncDelete.extraEnv))) -}}
+{{- $_ := set $c "envFrom" (concat .Values.global.envFrom .Values.asyncDelete.envFrom) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "clearml-server.fullname" . }}-async-delete
+  labels:
+    {{- include "clearml-server.labels" . | nindent 4 }}
+    app.kubernetes.io/component: async-delete
+spec:
+  replicas: {{ .Values.asyncDelete.replicas }}
+  selector:
+    matchLabels:
+      {{- include "clearml-server.selectorLabels" $c | nindent 6 }}
+  template:
+    {{- include "clearml-server.podTemplate" $c | nindent 4 }}
+{{- end }}
