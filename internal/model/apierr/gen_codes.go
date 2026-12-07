@@ -54,6 +54,7 @@ func parse(text string) []entry {
 }
 
 func main() {
+	// go generate runs with the package directory as cwd; running from elsewhere breaks these relative paths.
 	raw, err := os.ReadFile("../../../assets/apierrors/errors.conf")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

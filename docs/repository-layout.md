@@ -16,3 +16,7 @@ the `clearml/server:2.4.0` image is the reference side of every compatibility ch
 | `web/` | React web UI. |
 
 These data files moved out of `apiserver/` and `fileserver/` so the Go build does not depend on Python package paths.
+
+## Licensing of imported files
+
+`apiserver/LICENSE` was removed with the Python sources. `config/default/**`, `assets/**` and `test/python-api/**` were taken from ClearML Inc.'s `clearml-server` and remain under the Server Side Public License v1 (copyright 2025 ClearML Inc.), the same license as the root `LICENSE`.
