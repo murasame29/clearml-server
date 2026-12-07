@@ -11,7 +11,7 @@ Local verification (what was run, and what it cannot show) is in [local-verifica
 | `CLEARML_ELASTIC_EVENTS_URL`, `CLEARML_ELASTIC_WORKERS_URL` | `hosts.elastic.{events,workers}.url` | built from host and port | Domain endpoint, for example `https://vpc-clearml-abc.ap-northeast-1.es.amazonaws.com` |
 | `CLEARML_ELASTIC_AUTH_MODE` | `hosts.elastic.auth.mode` | `none` | `none`, `basic` or `sigv4` |
 | `CLEARML_ELASTIC_USERNAME`, `CLEARML_ELASTIC_PASSWORD` | `hosts.elastic.auth.username`, `.password` | empty | Used by `basic` (fine-grained access control with an internal user) |
-| `CLEARML_ELASTIC_AWS_REGION` | `hosts.elastic.auth.region` | SDK region, then the endpoint host name | Signing region |
+| `CLEARML_ELASTIC_AWS_REGION` | `hosts.elastic.auth.region` | the endpoint host name (`*.<region>.es.amazonaws.com`), then the SDK region | Signing region |
 | `CLEARML_ELASTIC_AWS_SERVICE` | `hosts.elastic.auth.service` | `es` | Signing service name |
 
 With `sigv4`, credentials come from `config.LoadDefaultConfig` of aws-sdk-go-v2. On EKS with IRSA the pod needs `AWS_ROLE_ARN` and `AWS_WEB_IDENTITY_TOKEN_FILE` (injected by the service account annotation) and a region (`AWS_REGION` or the setting above). The credential cache refreshes before expiry, so no restart is needed.
