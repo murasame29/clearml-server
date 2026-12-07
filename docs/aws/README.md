@@ -7,6 +7,7 @@ EKS(IRSA)から DocumentDB、ElastiCache(Valkey)、S3 に IAM の認証情報で
 | [documentdb.md](documentdb.md) | DocumentDB の互換性調査、推奨バージョン、互換モード、`MONGODB-AWS` の設定 |
 | [elasticache.md](elasticache.md) | ElastiCache の IAM トークン、設定、serverless の注意 |
 | [local-verification.md](local-verification.md) | モックでの認証検証の手順と結果、実 AWS との差 |
+| [real-aws-verification.md](real-aws-verification.md) | 実際の DocumentDB 8.0.3 と Valkey 8.0 に IRSA で接続した検証と、見つかった非互換 |
 
 ## 認証情報の取得(共通)
 

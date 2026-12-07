@@ -1,6 +1,6 @@
 # ElastiCache(Valkey)に IAM 認証で接続する
 
-出典: [Authenticating with IAM in ElastiCache](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/auth-iam.html)。接続設定の一覧は [README.md](README.md)、モックでの検証は [local-verification.md](local-verification.md)。実 AWS では確認していない。
+出典: [Authenticating with IAM in ElastiCache](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/auth-iam.html)。接続設定の一覧は [README.md](README.md)、モックでの検証は [local-verification.md](local-verification.md)、Valkey 8.0 のレプリケーショングループでの実機の検証は [real-aws-verification.md](real-aws-verification.md)。
 
 ## 仕様と実装の対応
 
@@ -61,7 +61,7 @@ serverless の場合、キャッシュの Resource は `arn:aws:elasticache:<リ
 
 ## 未確認(実 AWS で確かめる)
 
-1. ElastiCache が実際に presign のトークンを受け付けること(署名の検証側はモックで、仕様に沿って書いた)。
-2. 12 時間で切断された接続を go-redis が再接続すること。モックでは切断までの時間を 5 秒に縮めて確認した。
-3. serverless のキャッシュで上記の 3 点。
-4. `elasticache:Connect` の IAM ポリシー評価。モックは IAM ポリシーを評価しない。
+Valkey 8.0 のレプリケーショングループ(クラスターモード無効)では、presign のトークンが受け付けられること、`elasticache:Connect` だけを持つロールで接続できること、DB 0 と DB 4 の切り替え、`MULTI`/`EXEC` を確かめた。残りは次のとおり。
+
+1. 12 時間で切断された接続を go-redis が再接続すること。モックでは切断までの時間を 5 秒に縮めて確認した。
+2. serverless のキャッシュでの、データベース番号、`CROSSSLOT`、`redis.Client` の動作。

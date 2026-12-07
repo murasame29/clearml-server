@@ -3,7 +3,7 @@
 Go 実装を DocumentDB に接続するための調査結果、互換モード、IAM 認証(`MONGODB-AWS`)の設定をまとめる。
 接続設定の一覧は [README.md](README.md)、モックによる検証手順は [local-verification.md](local-verification.md) を参照する。
 
-実 AWS では確認していない。DocumentDB 本体は手元にないため、表の「対応」列は AWS の公式ドキュメントの記述であり、動作を確かめたものではない。確認できていない点は末尾の「未確認」にまとめた。
+表の「対応」列は AWS の公式ドキュメントの記述である。DocumentDB 8.0.3 の実機で確かめた内容は [real-aws-verification.md](real-aws-verification.md) にあり、確認できていない点は末尾の「未確認」にまとめた。
 
 ## 結論
 
@@ -20,7 +20,8 @@ Go 実装を DocumentDB に接続するための調査結果、互換モード�
 
 | 機能 | 使う場所 | 5.0 | 8.0 | 互換モードでの扱い |
 |---|---|---|---|---|
-| `MONGODB-AWS` 認証 | 接続 | 可 | 記載なし(未確認) | URI で指定する。SDK の認証情報チェーンを使う |
+| `MONGODB-AWS` 認証 | 接続 | 可 | 記載なし(8.0.3 の実機で可) | URI で指定する。SDK の認証情報チェーンを使う |
+| 集計パイプライン形式の更新(`update` に配列) | eventingest のタスクとモデルの統計更新 | 不可 | 不可(8.0.3 の実機で確認) | 同じ `$set` の式を `aggregate` で評価し、通常の `$set`/`$unset` で書き戻す。`last_update` の一致で競合を検出してやり直す |
 | collation(`en_US` + `numericOrdering`) | queue、project、modelfamily、organization、taskread の find/aggregate、`company_1_project_1` インデックス | 不可 | 可(planner v3 のみ) | そのまま使う。5.0 は非対応 |
 | `$merge`(`whenMatched: replace`、`whenNotMatched: insert`) | `taskedit` のゴミ箱コピー | 不可 | 可 | そのまま使う。コピーの失敗はログに残して削除を続ける(Python と同じ) |
 | `$facet` | `organization/workloads.go` | 不可 | 8.0.2 以降 | そのまま使う |
@@ -48,17 +49,20 @@ Go 実装を DocumentDB に接続するための調査結果、互換モード�
 - `internal/infrastructure/mongo/organization/workloads.go`: `$$REMOVE` を除外の `$project` に置き換える。
 - `internal/infrastructure/mongo/modelfamily/find.go`、`internal/infrastructure/mongo/taskread/many.go`: `find` に `allowDiskUse` を付けない。
 - `internal/infrastructure/mongo/migration/indexes.go`: text インデックスの作り方(上の表)。
+- `internal/infrastructure/mongo/eventingest/pipeline_update.go`: 集計パイプライン形式の更新を `aggregate` と通常の更新に置き換える。
 
 切り替えの実装は `internal/infrastructure/mongo/dialect` にある。
 
 ### text インデックスの注意
 
-DocumentDB の text インデックスは次の制限を持つ(Text search のページ)。互換モードはこれを避けるよう作るが、実機では確かめていない。
+DocumentDB の text インデックスは次の制限を持つ(Text search のページ)。互換モードはこれを避けるよう作り、8.0.3 の実機で task、model、project の 3 つが作成できることを確かめた。
 
 - コレクションに 1 つだけ。
 - 配列フィールドは不可。`models.input.model` と `models.output.model` は配列のため互換モードのインデックスから外す。task の検索はこのフィールドを含まなくなる。
-- 重みを付けられるのは複合インデックスの 3 フィールドまでと読める記述がある。`main_text_index` は重みを 5 つ以上持つ。作成に失敗した場合は警告ログ(`text index not created`)が出て、`$text` を使う検索がエラーになる。
+- 重みを付けられるのは 3 フィールドまで(実機のエラーは `Cannot have more than 3 weights in compound text index`)。task と model の `main_text_index` は重みが 3 を超えるため、互換モードでは重みなしで作る。検索対象のフィールドは変わらず、`order_by=$text_score` の並びだけが変わる。project は 3 フィールドなので重みを残す。
+- `default_language` は指定できない(実機のエラーは `Field 'default_language' is currently not supported`)。互換モードでは付けない。
 - 英語のみ、大文字小文字を区別しない。MongoDB と同じ結果を返す保証はない。`order_by=$text_score` の並びは Python 版と一致しない可能性がある。
+- 作成に失敗した場合は警告ログ(`text index not created`)が出て、`$text` を使う検索がエラーになる。
 
 ## IAM 認証(`MONGODB-AWS`)
 
@@ -95,7 +99,7 @@ db.createUser({
 });
 ```
 
-ClearML はインデックスの作成も行うので、`readWrite` に加えて `dbAdmin` 相当が要る場合がある。権限の過不足は実機で確認する(未確認)。
+ClearML はインデックスの作成も行うので、`readWrite` に加えて `dbAdmin` 相当が要る場合がある。実機では `readWrite` と `dbAdmin` の両方を付けてマイグレーションとインデックス作成まで通った。`dbAdmin` を外した場合は試していない。
 
 ### 接続が切れる条件
 
@@ -103,9 +107,9 @@ IAM の一時認証情報は接続の確立時にだけ使われ、期限が切�
 
 ## 未確認(実 AWS で確かめる)
 
-1. DocumentDB 8.0 で `MONGODB-AWS` が使えるか。ドキュメントは 5.0 のみと書いている。
-2. `$external` ユーザーに必要なロール(`dbAdmin` の要否)。
-3. text インデックスの作成可否(重みの数、`default_language`、`models.*` を外した構成)。
-4. `$lookup` の `localField`/`foreignField` と `pipeline` の併用。
-5. クラスターエンドポイントと `replicaSet=rs0` を使った接続のトポロジー検出。ローカルのモックは単一の mongod へ `directConnection=true` で接続する。
-6. 暗黙の並び順。DocumentDB は並びを保証しないため、`sort` を持たないクエリの結果順は Python 版と異なりうる。差分検証は MongoDB 8.0.15 に対して行っており、この差は検出できない。
+8.0.3 の実機で確かめた項目(`MONGODB-AWS`、クラスターエンドポイントと `replicaSet=rs0`、text インデックスの作成、差分検証)は [real-aws-verification.md](real-aws-verification.md) にある。残りは次のとおり。
+
+1. `$external` ユーザーに `dbAdmin` が必須かどうか。
+2. `$text` を使う検索の結果。差分検証のケースに含まれていない。
+3. `$lookup` の `localField`/`foreignField` と `pipeline` の併用。差分検証は通ったが、狙ったケースは無い。
+4. 暗黙の並び順。DocumentDB は並びを保証しないため、`sort` を持たないクエリの結果順は Python 版と異なりうる。
