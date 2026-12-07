@@ -32,6 +32,7 @@ jobs:
           scan-ref: .
           severity: MEDIUM,HIGH,CRITICAL
           exit-code: "1"
+          trivyignores: .trivyignore.yaml
 
   images:
     runs-on: ubuntu-latest

@@ -1,0 +1,5 @@
+misconfigurations:
+  - id: KSV-0125
+    paths:
+      - "charts/clearml-server/templates/*.yaml"
+    statement: The chart pulls this project's own images from ghcr.io/murasame29, which is not in Trivy's built-in trusted registry list.
