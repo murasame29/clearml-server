@@ -52,6 +52,7 @@ func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	database.ConfigureMongo(cfg.Mongo)
 	backendClient, err := database.ConnectMongo(ctx, cfg.Mongo.BackendURI)
 	if err != nil {
 		return err

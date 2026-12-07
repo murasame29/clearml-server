@@ -61,6 +61,27 @@ func (f *fakeStore) Search(_ context.Context, index string, body obj, opts Searc
 	return respond(index, body, opts)
 }
 
+// SearchHistogram converts the generic canned response the way the Elasticsearch adapter decodes it.
+func (f *fakeStore) SearchHistogram(ctx context.Context, index string, body obj, agg string) ([]MetricHistogram, error) {
+	res, err := f.Search(ctx, index, body, SearchOptions{})
+	if err != nil {
+		return nil, err
+	}
+	var out []MetricHistogram
+	for _, mb := range bucketsOf(nget(res, "aggregations", "metrics")) {
+		m := MetricHistogram{Key: mb["key"]}
+		for _, vb := range bucketsOf(mb["variants"]) {
+			v := VariantHistogram{Key: vb["key"]}
+			for _, b := range bucketsOf(vb[agg]) {
+				v.Buckets = append(v.Buckets, HistogramBucket{Key: b["key"], KeyAsString: b["key_as_string"], Avg: nget(b, "avg_val", "value")})
+			}
+			m.Variants = append(m.Variants, v)
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
 func (f *fakeStore) Scroll(_ context.Context, scrollID, _ string) (obj, error) {
 	return f.scrolls[scrollID], nil
 }

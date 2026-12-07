@@ -192,6 +192,11 @@ func applyDirectHOCONAliases(values map[string]any) {
 	setDirect("CLEARML_UPLOAD_FOLDER", "fileserver", "upload", "folder")
 	setDirect("CLEARML_FILESERVER_MAX_UPLOAD_MB", "fileserver", "upload", "max_upload_size_mb")
 	setDirect("CLEARML_FILESERVER_CACHE_TIMEOUT", "fileserver", "download", "cache_timeout_sec")
+	setDirect("CLEARML_ELASTIC_AUTH_MODE", "hosts", "elastic", "auth", "mode")
+	setDirect("CLEARML_ELASTIC_USERNAME", "hosts", "elastic", "auth", "username")
+	setDirect("CLEARML_ELASTIC_PASSWORD", "hosts", "elastic", "auth", "password")
+	setDirect("CLEARML_ELASTIC_AWS_REGION", "hosts", "elastic", "auth", "region")
+	setDirect("CLEARML_ELASTIC_AWS_SERVICE", "hosts", "elastic", "auth", "service")
 	if !envIsSet("CLEARML_ELASTIC_SERVICE_HOST") {
 		setDirect("CLEARML_ELASTIC_EVENTS_URL", "hosts", "elastic", "events", "url")
 		setDirect("CLEARML_ELASTIC_WORKERS_URL", "hosts", "elastic", "workers", "url")

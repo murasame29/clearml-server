@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import Plotly from 'plotly.js-dist-min';
+import type Plotly from 'plotly.js-dist-min';
 import { api } from '../../../lib/api';
 import { routes } from '../../../lib/routes';
 import { CodeBlock, ToggleGroup, Duration } from './ui';
@@ -287,13 +287,20 @@ function PlotItem({ plot }: { plot: { metric?: string; variant?: string; plot_st
   useEffect(() => {
     if (!ref.current || !plot.plot_str) return undefined;
     const element = ref.current;
-    try {
-      const figure = parseJson<{ data?: Plotly.Data[]; layout?: Partial<Plotly.Layout> }>(plot.plot_str);
-      void Plotly.newPlot(element, figure.data ?? [], { ...(figure.layout ?? {}), autosize: true, height: 360, title: undefined }, { displaylogo: false, responsive: true });
-    } catch {
-      element.textContent = 'Unable to render plot';
-    }
-    return () => Plotly.purge(element);
+    const plotStr = plot.plot_str;
+    const state: { cancelled: boolean; loaded?: typeof Plotly } = { cancelled: false };
+    void (async () => {
+      try {
+        const { default: lib } = await import('plotly.js-dist-min');
+        if (state.cancelled) return;
+        state.loaded = lib;
+        const figure = parseJson<{ data?: Plotly.Data[]; layout?: Partial<Plotly.Layout> }>(plotStr);
+        await lib.newPlot(element, figure.data ?? [], { ...(figure.layout ?? {}), autosize: true, height: 360, title: undefined }, { displaylogo: false, responsive: true });
+      } catch {
+        element.textContent = 'Unable to render plot';
+      }
+    })();
+    return () => { state.cancelled = true; state.loaded?.purge(element); };
   }, [plot.plot_str]);
   return (
     <div className="dp-plot">

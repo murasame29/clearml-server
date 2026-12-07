@@ -3,10 +3,10 @@ package httpapi
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/clearml/clearml-server/internal/model"
@@ -119,9 +119,61 @@ func writeResponse(w http.ResponseWriter, req *model.Request, resp *model.Respon
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(resp.Code)
-	encoder := json.NewEncoder(w)
-	encoder.SetEscapeHTML(false)
-	_ = encoder.Encode(body)
+	bp := responseBuffers.Get().(*[]byte)
+	out, err := appendEnvelope((*bp)[:0], &body)
+	if err == nil {
+		// Like json.Encoder, a value that cannot be encoded leaves the body empty.
+		out = append(out, '\n')
+		_, _ = w.Write(out)
+	}
+	// Judge the size after the trailing newline: append may have grown the slice past the cap.
+	if cap(out) <= maxPooledResponse {
+		*bp = out[:0]
+		responseBuffers.Put(bp)
+	}
+}
+
+const maxPooledResponse = 4 << 20
+
+var responseBuffers = sync.Pool{New: func() any { b := make([]byte, 0, 16<<10); return &b }}
+
+// appendEnvelope writes the envelope with the field order and tags of the struct definitions above.
+func appendEnvelope(dst []byte, e *envelope) ([]byte, error) {
+	m := &e.Meta
+	dst = append(dst, `{"meta":{"id":`...)
+	dst = appendString(dst, m.ID)
+	dst = append(dst, `,"trx":`...)
+	dst = appendString(dst, m.Trx)
+	dst = append(dst, `,"endpoint":{"name":`...)
+	dst = appendString(dst, m.Endpoint.Name)
+	var err error
+	dst = append(dst, `,"requested_version":`...)
+	if dst, err = appendJSON(dst, m.Endpoint.RequestedVersion); err != nil {
+		return dst, err
+	}
+	dst = append(dst, `,"actual_version":`...)
+	if dst, err = appendJSON(dst, m.Endpoint.ActualVersion); err != nil {
+		return dst, err
+	}
+	dst = append(dst, `},"result_code":`...)
+	dst = strconv.AppendInt(dst, int64(m.ResultCode), 10)
+	dst = append(dst, `,"result_subcode":`...)
+	dst = strconv.AppendInt(dst, int64(m.ResultSubcode), 10)
+	dst = append(dst, `,"result_msg":`...)
+	dst = appendString(dst, m.ResultMsg)
+	dst = append(dst, `,"error_stack":`...)
+	if dst, err = appendJSON(dst, m.ErrorStack); err != nil {
+		return dst, err
+	}
+	dst = append(dst, `,"error_data":`...)
+	if dst, err = appendMap(dst, m.ErrorData); err != nil {
+		return dst, err
+	}
+	dst = append(dst, `},"data":`...)
+	if dst, err = appendJSON(dst, e.Data); err != nil {
+		return dst, err
+	}
+	return append(dst, '}'), nil
 }
 
 func versionValue(version, requested model.Version) any {

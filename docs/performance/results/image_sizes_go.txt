@@ -1,0 +1,3 @@
+apiserver perfbase/apiserver:dev content=13375210 disk=52.3MB
+fileserver perfbase/fileserver:dev content=7645291 disk=30.3MB
+webserver perfbase/web:dev content=42417156 disk=154MB

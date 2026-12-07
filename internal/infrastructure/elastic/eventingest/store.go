@@ -16,6 +16,7 @@ import (
 
 	eventapp "github.com/clearml/clearml-server/internal/application/eventingest"
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
+	"github.com/clearml/clearml-server/internal/infrastructure/elastic/esjson"
 )
 
 // Store is the Elasticsearch client adapter for event ingest.
@@ -121,26 +122,72 @@ func (s *Store) BulkIndex(ctx context.Context, actions []eventapp.IndexAction) (
 	return added, failed, nil
 }
 
-type searchResponse struct {
-	ScrollID string `json:"_scroll_id"`
-	Hits     struct {
-		Total struct {
-			Value json.Number `json:"value"`
-		} `json:"total"`
-		Hits []struct {
-			ID     string         `json:"_id"`
-			Source map[string]any `json:"_source"`
-		} `json:"hits"`
-	} `json:"hits"`
+// decodeSearch reads a search or scroll response without reflection.
+func decodeSearch(res *esapi.Response) (*eventapp.SearchResult, error) {
+	defer res.Body.Close()
+	if res.IsError() {
+		return nil, esjson.ErrorFromBody(res.Status(), res.Body)
+	}
+	out := &eventapp.SearchResult{Hits: []eventapp.Hit{}}
+	err := esjson.ReadBody(res.Body, func(body []byte) error {
+		p := esjson.New(body)
+		return p.Object(func(key []byte) error {
+			switch string(key) {
+			case "_scroll_id":
+				id, err := p.String()
+				out.ScrollID = id
+				return err
+			case "hits":
+				return readHits(p, out)
+			}
+			return p.Skip()
+		})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("decode response: %w", err)
+	}
+	return out, nil
 }
 
-func (r *searchResponse) result() *eventapp.SearchResult {
-	total, _ := r.Hits.Total.Value.Int64()
-	out := &eventapp.SearchResult{Total: total, ScrollID: r.ScrollID, Hits: make([]eventapp.Hit, 0, len(r.Hits.Hits))}
-	for _, h := range r.Hits.Hits {
-		out.Hits = append(out.Hits, eventapp.Hit{ID: h.ID, Source: h.Source})
-	}
-	return out
+func readHits(p *esjson.Parser, out *eventapp.SearchResult) error {
+	return p.Object(func(key []byte) error {
+		switch string(key) {
+		case "total":
+			return p.Object(func(key []byte) error {
+				if string(key) != "value" {
+					return p.Skip()
+				}
+				n, err := p.Number()
+				if err != nil {
+					return err
+				}
+				out.Total, _ = n.Int64()
+				return nil
+			})
+		case "hits":
+			return p.Array(func() error {
+				var hit eventapp.Hit
+				err := p.Object(func(key []byte) error {
+					switch string(key) {
+					case "_id":
+						id, err := p.String()
+						hit.ID = id
+						return err
+					case "_source":
+						v, err := p.Any()
+						if m, ok := v.(map[string]any); ok {
+							hit.Source = m
+						}
+						return err
+					}
+					return p.Skip()
+				})
+				out.Hits = append(out.Hits, hit)
+				return err
+			})
+		}
+		return p.Skip()
+	})
 }
 
 func parseKeepAlive(v string) time.Duration {
@@ -168,11 +215,7 @@ func (s *Store) Search(ctx context.Context, index string, body map[string]any, s
 	if err != nil {
 		return nil, fmt.Errorf("search: %w", err)
 	}
-	var out searchResponse
-	if err := decode(res, &out); err != nil {
-		return nil, err
-	}
-	return out.result(), nil
+	return decodeSearch(res)
 }
 
 func (s *Store) Scroll(ctx context.Context, scrollID, keepAlive string) (*eventapp.SearchResult, error) {
@@ -184,11 +227,7 @@ func (s *Store) Scroll(ctx context.Context, scrollID, keepAlive string) (*eventa
 	if err != nil {
 		return nil, fmt.Errorf("scroll: %w", err)
 	}
-	var out searchResponse
-	if err := decode(res, &out); err != nil {
-		return nil, err
-	}
-	return out.result(), nil
+	return decodeSearch(res)
 }
 
 // ClearScroll ignores 404 and 400 responses, matching the Python server.

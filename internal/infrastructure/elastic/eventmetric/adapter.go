@@ -35,3 +35,7 @@ func (a Adapter) ClearScroll(ctx context.Context, scrollID string) error {
 func (a Adapter) Count(ctx context.Context, index string, body map[string]any) (int64, error) {
 	return a.store.Count(ctx, index, body)
 }
+
+func (a Adapter) SearchHistogram(ctx context.Context, index string, body map[string]any, agg string) ([]eventapp.MetricHistogram, error) {
+	return a.store.SearchHistogram(ctx, index, body, agg)
+}

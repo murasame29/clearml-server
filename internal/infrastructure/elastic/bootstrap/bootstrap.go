@@ -17,15 +17,15 @@ import (
 )
 
 // Apply installs component and index templates for the events and workers clusters.
-func Apply(ctx context.Context, eventsURL, workersURL string) error {
+func Apply(ctx context.Context, client *http.Client, eventsURL, workersURL string) error {
 	root := templateRoot()
 	if root == "" {
 		return nil
 	}
-	if err := applyCluster(ctx, eventsURL, filepath.Join(root, "events")); err != nil {
+	if err := applyCluster(ctx, client, eventsURL, filepath.Join(root, "events")); err != nil {
 		return fmt.Errorf("apply events templates: %w", err)
 	}
-	if err := applyCluster(ctx, workersURL, filepath.Join(root, "workers")); err != nil {
+	if err := applyCluster(ctx, client, workersURL, filepath.Join(root, "workers")); err != nil {
 		return fmt.Errorf("apply workers templates: %w", err)
 	}
 	return nil
@@ -47,19 +47,19 @@ func templateRoot() string {
 	return ""
 }
 
-func applyCluster(ctx context.Context, baseURL, dir string) error {
+func applyCluster(ctx context.Context, client *http.Client, baseURL, dir string) error {
 	info, err := os.Stat(dir)
 	if err != nil || !info.IsDir() {
 		return nil
 	}
 	componentDir := filepath.Join(dir, "component_templates")
-	if err := applyTemplates(ctx, baseURL, "_component_template", componentDir); err != nil {
+	if err := applyTemplates(ctx, client, baseURL, "_component_template", componentDir); err != nil {
 		return err
 	}
-	return applyTemplates(ctx, baseURL, "_index_template", dir)
+	return applyTemplates(ctx, client, baseURL, "_index_template", dir)
 }
 
-func applyTemplates(ctx context.Context, baseURL, endpoint, dir string) error {
+func applyTemplates(ctx context.Context, client *http.Client, baseURL, endpoint, dir string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -80,14 +80,14 @@ func applyTemplates(ctx context.Context, baseURL, endpoint, dir string) error {
 			return fmt.Errorf("apply templates: read file: %w", err)
 		}
 		template := strings.TrimSuffix(name, ".json")
-		if err := putTemplate(ctx, baseURL, endpoint, template, body); err != nil {
+		if err := putTemplate(ctx, client, baseURL, endpoint, template, body); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func putTemplate(ctx context.Context, baseURL, endpoint, name string, body []byte) error {
+func putTemplate(ctx context.Context, client *http.Client, baseURL, endpoint, name string, body []byte) error {
 	url := strings.TrimRight(baseURL, "/") + "/" + endpoint + "/" + name
 	var lastErr error
 	for attempt := range 5 {
@@ -96,7 +96,7 @@ func putTemplate(ctx context.Context, baseURL, endpoint, name string, body []byt
 			return fmt.Errorf("put template: new request with context: %w", err)
 		}
 		req.Header.Set("Content-Type", "application/json")
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := client.Do(req)
 		if err != nil {
 			lastErr = err
 		} else {

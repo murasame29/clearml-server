@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazyNamed } from '../../lib/lazy';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArtifactsTab } from './ArtifactsTab';
@@ -7,8 +8,6 @@ import { ConsoleTab } from './ConsoleTab';
 import { DebugImagesTab } from './DebugImagesTab';
 import { ExecutionTab } from './ExecutionTab';
 import { InfoTab } from './InfoTab';
-import { PlotsTab } from './PlotsTab';
-import { ScalarsTab } from './ScalarsTab';
 import { TaskDetailContext } from './context';
 import { isEditable, isExample, tasksEdit, useTaskFull, useTaskMutation } from './api';
 import type { TaskFull } from './api';
@@ -17,6 +16,11 @@ import { TaskMenu } from '../tasks/TaskMenu';
 import type { TaskRow } from '../tasks/model';
 import './task-detail.css';
 import { containsTarget } from '../../lib/dom';
+import { Loading } from '../../components/ui';
+
+// The chart tabs pull in plotly, so they load when first opened.
+const ScalarsTab = lazyNamed(async () => (await import('./ScalarsTab')).ScalarsTab);
+const PlotsTab = lazyNamed(async () => (await import('./PlotsTab')).PlotsTab);
 
 export const TASK_TABS = [
   { key: 'execution', label: 'EXECUTION', path: 'execution' },
@@ -219,8 +223,8 @@ export function TaskDetailPanel({ taskId, projectId = '*', minimized = true, men
       case 'artifacts': return <ArtifactsTab task={task} segments={segments} />;
       case 'general': return <InfoTab task={task} />;
       case 'log': return <ConsoleTab task={task} refreshKey={refreshKey} />;
-      case 'scalars': return <ScalarsTab task={task} refreshKey={refreshKey} />;
-      case 'plots': return <PlotsTab task={task} refreshKey={refreshKey} />;
+      case 'scalars': return <Suspense fallback={<Loading />}><ScalarsTab task={task} refreshKey={refreshKey} /></Suspense>;
+      case 'plots': return <Suspense fallback={<Loading />}><PlotsTab task={task} refreshKey={refreshKey} /></Suspense>;
       case 'debugImages': return <DebugImagesTab task={task} refreshKey={refreshKey} />;
       default: return null;
     }
