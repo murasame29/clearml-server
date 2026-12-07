@@ -246,10 +246,11 @@ func (r *Repository) ProjectsWithChildren(ctx context.Context, ids []string) ([]
 }
 
 // GetReports ports Task.get_many_with_join for reports.get_all_ex.
-func (r *Repository) GetReports(ctx context.Context, company string, params map[string]any, allowPublic bool) ([]map[string]any, map[string]any, error) {
+func (r *Repository) GetReports(ctx context.Context, company string, params map[string]any, allowPublic bool, denied []string) ([]map[string]any, map[string]any, error) {
 	ret := map[string]any{}
 	docs, err := org.GetManyWithJoin(ctx, r.db, org.TaskEntity, org.FindParams{
 		Company: company, Params: params, AllowPublic: allowPublic, Scroll: r.orgs, NewID: org.NewID,
+		Extra: deniedExtra(nil, denied),
 	}, ret)
 	if err != nil {
 		return docs, ret, fmt.Errorf("get reports: get many with join: %w", err)
@@ -258,7 +259,7 @@ func (r *Repository) GetReports(ctx context.Context, company string, params map[
 }
 
 // GetTaskData ports the entity retrieval of reports.get_task_data (task paths are escaped for models too).
-func (r *Repository) GetTaskData(ctx context.Context, company string, params map[string]any, allowPublic, modelEvents bool) ([]map[string]any, map[string]any, error) {
+func (r *Repository) GetTaskData(ctx context.Context, company string, params map[string]any, allowPublic, modelEvents bool, denied []string) ([]map[string]any, map[string]any, error) {
 	escaped, err := org.EscapeQuery(params, org.EscapeTaskPaths)
 	if err != nil {
 		return nil, nil, fmt.Errorf("get task data: escape query: %w", err)
@@ -267,7 +268,7 @@ func (r *Repository) GetTaskData(ctx context.Context, company string, params map
 	if modelEvents {
 		entity = org.ModelEntity
 	}
-	extra := taskDataExtra(escaped)
+	extra := deniedExtra(taskDataExtra(escaped), denied)
 	ret := map[string]any{}
 	defaultOrder := []string{"company", "name"}
 	if modelEvents {
@@ -281,6 +282,18 @@ func (r *Repository) GetTaskData(ctx context.Context, company string, params map
 		return docs, ret, fmt.Errorf("get task data: get many with join: %w", err)
 	}
 	return docs, ret, nil
+}
+
+// deniedExtra adds the denied-project exclusion to an extra filter; no denied projects leaves it unchanged.
+func deniedExtra(extra bson.M, denied []string) bson.M {
+	if len(denied) == 0 {
+		return extra
+	}
+	out := bson.M{"project": bson.M{"$nin": denied}}
+	if len(extra) > 0 {
+		return bson.M{"$and": []bson.M{extra, out}}
+	}
+	return out
 }
 
 func taskDataExtra(escaped map[string]any) bson.M {
@@ -306,13 +319,17 @@ func truthy(v any) bool {
 	return true
 }
 
-func tagsFilter(company string) bson.M {
-	return bson.M{"company": company, "type": "report"}
+func tagsFilter(company string, denied []string) bson.M {
+	filter := bson.M{"company": company, "type": "report"}
+	if len(denied) > 0 {
+		filter["project"] = bson.M{"$nin": denied}
+	}
+	return filter
 }
 
 // Tags returns the distinct tags of the company reports.
-func (r *Repository) Tags(ctx context.Context, company string) ([]string, error) {
-	res := r.db.Collection("task").Distinct(ctx, "tags", tagsFilter(company))
+func (r *Repository) Tags(ctx context.Context, company string, denied []string) ([]string, error) {
+	res := r.db.Collection("task").Distinct(ctx, "tags", tagsFilter(company, denied))
 	if err := res.Err(); err != nil {
 		return nil, dbErr(err)
 	}

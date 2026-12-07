@@ -170,7 +170,7 @@ func frameworksFilter(company string, projects []string) bson.D {
 }
 
 // Frameworks returns the distinct frameworks of company and public models.
-func (s *Store) Frameworks(ctx context.Context, company string, projectIDs []string) ([]string, error) {
+func (s *Store) Frameworks(ctx context.Context, company string, projectIDs, denied []string) ([]string, error) {
 	var all []string
 	if len(projectIDs) > 0 {
 		var err error
@@ -178,7 +178,7 @@ func (s *Store) Frameworks(ctx context.Context, company string, projectIDs []str
 			return nil, err
 		}
 	}
-	filter := frameworksFilter(company, all)
+	filter := withDenied(frameworksFilter(company, all), denied)
 	var values []any
 	if err := s.coll("model").Distinct(ctx, "framework", filter).Decode(&values); err != nil {
 		return nil, translateMongoErr(err)

@@ -68,7 +68,7 @@ func checkGolden(t *testing.T, name string, v any) {
 }
 
 func TestFilterGoldens(t *testing.T) {
-	checkGolden(t, "tags_filter", tagsFilter("c1"))
+	checkGolden(t, "tags_filter", tagsFilter("c1", nil))
 	checkGolden(t, "task_data_extra_hidden", taskDataExtra(map[string]any{}))
 	checkGolden(t, "task_data_extra_search_hidden", bson.M{"extra": taskDataExtra(map[string]any{"search_hidden": true})})
 	checkGolden(t, "task_data_extra_by_id", bson.M{"extra": taskDataExtra(map[string]any{"id": []any{"t1"}})})

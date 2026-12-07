@@ -25,23 +25,24 @@ type fakeStore struct {
 	tasks    map[string]Doc
 	projects map[string]string
 
-	listCalls   []ListParams
-	listResult  ListResult
-	listErr     error
-	stats       map[string]Doc
-	frameworks  []string
-	tagCalls    []tagCall
-	taskStats   []TaskStatsUpdate
-	published   []string
-	publishErr  error
-	touched     []string
-	scheduled   [][]string
-	eventsDel   [][]string
-	eventURLs   []string
-	replaceCall []string
-	pulled      []string
-	marked      []string
-	moved       string
+	listCalls        []ListParams
+	listResult       ListResult
+	listErr          error
+	stats            map[string]Doc
+	frameworks       []string
+	frameworksDenied []string
+	tagCalls         []tagCall
+	taskStats        []TaskStatsUpdate
+	published        []string
+	publishErr       error
+	touched          []string
+	scheduled        [][]string
+	eventsDel        [][]string
+	eventURLs        []string
+	replaceCall      []string
+	pulled           []string
+	marked           []string
+	moved            string
 }
 
 func newFake() *fakeStore {
@@ -173,7 +174,8 @@ func (f *fakeStore) Delete(_ context.Context, company, id string) (int64, error)
 	return 0, nil
 }
 
-func (f *fakeStore) Frameworks(context.Context, string, []string) ([]string, error) {
+func (f *fakeStore) Frameworks(_ context.Context, _ string, _, denied []string) ([]string, error) {
+	f.frameworksDenied = denied
 	return f.frameworks, nil
 }
 

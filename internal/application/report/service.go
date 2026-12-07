@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clearml/clearml-server/internal/application/access"
 	org "github.com/clearml/clearml-server/internal/application/organization"
 	"github.com/clearml/clearml-server/internal/model"
 )
@@ -46,9 +47,10 @@ type Repository interface {
 	MoveTask(ctx context.Context, company, user, taskID, projectID string) error
 	ReportsProjectIDs(ctx context.Context, ids []any) ([]string, error)
 	ProjectsWithChildren(ctx context.Context, ids []string) ([]string, error)
-	GetReports(ctx context.Context, company string, params map[string]any, allowPublic bool) (docs []map[string]any, ret map[string]any, err error)
-	GetTaskData(ctx context.Context, company string, params map[string]any, allowPublic, modelEvents bool) (docs []map[string]any, ret map[string]any, err error)
-	Tags(ctx context.Context, company string) ([]string, error)
+	// The denied projects are excluded from the results; nil means no restriction.
+	GetReports(ctx context.Context, company string, params map[string]any, allowPublic bool, denied []string) (docs []map[string]any, ret map[string]any, err error)
+	GetTaskData(ctx context.Context, company string, params map[string]any, allowPublic, modelEvents bool, denied []string) (docs []map[string]any, ret map[string]any, err error)
+	Tags(ctx context.Context, company string, denied []string) ([]string, error)
 }
 
 // EventsProvider returns the events part of reports.get_task_data.
@@ -61,6 +63,16 @@ type EventsProvider interface {
 type Service struct {
 	Repo   Repository
 	Events EventsProvider
+	// Access restricts listings to the projects the caller can see; nil means unrestricted.
+	Access access.Policy
+}
+
+// denied returns the projects hidden from the caller, nil when RBAC is off.
+func (s *Service) denied(ctx context.Context, req *model.Request) ([]string, error) {
+	if s.Access == nil || !s.Access.Enabled() {
+		return nil, nil
+	}
+	return s.Access.DeniedProjects(ctx, req.Identity)
 }
 
 func (s *Service) repo() (Repository, error) {
@@ -431,8 +443,12 @@ func (s *Service) Delete(ctx context.Context, repo Repository, req *model.Reques
 }
 
 // GetTags implements reports.get_tags.
-func (s *Service) GetTags(ctx context.Context, repo Repository, _ *model.Request, company, _ string) (any, error) {
-	tags, err := repo.Tags(ctx, company)
+func (s *Service) GetTags(ctx context.Context, repo Repository, req *model.Request, company, _ string) (any, error) {
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	tags, err := repo.Tags(ctx, company, denied)
 	if err != nil {
 		return nil, err
 	}
@@ -511,7 +527,11 @@ func (s *Service) GetAllEx(ctx context.Context, repo Repository, req *model.Requ
 		}
 		data["project"] = list
 	}
-	docs, ret, err := repo.GetReports(ctx, company, data, allowPublic)
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	docs, ret, err := repo.GetReports(ctx, company, data, allowPublic, denied)
 	if err != nil {
 		return nil, err
 	}
@@ -591,7 +611,11 @@ func (s *Service) GetTaskData(ctx context.Context, repo Repository, req *model.R
 	if err := processIncludeSubprojects(ctx, repo, data); err != nil {
 		return nil, err
 	}
-	docs, ret, err := repo.GetTaskData(ctx, company, data, allowPublic, modelEvents)
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	docs, ret, err := repo.GetTaskData(ctx, company, data, allowPublic, modelEvents, denied)
 	if err != nil {
 		return nil, err
 	}

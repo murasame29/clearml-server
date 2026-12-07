@@ -46,7 +46,11 @@ func (s *Service) getByID(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, err := s.models.List(c.ctx, ListParams{Company: c.company, AllowPublic: true, Params: query, IDs: []string{id}, FilterOnly: true})
+	denied, err := s.denied(c)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.models.List(c.ctx, ListParams{Company: c.company, AllowPublic: true, Params: query, IDs: []string{id}, FilterOnly: true, DeniedProjects: denied})
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +82,11 @@ func (s *Service) getByTaskID(c *call) (any, error) {
 		return nil, MissingTaskFields("", "field", "models.output")
 	}
 	modelID, _ := output[len(output)-1]["model"].(string)
-	res, err := s.models.List(c.ctx, ListParams{Company: c.company, AllowPublic: true, IDs: []string{modelID}, IncludeHidden: true})
+	denied, err := s.denied(c)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.models.List(c.ctx, ListParams{Company: c.company, AllowPublic: true, IDs: []string{modelID}, IncludeHidden: true, DeniedProjects: denied})
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +126,11 @@ func (s *Service) getAllEx(c *call) (any, error) {
 	if err := s.processIncludeSubprojects(c, query); err != nil {
 		return nil, err
 	}
-	res, err := s.models.List(c.ctx, ListParams{Company: c.company, AllowPublic: allowPublic, Params: query, Join: true})
+	denied, err := s.denied(c)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.models.List(c.ctx, ListParams{Company: c.company, AllowPublic: allowPublic, Params: query, Join: true, DeniedProjects: denied})
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +179,11 @@ func (s *Service) getByIDEx(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, err := s.models.List(c.ctx, ListParams{Company: c.company, AllowPublic: true, Params: query, Join: true})
+	denied, err := s.denied(c)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.models.List(c.ctx, ListParams{Company: c.company, AllowPublic: true, Params: query, Join: true, DeniedProjects: denied})
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +203,11 @@ func (s *Service) getAll(c *call) (any, error) {
 	if err := s.processIncludeSubprojects(c, query); err != nil {
 		return nil, err
 	}
-	res, err := s.models.List(c.ctx, ListParams{Company: c.company, AllowPublic: true, Params: query})
+	denied, err := s.denied(c)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.models.List(c.ctx, ListParams{Company: c.company, AllowPublic: true, Params: query, DeniedProjects: denied})
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +222,11 @@ func (s *Service) getFrameworks(c *call) (any, error) {
 	if a.err != nil {
 		return nil, a.err
 	}
-	frameworks, err := s.models.Frameworks(c.ctx, c.company, projects)
+	denied, err := s.denied(c)
+	if err != nil {
+		return nil, err
+	}
+	frameworks, err := s.models.Frameworks(c.ctx, c.company, projects, denied)
 	if err != nil {
 		return nil, err
 	}
