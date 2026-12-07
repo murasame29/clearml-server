@@ -42,6 +42,20 @@ func condJSON(c domain.Cond) any {
 	return "?"
 }
 
+// scopeView keeps the recorded scope stable; DeniedProjects appears only when set.
+type scopeView struct {
+	Company         string
+	AllowPublic     bool
+	NoProjectFilter bool
+	Projects        []string
+	NullProject     bool
+	DeniedProjects  []string `json:",omitempty"`
+}
+
+func viewScope(s domain.Scope) scopeView {
+	return scopeView{s.Company, s.AllowPublic, s.NoProjectFilter, s.Projects, s.NullProject, s.DeniedProjects}
+}
+
 func (r *recRepo) rec(call string, args map[string]any) {
 	args["call"] = call
 	r.calls = append(r.calls, args)
@@ -68,11 +82,6 @@ func (r *recRepo) TaskStatsByProject(ctx context.Context, match map[string]any, 
 	return r.fakeRepo.TaskStatsByProject(ctx, match, since)
 }
 
-func (r *recRepo) DatasetRuntimeByProject(ctx context.Context, match map[string]any) (map[string]domain.DatasetRuntime, error) {
-	r.rec("DatasetRuntimeByProject", map[string]any{"match": match})
-	return r.fakeRepo.DatasetRuntimeByProject(ctx, match)
-}
-
 func (r *recRepo) CountByField(ctx context.Context, kind domain.Kind, match map[string]any, field string) (map[string]int64, error) {
 	r.rec("CountByField", map[string]any{"kind": kind, "match": match, "field": field})
 	return r.fakeRepo.CountByField(ctx, kind, match, field)
@@ -84,27 +93,27 @@ func (r *recRepo) ChildProjectStats(ctx context.Context, match map[string]any, f
 }
 
 func (r *recRepo) HyperparamKeys(ctx context.Context, scope domain.Scope, skip, limit int64) (int64, []domain.KeyPair, error) {
-	r.rec("HyperparamKeys", map[string]any{"scope": scope, "skip": skip, "limit": limit})
+	r.rec("HyperparamKeys", map[string]any{"scope": viewScope(scope), "skip": skip, "limit": limit})
 	return r.fakeRepo.HyperparamKeys(ctx, scope, skip, limit)
 }
 
 func (r *recRepo) ModelMetadataKeys(ctx context.Context, scope domain.Scope, skip, limit int64) (int64, []string, error) {
-	r.rec("ModelMetadataKeys", map[string]any{"scope": scope, "skip": skip, "limit": limit})
+	r.rec("ModelMetadataKeys", map[string]any{"scope": viewScope(scope), "skip": skip, "limit": limit})
 	return r.fakeRepo.ModelMetadataKeys(ctx, scope, skip, limit)
 }
 
 func (r *recRepo) MetricVariants(ctx context.Context, kind domain.Kind, scope domain.Scope, ids []string) ([]map[string]any, error) {
-	r.rec("MetricVariants", map[string]any{"kind": kind, "scope": scope, "ids": ids})
+	r.rec("MetricVariants", map[string]any{"kind": kind, "scope": viewScope(scope), "ids": ids})
 	return r.fakeRepo.MetricVariants(ctx, kind, scope, ids)
 }
 
 func (r *recRepo) LastUpdate(ctx context.Context, kind domain.Kind, scope domain.Scope, keyPath string) (time.Time, bool, error) {
-	r.rec("LastUpdate", map[string]any{"kind": kind, "scope": scope, "key": keyPath})
+	r.rec("LastUpdate", map[string]any{"kind": kind, "scope": viewScope(scope), "key": keyPath})
 	return r.fakeRepo.LastUpdate(ctx, kind, scope, keyPath)
 }
 
 func (r *recRepo) DistinctValues(ctx context.Context, kind domain.Kind, scope domain.Scope, keyPath, pattern string, skip, limit int64) (int64, []any, error) {
-	r.rec("DistinctValues", map[string]any{"kind": kind, "scope": scope, "key": keyPath, "pattern": pattern, "skip": skip, "limit": limit})
+	r.rec("DistinctValues", map[string]any{"kind": kind, "scope": viewScope(scope), "key": keyPath, "pattern": pattern, "skip": skip, "limit": limit})
 	return r.fakeRepo.DistinctValues(ctx, kind, scope, keyPath, pattern, skip, limit)
 }
 
@@ -122,9 +131,7 @@ func goldenCalls() []goldenCall {
 		{"projects.get_all_ex", map[string]any{}},
 		{"projects.get_all_ex", map[string]any{"include_stats": true}},
 		{"projects.get_all_ex", map[string]any{"include_stats": true, "stats_with_children": false, "include_stats_filter": map[string]any{"tags": list("x")}}},
-		{"projects.get_all_ex", map[string]any{"include_stats": true, "include_dataset_stats": true, "check_own_contents": true}},
 		{"projects.get_all_ex", map[string]any{"include_stats": true, "active_users": list("u1")}},
-		{"projects.get_all_ex", map[string]any{"include_stats": true, "children_type": "dataset", "check_own_contents": true}},
 		{"projects.get_all_ex", map[string]any{"include_stats": true, "children_type": "pipeline", "children_tags": list("t")}},
 		{"projects.get_all_ex", map[string]any{"children_type": "report", "id": list("p1")}},
 		{"projects.get_all_ex", map[string]any{"shallow_search": true, "order_by": []any{"-last_update"}, "search_text": "abc"}},

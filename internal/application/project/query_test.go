@@ -275,7 +275,7 @@ func TestMatchConditions(t *testing.T) {
 	got, err := matchConditions("c1", []string{"p1"}, map[string]any{
 		"system_tags": []any{"-archived", "x"},
 		"tags":        map[string]any{"any": map[string]any{"include": []any{"a"}, "exclude": []any{"b"}}},
-	}, []string{"u1"}, "project")
+	}, []string{"u1"}, "project", denyList{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +303,7 @@ func TestMatchConditions(t *testing.T) {
 		"non string": {"tags": []any{1}},
 		"empty dict": {"tags": map[string]any{}},
 	} {
-		if _, err := matchConditions("c1", []string{"p"}, filter, nil, "project"); err == nil || err.subcode != 12 {
+		if _, err := matchConditions("c1", []string{"p"}, filter, nil, "project", denyList{}); err == nil || err.subcode != 12 {
 			t.Errorf("%s: expected validation error, got %v", name, err)
 		}
 	}

@@ -155,6 +155,11 @@ func (s *Service) saveUnderParent(ctx context.Context, doc, parent domain.Doc, i
 
 // subProjects returns all-level children per parent id.
 func (s *Service) subProjects(ctx context.Context, ids []string, searchHidden bool, allowed []string, include ...string) (map[string][]domain.Doc, error) {
+	return s.subProjectsExcluding(ctx, ids, searchHidden, allowed, nil, include...)
+}
+
+// subProjectsExcluding is subProjects without the projects listed in excluded.
+func (s *Service) subProjectsExcluding(ctx context.Context, ids []string, searchHidden bool, allowed, excluded []string, include ...string) (map[string][]domain.Doc, error) {
 	out := make(map[string][]domain.Doc, len(ids))
 	if len(ids) == 0 {
 		return out, nil
@@ -165,6 +170,9 @@ func (s *Service) subProjects(ctx context.Context, ids []string, searchHidden bo
 	}
 	if len(allowed) > 0 {
 		conds = append(conds, inCond("id", allowed))
+	}
+	if len(excluded) > 0 {
+		conds = append(conds, ninCondOf("id", excluded))
 	}
 	if len(include) == 0 {
 		include = []string{"id"}

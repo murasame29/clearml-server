@@ -51,8 +51,8 @@ func unescapeKey(value string) string {
 }
 
 // singleProjectScope builds the scope for endpoints taking one optional project.
-func (s *Service) singleProjectScope(ctx context.Context, company, project string, include bool) (domain.Scope, error) {
-	scope := domain.Scope{Company: company, AllowPublic: true}
+func (s *Service) singleProjectScope(ctx context.Context, company, project string, include bool, vis visibility) (domain.Scope, error) {
+	scope := domain.Scope{Company: company, AllowPublic: true, DeniedProjects: vis.entities}
 	if project == "" {
 		scope.NoProjectFilter = include
 		scope.NullProject = !include
@@ -69,8 +69,9 @@ func (s *Service) singleProjectScope(ctx context.Context, company, project strin
 	return scope, nil
 }
 
-func (s *Service) listScope(company string, allowPublic bool, sel projectsSel) domain.Scope {
-	return domain.Scope{Company: company, AllowPublic: allowPublic, NoProjectFilter: !sel.any, Projects: sel.ids, NullProject: sel.null}
+func (s *Service) listScope(company string, allowPublic bool, sel projectsSel, vis visibility) domain.Scope {
+	return domain.Scope{Company: company, AllowPublic: allowPublic, NoProjectFilter: !sel.any, Projects: sel.ids, NullProject: sel.null,
+		DeniedProjects: vis.entities}
 }
 
 func (s *Service) getUniqueMetricVariants(ctx context.Context, req *model.Request) (any, error) {
@@ -82,7 +83,11 @@ func (s *Service) getUniqueMetricVariants(ctx context.Context, req *model.Reques
 	if r.err != nil {
 		return nil, r.err
 	}
-	scope, err := s.singleProjectScope(ctx, req.Identity.CompanyID, project, include)
+	vis, err := s.visibility(ctx, req.Identity)
+	if err != nil {
+		return nil, err
+	}
+	scope, err := s.singleProjectScope(ctx, req.Identity.CompanyID, project, include, vis)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +125,11 @@ func (s *Service) getHyperParameters(ctx context.Context, req *model.Request) (a
 	if r.err != nil {
 		return nil, r.err
 	}
-	scope, err := s.singleProjectScope(ctx, req.Identity.CompanyID, project, include)
+	vis, err := s.visibility(ctx, req.Identity)
+	if err != nil {
+		return nil, err
+	}
+	scope, err := s.singleProjectScope(ctx, req.Identity.CompanyID, project, include, vis)
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +159,11 @@ func (s *Service) getModelMetadataKeys(ctx context.Context, req *model.Request) 
 	if r.err != nil {
 		return nil, r.err
 	}
-	scope, err := s.singleProjectScope(ctx, req.Identity.CompanyID, project, include)
+	vis, err := s.visibility(ctx, req.Identity)
+	if err != nil {
+		return nil, err
+	}
+	scope, err := s.singleProjectScope(ctx, req.Identity.CompanyID, project, include, vis)
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +204,9 @@ func (s *Service) distinctValues(ctx context.Context, kind domain.Kind, scope do
 	if last.IsZero() {
 		last = s.now()
 	}
-	if raw, ok, err := s.kv.Get(ctx, cacheKey); err == nil && ok {
+	// The cache key has no caller in it, so a filtered result must not be shared.
+	cacheable := len(scope.DeniedProjects) == 0
+	if raw, ok, err := s.kv.Get(ctx, cacheKey); cacheable && err == nil && ok {
 		var c cachedValues
 		if json.Unmarshal([]byte(raw), &c) == nil {
 			cachedAt := time.Unix(0, int64(c.LastUpdate*1e9))
@@ -207,8 +222,10 @@ func (s *Service) distinctValues(ctx context.Context, kind domain.Kind, scope do
 	if values == nil {
 		values = []any{}
 	}
-	raw, _ := json.Marshal(cachedValues{LastUpdate: float64(last.UnixNano()) / 1e9, Total: total, Values: values})
-	_ = s.kv.SetEx(ctx, cacheKey, string(raw), valuesCacheTTL)
+	if cacheable {
+		raw, _ := json.Marshal(cachedValues{LastUpdate: float64(last.UnixNano()) / 1e9, Total: total, Values: values})
+		_ = s.kv.SetEx(ctx, cacheKey, string(raw), valuesCacheTTL)
+	}
 	return total, values, nil
 }
 
@@ -227,6 +244,10 @@ func (s *Service) getHyperparamValues(ctx context.Context, req *model.Request) (
 	if r.err != nil {
 		return nil, r.err
 	}
+	vis, err := s.visibility(ctx, req.Identity)
+	if err != nil {
+		return nil, err
+	}
 	es, aerr := escapeKey(section)
 	if aerr != nil {
 		return nil, aerr
@@ -242,7 +263,7 @@ func (s *Service) getHyperparamValues(ctx context.Context, req *model.Request) (
 	projects, _ := asStringList(req.Data["projects"])
 	key := strings.Join([]string{"hyperparam_values", company, strings.Join(projects, "_"), section, name,
 		pyBool(allowPublic), patternKey, fmt.Sprint(page), fmt.Sprint(size)}, "_")
-	total, values, err := s.distinctValues(ctx, domain.KindTask, s.listScope(company, allowPublic, sel),
+	total, values, err := s.distinctValues(ctx, domain.KindTask, s.listScope(company, allowPublic, sel, vis),
 		"hyperparams."+es+"."+en, key, pattern, page, size, 60*time.Second)
 	if err != nil {
 		return nil, err
@@ -264,13 +285,17 @@ func (s *Service) getModelMetadataValues(ctx context.Context, req *model.Request
 	if r.err != nil {
 		return nil, r.err
 	}
+	vis, err := s.visibility(ctx, req.Identity)
+	if err != nil {
+		return nil, err
+	}
 	ek, aerr := escapeKey(k)
 	if aerr != nil {
 		return nil, aerr
 	}
 	projects, _ := asStringList(req.Data["projects"])
 	key := fmt.Sprintf("modelmetadata_values_%s_%s_%s_%s_%d_%d", company, strings.Join(projects, "_"), k, pyBool(allowPublic), page, size)
-	total, values, err := s.distinctValues(ctx, domain.KindModel, s.listScope(company, allowPublic, sel),
+	total, values, err := s.distinctValues(ctx, domain.KindModel, s.listScope(company, allowPublic, sel, vis),
 		"metadata."+ek, key, "", page, size, 0)
 	if err != nil {
 		return nil, err
@@ -362,7 +387,11 @@ func (s *Service) getProjectTags(ctx context.Context, req *model.Request) (any, 
 	if aerr != nil {
 		return nil, aerr
 	}
-	cond := domain.AndOf(eqCond("company", company), fc)
+	vis, err := s.visibility(ctx, req.Identity)
+	if err != nil {
+		return nil, err
+	}
+	cond := domain.AndOf(eqCond("company", company), fc, vis.projectCond())
 	if len(projects) > 0 {
 		ids, err := s.idsWithChildren(ctx, projects)
 		if err != nil {
@@ -401,6 +430,10 @@ func (s *Service) entityTags(kind domain.Kind, entity string) func(context.Conte
 		if includeSystem {
 			fields = append(fields, "system_tags")
 		}
+		vis, err := s.visibility(ctx, req.Identity)
+		if err != nil {
+			return nil, err
+		}
 		targets := projects
 		if len(targets) == 0 {
 			targets = []string{""}
@@ -411,7 +444,7 @@ func (s *Service) entityTags(kind domain.Kind, entity string) func(context.Conte
 		}
 		for _, p := range targets {
 			for _, f := range fields {
-				tags, err := s.cachedEntityTags(ctx, kind, entity, company, f, p, filter)
+				tags, err := s.cachedEntityTags(ctx, kind, entity, company, f, p, filter, vis)
 				if err != nil {
 					return nil, err
 				}
@@ -433,16 +466,18 @@ func (s *Service) entityTags(kind domain.Kind, entity string) func(context.Conte
 	}
 }
 
-func (s *Service) cachedEntityTags(ctx context.Context, kind domain.Kind, entity, company, field, project string, filter map[string][]string) ([]string, error) {
+func (s *Service) cachedEntityTags(ctx context.Context, kind domain.Kind, entity, company, field, project string, filter map[string][]string, vis visibility) ([]string, error) {
 	key := tagsKey(company, field, project, entity, filter)
-	if cached, err := s.kv.ListGet(ctx, key); err == nil && len(cached) > 0 {
+	// The cache key has no caller in it, so a filtered result must not be shared.
+	cacheable := len(vis.entities) == 0
+	if cached, err := s.kv.ListGet(ctx, key); cacheable && err == nil && len(cached) > 0 {
 		return cached[1:], nil
 	}
 	fc, aerr := filterCond(filter)
 	if aerr != nil {
 		return nil, aerr
 	}
-	cond := domain.AndOf(eqCond("company", company), fc)
+	cond := domain.AndOf(eqCond("company", company), fc, vis.entityCond())
 	if project != "" {
 		ids, err := s.idsWithChildren(ctx, []string{project})
 		if err != nil {
@@ -455,6 +490,8 @@ func (s *Service) cachedEntityTags(ctx context.Context, kind domain.Kind, entity
 		return nil, err
 	}
 	tags := anyStrings(vals)
-	_ = s.kv.ListSet(ctx, key, append([]string{dummyTag}, tags...), tagsCacheTTL)
+	if cacheable {
+		_ = s.kv.ListSet(ctx, key, append([]string{dummyTag}, tags...), tagsCacheTTL)
+	}
 	return tags, nil
 }

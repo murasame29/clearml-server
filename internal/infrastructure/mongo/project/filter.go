@@ -242,17 +242,33 @@ func ScopeMatch(s domain.Scope) bson.D {
 	} else {
 		out = append(out, bson.E{Key: "company", Value: s.Company})
 	}
+	denied := s.DeniedProjects
 	if s.NoProjectFilter {
-		return out
+		return withDenied(out, nil, denied)
 	}
 	ids := array(append([]string(nil), s.Projects...)).(bson.A)
 	if s.NullProject {
 		ids = append(ids, nil)
 	}
 	if len(ids) == 0 {
+		return withDenied(out, nil, denied)
+	}
+	return withDenied(out, ids, denied)
+}
+
+// withDenied adds the project clause: $in when ids are given and $nin when projects are denied, in one document.
+func withDenied(out bson.D, ids bson.A, denied []string) bson.D {
+	if len(ids) == 0 && len(denied) == 0 {
 		return out
 	}
-	return append(out, bson.E{Key: "project", Value: bson.D{{Key: "$in", Value: ids}}})
+	clause := bson.D{}
+	if len(ids) > 0 {
+		clause = append(clause, bson.E{Key: "$in", Value: ids})
+	}
+	if len(denied) > 0 {
+		clause = append(clause, bson.E{Key: "$nin", Value: array(append([]string(nil), denied...))})
+	}
+	return append(out, bson.E{Key: "project", Value: clause})
 }
 
 // rawMatch converts a raw match map (already using Mongo operators) to bson.

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/clearml/clearml-server/internal/application/access"
 	"github.com/clearml/clearml-server/internal/application/project/domain"
 	"github.com/clearml/clearml-server/internal/model"
 )
@@ -24,6 +25,7 @@ type Service struct {
 	nowFn     func() time.Time
 	newID     func() string
 	maxDepth  int
+	access    access.Policy
 }
 
 // Option customizes a Service.

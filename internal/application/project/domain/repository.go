@@ -54,6 +54,8 @@ type Scope struct {
 	NoProjectFilter bool
 	Projects        []string
 	NullProject     bool
+	// DeniedProjects are project IDs the caller cannot read; their entities are excluded. Empty changes nothing.
+	DeniedProjects []string
 }
 
 // StatusStats holds per-project task aggregation results.

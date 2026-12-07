@@ -62,10 +62,14 @@ func (s *Service) getAll(ctx context.Context, req *model.Request) (any, error) {
 		return nil, err
 	}
 	adjustSearchParameters(data, truthy(data["shallow_search"]))
+	vis, err := s.visibility(ctx, req.Identity)
+	if err != nil {
+		return nil, err
+	}
 	ret := map[string]any{}
 	docs, err := s.getMany(ctx, manyOpts{
 		company: req.Identity.CompanyID, params: data, allowPublic: true, ret: ret,
-		extra: hiddenCond(truthy(data["search_hidden"]), data["id"]),
+		extra: hiddenCond(truthy(data["search_hidden"]), data["id"]), hidden: vis.projectCond(),
 	})
 	if err != nil {
 		return nil, err
@@ -136,11 +140,15 @@ func (s *Service) getAllEx(ctx context.Context, req *model.Request) (any, error)
 		requested, _ = asStringList(t)
 	}
 	adjustSearchParameters(data, q.shallowSearch)
+	vis, err := s.visibility(ctx, req.Identity)
+	if err != nil {
+		return nil, err
+	}
 
 	var selected []string
 	if len(q.activeUsers) > 0 || q.childrenType != "" {
 		ids, sel, err := s.projectsWithSelectedChildren(ctx, company, q.activeUsers, requested, allowPublic,
-			q.childrenType, q.childrenTags, q.childrenTagsFilter)
+			q.childrenType, q.childrenTags, q.childrenTagsFilter, vis)
 		if err != nil {
 			return nil, err
 		}
@@ -161,7 +169,7 @@ func (s *Service) getAllEx(ctx context.Context, req *model.Request) (any, error)
 	ret := map[string]any{}
 	projects, err := s.getManyWithJoin(ctx, manyOpts{
 		company: company, params: data, allowPublic: allowPublic, ret: ret,
-		extra: hiddenCond(q.searchHidden, requestedAny(requested)),
+		extra: hiddenCond(q.searchHidden, requestedAny(requested)), hidden: vis.projectCond(),
 	})
 	if err != nil {
 		return nil, err
@@ -189,7 +197,7 @@ func (s *Service) getAllEx(ctx context.Context, req *model.Request) (any, error)
 
 	filter, statsHidden := statsFilter(q.includeStatsFilter, q.childrenType, q.childrenTags, q.childrenTagsFilter, q.searchHidden)
 	if q.checkOwnContents {
-		contents, err := s.calcOwnContents(ctx, company, ids, filter, q.activeUsers)
+		contents, err := s.calcOwnContents(ctx, company, ids, filter, q.activeUsers, vis)
 		if err != nil {
 			return nil, err
 		}
@@ -198,7 +206,7 @@ func (s *Service) getAllEx(ctx context.Context, req *model.Request) (any, error)
 		}
 	}
 	if q.includeStats {
-		stats, children, err := s.projectStats(ctx, company, ids, q.statsWithChildren, statsHidden, filter, q.activeUsers, selected)
+		stats, children, err := s.projectStats(ctx, company, ids, q.statsWithChildren, statsHidden, filter, q.activeUsers, selected, vis)
 		if err != nil {
 			return nil, err
 		}

@@ -27,6 +27,8 @@ type manyOpts struct {
 	params      map[string]any
 	extra       domain.Cond
 	allowPublic bool
+	// hidden is excluded from the listing.
+	hidden domain.Cond
 	// override replaces the request projection when not nil.
 	override []string
 	ret      map[string]any
@@ -43,7 +45,7 @@ func (s *Service) getMany(ctx context.Context, o manyOpts) ([]domain.Doc, error)
 	if aerr != nil {
 		return nil, aerr
 	}
-	cond := domain.AndOf(q, companyCond(o.company, o.allowPublic), o.extra)
+	cond := domain.AndOf(q, companyCond(o.company, o.allowPublic), o.extra, o.hidden)
 
 	var state *scrollState
 	if _, ok := o.params["scroll_id"]; ok {
