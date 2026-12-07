@@ -10,7 +10,7 @@
 |---|---|
 | DocumentDB | インスタンスベースクラスター、エンジン 8.0.3、`db.t4g.medium` 1 台、TLS |
 | ElastiCache | Valkey 8.0、レプリケーショングループ(クラスターモード無効)、`cache.t4g.micro` 1 ノード、転送中の暗号化あり、IAM 認証のユーザー `clearml`(`default` ユーザーは無効化) |
-| OpenSearch | Amazon OpenSearch Service 3.9(2.19 から in-place で更新)、SigV4。設定は OpenSearch 対応の PR 側の文書を参照 |
+| OpenSearch | Amazon OpenSearch Service 3.9(2.19 から in-place で更新)、SigV4。設定と結果は [opensearch.md](opensearch.md#real-aws-verification) |
 | 実行場所 | EKS 1.36 の Pod。ServiceAccount の IRSA で、`elasticache:Connect`(レプリケーショングループとユーザー)と `es:ESHttp*` だけを持つロールを引き受ける |
 | 比較の基準 | Python 2.4.0(`clearml/server:2.4.0`)を平文の MongoDB、Redis、Elasticsearch 8.19.9 で動かしたもの |
 

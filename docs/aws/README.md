@@ -8,6 +8,7 @@ EKS(IRSA)から DocumentDB、ElastiCache(Valkey)、S3 に IAM の認証情報で
 | [elasticache.md](elasticache.md) | ElastiCache の IAM トークン、設定、serverless の注意 |
 | [local-verification.md](local-verification.md) | モックでの認証検証の手順と結果、実 AWS との差 |
 | [real-aws-verification.md](real-aws-verification.md) | 実際の DocumentDB 8.0.3 と Valkey 8.0 に IRSA で接続した検証と、見つかった非互換 |
+| [opensearch.md](opensearch.md) | OpenSearch Service の SigV4 / basic 認証、API 互換性、OpenSearch 3.9 の実機検証 |
 
 ## 認証情報の取得(共通)
 

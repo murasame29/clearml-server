@@ -2,7 +2,7 @@
 
 The Go server can use an Amazon OpenSearch Service **domain** (OpenSearch 2.x or 3.x) instead of Elasticsearch 8. Requests can be signed with SigV4 using the AWS default credential chain, which includes IRSA and EKS Pod Identity. Elasticsearch 8 keeps working unchanged. OpenSearch Serverless is not supported.
 
-Local verification (what was run, and what it cannot show) is in [local-verification.md](local-verification.md).
+Local verification (what was run, and what it cannot show) is in [local-verification.md](local-verification.md). A check against a real OpenSearch 3.9 domain is under [Real AWS verification](#real-aws-verification).
 
 ## Configuration
 
@@ -51,9 +51,28 @@ The AWS page "Supported operations in Amazon OpenSearch Service" describes 2.19 
 
 Not supported, by decision. The [Serverless operations table](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-genref.html) has no `_search/scroll` and no `_delete_by_query`, and both are used. Serverless signs with the service name `aoss`. The configuration above allows `service=aoss`, but the missing operations would fail at run time. Supporting it would mean replacing scroll with `search_after` or point-in-time and delete-by-query with search plus bulk delete.
 
+## Real AWS verification
+
+Run on 2026-12-07. The DocumentDB and ElastiCache side of the same run is in [real-aws-verification.md](real-aws-verification.md).
+
+| Item | Setup |
+| --- | --- |
+| Domain | Amazon OpenSearch Service, OpenSearch 3.9 (upgraded in place from 2.19), one `t3.small.search` node, public endpoint with HTTPS enforced, encryption at rest and node-to-node |
+| Access | Domain access policy allowing `es:ESHttp*` on `domain/<name>/*` to the IRSA role only. No fine-grained access control |
+| Client | The Go apiserver in an EKS 1.36 pod, `CLEARML_ELASTIC_AUTH_MODE=sigv4`, credentials from IRSA (web identity). The role has only `es:ESHttp*` on the domain |
+| Reference | Python 2.4.0 on Elasticsearch 8.19.9 |
+
+Results:
+
+- The apiserver installed every index and component template at startup and served requests through the SigV4 round tripper. No signing or authorization error occurred.
+- `test/compat` (`TestEndpointSweep` and `TestScenarios`, test data loaded through the API on both servers) matched in 605 cases. The only mismatch was `storage.get_settings` returning `aws.region`, which comes from the `AWS_DEFAULT_REGION` that IRSA puts in the pod and is unrelated to OpenSearch.
+- Before the upgrade, the same client created an index, searched it and deleted it on the 2.19 domain, both with IRSA from the pod and with an SSO role from outside the VPC.
+- The 3.9 domain answers `GET /` with `version.number` `7.10.2`, because Amazon OpenSearch Service sets `compatibility.override_main_response_version` to `true` by default (`lucene_version` was `10.5.1`). The server does not read that field, so nothing depends on it.
+
 ## Not verified
 
-- No real Amazon OpenSearch Service domain, real STS, or real EKS was used. SigV4 and IRSA were checked against moto behind the signature-verifying proxy of `test/awsmock`, so that proxy's strictness is the limit of what was shown.
-- IAM policy evaluation, fine-grained access control, VPC and security groups, and the domain's own behaviour (for example blue/green changes that drop connections) are not covered.
-- Amazon-specific `es` versus `aoss` handling was checked only by unit tests, not against a real endpoint.
-- EKS Pod Identity uses the same SDK chain (container credentials endpoint) but was not run; only the web identity (IRSA) path was run.
+- Fine-grained access control (internal users and `basic` mode, or IAM roles mapped to backend roles).
+- A VPC domain with security groups. The check used a public endpoint restricted by the domain access policy.
+- The domain's own behaviour, for example blue/green changes that drop connections, and credential refresh over a long run.
+- `aoss` (OpenSearch Serverless), which is not supported, and EKS Pod Identity, which uses the same SDK chain but was not run.
+- `TestDeletionSideEffects` and the Web E2E against the real domain. Both ran only on the mock stack.
