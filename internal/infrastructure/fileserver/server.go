@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/redis/go-redis/v9"
+
 	app "github.com/clearml/clearml-server/internal/application/fileserver"
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/infrastructure/database"
@@ -18,10 +20,12 @@ func Build(ctx context.Context, s app.Settings, redisCfg config.Redis, logger *s
 	h := &Handler{Settings: s, Logger: logger}
 	closeFn := func() {}
 	if s.Auth.Enabled {
-		rc, err := database.ConnectRedis(ctx, redisCfg, s.Auth.RedisDB)
+		opts, err := database.RedisOptions(ctx, redisCfg, s.Auth.RedisDB)
 		if err != nil {
 			return nil, nil, fmt.Errorf("fileserver auth redis: %w", err)
 		}
+		// No startup ping: Redis is only a token cache here, and an unreachable Redis must not keep the fileserver from starting.
+		rc := redis.NewClient(opts)
 		closeFn = func() { _ = rc.Close() }
 		h.Auth = &app.Authenticator{
 			Validator:   &APIValidator{Host: s.Auth.APIServer, UserKey: s.Auth.UserKey, UserSecret: s.Auth.UserSecret},
