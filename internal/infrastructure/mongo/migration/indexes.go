@@ -4,10 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/dialect"
 )
 
 // EnsureIndexes creates the indexes declared by the Python mongoengine models.
@@ -55,6 +60,10 @@ func createIndexes(ctx context.Context, db Database, collection string, indexes 
 				return fmt.Errorf("drop conflicting index %s.%s: %w", collection, name, dropErr)
 			}
 			_, err = view.CreateOne(ctx, model)
+		}
+		if err != nil && dialect.DocumentDB() && strings.HasSuffix(indexName(model), "main_text_index") {
+			slog.WarnContext(ctx, "text index not created; text search is unavailable (docs/aws/documentdb.md)", "collection", collection, "error", err)
+			continue
 		}
 		if err != nil {
 			return fmt.Errorf("create indexes for %s: %w", collection, err)
@@ -223,7 +232,12 @@ func projectIndexes() []mongo.IndexModel {
 	}
 }
 
+const documentDBMaxTextWeights = 3
+
 func textIndex(name string, weights bson.M) mongo.IndexModel {
+	if dialect.DocumentDB() {
+		return documentDBTextIndex(name, weights)
+	}
 	opts := options.Index().
 		SetName(name).
 		SetWeights(weights).
@@ -233,4 +247,30 @@ func textIndex(name string, weights bson.M) mongo.IndexModel {
 		Keys:    bson.D{{Key: "_fts", Value: "text"}, {Key: "_ftsx", Value: 1}},
 		Options: opts,
 	}
+}
+
+// documentDBTextIndex declares the fields as real text keys, since DocumentDB rejects the internal
+// _fts/_ftsx spec, and skips _id and array fields, which DocumentDB text indexes do not support.
+// default_language is not set: DocumentDB rejects the field and only supports English.
+// DocumentDB accepts at most documentDBMaxTextWeights weights, so a larger index keeps every field
+// searchable without weights; only the $text_score ranking then differs from MongoDB.
+func documentDBTextIndex(name string, weights bson.M) mongo.IndexModel {
+	fields := make([]string, 0, len(weights))
+	for field := range weights {
+		if field != "_id" && !strings.HasPrefix(field, "models.") {
+			fields = append(fields, field)
+		}
+	}
+	slices.Sort(fields)
+	keys := make(bson.D, len(fields))
+	kept := bson.M{}
+	for i, field := range fields {
+		keys[i] = bson.E{Key: field, Value: "text"}
+		kept[field] = weights[field]
+	}
+	opts := options.Index().SetName(name)
+	if len(kept) <= documentDBMaxTextWeights {
+		opts.SetWeights(kept)
+	}
+	return mongo.IndexModel{Keys: keys, Options: opts}
 }

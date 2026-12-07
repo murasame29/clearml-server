@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	app "github.com/clearml/clearml-server/internal/application/modelfamily"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/dialect"
 	"maps"
 	"slices"
 	"sort"
@@ -421,7 +422,9 @@ func (s *Store) runFind(ctx context.Context, filter bson.D, proj bson.D, sortFie
 	if collation != nil {
 		opts.SetCollation(collation)
 	}
-	opts.SetAllowDiskUse(true)
+	if !dialect.DocumentDB() { // DocumentDB find does not support allowDiskUse
+		opts.SetAllowDiskUse(true)
+	}
 	if skip > 0 {
 		opts.SetSkip(skip)
 	}

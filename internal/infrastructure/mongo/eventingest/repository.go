@@ -158,11 +158,11 @@ func (r *Repository) updateTaskStatistics(ctx context.Context, companyID, userID
 		}}}})
 	}
 	filter := bson.D{{Key: "_id", Value: update.EntityID}, {Key: "company", Value: companyID}}
-	result, err := r.collection(eventingest.KindTask).UpdateOne(ctx, filter, mongo.Pipeline{bson.D{{Key: "$set", Value: set}}})
+	matched, err := updateSet(ctx, r.collection(eventingest.KindTask), filter, set, false)
 	if err != nil {
 		return false, fmt.Errorf("update task statistics: %w", err)
 	}
-	return result.MatchedCount > 0, nil
+	return matched > 0, nil
 }
 
 func (r *Repository) updateModelStatistics(ctx context.Context, companyID, userID string, update eventingest.StatisticsUpdate) (bool, error) {
@@ -183,11 +183,11 @@ func (r *Repository) updateModelStatistics(ctx context.Context, companyID, userI
 		}}}})
 	}
 	filter := bson.D{{Key: "_id", Value: update.EntityID}, {Key: "company", Value: companyID}}
-	result, err := r.collection(eventingest.KindModel).UpdateOne(ctx, filter, mongo.Pipeline{bson.D{{Key: "$set", Value: set}}})
+	matched, err := updateSet(ctx, r.collection(eventingest.KindModel), filter, set, false)
 	if err != nil {
 		return false, fmt.Errorf("update model statistics: %w", err)
 	}
-	return result.MatchedCount > 0, nil
+	return matched > 0, nil
 }
 
 func (r *Repository) SetLastUpdate(ctx context.Context, companyID, userID string, taskIDs []string) error {
@@ -205,7 +205,7 @@ func (r *Repository) SetLastUpdate(ctx context.Context, companyID, userID string
 		{Key: "last_changed_by", Value: userID},
 		{Key: "active_duration", Value: activeDurationExpr(at)},
 	}
-	if _, err := r.collection(eventingest.KindTask).UpdateMany(ctx, filter, mongo.Pipeline{bson.D{{Key: "$set", Value: set}}}); err != nil {
+	if _, err := updateSet(ctx, r.collection(eventingest.KindTask), filter, set, true); err != nil {
 		return fmt.Errorf("set task last update: %w", err)
 	}
 	return nil

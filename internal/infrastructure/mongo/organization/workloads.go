@@ -11,6 +11,8 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/dialect"
 )
 
 const otherQueueID = "_other_"
@@ -111,7 +113,9 @@ func (c WorkloadsConfig) pipeline(p WorkloadsParams, projectIDs []string, start,
 	}
 	facet := bson.M{}
 	for _, f := range p.BreakdownKeys {
-		facet[f+"s"] = bson.A{
+		keySet := bson.M{"key": "$_id.key", "date": "$_id.date"}
+		keyStages := removeFields(keySet, "_id")
+		facet[f+"s"] = append(bson.A{
 			bson.M{"$group": bson.M{
 				"_id":       bson.M{"key": "$" + f, "date": "$dates"},
 				"duration":  bson.M{"$sum": "$usage.running_seconds"},
@@ -120,10 +124,40 @@ func (c WorkloadsConfig) pipeline(p WorkloadsParams, projectIDs []string, start,
 				"def_cpu":   bson.M{"$max": "$def_cpu"},
 				"def_gpu":   bson.M{"$max": "$def_gpu"},
 			}},
-			bson.M{"$addFields": bson.M{"key": "$_id.key", "date": "$_id.date", "_id": "$$REMOVE"}},
-		}
+			bson.M{"$addFields": keySet},
+		}, keyStages...)
 	}
-	return bson.A{
+	lookupSet := bson.M{
+		"cpu_usage": bson.M{"$ifNull": bson.A{bson.M{"$first": "$queues.resources.cpu_usage"}, c.DefaultCPUUsage}},
+		"def_cpu": bson.M{"$cond": bson.M{
+			"if": bson.M{"$lte": bson.A{bson.M{"$first": "$queues.resources.cpu_usage"}, nil}}, "then": 1, "else": 0}},
+		"gpu_usage": bson.M{"$ifNull": bson.A{bson.M{"$first": "$queues.resources.gpu_usage"}, c.DefaultGPUUsage}},
+		"def_gpu": bson.M{"$cond": bson.M{
+			"if": bson.M{"$lte": bson.A{bson.M{"$first": "$queues.resources.gpu_usage"}, nil}}, "then": 1, "else": 0}},
+		"dates": bson.M{"$map": bson.M{
+			"input": bson.M{"$range": bson.A{0, bson.M{"$add": bson.A{1, dateDiff("day", "$started", "$stopped")}}}},
+			"in": bson.M{"$dateTrunc": bson.M{
+				"date": bson.M{"$dateAdd": bson.M{
+					"startDate": "$started", "unit": "day", "amount": "$$this", "timezone": tz}},
+				"unit": "day", "timezone": tz}},
+		}},
+	}
+	lookupStages := removeFields(lookupSet, "queues")
+	usageSet := bson.M{
+		"usage": bson.M{"$let": bson.M{
+			"vars": bson.M{"seconds": bson.M{"$subtract": bson.A{
+				bson.M{"$min": bson.A{dateDiff("second", "$dates", "$stopped"), 86400}},
+				bson.M{"$max": bson.A{dateDiff("second", "$dates", "$started"), 0}},
+			}}},
+			"in": bson.M{
+				"running_seconds": "$$seconds",
+				"cpu_usage":       bson.M{"$multiply": bson.A{"$$seconds", "$cpu_usage"}},
+				"gpu_usage":       bson.M{"$multiply": bson.A{"$$seconds", "$gpu_usage"}},
+			},
+		}},
+	}
+	usageStages := removeFields(usageSet, "started", "stopped", "cpu_usage", "gpu_usage")
+	head := bson.A{
 		c.selectTasks(p, projectIDs, startUTC, endUTC),
 		bson.M{"$project": bson.M{
 			"_id": 0, "project": 1, "user": 1, "queue": "$execution.queue",
@@ -138,39 +172,12 @@ func (c WorkloadsConfig) pipeline(p WorkloadsParams, projectIDs []string, start,
 			"from": "queue", "localField": "queue", "foreignField": "_id", "as": "queues",
 			"pipeline": bson.A{bson.M{"$project": bson.M{"resources": 1, "_id": 0}}},
 		}},
-		bson.M{"$addFields": bson.M{
-			"cpu_usage": bson.M{"$ifNull": bson.A{bson.M{"$first": "$queues.resources.cpu_usage"}, c.DefaultCPUUsage}},
-			"def_cpu": bson.M{"$cond": bson.M{
-				"if": bson.M{"$lte": bson.A{bson.M{"$first": "$queues.resources.cpu_usage"}, nil}}, "then": 1, "else": 0}},
-			"gpu_usage": bson.M{"$ifNull": bson.A{bson.M{"$first": "$queues.resources.gpu_usage"}, c.DefaultGPUUsage}},
-			"def_gpu": bson.M{"$cond": bson.M{
-				"if": bson.M{"$lte": bson.A{bson.M{"$first": "$queues.resources.gpu_usage"}, nil}}, "then": 1, "else": 0}},
-			"queues": "$$REMOVE",
-			"dates": bson.M{"$map": bson.M{
-				"input": bson.M{"$range": bson.A{0, bson.M{"$add": bson.A{1, dateDiff("day", "$started", "$stopped")}}}},
-				"in": bson.M{"$dateTrunc": bson.M{
-					"date": bson.M{"$dateAdd": bson.M{
-						"startDate": "$started", "unit": "day", "amount": "$$this", "timezone": tz}},
-					"unit": "day", "timezone": tz}},
-			}},
-		}},
-		bson.M{"$unwind": bson.M{"path": "$dates"}},
-		bson.M{"$addFields": bson.M{
-			"usage": bson.M{"$let": bson.M{
-				"vars": bson.M{"seconds": bson.M{"$subtract": bson.A{
-					bson.M{"$min": bson.A{dateDiff("second", "$dates", "$stopped"), 86400}},
-					bson.M{"$max": bson.A{dateDiff("second", "$dates", "$started"), 0}},
-				}}},
-				"in": bson.M{
-					"running_seconds": "$$seconds",
-					"cpu_usage":       bson.M{"$multiply": bson.A{"$$seconds", "$cpu_usage"}},
-					"gpu_usage":       bson.M{"$multiply": bson.A{"$$seconds", "$gpu_usage"}},
-				},
-			}},
-			"started": "$$REMOVE", "stopped": "$$REMOVE", "cpu_usage": "$$REMOVE", "gpu_usage": "$$REMOVE",
-		}},
-		bson.M{"$facet": facet},
+		bson.M{"$addFields": lookupSet},
 	}
+	head = append(head, lookupStages...)
+	head = append(head, bson.M{"$unwind": bson.M{"path": "$dates"}}, bson.M{"$addFields": usageSet})
+	head = append(head, usageStages...)
+	return append(head, bson.M{"$facet": facet})
 }
 
 func asNumber(v any) (float64, bool, bool) {
@@ -610,4 +617,19 @@ func workloadNames(ctx context.Context, db *mongo.Database, field string, ids []
 		names[id] = name
 	}
 	return names, nil
+}
+
+// removeFields drops fields with $$REMOVE inside set, or with a trailing exclusion $project on DocumentDB, which lacks $$REMOVE.
+func removeFields(set bson.M, fields ...string) bson.A {
+	if !dialect.DocumentDB() {
+		for _, f := range fields {
+			set[f] = "$$REMOVE"
+		}
+		return nil
+	}
+	exclude := bson.M{}
+	for _, f := range fields {
+		exclude[f] = 0
+	}
+	return bson.A{bson.M{"$project": exclude}}
 }
