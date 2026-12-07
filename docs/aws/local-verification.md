@@ -110,6 +110,8 @@ test/awsmock/opensearch.sh down
 
 ## モックと実 AWS で挙動が違いうる点
 
+実機で確かめた結果と、モックでは見つからなかった非互換(集計パイプライン形式の更新、text インデックスの `default_language` と重みの数)は [real-aws-verification.md](real-aws-verification.md) にある。
+
 - **IAM ポリシーの評価**。`elasticache:Connect`、`sts:AssumeRoleWithWebIdentity` のトラストポリシー、S3 のバケットポリシーは評価していない。署名と認証情報の正しさだけを確かめている。
 - **DocumentDB の `$external` ユーザー**。許可リストの ARN 照合で代用した。ロールの権限(`readWrite`、`dbAdmin`)、8.0 での `MONGODB-AWS` の可否は確かめていない。STS の呼び出しは、実際は DocumentDB が行う。
 - **DocumentDB の機能差**。バックエンドは MongoDB 8.0.15 で、DocumentDB の欠落機能(`$$REMOVE` や `find` の `allowDiskUse` など)で失敗しない。互換モードは「代替の形が MongoDB で正しく動く」ことだけを確かめた。text インデックスの制限、クラスターエンドポイントとレプリカセット、並び順の保証は確かめていない。
