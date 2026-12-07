@@ -395,8 +395,11 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 				SetPartialFilterExpression(bson.D{{Key: "deleted", Value: false}}),
 		},
 		{
-			Keys:    bson.D{{Key: "company", Value: 1}, {Key: "saml.provider", Value: 1}, {Key: "saml.subject", Value: 1}},
-			Options: options.Index().SetName("identity_company_saml").SetUnique(true).SetSparse(true),
+			// A sparse compound index still covers documents with only company set, so SCIM-only identities
+			// would collide; the partial filter limits uniqueness to identities that have a SAML subject.
+			Keys: bson.D{{Key: "company", Value: 1}, {Key: "saml.provider", Value: 1}, {Key: "saml.subject", Value: 1}},
+			Options: options.Index().SetName("identity_company_saml").SetUnique(true).
+				SetPartialFilterExpression(bson.D{{Key: "saml.provider", Value: bson.D{{Key: "$exists", Value: true}}}}),
 		},
 		{
 			Keys:    bson.D{{Key: "person_id", Value: 1}},
