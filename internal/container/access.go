@@ -57,3 +57,11 @@ func newAccessRegistration(deps Dependencies) model.Registration {
 		return deps.Access.Service.Register(registry)
 	}}
 }
+
+// accessPolicy returns the RBAC policy, or access.Disabled when the stack is absent (tests build Dependencies by hand).
+func accessPolicy(deps Dependencies) access.Policy {
+	if deps.Access == nil || deps.Access.Policy == nil {
+		return access.Disabled{}
+	}
+	return deps.Access.Policy
+}
