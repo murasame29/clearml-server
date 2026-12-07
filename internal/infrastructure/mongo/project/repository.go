@@ -233,9 +233,7 @@ func idString(v any) string {
 
 var taskStatuses = []string{"created", "queued", "in_progress", "stopped", "publishing", "published", "closed", "failed", "completed", "unknown"}
 
-// TaskStatsByProject ports ProjectBLL.get_project_stats. It groups by project and status so Mongo evaluates
-// four accumulators per task instead of one per status (docs/performance/backend-optimizations.md).
-func (r *Repository) TaskStatsByProject(ctx context.Context, match map[string]any, since time.Time) (map[string]domain.StatusStats, error) {
+func taskStatsPipeline(match map[string]any, since time.Time) mongo.Pipeline {
 	group := bson.D{
 		{Key: "_id", Value: bson.D{{Key: "p", Value: "$project"}, {Key: "s", Value: "$status"}}},
 		{Key: "count", Value: bson.D{{Key: "$sum", Value: 1}}},
@@ -252,12 +250,15 @@ func (r *Repository) TaskStatsByProject(ctx context.Context, match map[string]an
 		}}}}}},
 		{Key: "max_task_started", Value: bson.D{{Key: "$max", Value: "$started"}}},
 	}
-	pipeline := mongo.Pipeline{
+	return mongo.Pipeline{
 		{{Key: "$match", Value: rawMatch(match)}},
 		{{Key: "$project", Value: bson.D{{Key: "project", Value: 1}, {Key: "status", Value: 1}, {Key: "started", Value: 1}, {Key: "completed", Value: 1}}}},
 		{{Key: "$group", Value: group}},
 	}
-	rows, err := r.aggregate(ctx, domain.KindTask, pipeline)
+}
+
+func (r *Repository) TaskStatsByProject(ctx context.Context, match map[string]any, since time.Time) (map[string]domain.StatusStats, error) {
+	rows, err := r.aggregate(ctx, domain.KindTask, taskStatsPipeline(match, since))
 	if err != nil {
 		return nil, err
 	}
@@ -311,13 +312,16 @@ func docFields(v any) map[string]any {
 // notRecentlyCompleted are the statuses excluded from completed_tasks_24h.
 var notRecentlyCompleted = map[string]bool{"queued": true, "in_progress": true, "failed": true}
 
-func (r *Repository) CountByField(ctx context.Context, kind domain.Kind, match map[string]any, field string) (map[string]int64, error) {
-	pipeline := mongo.Pipeline{
+func countByFieldPipeline(match map[string]any, field string) mongo.Pipeline {
+	return mongo.Pipeline{
 		{{Key: "$match", Value: rawMatch(match)}},
 		{{Key: "$project", Value: bson.D{{Key: field, Value: 1}}}},
 		{{Key: "$group", Value: bson.D{{Key: "_id", Value: "$" + field}, {Key: "count", Value: bson.D{{Key: "$sum", Value: 1}}}}}},
 	}
-	rows, err := r.aggregate(ctx, kind, pipeline)
+}
+
+func (r *Repository) CountByField(ctx context.Context, kind domain.Kind, match map[string]any, field string) (map[string]int64, error) {
+	rows, err := r.aggregate(ctx, kind, countByFieldPipeline(match, field))
 	if err != nil {
 		return nil, err
 	}
@@ -328,15 +332,18 @@ func (r *Repository) CountByField(ctx context.Context, kind domain.Kind, match m
 	return out, nil
 }
 
-func (r *Repository) ChildProjectStats(ctx context.Context, match map[string]any, field string) (map[string]domain.ChildStats, error) {
-	pipeline := mongo.Pipeline{
+func childProjectStatsPipeline(match map[string]any, field string) mongo.Pipeline {
+	return mongo.Pipeline{
 		{{Key: "$match", Value: rawMatch(match)}},
 		{{Key: "$project", Value: bson.D{{Key: field, Value: 1}, {Key: "tags", Value: 1}}}},
 		{{Key: "$group", Value: bson.D{{Key: "_id", Value: "$" + field},
 			{Key: "count", Value: bson.D{{Key: "$sum", Value: 1}}},
 			{Key: "tags", Value: bson.D{{Key: "$push", Value: "$tags"}}}}}},
 	}
-	rows, err := r.aggregate(ctx, domain.KindProject, pipeline)
+}
+
+func (r *Repository) ChildProjectStats(ctx context.Context, match map[string]any, field string) (map[string]domain.ChildStats, error) {
+	rows, err := r.aggregate(ctx, domain.KindProject, childProjectStatsPipeline(match, field))
 	if err != nil {
 		return nil, err
 	}
@@ -368,7 +375,7 @@ func pageStages(skip, limit int64, resultValue any) []bson.D {
 	}
 }
 
-func (r *Repository) HyperparamKeys(ctx context.Context, scope domain.Scope, skip, limit int64) (int64, []domain.KeyPair, error) {
+func hyperparamKeysPipeline(scope domain.Scope, skip, limit int64) mongo.Pipeline {
 	match := append(ScopeMatch(scope), bson.E{Key: "hyperparams", Value: bson.D{{Key: "$exists", Value: true}, {Key: "$gt", Value: bson.D{}}}})
 	pipeline := mongo.Pipeline{
 		{{Key: "$match", Value: match}},
@@ -379,8 +386,11 @@ func (r *Repository) HyperparamKeys(ctx context.Context, scope domain.Scope, ski
 		{{Key: "$group", Value: bson.D{{Key: "_id", Value: bson.D{{Key: "section", Value: "$section"}, {Key: "name", Value: "$names.k"}}}}}},
 		{{Key: "$sort", Value: bson.D{{Key: "_id.section", Value: 1}, {Key: "_id.name", Value: 1}}}},
 	}
-	pipeline = append(pipeline, pageStages(skip, limit, "$$ROOT")...)
-	rows, err := r.aggregate(ctx, domain.KindTask, pipeline)
+	return append(pipeline, pageStages(skip, limit, "$$ROOT")...)
+}
+
+func (r *Repository) HyperparamKeys(ctx context.Context, scope domain.Scope, skip, limit int64) (int64, []domain.KeyPair, error) {
+	rows, err := r.aggregate(ctx, domain.KindTask, hyperparamKeysPipeline(scope, skip, limit))
 	if err != nil || len(rows) == 0 {
 		return 0, nil, err
 	}
@@ -395,7 +405,7 @@ func (r *Repository) HyperparamKeys(ctx context.Context, scope domain.Scope, ski
 	return num(rows[0]["total"]), pairs, nil
 }
 
-func (r *Repository) ModelMetadataKeys(ctx context.Context, scope domain.Scope, skip, limit int64) (int64, []string, error) {
+func modelMetadataKeysPipeline(scope domain.Scope, skip, limit int64) mongo.Pipeline {
 	match := append(ScopeMatch(scope), bson.E{Key: "metadata", Value: bson.D{{Key: "$exists", Value: true}, {Key: "$gt", Value: bson.D{}}}})
 	pipeline := mongo.Pipeline{
 		{{Key: "$match", Value: match}},
@@ -404,8 +414,11 @@ func (r *Repository) ModelMetadataKeys(ctx context.Context, scope domain.Scope, 
 		{{Key: "$group", Value: bson.D{{Key: "_id", Value: "$metadata.k"}}}},
 		{{Key: "$sort", Value: bson.D{{Key: "_id", Value: 1}}}},
 	}
-	pipeline = append(pipeline, pageStages(skip, limit, "$$ROOT")...)
-	rows, err := r.aggregate(ctx, domain.KindModel, pipeline)
+	return append(pipeline, pageStages(skip, limit, "$$ROOT")...)
+}
+
+func (r *Repository) ModelMetadataKeys(ctx context.Context, scope domain.Scope, skip, limit int64) (int64, []string, error) {
+	rows, err := r.aggregate(ctx, domain.KindModel, modelMetadataKeysPipeline(scope, skip, limit))
 	if err != nil || len(rows) == 0 {
 		return 0, nil, err
 	}
@@ -419,12 +432,12 @@ func (r *Repository) ModelMetadataKeys(ctx context.Context, scope domain.Scope, 
 	return num(rows[0]["total"]), keys, nil
 }
 
-func (r *Repository) MetricVariants(ctx context.Context, kind domain.Kind, scope domain.Scope, ids []string) ([]map[string]any, error) {
+func metricVariantsPipeline(scope domain.Scope, ids []string) mongo.Pipeline {
 	match := ScopeMatch(scope)
 	if len(ids) > 0 {
 		match = append(match, bson.E{Key: "_id", Value: bson.D{{Key: "$in", Value: array(ids)}}})
 	}
-	pipeline := mongo.Pipeline{
+	return mongo.Pipeline{
 		{{Key: "$match", Value: match}},
 		{{Key: "$project", Value: bson.D{{Key: "metrics", Value: bson.D{{Key: "$objectToArray", Value: "$last_metrics"}}}}}},
 		{{Key: "$unwind", Value: "$metrics"}},
@@ -439,7 +452,10 @@ func (r *Repository) MetricVariants(ctx context.Context, kind domain.Kind, scope
 		}}},
 		{{Key: "$sort", Value: bson.D{{Key: "_id.metric", Value: 1}, {Key: "_id.variant", Value: 1}}}},
 	}
-	rows, err := r.aggregate(ctx, kind, pipeline)
+}
+
+func (r *Repository) MetricVariants(ctx context.Context, kind domain.Kind, scope domain.Scope, ids []string) ([]map[string]any, error) {
+	rows, err := r.aggregate(ctx, kind, metricVariantsPipeline(scope, ids))
 	if err != nil {
 		return nil, err
 	}
@@ -454,8 +470,12 @@ func (r *Repository) MetricVariants(ctx context.Context, kind domain.Kind, scope
 	return out, nil
 }
 
+func lastUpdateMatch(scope domain.Scope, keyPath string) bson.D {
+	return append(ScopeMatch(scope), bson.E{Key: keyPath, Value: bson.D{{Key: "$exists", Value: true}}})
+}
+
 func (r *Repository) LastUpdate(ctx context.Context, kind domain.Kind, scope domain.Scope, keyPath string) (time.Time, bool, error) {
-	match := append(ScopeMatch(scope), bson.E{Key: keyPath, Value: bson.D{{Key: "$exists", Value: true}}})
+	match := lastUpdateMatch(scope, keyPath)
 	opts := options.FindOne().SetProjection(bson.D{{Key: "last_update", Value: 1}}).SetSort(bson.D{{Key: "last_update", Value: -1}})
 	var doc bson.M
 	err := r.coll(kind).FindOne(ctx, match, opts).Decode(&doc)
@@ -469,7 +489,7 @@ func (r *Repository) LastUpdate(ctx context.Context, kind domain.Kind, scope dom
 	return t, true, nil
 }
 
-func (r *Repository) DistinctValues(ctx context.Context, kind domain.Kind, scope domain.Scope, keyPath, pattern string, skip, limit int64) (int64, []any, error) {
+func distinctValuesPipeline(scope domain.Scope, keyPath, pattern string, skip, limit int64) mongo.Pipeline {
 	match := append(ScopeMatch(scope), bson.E{Key: keyPath, Value: bson.D{{Key: "$exists", Value: true}}})
 	if pattern != "" {
 		match = append(match, bson.E{Key: "$expr", Value: bson.D{{Key: "$regexMatch", Value: bson.D{
@@ -482,8 +502,11 @@ func (r *Repository) DistinctValues(ctx context.Context, kind domain.Kind, scope
 		{{Key: "$group", Value: bson.D{{Key: "_id", Value: "$value"}}}},
 		{{Key: "$sort", Value: bson.D{{Key: "_id", Value: 1}}}},
 	}
-	pipeline = append(pipeline, pageStages(skip, limit, "$$ROOT._id")...)
-	rows, err := r.aggregate(ctx, kind, pipeline, options.Aggregate().SetCollation(numericCollation))
+	return append(pipeline, pageStages(skip, limit, "$$ROOT._id")...)
+}
+
+func (r *Repository) DistinctValues(ctx context.Context, kind domain.Kind, scope domain.Scope, keyPath, pattern string, skip, limit int64) (int64, []any, error) {
+	rows, err := r.aggregate(ctx, kind, distinctValuesPipeline(scope, keyPath, pattern, skip, limit), options.Aggregate().SetCollation(numericCollation))
 	if err != nil || len(rows) == 0 {
 		return 0, nil, err
 	}

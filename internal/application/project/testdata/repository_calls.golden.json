@@ -1,0 +1,1972 @@
+[
+  {
+    "endpoint": "projects.get_all",
+    "repository": [
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "ne",
+              "value": "hidden"
+            }
+          ]
+        },
+        "exclude": [
+          "company_origin",
+          "logo_blob",
+          "path"
+        ],
+        "include": null,
+        "kind": "project",
+        "limit": 500,
+        "search": "",
+        "skip": 0,
+        "sort": [
+          {
+            "Field": "company",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "name",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "id",
+            "Desc": false,
+            "TextScore": false
+          }
+        ]
+      }
+    ],
+    "request": {}
+  },
+  {
+    "endpoint": "projects.get_all",
+    "repository": [
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "and": [
+                {
+                  "field": "name",
+                  "op": "regex",
+                  "value": {
+                    "Pattern": "a",
+                    "IgnoreCase": false
+                  }
+                },
+                {
+                  "field": "company",
+                  "op": "in",
+                  "value": [
+                    "c1",
+                    ""
+                  ]
+                },
+                {
+                  "field": "system_tags",
+                  "op": "ne",
+                  "value": "hidden"
+                }
+              ]
+            },
+            {
+              "field": "name",
+              "op": "exists",
+              "value": true
+            },
+            {
+              "field": "name",
+              "op": "nin",
+              "value": [
+                "",
+                null
+              ]
+            }
+          ]
+        },
+        "exclude": [
+          "company_origin",
+          "logo_blob",
+          "path"
+        ],
+        "include": null,
+        "kind": "project",
+        "limit": 2,
+        "search": "",
+        "skip": 0,
+        "sort": [
+          {
+            "Field": "name",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "id",
+            "Desc": false,
+            "TextScore": false
+          }
+        ]
+      }
+    ],
+    "request": {
+      "name": "a",
+      "order_by": [
+        "name"
+      ],
+      "page": 0,
+      "page_size": 2
+    }
+  },
+  {
+    "endpoint": "projects.get_all",
+    "repository": [
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "id",
+              "op": "in",
+              "value": [
+                "p1"
+              ]
+            },
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            }
+          ]
+        },
+        "exclude": [
+          "company_origin",
+          "logo_blob",
+          "path"
+        ],
+        "include": null,
+        "kind": "project",
+        "limit": 500,
+        "search": "",
+        "skip": 0,
+        "sort": [
+          {
+            "Field": "company",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "name",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "id",
+            "Desc": false,
+            "TextScore": false
+          }
+        ]
+      }
+    ],
+    "request": {
+      "id": [
+        "p1"
+      ],
+      "search_hidden": true
+    }
+  },
+  {
+    "endpoint": "projects.get_all_ex",
+    "repository": [
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "ne",
+              "value": "hidden"
+            }
+          ]
+        },
+        "exclude": [
+          "company_origin",
+          "logo_blob",
+          "path"
+        ],
+        "include": null,
+        "kind": "project",
+        "limit": 500,
+        "search": "",
+        "skip": 0,
+        "sort": [
+          {
+            "Field": "company",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "name",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "id",
+            "Desc": false,
+            "TextScore": false
+          }
+        ]
+      }
+    ],
+    "request": {}
+  },
+  {
+    "endpoint": "projects.get_all_ex",
+    "repository": [
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "ne",
+              "value": "hidden"
+            }
+          ]
+        },
+        "exclude": [
+          "company_origin",
+          "logo_blob",
+          "path"
+        ],
+        "include": null,
+        "kind": "project",
+        "limit": 500,
+        "search": "",
+        "skip": 0,
+        "sort": [
+          {
+            "Field": "company",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "name",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "id",
+            "Desc": false,
+            "TextScore": false
+          }
+        ]
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "path",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "nin",
+              "value": [
+                "hidden"
+              ]
+            }
+          ]
+        },
+        "exclude": null,
+        "include": [
+          "id",
+          "name",
+          "path"
+        ],
+        "kind": "project",
+        "limit": 0,
+        "search": "",
+        "skip": 0,
+        "sort": null
+      },
+      {
+        "call": "TaskStatsByProject",
+        "match": {
+          "company": {
+            "$in": [
+              "",
+              "c1"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "system_tags": {
+            "$nin": [
+              "archived"
+            ]
+          }
+        }
+      }
+    ],
+    "request": {
+      "include_stats": true
+    }
+  },
+  {
+    "endpoint": "projects.get_all_ex",
+    "repository": [
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "ne",
+              "value": "hidden"
+            }
+          ]
+        },
+        "exclude": [
+          "company_origin",
+          "logo_blob",
+          "path"
+        ],
+        "include": null,
+        "kind": "project",
+        "limit": 500,
+        "search": "",
+        "skip": 0,
+        "sort": [
+          {
+            "Field": "company",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "name",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "id",
+            "Desc": false,
+            "TextScore": false
+          }
+        ]
+      },
+      {
+        "call": "TaskStatsByProject",
+        "match": {
+          "company": {
+            "$in": [
+              "",
+              "c1"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "system_tags": {
+            "$nin": [
+              "archived"
+            ]
+          },
+          "tags": {
+            "$in": [
+              "x"
+            ]
+          }
+        }
+      }
+    ],
+    "request": {
+      "include_stats": true,
+      "include_stats_filter": {
+        "tags": [
+          "x"
+        ]
+      },
+      "stats_with_children": false
+    }
+  },
+  {
+    "endpoint": "projects.get_all_ex",
+    "repository": [
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "ne",
+              "value": "hidden"
+            }
+          ]
+        },
+        "exclude": [
+          "company_origin",
+          "logo_blob",
+          "path"
+        ],
+        "include": null,
+        "kind": "project",
+        "limit": 500,
+        "search": "",
+        "skip": 0,
+        "sort": [
+          {
+            "Field": "company",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "name",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "id",
+            "Desc": false,
+            "TextScore": false
+          }
+        ]
+      },
+      {
+        "call": "CountByField",
+        "field": "project",
+        "kind": "task",
+        "match": {
+          "company": {
+            "$in": [
+              "",
+              "c1"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "system_tags": {
+            "$nin": [
+              "archived"
+            ]
+          }
+        }
+      },
+      {
+        "call": "CountByField",
+        "field": "project",
+        "kind": "model",
+        "match": {
+          "company": {
+            "$in": [
+              "",
+              "c1"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "system_tags": {
+            "$nin": [
+              "archived"
+            ]
+          }
+        }
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "path",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "nin",
+              "value": [
+                "hidden"
+              ]
+            }
+          ]
+        },
+        "exclude": null,
+        "include": [
+          "id",
+          "name",
+          "path"
+        ],
+        "kind": "project",
+        "limit": 0,
+        "search": "",
+        "skip": 0,
+        "sort": null
+      },
+      {
+        "call": "TaskStatsByProject",
+        "match": {
+          "company": {
+            "$in": [
+              "",
+              "c1"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "system_tags": {
+            "$nin": [
+              "archived"
+            ]
+          }
+        }
+      },
+      {
+        "call": "DatasetRuntimeByProject",
+        "match": {
+          "company": {
+            "$in": [
+              "",
+              "c1"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "system_tags": {
+            "$nin": [
+              "archived"
+            ]
+          }
+        }
+      }
+    ],
+    "request": {
+      "check_own_contents": true,
+      "include_dataset_stats": true,
+      "include_stats": true
+    }
+  },
+  {
+    "endpoint": "projects.get_all_ex",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "and": [
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "user",
+              "op": "in",
+              "value": [
+                "u1"
+              ]
+            }
+          ]
+        },
+        "field": "id",
+        "kind": "project"
+      },
+      {
+        "call": "Distinct",
+        "cond": {
+          "and": [
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "user",
+              "op": "in",
+              "value": [
+                "u1"
+              ]
+            }
+          ]
+        },
+        "field": "project",
+        "kind": "task"
+      },
+      {
+        "call": "Distinct",
+        "cond": {
+          "and": [
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "user",
+              "op": "in",
+              "value": [
+                "u1"
+              ]
+            }
+          ]
+        },
+        "field": "project",
+        "kind": "model"
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "field": "id",
+          "op": "in",
+          "value": [
+            "p1",
+            "p2"
+          ]
+        },
+        "exclude": null,
+        "include": [
+          "id",
+          "path"
+        ],
+        "kind": "project",
+        "limit": 0,
+        "search": "",
+        "skip": 0,
+        "sort": null
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "id",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            },
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "ne",
+              "value": "hidden"
+            }
+          ]
+        },
+        "exclude": [
+          "company_origin",
+          "logo_blob",
+          "path"
+        ],
+        "include": null,
+        "kind": "project",
+        "limit": 500,
+        "search": "",
+        "skip": 0,
+        "sort": [
+          {
+            "Field": "company",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "name",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "id",
+            "Desc": false,
+            "TextScore": false
+          }
+        ]
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "path",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "nin",
+              "value": [
+                "hidden"
+              ]
+            },
+            {
+              "field": "id",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            }
+          ]
+        },
+        "exclude": null,
+        "include": [
+          "id",
+          "name",
+          "path"
+        ],
+        "kind": "project",
+        "limit": 0,
+        "search": "",
+        "skip": 0,
+        "sort": null
+      },
+      {
+        "call": "TaskStatsByProject",
+        "match": {
+          "company": {
+            "$in": [
+              "",
+              "c1"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "system_tags": {
+            "$nin": [
+              "archived"
+            ]
+          },
+          "user": {
+            "$in": [
+              "u1"
+            ]
+          }
+        }
+      }
+    ],
+    "request": {
+      "active_users": [
+        "u1"
+      ],
+      "include_stats": true
+    }
+  },
+  {
+    "endpoint": "projects.get_all_ex",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "and": [
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "in",
+              "value": [
+                "dataset"
+              ]
+            },
+            {
+              "field": "basename",
+              "op": "ne",
+              "value": ".datasets"
+            }
+          ]
+        },
+        "field": "id",
+        "kind": "project"
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "field": "id",
+          "op": "in",
+          "value": [
+            "p1",
+            "p2"
+          ]
+        },
+        "exclude": null,
+        "include": [
+          "id",
+          "path"
+        ],
+        "kind": "project",
+        "limit": 0,
+        "search": "",
+        "skip": 0,
+        "sort": null
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "id",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            },
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "ne",
+              "value": "hidden"
+            }
+          ]
+        },
+        "exclude": [
+          "company_origin",
+          "logo_blob",
+          "path"
+        ],
+        "include": null,
+        "kind": "project",
+        "limit": 500,
+        "search": "",
+        "skip": 0,
+        "sort": [
+          {
+            "Field": "company",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "name",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "id",
+            "Desc": false,
+            "TextScore": false
+          }
+        ]
+      },
+      {
+        "call": "CountByField",
+        "field": "parent",
+        "kind": "project",
+        "match": {
+          "company": {
+            "$in": [
+              "",
+              "c1"
+            ]
+          },
+          "parent": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "system_tags": {
+            "$in": [
+              "dataset"
+            ]
+          }
+        }
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "path",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            },
+            {
+              "field": "id",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            }
+          ]
+        },
+        "exclude": null,
+        "include": [
+          "id",
+          "name",
+          "path"
+        ],
+        "kind": "project",
+        "limit": 0,
+        "search": "",
+        "skip": 0,
+        "sort": null
+      },
+      {
+        "call": "ChildProjectStats",
+        "field": "parent",
+        "match": {
+          "company": {
+            "$in": [
+              "",
+              "c1"
+            ]
+          },
+          "parent": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "system_tags": {
+            "$in": [
+              "dataset"
+            ]
+          }
+        }
+      }
+    ],
+    "request": {
+      "check_own_contents": true,
+      "children_type": "dataset",
+      "include_stats": true
+    }
+  },
+  {
+    "endpoint": "projects.get_all_ex",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "and": [
+            {
+              "and": [
+                {
+                  "field": "company",
+                  "op": "in",
+                  "value": [
+                    "c1",
+                    ""
+                  ]
+                },
+                {
+                  "field": "tags",
+                  "op": "in",
+                  "value": [
+                    "t"
+                  ]
+                }
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "in",
+              "value": [
+                "pipeline"
+              ]
+            },
+            {
+              "field": "basename",
+              "op": "ne",
+              "value": ".pipelines"
+            }
+          ]
+        },
+        "field": "id",
+        "kind": "project"
+      }
+    ],
+    "request": {
+      "children_tags": [
+        "t"
+      ],
+      "children_type": "pipeline",
+      "include_stats": true
+    }
+  },
+  {
+    "endpoint": "projects.get_all_ex",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "field": "path",
+          "op": "in",
+          "value": [
+            "p1"
+          ]
+        },
+        "field": "id",
+        "kind": "project"
+      },
+      {
+        "call": "Distinct",
+        "cond": {
+          "and": [
+            {
+              "and": [
+                {
+                  "field": "company",
+                  "op": "in",
+                  "value": [
+                    "c1",
+                    ""
+                  ]
+                },
+                {
+                  "field": "system_tags",
+                  "op": "in",
+                  "value": [
+                    "reports"
+                  ]
+                }
+              ]
+            },
+            {
+              "field": "project",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            }
+          ]
+        },
+        "field": "project",
+        "kind": "task"
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "field": "id",
+          "op": "in",
+          "value": [
+            "p1"
+          ]
+        },
+        "exclude": null,
+        "include": [
+          "id",
+          "path"
+        ],
+        "kind": "project",
+        "limit": 0,
+        "search": "",
+        "skip": 0,
+        "sort": null
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "id",
+              "op": "in",
+              "value": [
+                "p1"
+              ]
+            },
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            }
+          ]
+        },
+        "exclude": [
+          "company_origin",
+          "logo_blob",
+          "path"
+        ],
+        "include": null,
+        "kind": "project",
+        "limit": 500,
+        "search": "",
+        "skip": 0,
+        "sort": [
+          {
+            "Field": "company",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "name",
+            "Desc": false,
+            "TextScore": false
+          },
+          {
+            "Field": "id",
+            "Desc": false,
+            "TextScore": false
+          }
+        ]
+      }
+    ],
+    "request": {
+      "children_type": "report",
+      "id": [
+        "p1"
+      ]
+    }
+  },
+  {
+    "endpoint": "projects.get_all_ex",
+    "repository": [
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "or": [
+                {
+                  "field": "parent",
+                  "op": "exists",
+                  "value": false
+                },
+                {
+                  "field": "parent",
+                  "op": "eq",
+                  "value": []
+                },
+                {
+                  "field": "parent",
+                  "op": "eq",
+                  "value": null
+                }
+              ]
+            },
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "ne",
+              "value": "hidden"
+            }
+          ]
+        },
+        "exclude": [
+          "company_origin",
+          "logo_blob",
+          "path"
+        ],
+        "include": null,
+        "kind": "project",
+        "limit": 500,
+        "search": "abc",
+        "skip": 0,
+        "sort": [
+          {
+            "Field": "last_update",
+            "Desc": true,
+            "TextScore": false
+          },
+          {
+            "Field": "id",
+            "Desc": false,
+            "TextScore": false
+          }
+        ]
+      }
+    ],
+    "request": {
+      "order_by": [
+        "-last_update"
+      ],
+      "search_text": "abc",
+      "shallow_search": true
+    }
+  },
+  {
+    "endpoint": "projects.get_unique_metric_variants",
+    "repository": [
+      {
+        "call": "MetricVariants",
+        "ids": null,
+        "kind": "task",
+        "scope": {
+          "Company": "c1",
+          "AllowPublic": true,
+          "NoProjectFilter": true,
+          "Projects": null,
+          "NullProject": false
+        }
+      }
+    ],
+    "request": {}
+  },
+  {
+    "endpoint": "projects.get_unique_metric_variants",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "field": "path",
+          "op": "in",
+          "value": [
+            "p1"
+          ]
+        },
+        "field": "id",
+        "kind": "project"
+      },
+      {
+        "call": "MetricVariants",
+        "ids": [
+          "t1"
+        ],
+        "kind": "task",
+        "scope": {
+          "Company": "c1",
+          "AllowPublic": true,
+          "NoProjectFilter": false,
+          "Projects": [
+            "p1",
+            "p2"
+          ],
+          "NullProject": false
+        }
+      }
+    ],
+    "request": {
+      "ids": [
+        "t1"
+      ],
+      "project": "p1"
+    }
+  },
+  {
+    "endpoint": "projects.get_unique_metric_variants",
+    "repository": [
+      {
+        "call": "MetricVariants",
+        "ids": null,
+        "kind": "model",
+        "scope": {
+          "Company": "c1",
+          "AllowPublic": true,
+          "NoProjectFilter": false,
+          "Projects": [
+            "p1"
+          ],
+          "NullProject": false
+        }
+      }
+    ],
+    "request": {
+      "include_subprojects": false,
+      "model_metrics": true,
+      "project": "p1"
+    }
+  },
+  {
+    "endpoint": "projects.get_hyper_parameters",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "field": "path",
+          "op": "in",
+          "value": [
+            "p1"
+          ]
+        },
+        "field": "id",
+        "kind": "project"
+      },
+      {
+        "call": "HyperparamKeys",
+        "limit": 10,
+        "scope": {
+          "Company": "c1",
+          "AllowPublic": true,
+          "NoProjectFilter": false,
+          "Projects": [
+            "p1",
+            "p2"
+          ],
+          "NullProject": false
+        },
+        "skip": 10
+      }
+    ],
+    "request": {
+      "page": 1,
+      "page_size": 10,
+      "project": "p1"
+    }
+  },
+  {
+    "endpoint": "projects.get_model_metadata_keys",
+    "repository": [
+      {
+        "call": "ModelMetadataKeys",
+        "limit": 500,
+        "scope": {
+          "Company": "c1",
+          "AllowPublic": true,
+          "NoProjectFilter": true,
+          "Projects": null,
+          "NullProject": false
+        },
+        "skip": 0
+      }
+    ],
+    "request": {}
+  },
+  {
+    "endpoint": "projects.get_hyperparam_values",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "field": "path",
+          "op": "in",
+          "value": [
+            "p1"
+          ]
+        },
+        "field": "id",
+        "kind": "project"
+      },
+      {
+        "call": "LastUpdate",
+        "key": "hyperparams.Args.lr",
+        "kind": "task",
+        "scope": {
+          "Company": "c1",
+          "AllowPublic": true,
+          "NoProjectFilter": false,
+          "Projects": [
+            "p1",
+            "p2"
+          ],
+          "NullProject": true
+        }
+      }
+    ],
+    "request": {
+      "name": "lr",
+      "pattern": "1",
+      "projects": [
+        "p1",
+        null
+      ],
+      "section": "Args"
+    }
+  },
+  {
+    "endpoint": "projects.get_model_metadata_values",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "field": "path",
+          "op": "in",
+          "value": [
+            "p1"
+          ]
+        },
+        "field": "id",
+        "kind": "project"
+      },
+      {
+        "call": "LastUpdate",
+        "key": "metadata.k",
+        "kind": "model",
+        "scope": {
+          "Company": "c1",
+          "AllowPublic": true,
+          "NoProjectFilter": false,
+          "Projects": [
+            "p1",
+            "p2"
+          ],
+          "NullProject": false
+        }
+      }
+    ],
+    "request": {
+      "key": "k",
+      "projects": [
+        "p1"
+      ]
+    }
+  },
+  {
+    "endpoint": "projects.get_project_tags",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "field": "path",
+          "op": "in",
+          "value": [
+            "p1"
+          ]
+        },
+        "field": "id",
+        "kind": "project"
+      },
+      {
+        "call": "Distinct",
+        "cond": {
+          "and": [
+            {
+              "and": [
+                {
+                  "field": "company",
+                  "op": "eq",
+                  "value": "c1"
+                },
+                {
+                  "field": "tags",
+                  "op": "in",
+                  "value": [
+                    "a"
+                  ]
+                }
+              ]
+            },
+            {
+              "field": "id",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            }
+          ]
+        },
+        "field": "tags",
+        "kind": "project"
+      },
+      {
+        "call": "Distinct",
+        "cond": {
+          "and": [
+            {
+              "and": [
+                {
+                  "field": "company",
+                  "op": "eq",
+                  "value": "c1"
+                },
+                {
+                  "field": "tags",
+                  "op": "in",
+                  "value": [
+                    "a"
+                  ]
+                }
+              ]
+            },
+            {
+              "field": "id",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            }
+          ]
+        },
+        "field": "system_tags",
+        "kind": "project"
+      }
+    ],
+    "request": {
+      "filter": {
+        "tags": [
+          "a"
+        ]
+      },
+      "include_system": true,
+      "projects": [
+        "p1"
+      ]
+    }
+  },
+  {
+    "endpoint": "projects.get_task_tags",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "field": "path",
+          "op": "in",
+          "value": [
+            "p1"
+          ]
+        },
+        "field": "id",
+        "kind": "project"
+      },
+      {
+        "call": "Distinct",
+        "cond": {
+          "and": [
+            {
+              "field": "company",
+              "op": "eq",
+              "value": "c1"
+            },
+            {
+              "field": "project",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            }
+          ]
+        },
+        "field": "tags",
+        "kind": "task"
+      },
+      {
+        "call": "Distinct",
+        "cond": {
+          "field": "path",
+          "op": "in",
+          "value": [
+            "p1"
+          ]
+        },
+        "field": "id",
+        "kind": "project"
+      },
+      {
+        "call": "Distinct",
+        "cond": {
+          "and": [
+            {
+              "field": "company",
+              "op": "eq",
+              "value": "c1"
+            },
+            {
+              "field": "project",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            }
+          ]
+        },
+        "field": "system_tags",
+        "kind": "task"
+      }
+    ],
+    "request": {
+      "include_system": true,
+      "projects": [
+        "p1"
+      ]
+    }
+  },
+  {
+    "endpoint": "projects.get_model_tags",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "and": [
+            {
+              "field": "company",
+              "op": "eq",
+              "value": "c1"
+            },
+            {
+              "field": "tags",
+              "op": "in",
+              "value": [
+                "a"
+              ]
+            }
+          ]
+        },
+        "field": "tags",
+        "kind": "model"
+      }
+    ],
+    "request": {
+      "filter": {
+        "tags": [
+          "a"
+        ]
+      }
+    }
+  },
+  {
+    "endpoint": "projects.get_task_parents",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "field": "path",
+          "op": "in",
+          "value": [
+            "p1"
+          ]
+        },
+        "field": "id",
+        "kind": "project"
+      },
+      {
+        "call": "Distinct",
+        "cond": {
+          "and": [
+            {
+              "and": [
+                {
+                  "field": "company",
+                  "op": "in",
+                  "value": [
+                    "c1",
+                    ""
+                  ]
+                },
+                {
+                  "field": "project",
+                  "op": "in",
+                  "value": [
+                    "p1",
+                    "p2"
+                  ]
+                }
+              ]
+            },
+            {
+              "field": "system_tags",
+              "op": "nin",
+              "value": [
+                "archived"
+              ]
+            }
+          ]
+        },
+        "field": "parent",
+        "kind": "task"
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "id",
+              "op": "in",
+              "value": [
+                "t0"
+              ]
+            },
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "name",
+              "op": "regex",
+              "value": {
+                "Pattern": "t",
+                "IgnoreCase": false
+              }
+            }
+          ]
+        },
+        "exclude": null,
+        "include": [
+          "id",
+          "name",
+          "project"
+        ],
+        "kind": "task",
+        "limit": 500,
+        "search": "",
+        "skip": 0,
+        "sort": [
+          {
+            "Field": "id",
+            "Desc": false,
+            "TextScore": false
+          }
+        ]
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "and": [
+            {
+              "field": "id",
+              "op": "in",
+              "value": [
+                "p2"
+              ]
+            },
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            }
+          ]
+        },
+        "exclude": null,
+        "include": [
+          "id",
+          "name"
+        ],
+        "kind": "project",
+        "limit": 0,
+        "search": "",
+        "skip": 0,
+        "sort": null
+      }
+    ],
+    "request": {
+      "projects": [
+        "p1"
+      ],
+      "task_name": "t",
+      "tasks_state": "active"
+    }
+  },
+  {
+    "endpoint": "projects.get_user_names",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "field": "path",
+          "op": "in",
+          "value": [
+            "p1"
+          ]
+        },
+        "field": "id",
+        "kind": "project"
+      },
+      {
+        "call": "Distinct",
+        "cond": {
+          "and": [
+            {
+              "field": "company",
+              "op": "in",
+              "value": [
+                "c1",
+                ""
+              ]
+            },
+            {
+              "field": "project",
+              "op": "in",
+              "value": [
+                "p1",
+                "p2"
+              ]
+            }
+          ]
+        },
+        "field": "user",
+        "kind": "model"
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "field": "id",
+          "op": "in",
+          "value": [
+            "u1"
+          ]
+        },
+        "exclude": null,
+        "include": [
+          "id",
+          "name"
+        ],
+        "kind": "user",
+        "limit": 0,
+        "search": "",
+        "skip": 0,
+        "sort": null
+      }
+    ],
+    "request": {
+      "entity": "model",
+      "projects": [
+        "p1"
+      ]
+    }
+  },
+  {
+    "endpoint": "projects.get_user_names",
+    "repository": [
+      {
+        "call": "Distinct",
+        "cond": {
+          "field": "company",
+          "op": "in",
+          "value": [
+            "c1",
+            ""
+          ]
+        },
+        "field": "user",
+        "kind": "task"
+      },
+      {
+        "call": "Find",
+        "cond": {
+          "field": "id",
+          "op": "in",
+          "value": [
+            "u1"
+          ]
+        },
+        "exclude": null,
+        "include": [
+          "id",
+          "name"
+        ],
+        "kind": "user",
+        "limit": 0,
+        "search": "",
+        "skip": 0,
+        "sort": null
+      }
+    ],
+    "request": {}
+  }
+]
