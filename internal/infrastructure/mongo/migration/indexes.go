@@ -249,6 +249,7 @@ func textIndex(name string, weights bson.M) mongo.IndexModel {
 
 // documentDBTextIndex declares the fields as real text keys, since DocumentDB rejects the internal
 // _fts/_ftsx spec, and skips _id and array fields, which DocumentDB text indexes do not support.
+// default_language is not set: DocumentDB rejects the field and only supports English.
 func documentDBTextIndex(name string, weights bson.M) mongo.IndexModel {
 	fields := make([]string, 0, len(weights))
 	for field := range weights {
@@ -263,5 +264,5 @@ func documentDBTextIndex(name string, weights bson.M) mongo.IndexModel {
 		keys[i] = bson.E{Key: field, Value: "text"}
 		kept[field] = weights[field]
 	}
-	return mongo.IndexModel{Keys: keys, Options: options.Index().SetName(name).SetWeights(kept).SetDefaultLanguage("english")}
+	return mongo.IndexModel{Keys: keys, Options: options.Index().SetName(name).SetWeights(kept)}
 }
