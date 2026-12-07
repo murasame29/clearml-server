@@ -1,7 +1,7 @@
-// Package apierr builds the ClearML API errors (code, subcode, message, data) of apiserver/apierrors.
+// Package apierr builds the ClearML API errors (code, subcode, message, data).
 package apierr
 
-//go:generate sh -c "python3 gen_codes.py && gofmt -w codes.go"
+//go:generate sh -c "go run gen_codes.go && gofmt -w codes.go"
 
 import (
 	"errors"

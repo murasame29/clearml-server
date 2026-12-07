@@ -6,7 +6,6 @@
 </br>Experiment Manager, ML-Ops and Data-Management**
 
 [![GitHub license](https://img.shields.io/badge/license-SSPL-green.svg)](https://img.shields.io/badge/license-SSPL-green.svg)
-[![Python versions](https://img.shields.io/badge/python-3.11-blue.svg)](https://img.shields.io/badge/python-3.11-blue.svg)
 [![GitHub version](https://img.shields.io/github/release-pre/clearml/clearml-server.svg)](https://img.shields.io/github/release-pre/clearml/clearml-server.svg)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/clearml)](https://artifacthub.io/packages/search?repo=clearml)
 
@@ -28,6 +27,12 @@ The **ClearML Server** contains the following components:
 * Locally-hosted file server for storing images and models making them easily accessible using the Web-App
 
 You can quickly [deploy](#launching-the-clearml-server)  your **ClearML Server** using Docker, AWS EC2 AMI, or Kubernetes. 
+
+## Development
+
+The server is implemented in Go; see [repository layout](docs/repository-layout.md).
+Compatibility with the Python server is checked against the `clearml/server` image
+(`test/compat`, `test/upgrade`, `test/python-api`).
 
 ## System design
 
@@ -61,19 +66,15 @@ For example, to see if port `8080` is in use:
 
         netstat -an |find /i "8080"
    
-### Launching   
-    
-Launch The **ClearML Server** in any of the following formats:
+### Launching
 
-- Pre-built [AWS EC2 AMI](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_aws_ec2_ami)
-- Pre-built [GCP Custom Image](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_gcp)
-- Pre-built Docker Image
-    - [Linux](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_linux_mac)
-    - [macOS](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_linux_mac)
-    - [Windows 10](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_win)
-- Kubernetes    
-    - [Kubernetes Helm](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_kubernetes_helm)
-    - Manual [Kubernetes installation](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_kubernetes)
+Build and start the Go stack with Docker Compose:
+
+```bash
+docker compose -f docker/compose.go.yaml up -d --build
+```
+
+See [deploy/README.md](deploy/README.md) for data directory ownership, login modes and configuration.
 
 ## Connecting ClearML to your ClearML Server
 
@@ -129,70 +130,16 @@ The **ClearML Server** provides a few additional useful features, which can be m
 
 ## Restarting ClearML Server
 
-To restart the **ClearML Server**, you must first stop the containers, and then restart them.
-
-   ```bash
-   docker-compose down
-   docker-compose -f docker-compose.yml up
-   ```
+```bash
+docker compose -f docker/compose.go.yaml down
+docker compose -f docker/compose.go.yaml up -d
+```
 
 ## Upgrading <a name="upgrade"></a>
 
-**ClearML Server** releases are also reflected in the [docker compose configuration file](https://github.com/clearml/clearml-server/blob/master/docker/docker-compose.yml).  
-We strongly encourage you to keep your **ClearML Server** up to date, by keeping up with the current release.
-
-**Note**: The following upgrade instructions use the Linux OS as an example.
-
-To upgrade your existing **ClearML Server** deployment:
-
-1. Shut down the docker containers
-   ```bash
-   docker-compose down
-   ```
-
-1. We highly recommend backing up your data directory before upgrading.
-
-   Assuming your data directory is `/opt/clearml`, to archive all data into `~/clearml_backup.tgz` execute:
-
-   ```bash
-   sudo tar czvf ~/clearml_backup.tgz /opt/clearml/data
-   ```    
-
-   <details>
-   <summary>Restore instructions:</summary>
-
-   To restore this example backup, execute:
-   ```bash
-   sudo rm -R /opt/clearml/data
-   sudo tar -xzf ~/clearml_backup.tgz -C /opt/clearml/data
-   ```
-   </details>
-
-1. Download the latest `docker-compose.yml` file.
-
-   ```bash
-   curl https://raw.githubusercontent.com/clearml/clearml-server/master/docker/docker-compose.yml -o docker-compose.yml 
-   ```
-
-1. Configure the ClearML-Agent Services (not supported on Windows installation). 
-   If `CLEARML_HOST_IP` is not provided, ClearML-Agent Services will use the external 
-   public address of the **ClearML Server**. If `CLEARML_AGENT_GIT_USER` / `CLEARML_AGENT_GIT_PASS` are not provided, 
-   the ClearML-Agent Services will not be able to access any private repositories for running service tasks.
-   
-   ```bash
-   export CLEARML_HOST_IP=server_host_ip_here
-   export CLEARML_AGENT_GIT_USER=git_username_here
-   export CLEARML_AGENT_GIT_PASS=git_password_here
-   ```
-
-1. Spin up the docker containers, it will automatically pull the latest **ClearML Server** build    
-   ```bash
-   docker-compose -f docker-compose.yml pull
-   docker-compose -f docker-compose.yml up
-   ```
-
-**\* If something went wrong along the way, check our FAQ: [Common Docker Upgrade Errors](https://clear.ml/docs/latest/docs/faq/).**
-
+Back up `/opt/clearml/data` before upgrading, then rebuild and restart the stack.
+A database created by the Python server (`clearml/server` 2.4.0) can be switched to the Go server in place;
+[deploy/README.md](deploy/README.md) lists the file ownership change it needs, and `test/upgrade/run.sh` checks the switch.
 
 ## Community & Support
 

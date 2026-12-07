@@ -22,7 +22,7 @@ type Deps struct {
 	Logger   *slog.Logger
 }
 
-// Service implements the task lifecycle operations of apiserver/services/tasks.py.
+// Service implements the task lifecycle operations of the Python tasks service.
 type Service struct {
 	tasks    TaskRepository
 	queues   QueueRepository

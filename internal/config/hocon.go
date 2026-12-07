@@ -35,16 +35,16 @@ func hoconDirectories() []string {
 		dirs = append(dirs, filepath.SplitList(value)...)
 	} else {
 		candidates := []string{
-			"apiserver/config/default",
+			"config/default/apiserver",
 			"/opt/clearml/apiserver/config/default",
 		}
 		if _, file, _, ok := runtime.Caller(0); ok {
 			candidates = append(candidates,
-				filepath.Join(filepath.Dir(file), "..", "..", "apiserver", "config", "default"),
-				filepath.Join(filepath.Dir(file), "..", "..", "fileserver", "config", "default"),
+				filepath.Join(filepath.Dir(file), "..", "..", "config", "default", "apiserver"),
+				filepath.Join(filepath.Dir(file), "..", "..", "config", "default", "fileserver"),
 			)
 		}
-		candidates = append(candidates, "fileserver/config/default", "/opt/clearml/fileserver/config/default")
+		candidates = append(candidates, "config/default/fileserver", "/opt/clearml/fileserver/config/default")
 		for _, candidate := range candidates {
 			if info, err := os.Stat(candidate); err == nil && info.IsDir() {
 				dirs = append(dirs, candidate)

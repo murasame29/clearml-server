@@ -1,4 +1,4 @@
-// Command async-delete removes files scheduled in url_to_delete (port of apiserver/jobs/async_urls_delete.py).
+// Command async-delete removes files scheduled in url_to_delete (port of the Python async_urls_delete job).
 package main
 
 import (

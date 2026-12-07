@@ -1,23 +1,20 @@
 #!/usr/bin/env python3
 """Generate docs/compat/endpoints.json and docs/compat/endpoint-matrix.md.
 
-Parses apiserver/schema/services/*.conf (HOCON subset, stdlib only), the
-@endpoint decorators in apiserver/services/**/*.py (via ast) and Go sources
+Parses assets/schema/services/*.conf (HOCON subset, stdlib only) and Go sources
 under internal/ to report implementation status. Output is deterministic.
 
 Usage: python3 hack/api_inventory.py [--check]
   --check  exit 1 if the generated files differ from the committed ones.
 """
 import argparse
-import ast
 import json
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMA_DIR = ROOT / "apiserver" / "schema" / "services"
-SERVICES_DIR = ROOT / "apiserver" / "services"
+SCHEMA_DIR = ROOT / "assets" / "schema" / "services"
 GO_DIR = ROOT / "internal"
 OUT_DIR = ROOT / "docs" / "compat"
 VERSION_RE = re.compile(r"^\d+\.\d+$")
@@ -244,47 +241,6 @@ def load_schema():
     return services
 
 
-def model_name(node):
-    if node is None:
-        return None
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute):
-        return node.attr
-    return ast.unparse(node)
-
-
-def load_python_endpoints():
-    found = {}
-    for path in sorted(SERVICES_DIR.rglob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        for node in ast.walk(tree):
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
-            for dec in node.decorator_list:
-                if not (
-                    isinstance(dec, ast.Call)
-                    and isinstance(dec.func, ast.Name)
-                    and dec.func.id == "endpoint"
-                    and dec.args
-                    and isinstance(dec.args[0], ast.Constant)
-                ):
-                    continue
-                kw = {k.arg: k.value for k in dec.keywords}
-                min_version = kw.get("min_version")
-                entry = found.setdefault(dec.args[0].value, {"impls": []})
-                entry["impls"].append(
-                    {
-                        "min_version": min_version.value if isinstance(min_version, ast.Constant) else "1.0",
-                        "request_model": model_name(kw.get("request_data_model")),
-                        "response_model": model_name(kw.get("response_data_model")),
-                        "source": f"{path.relative_to(ROOT)}",
-                        "function": node.name,
-                    }
-                )
-    return found
-
-
 def load_go_implementations(names):
     impl = {}
     if not GO_DIR.is_dir():
@@ -305,27 +261,19 @@ def join_unique(values):
 
 def build():
     schema = load_schema()
-    py = load_python_endpoints()
     go = load_go_implementations(set(schema))
     endpoints = []
     for name in sorted(schema):
         ep = dict(schema[name])
-        impls = py.get(name, {}).get("impls", [])
-        ep["request_models"] = join_unique(i["request_model"] for i in impls)
-        ep["response_models"] = join_unique(i["response_model"] for i in impls)
-        ep["python_sources"] = join_unique(i["source"] for i in impls)
-        ep["python_implemented"] = bool(impls)
         ep["go_sources"] = go.get(name, [])
         ep["go_status"] = "implemented" if name in go else "missing"
         endpoints.append(ep)
-    orphan_py = sorted(set(py) - set(schema))
     return {
         "summary": {
             "endpoints": len(endpoints),
             "versions": sum(len(e["versions"]) for e in endpoints),
             "go_implemented": sum(e["go_status"] == "implemented" for e in endpoints),
             "go_missing": sum(e["go_status"] == "missing" for e in endpoints),
-            "python_decorated_without_schema": orphan_py,
         },
         "endpoints": endpoints,
     }
@@ -345,33 +293,26 @@ def render_markdown(data):
         f"Endpoints: {s['endpoints']}. Registered versions: {s['versions']}. "
         f"Go implemented: {s['go_implemented']}. Go missing: {s['go_missing']}.",
         "",
-        "Request/response models are the Python API model names from the `@endpoint` "
-        "decorator; `-` means the endpoint declares none (schema-only or untyped). "
         "Go status is `implemented` when a non-test Go file under `internal/` "
         "contains the endpoint name as a string literal.",
         "",
-        "| Endpoint | Versions | Authorize | Roles | Internal | Request model | Response model | Source | Go status |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Endpoint | Versions | Authorize | Roles | Internal | Source | Go status |",
+        "|---|---|---|---|---|---|---|",
     ]
     for e in data["endpoints"]:
-        source = join_unique([e["schema_file"]] + e["python_sources"])
+        source = e["schema_file"]
         go_cell = "implemented (" + ", ".join(f"`{p}`" for p in e["go_sources"]) + ")" if e["go_sources"] else "missing"
         lines.append(
-            "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} |".format(
+            "| `{}` | {} | {} | {} | {} | {} | {} |".format(
                 e["name"],
                 ", ".join(v["version"] for v in e["versions"]),
                 str(e["authorize"]).lower(),
                 cell(e["allow_roles"]),
                 str(e["internal"]).lower(),
-                cell(e["request_models"]),
-                cell(e["response_models"]),
-                cell(source),
+                cell([source]),
                 go_cell,
             )
         )
-    if s["python_decorated_without_schema"]:
-        lines += ["", "## Python endpoints without a schema entry", ""]
-        lines += [f"- `{n}`" for n in s["python_decorated_without_schema"]]
     return "\n".join(lines) + "\n"
 
 

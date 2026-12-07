@@ -1,4 +1,4 @@
-// Package migration ports apiserver/mongo/initialize and apiserver/mongo/migrations.
+// Package migration ports the Python mongo initialize and migrations modules.
 package migration
 
 import (

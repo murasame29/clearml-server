@@ -36,7 +36,7 @@ APIs used by the Go implementation, taken from the code, and where each was chec
 
 | Feature | Used for | OpenSearch domain | Checked |
 | --- | --- | --- | --- |
-| Composable index templates and component templates (`_index_template`, `_component_template`, `composed_of`, `priority`) | `apiserver/elastic/index_templates` | Supported by OpenSearch (see [index templates](https://docs.opensearch.org/latest/api-reference/index-apis/create-index-template/) and [component templates](https://docs.opensearch.org/latest/api-reference/index-apis/component-template/)) | All templates install on OpenSearch 2.19.8 and 3.10.1 |
+| Composable index templates and component templates (`_index_template`, `_component_template`, `composed_of`, `priority`) | `assets/elastic/index_templates` | Supported by OpenSearch (see [index templates](https://docs.opensearch.org/latest/api-reference/index-apis/create-index-template/) and [component templates](https://docs.opensearch.org/latest/api-reference/index-apis/component-template/)) | All templates install on OpenSearch 2.19.8 and 3.10.1 |
 | `_search` with `terms`, `date_histogram`, `avg`/`min`/`max`, `cardinality`, `top_hits`, `composite`, `exists`, `range`, `missing`, `_source` filtering, `sort` | event and metric queries | Supported | compat sweep and scenarios, Web E2E on both versions |
 | `search_after` pagination | event listing | Supported | same |
 | Scroll (`scroll` parameter and `_search/scroll`) | plot and debug-image reads | Supported on domains ([scroll API](https://docs.opensearch.org/latest/api-reference/search-apis/scroll/)); the AWS operation table for 2.17 and earlier lists `_search/scroll` | Web E2E (graphs) |

@@ -24,7 +24,7 @@ func build(def apierr.Def) func(string, ...Arg) *Error {
 	}
 }
 
-// API errors of apiserver/apierrors/errors.conf used by the task editing use case.
+// API errors of assets/apierrors/errors.conf used by the task editing use case.
 var (
 	InvalidID                   = build(apierr.InvalidID)
 	MissingRequiredFields       = build(apierr.MissingRequiredFields)

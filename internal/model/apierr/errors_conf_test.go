@@ -14,11 +14,11 @@ var (
 	entryPattern = regexp.MustCompile(`^\s*(\d+):\s*\["[^"]+",\s*"((?:[^"\\]|\\.)*)"\]`)
 )
 
-// TestCodesMatchErrorsConf fails when codes.go drifts from apiserver/apierrors/errors.conf.
+// TestCodesMatchErrorsConf fails when codes.go drifts from assets/apierrors/errors.conf.
 func TestCodesMatchErrorsConf(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "apiserver", "apierrors", "errors.conf"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "assets", "apierrors", "errors.conf"))
 	if err != nil {
-		t.Skipf("errors.conf is not available: %v", err)
+		t.Fatalf("errors.conf is not available: %v", err)
 	}
 	defined := map[[2]int]string{}
 	code := 0
