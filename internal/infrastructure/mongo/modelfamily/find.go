@@ -673,6 +673,15 @@ func (s *Store) saveScroll(ctx context.Context, st *scrollState) error {
 	return nil
 }
 
+func joinFilter(p app.ListParams, ids []string) bson.D {
+	filter := bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: ids}}}}
+	companies := []string{p.Company}
+	if p.AllowPublic && p.Company != "" {
+		companies = append(companies, "")
+	}
+	return append(filter, bson.E{Key: "company", Value: bson.D{{Key: "$in", Value: companies}}})
+}
+
 // joinReferences expands reference ids, joining referenced documents for projected sub-fields.
 func (s *Store) joinReferences(ctx context.Context, p app.ListParams, docs []app.Doc, proj projection) error {
 	joined := map[string]map[string]app.Doc{}
@@ -692,12 +701,7 @@ func (s *Store) joinReferences(ctx context.Context, p app.ListParams, docs []app
 		}
 		ids := sortedKeys(idSet)
 		inc, exc := splitRefProjection(sub)
-		filter := bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: ids}}}}
-		companies := []string{p.Company}
-		if p.AllowPublic && p.Company != "" {
-			companies = append(companies, "")
-		}
-		filter = append(filter, bson.E{Key: "company", Value: bson.D{{Key: "$in", Value: companies}}})
+		filter := joinFilter(p, ids)
 		pr := bson.D{}
 		if len(inc) > 0 {
 			pr = append(pr, bson.E{Key: "_id", Value: 1})

@@ -267,10 +267,7 @@ func (r *Repository) GetTaskData(ctx context.Context, company string, params map
 	if modelEvents {
 		entity = org.ModelEntity
 	}
-	var extra bson.M
-	if !truthy(escaped["search_hidden"]) && !truthy(escaped["id"]) {
-		extra = bson.M{"system_tags": bson.M{"$ne": hiddenTag}}
-	}
+	extra := taskDataExtra(escaped)
 	ret := map[string]any{}
 	defaultOrder := []string{"company", "name"}
 	if modelEvents {
@@ -284,6 +281,13 @@ func (r *Repository) GetTaskData(ctx context.Context, company string, params map
 		return docs, ret, fmt.Errorf("get task data: get many with join: %w", err)
 	}
 	return docs, ret, nil
+}
+
+func taskDataExtra(escaped map[string]any) bson.M {
+	if !truthy(escaped["search_hidden"]) && !truthy(escaped["id"]) {
+		return bson.M{"system_tags": bson.M{"$ne": hiddenTag}}
+	}
+	return nil
 }
 
 func truthy(v any) bool {
@@ -302,9 +306,13 @@ func truthy(v any) bool {
 	return true
 }
 
+func tagsFilter(company string) bson.M {
+	return bson.M{"company": company, "type": "report"}
+}
+
 // Tags returns the distinct tags of the company reports.
 func (r *Repository) Tags(ctx context.Context, company string) ([]string, error) {
-	res := r.db.Collection("task").Distinct(ctx, "tags", bson.M{"company": company, "type": "report"})
+	res := r.db.Collection("task").Distinct(ctx, "tags", tagsFilter(company))
 	if err := res.Err(); err != nil {
 		return nil, dbErr(err)
 	}
