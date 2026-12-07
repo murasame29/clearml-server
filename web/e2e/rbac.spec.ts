@@ -28,7 +28,15 @@ async function ssoSignIn(page: Page, user: string): Promise<void> {
 
 async function dismissWelcome(page: Page): Promise<void> {
   const welcome = page.getByRole('button', { name: 'GET STARTED' });
-  if (await welcome.isVisible({ timeout: 8000 }).catch(() => false)) await welcome.click();
+  try {
+    await welcome.waitFor({ state: 'visible', timeout: 8000 });
+    await welcome.click();
+    await page.getByText('GETTING STARTED').waitFor({ state: 'visible', timeout: 5000 });
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('GETTING STARTED')).toBeHidden();
+  } catch {
+    // The dialog only opens on a first login.
+  }
 }
 
 
@@ -49,7 +57,7 @@ function card(page: Page, name: string) {
 
 type Fixture = { parent: string; parentId: string; view: string; viewId: string; edit: string; editId: string; manage: string; manageId: string };
 
-let fixture: Fixture;
+const fixture: Fixture = { parent: '', parentId: '', view: '', viewId: '', edit: '', editId: '', manage: '', manageId: '' };
 
 async function createProject(name: string): Promise<string> {
   return (await api<{ id: string }>('projects.create', { name })).id;
@@ -71,7 +79,7 @@ test.beforeAll(async () => {
   await grant(viewId, [GROUP], 'view');
   await grant(editId, [GROUP], 'edit');
   await grant(manageId, [GROUP], 'manage');
-  fixture = { parent, parentId, view, viewId, edit, editId, manage, manageId };
+  Object.assign(fixture, { parent, parentId, view, viewId, edit, editId, manage, manageId });
 });
 
 test('Access Rules page lists grants for an administrator', async ({ page }) => {
