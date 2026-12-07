@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "typecheck": "node ./node_modules/typescript7/bin/tsc -b --pretty false",
     "lint": "eslint .",
+    "test": "node --test src/lib/lazy.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "perf:bundle": "node perf/bundle-size.mjs dist",

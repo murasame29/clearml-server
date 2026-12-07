@@ -25,7 +25,7 @@ export default defineConfig({
     outDir: 'dist',
     // Hashed build output; public/assets keeps the unhashed files. nginx caches only /static/ long-term.
     assetsDir: 'static',
-    sourcemap: true,
+    sourcemap: false,
     chunkSizeWarningLimit: 1000,
   },
 });
