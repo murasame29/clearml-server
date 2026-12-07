@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api } from '../../lib/api';
+import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 
 // Request and response shapes follow docs/auth/rbac.md sections 2.3 and 4.1.
@@ -76,31 +76,13 @@ export async function listUserGroups(): Promise<UserGroup[]> {
   return data.groups ?? [];
 }
 
-/** True when the server answered 404, which is how it treats an endpoint it does not register. */
-export function isUnregistered(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 404;
-}
-
-/** Probes whether the server registers the RBAC endpoints; `enabled` is false while pending and when RBAC is off. */
+/** Whether the server enforces RBAC, as reported by users.get_current_user; `pending` while the user loads. */
 export function useRbacStatus(): { enabled: boolean; pending: boolean } {
-  const probe = useQuery({
-    queryKey: ['rbac-enabled'],
-    staleTime: Infinity,
-    retry: false,
-    queryFn: async () => {
-      try {
-        await getMyAccess([]);
-        return true;
-      } catch (error) {
-        if (isUnregistered(error)) return false;
-        throw error;
-      }
-    },
-  });
-  return { enabled: probe.data === true, pending: probe.isPending };
+  const { user, loading } = useAuth();
+  return { enabled: user?.rbacEnabled === true, pending: loading };
 }
 
-/** Whether the server registers the RBAC endpoints; false when RBAC is off. */
+/** Whether RBAC is on; false when it is off. */
 export function useRbacEnabled(): boolean {
   return useRbacStatus().enabled;
 }
@@ -157,4 +139,13 @@ export function useCanManageAccess(projectId: string): boolean {
   const { enabled } = useMyAccess([projectId]);
   const level = useProjectLevel(projectId);
   return enabled && (user?.role === 'admin' || level === 'manage');
+}
+
+const ADMIN_ROLES = ['admin', 'root', 'system'];
+
+/** True when company-wide resources such as queues may be changed: RBAC is off or the caller is an admin. */
+export function useCanAdminister(): boolean {
+  const { user } = useAuth();
+  const { enabled } = useRbacStatus();
+  return !enabled || ADMIN_ROLES.includes(user?.role ?? '');
 }

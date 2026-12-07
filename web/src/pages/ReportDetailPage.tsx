@@ -7,7 +7,7 @@ import { routes } from '../lib/routes';
 import { ConfirmDialog, TagList, ToastHost, toast } from '../features/projects/widgets';
 import { MarkdownEditor, type UploadResult } from '../features/reports/MarkdownEditor';
 import { AddTagMenu, MoveReportDialog } from '../features/reports/ReportParts';
-import { isArchived, isExampleReport, reportsApi, useInvalidateReports, useReportDetail, useReportTags } from '../features/reports/api';
+import { isArchived, useReportReadOnly, reportsApi, useInvalidateReports, useReportDetail, useReportTags } from '../features/reports/api';
 import '../features/projects/projects.css';
 import '../features/reports/reports.css';
 import { errorMessage } from '../lib/json';
@@ -44,7 +44,7 @@ export function ReportDetailPage() {
   const [dialog, setDialog] = useState<'publish' | 'delete' | 'move' | null>(null);
   const [resources, setResources] = useState<Array<{ url: string; unused: boolean }>>([]);
 
-  const example = isExampleReport(report);
+  const readOnly = useReportReadOnly(report);
   const archived = isArchived(report);
   const draft = report?.status !== 'published';
   const printId = 'pr-print-area';
@@ -168,8 +168,8 @@ export function ReportDetailPage() {
         {!editing ? (
           <div className="pr-report-header__actions">
             <div className="pr-report-header__tags">
-              <TagList tags={report.tags} onRemove={example ? undefined : removeTag} />
-              {!example ? (
+              <TagList tags={report.tags} onRemove={readOnly ? undefined : removeTag} />
+              {!readOnly ? (
                 <AddTagMenu
                   existing={report.tags ?? []}
                   allTags={tags.data ?? []}
@@ -186,15 +186,15 @@ export function ReportDetailPage() {
               <IconButton icon="al-ico-copy-to-clipboard" title="Copy report markdown to clipboard" dataId="copyReportMarkdownButton" onClick={copyMarkdown} />
               <IconButton icon="al-ico-pdf" title="Export to PDF" dataId="reportExportToPdfButton" onClick={printReport} />
               <IconButton icon="al-ico-shared-item" title="Share" dataId="shareReportButton" onClick={share} />
-              <IconButton icon="al-ico-move-to" title="Move to Project" dataId="reportMoveToProjectButton" onClick={() => setDialog('move')} />
-              <IconButton icon={archived ? 'al-ico-restore' : 'al-ico-archive'} title={archived ? 'Restore' : 'Archive'} dataId="archiveReportButton" onClick={() => void archive()} />
-              {archived ? <IconButton icon="al-ico-trash" title="Delete" dataId="deleteReportButton" onClick={() => setDialog('delete')} /> : null}
+              <IconButton icon="al-ico-move-to" title="Move to Project" dataId="reportMoveToProjectButton" disabled={readOnly} onClick={() => setDialog('move')} />
+              <IconButton icon={archived ? 'al-ico-restore' : 'al-ico-archive'} title={archived ? 'Restore' : 'Archive'} dataId="archiveReportButton" disabled={readOnly} onClick={() => void archive()} />
+              {archived ? <IconButton icon="al-ico-trash" title="Delete" dataId="deleteReportButton" disabled={readOnly} onClick={() => setDialog('delete')} /> : null}
               {draft ? (
                 <Button
                   variant="primary"
                   data-id="publishReportButton"
                   icon={<span className="al-icon al-ico-publish" />}
-                  disabled={!report.report?.trim()}
+                  disabled={readOnly || !report.report?.trim()}
                   title={!report.report?.trim() ? "Can't publish an empty report" : undefined}
                   onClick={() => setDialog('publish')}
                 >PUBLISH</Button>
@@ -212,7 +212,7 @@ export function ReportDetailPage() {
         {!editing && showDescription ? (
           <aside className="pr-report-drawer">
             <div className="description">
-              {!example && !editDesc ? <Button variant="outlined" data-id="editReportDescription" onClick={() => { setDesc(report.comment ?? ''); setEditDesc(true); }}>EDIT</Button> : null}
+              {!readOnly && !editDesc ? <Button variant="outlined" data-id="editReportDescription" onClick={() => { setDesc(report.comment ?? ''); setEditDesc(true); }}>EDIT</Button> : null}
               <textarea placeholder="Report description" value={editDesc ? desc : report.comment ?? ''} disabled={!editDesc} onChange={(event) => setDesc(event.target.value)} aria-label="Report description" />
               {editDesc ? (
                 <div className="buttons">
@@ -227,7 +227,7 @@ export function ReportDetailPage() {
           <div id={printId} className="pr-print-area pr-report-print">
             <MarkdownEditor
               data={report.report ?? ''}
-              readOnly={!draft || example}
+              readOnly={!draft || readOnly}
               blockUserScripts={prefs.blockUserScript}
               expandable
               fillHeight={editing}
@@ -237,11 +237,11 @@ export function ReportDetailPage() {
                 await update({ report: markdown });
                 Array.from(window.frames).forEach((frame) => frame.postMessage('renderPlot', '*'));
               }}
-              upload={!example && draft ? upload : undefined}
+              upload={!readOnly && draft ? upload : undefined}
               resources={resources}
               onDeleteResource={(url) => void deleteResource(url)}
               onImageMenuOpened={calculateUnused}
-              noData={!example && draft ? (startEditing) => (
+              noData={!readOnly && draft ? (startEditing) => (
                 <div className="pr-overview__placeholder">
                   <i className="al-icon al-ico-reports xxl" />
                   <div className="pr-no-data-title">THERE&apos;S NOTHING HERE YET…</div>

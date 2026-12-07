@@ -37,6 +37,12 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+type CurrentUserResponse = { user: User; rbac?: { enabled?: boolean } };
+
+function userFrom(data: CurrentUserResponse): User {
+  return { ...data.user, rbacEnabled: data.rbac?.enabled === true };
+}
+
 async function loginModeOrNull(): Promise<LoginMode | null> {
   try {
     return await getLoginMode();
@@ -72,8 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (getToken()) {
         try {
-          const data = await api<{ user: User }>('users.get_current_user', {});
-          if (!scope.cancelled) setUser(data.user);
+          const data = await api<CurrentUserResponse>('users.get_current_user', {});
+          if (!scope.cancelled) setUser(userFrom(data));
         } catch {
           setToken(null);
           if (!scope.cancelled) setUser(null);
@@ -103,8 +109,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (username: string, password: string) => {
     const token = await apiLogin(username, password);
     setToken(token);
-    const data = await api<{ user: User }>('users.get_current_user', {}, { token });
-    setUser(data.user);
+    const data = await api<CurrentUserResponse>('users.get_current_user', {}, { token });
+    setUser(userFrom(data));
   }, []);
 
   const createUser = useCallback(async (credentials: WebCredentials, name: string) => {
@@ -120,16 +126,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const userID = existing?.id ?? await createUser(credentials, name);
     const token = await apiLogin(credentials.userKey, credentials.userSecret, userID);
     setToken(token);
-    const data = await api<{ user: User }>('users.get_current_user', {}, { token });
-    setUser(data.user);
+    const data = await api<CurrentUserResponse>('users.get_current_user', {}, { token });
+    setUser(userFrom(data));
   }, [simpleUsers, createUser]);
 
   const completeSSO = useCallback(async (provider: string) => {
     const token = await loginWithSessionCookie();
     setToken(token);
     setSSOProvider(provider);
-    const data = await api<{ user: User }>('users.get_current_user', {}, { token });
-    setUser(data.user);
+    const data = await api<CurrentUserResponse>('users.get_current_user', {}, { token });
+    setUser(userFrom(data));
   }, []);
 
   const switchCompany = useCallback(async (company: string) => {

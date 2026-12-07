@@ -114,6 +114,7 @@ func newUserRegistration(deps Dependencies) model.Registration {
 			Companies:       authmongo.NewCompanies(deps.Backend),
 			ServerVersion:   settings.ServerVersion,
 			MaxDownloadRows: settings.MaxDownloadItems,
+			RBACEnabled:     deps.Config.APIServer.RBAC.Enabled,
 		}
 		return userapp.RegisterWithService(registry, svc)
 	}}

@@ -21,6 +21,8 @@ type Service struct {
 	Companies       infra.CompanyStore
 	ServerVersion   string
 	MaxDownloadRows int64
+	// RBACEnabled adds `rbac` to get_current_user so the Web can tell RBAC is on; unset leaves the payload as in Python.
+	RBACEnabled bool
 }
 
 func notFound(err error) bool { return errors.Is(err, model.ErrNotFound) }
@@ -325,14 +327,18 @@ func (s *Service) Current(ctx context.Context, id *model.Identity) (map[string]a
 	}
 	user := items[0]
 	user["role"] = id.Role
-	return map[string]any{
+	out := map[string]any{
 		"user": user,
 		"getting_started": map[string]any{
 			"agentName": "clearml", "configure": "clearml-init",
 			"install": "pip install clearml", "packageName": "clearml",
 		},
 		"settings": map[string]any{"max_download_items": s.MaxDownloadRows},
-	}, nil
+	}
+	if s.RBACEnabled {
+		out["rbac"] = map[string]any{"enabled": true}
+	}
+	return out, nil
 }
 
 func allUserFields() []any {

@@ -15,6 +15,7 @@ import {
   useReportsPage,
   type IReport,
 } from '../features/reports/api';
+import { canModify, useProjectLevel } from '../features/access/api';
 import { NestedReportCard } from '../features/reports/NestedReportCard';
 import { MoveReportDialog, NewReportDialog, ReportCard } from '../features/reports/ReportParts';
 import '../features/projects/projects.css';
@@ -52,6 +53,7 @@ export function ReportsPage({ nested = false }: { nested?: boolean }) {
   const { user } = useAuth();
   const onlyMine = useShowOnlyUserWork();
   const invalidate = useInvalidateReports();
+  const canCreate = canModify(useProjectLevel(projectId));
   const archive = searchParams.get('archive') === 'true';
 
   const [search, setSearch] = useState('');
@@ -155,7 +157,7 @@ export function ReportsPage({ nested = false }: { nested?: boolean }) {
                 {archive ? 'EXIT ARCHIVE' : 'OPEN ARCHIVE'}
               </Button>
             ) : null}
-            <Button className="projects-new" variant="primary" icon={<span className="al-ico-add" />} data-id="createNewReport" disabled={archive} onClick={() => setDialog({ type: 'new' })}>NEW REPORT</Button>
+            <Button className="projects-new" variant="primary" icon={<span className="al-ico-add" />} data-id="createNewReport" disabled={archive || !canCreate} onClick={() => setDialog({ type: 'new' })}>NEW REPORT</Button>
           </div>
         </div>
         {loading ? <div className="pr-empty-grid"><Loading /></div> : null}
@@ -164,7 +166,7 @@ export function ReportsPage({ nested = false }: { nested?: boolean }) {
           <div className="pr-empty-grid pr-empty-state">
             <span className="al-icon al-ico-reports" />
             <h4 className="pr-no-data-title">NO REPORTS TO SHOW</h4>
-            {!archive ? <Button variant="primary" data-id="createNewReport" onClick={() => setDialog({ type: 'new' })}>NEW REPORT</Button> : null}
+            {!archive ? <Button variant="primary" data-id="createNewReport" disabled={!canCreate} onClick={() => setDialog({ type: 'new' })}>NEW REPORT</Button> : null}
           </div>
         ) : null}
         {!nested && !loading ? reports.map((report) => (

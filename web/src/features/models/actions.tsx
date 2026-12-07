@@ -5,19 +5,31 @@ import {
   companyId,
 } from './api';
 import { ConfirmDialog, Icon, MenuItem, Popup, toast } from './widgets';
+import { canModify, useMyAccess } from '../access/api';
 import { fireAndForget } from '../../lib/async';
 import { errorMessage } from '../../lib/json';
 
 /** True for example models, which have no company. */
 export const isReadOnly = (m?: ModelRow | null) => !m || !companyId(m);
-const selectable = (models: ModelRow[]) => models.filter((m) => !isReadOnly(m));
+
+/** Tells which models the caller cannot change: examples, and models in projects where RBAC grants only view. */
+export type ModelLock = (m?: ModelRow | null) => boolean;
+
+/** Builds the lock for the given models from the caller's access levels; it equals `isReadOnly` when RBAC is off. */
+export function useModelLock(models: ModelRow[]): ModelLock {
+  const ids = useMemo(() => models.map((m) => m.project?.id ?? ''), [models]);
+  const { levels } = useMyAccess(ids);
+  return useCallback((m) => isReadOnly(m) || !canModify(levels[m?.project?.id ?? ''] ?? 'unrestricted'), [levels]);
+}
+
+const selectable = (models: ModelRow[], locked: ModelLock) => models.filter((m) => !locked(m));
 
 export type MenuAvailability = { available: number; disable: boolean; filtered: ModelRow[] };
 /** Models of a selection that an action applies to. */
-export function availability(models: ModelRow[], kind: 'publish' | 'archive' | 'delete' | 'move' | 'tags'): MenuAvailability {
-  const filtered = kind === 'publish' ? selectable(models).filter((m) => !m.ready)
-    : kind === 'delete' ? selectable(models).filter(modelIsArchived)
-      : selectable(models);
+export function availability(models: ModelRow[], kind: 'publish' | 'archive' | 'delete' | 'move' | 'tags', locked: ModelLock = isReadOnly): MenuAvailability {
+  const filtered = kind === 'publish' ? selectable(models, locked).filter((m) => !m.ready)
+    : kind === 'delete' ? selectable(models, locked).filter(modelIsArchived)
+      : selectable(models, locked);
   return { available: filtered.length, disable: filtered.length === 0, filtered };
 }
 
@@ -261,13 +273,14 @@ export function ModelMenu({
   align?: 'left' | 'right';
 }) {
   const [tagsAnchor, setTagsAnchor] = useState<{ x: number; y: number } | null>(null);
-  const publish = availability(models, 'publish');
-  const del = availability(models, 'delete');
-  const arch = availability(models, 'archive');
-  const move = availability(models, 'move');
-  const tags = availability(models, 'tags');
+  const locked = useModelLock(models);
+  const publish = availability(models, 'publish', locked);
+  const del = availability(models, 'delete', locked);
+  const arch = availability(models, 'archive', locked);
+  const move = availability(models, 'move', locked);
+  const tags = availability(models, 'tags', locked);
   const archivedMode = modelIsArchived(current);
-  const example = isReadOnly(current);
+  const example = locked(current);
   const close = () => { setTagsAnchor(null); onClose(); };
   const selectedTags = useMemo(() => {
     const counts = new Map<string, number>();

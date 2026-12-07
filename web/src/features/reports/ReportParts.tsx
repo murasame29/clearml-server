@@ -6,7 +6,7 @@ import { api } from '../../lib/api';
 import { EntitySelector } from '../projects/EntitySelector';
 import { PROJECTS_ROOT, useProjectPathOptions } from '../projects/ProjectDialogs';
 import { Menu, MenuDivider, MenuItem, OutlinedField, TagList, toast, useMenuClose } from '../projects/widgets';
-import { isExampleReport, projectPathName, type IReport } from './api';
+import { isExampleReport, projectPathName, useReportReadOnly, type IReport } from './api';
 import { errorMessage } from '../../lib/json';
 
 /* ---------- Tags menu (sm-tags-menu) ---------- */
@@ -104,6 +104,7 @@ export function ReportCard({
   onDelete: (report: IReport) => void;
 }) {
   const example = isExampleReport(report);
+  const readOnly = useReportReadOnly(report);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(report.name);
   const nameError = name.trim().length < 3;
@@ -137,7 +138,7 @@ export function ReportCard({
                 {report.project?.name !== '.reports' ? <span className="al-icon al-ico-project-path sm pr-report-card__path" title={cleanProjectPath(report.project?.name)} /> : null}
               </span>
             )}
-            {!hideMenu && !example ? (
+            {!hideMenu && !readOnly ? (
               <Menu
                 className="menu-wrapper"
                 button={({ open, toggle }) => (
@@ -165,7 +166,7 @@ export function ReportCard({
         <div className="line" />
         <div className="comment"><span>{report.comment}</span></div>
         <footer>
-          {!hideMenu && !example ? <TagList tags={report.tags} onRemove={(tag) => onRemoveTag(report, tag)} /> : <TagList tags={report.tags} />}
+          {!hideMenu && !readOnly ? <TagList tags={report.tags} onRemove={(tag) => onRemoveTag(report, tag)} /> : <TagList tags={report.tags} />}
           {example ? <div className="ribbon"><div className="txt">EXAMPLE</div></div> : null}
         </footer>
       </div>
