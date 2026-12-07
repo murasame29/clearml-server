@@ -389,14 +389,9 @@ func GetManyWithJoin(ctx context.Context, db *mongo.Database, e Entity, p FindPa
 	if params == nil {
 		params = map[string]any{}
 	}
-	filterParams := make(map[string]any, len(params))
-	maps.Copy(filterParams, params)
-	query, err := BuildQuery(p.Company, filterParams, e.Options, p.AllowPublic)
+	query, err := entityQuery(e, p)
 	if err != nil {
 		return nil, err
-	}
-	if len(p.Extra) > 0 {
-		query = and(query, p.Extra)
 	}
 	projection := p.Projection
 	if projection == nil {
@@ -416,6 +411,19 @@ func GetManyWithJoin(ctx context.Context, db *mongo.Database, e Entity, p FindPa
 		return nil, err
 	}
 	return docs, nil
+}
+
+func entityQuery(e Entity, p FindParams) (bson.M, error) {
+	filterParams := make(map[string]any, len(p.Params))
+	maps.Copy(filterParams, p.Params)
+	query, err := BuildQuery(p.Company, filterParams, e.Options, p.AllowPublic)
+	if err != nil {
+		return nil, err
+	}
+	if len(p.Extra) > 0 {
+		query = and(query, p.Extra)
+	}
+	return query, nil
 }
 
 type scrollState struct {
@@ -583,6 +591,10 @@ func findMany(ctx context.Context, db *mongo.Database, e Entity, query bson.M, p
 	return out, nil
 }
 
+func joinFilter(_ string, ids []string) bson.M {
+	return bson.M{"_id": bson.M{"$in": ids}}
+}
+
 func joinRefs(ctx context.Context, db *mongo.Database, e Entity, docs []map[string]any, plan projectionPlan) error {
 	joined := map[string]bool{}
 	for _, j := range plan.joins {
@@ -626,7 +638,7 @@ func joinRefs(ctx context.Context, db *mongo.Database, e Entity, docs []map[stri
 			if len(proj) > 0 {
 				opts.SetProjection(proj)
 			}
-			cur, err := db.Collection(j.ref.Coll).Find(ctx, bson.M{"_id": bson.M{"$in": idList}}, opts)
+			cur, err := db.Collection(j.ref.Coll).Find(ctx, joinFilter(j.ref.Coll, idList), opts)
 			if err != nil {
 				return apierr.DataError.New(err.Error())
 			}

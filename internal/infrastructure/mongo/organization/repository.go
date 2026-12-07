@@ -151,29 +151,10 @@ func (r *Repository) Tags(ctx context.Context, company, entity string, includeSy
 	if includeSystem {
 		fields = append(fields, "system_tags")
 	}
-	var ordered [][2]any
-	var clauses []bson.M
-	clauses = append(clauses, bson.M{"company": company})
-	for _, name := range []string{"tags", "system_tags"} {
-		vals := filter[name]
-		if len(vals) == 0 {
-			continue
-		}
-		strs := make([]string, len(vals))
-		for i, v := range vals {
-			strs[i] = fmt.Sprint(v)
-			if v == nil {
-				strs[i] = "None"
-			}
-		}
-		ordered = append(ordered, [2]any{name, strs})
-		q, err := ListFieldQuery(name, vals)
-		if err != nil {
-			return nil, err
-		}
-		clauses = append(clauses, q)
+	query, ordered, err := tagsQuery(company, filter)
+	if err != nil {
+		return nil, err
 	}
-	query := and(clauses...)
 	ret := map[string][]string{}
 	for _, field := range fields {
 		key := tagsCacheKey(company, field, className, ordered)
@@ -205,6 +186,32 @@ func (r *Repository) Tags(ctx context.Context, company, entity string, includeSy
 	return ret, nil
 }
 
+func tagsQuery(company string, filter map[string][]any) (bson.M, [][2]any, error) {
+	var ordered [][2]any
+	var clauses []bson.M
+	clauses = append(clauses, bson.M{"company": company})
+	for _, name := range []string{"tags", "system_tags"} {
+		vals := filter[name]
+		if len(vals) == 0 {
+			continue
+		}
+		strs := make([]string, len(vals))
+		for i, v := range vals {
+			strs[i] = fmt.Sprint(v)
+			if v == nil {
+				strs[i] = "None"
+			}
+		}
+		ordered = append(ordered, [2]any{name, strs})
+		q, err := ListFieldQuery(name, vals)
+		if err != nil {
+			return nil, nil, err
+		}
+		clauses = append(clauses, q)
+	}
+	return and(clauses...), ordered, nil
+}
+
 // Users returns the id/name/avatar of the company users.
 func (r *Repository) Users(ctx context.Context, company string) ([]map[string]any, error) {
 	cur, err := r.db.Collection("user").Find(ctx, bson.M{"company": company},
@@ -227,20 +234,28 @@ var entityOptions = map[string]Options{"project": ProjectOptions, "task": TaskOp
 
 // Count ports get_count (and the limited variant) for projects, tasks and models.
 func (r *Repository) Count(ctx context.Context, entity, company string, data map[string]any, allowPublic, excludeHidden bool, limit int) (int, error) {
+	q, err := countQuery(entity, company, data, allowPublic, excludeHidden)
+	if err != nil {
+		return 0, err
+	}
+	return Count(ctx, r.db, entity, q, limit)
+}
+
+func countQuery(entity, company string, data map[string]any, allowPublic, excludeHidden bool) (bson.M, error) {
 	opts, ok := entityOptions[entity]
 	if !ok {
-		return 0, apierr.ValidationError.New("unsupported entity", "entity", entity)
+		return nil, apierr.ValidationError.New("unsupported entity", "entity", entity)
 	}
 	params := make(map[string]any, len(data))
 	maps.Copy(params, data)
 	q, err := BuildQuery(company, params, opts, allowPublic)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	if excludeHidden {
 		q = and(q, bson.M{"system_tags": bson.M{"$ne": hiddenSystemTag}})
 	}
-	return Count(ctx, r.db, entity, q, limit)
+	return q, nil
 }
 
 // ProjectsWithSelectedChildren ports ProjectBLL.get_projects_with_selected_children for active users.
@@ -248,17 +263,14 @@ func (r *Repository) ProjectsWithSelectedChildren(ctx context.Context, company s
 	if len(users) == 0 {
 		return nil, apierr.ValidationError.New("Either active users or children_condition should be specified")
 	}
-	base := and(PermQuery(company, allowPublic), bson.M{"user": bson.M{"$in": users}})
-	projectQ, taskQ, modelQ := base, base, base
+	var withChildren []string
 	if len(projectIDs) > 0 {
-		withChildren, err := r.idsWithChildren(ctx, projectIDs)
-		if err != nil {
+		var err error
+		if withChildren, err = r.idsWithChildren(ctx, projectIDs); err != nil {
 			return nil, err
 		}
-		projectQ = and(projectQ, bson.M{"_id": bson.M{"$in": withChildren}})
-		taskQ = and(taskQ, bson.M{"project": bson.M{"$in": withChildren}})
-		modelQ = and(modelQ, bson.M{"project": bson.M{"$in": withChildren}})
 	}
+	projectQ, taskQ, modelQ := selectedChildrenQueries(company, users, withChildren, allowPublic)
 	found := map[string]bool{}
 	ids, err := distinctIDs(ctx, r.db, "project", projectQ)
 	if err != nil {
@@ -307,6 +319,17 @@ func (r *Repository) ProjectsWithSelectedChildren(ctx context.Context, company s
 		}
 	}
 	return out, nil
+}
+
+func selectedChildrenQueries(company string, users, withChildren []string, allowPublic bool) (projectQ, taskQ, modelQ bson.M) {
+	base := and(PermQuery(company, allowPublic), bson.M{"user": bson.M{"$in": users}})
+	projectQ, taskQ, modelQ = base, base, base
+	if len(withChildren) > 0 {
+		projectQ = and(projectQ, bson.M{"_id": bson.M{"$in": withChildren}})
+		taskQ = and(taskQ, bson.M{"project": bson.M{"$in": withChildren}})
+		modelQ = and(modelQ, bson.M{"project": bson.M{"$in": withChildren}})
+	}
+	return projectQ, taskQ, modelQ
 }
 
 func (r *Repository) idsWithChildren(ctx context.Context, ids []string) ([]string, error) {
@@ -360,6 +383,15 @@ func (r *Repository) GetMany(ctx context.Context, entity, company string, params
 // GetEntitiesWithJoin implements the shared get_all_ex style retrieval for tasks and models.
 func GetEntitiesWithJoin(ctx context.Context, db *mongo.Database, scroll ScrollStore, entity, company string,
 	params map[string]any, allowPublic bool, ret map[string]any) ([]map[string]any, error) {
+	e, p, err := entityFind(entity, company, params, allowPublic)
+	if err != nil {
+		return nil, err
+	}
+	p.Scroll, p.NewID = scroll, NewID
+	return GetManyWithJoin(ctx, db, e, p, ret)
+}
+
+func entityFind(entity, company string, params map[string]any, allowPublic bool) (Entity, FindParams, error) {
 	var (
 		e     Entity
 		extra bson.M
@@ -369,7 +401,7 @@ func GetEntitiesWithJoin(ctx context.Context, db *mongo.Database, scroll ScrollS
 	case "task":
 		e = TaskEntity
 		if params, err = EscapeQuery(params, EscapeTaskPaths); err != nil {
-			return nil, err
+			return e, FindParams{}, err
 		}
 		if !truthy(params["search_hidden"]) && !truthy(params["id"]) {
 			extra = bson.M{"system_tags": bson.M{"$ne": hiddenSystemTag}}
@@ -377,13 +409,12 @@ func GetEntitiesWithJoin(ctx context.Context, db *mongo.Database, scroll ScrollS
 	case "model":
 		e = ModelEntity
 		if params, err = EscapeQuery(params, EscapeMetadataPaths); err != nil {
-			return nil, err
+			return e, FindParams{}, err
 		}
 	default:
-		return nil, apierr.ValidationError.New(fmt.Sprintf("Unsupported entity type: %s", entity))
+		return e, FindParams{}, apierr.ValidationError.New(fmt.Sprintf("Unsupported entity type: %s", entity))
 	}
-	return GetManyWithJoin(ctx, db, e, FindParams{Company: company, Params: params, Extra: extra,
-		AllowPublic: allowPublic, Scroll: scroll, NewID: NewID}, ret)
+	return e, FindParams{Company: company, Params: params, Extra: extra, AllowPublic: allowPublic}, nil
 }
 
 // ProjectBasename returns the basename of a project.

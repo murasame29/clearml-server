@@ -39,12 +39,16 @@ type entityDoc struct {
 	CompanyOrigin string `bson:"company_origin"`
 }
 
+func entityFilter(companyID string, ids []string) bson.M {
+	return bson.M{"_id": bson.M{"$in": ids}, "company": bson.M{"$in": []string{companyID, ""}}}
+}
+
 func (m mongoEntities) Find(ctx context.Context, companyID string, ids []string, modelEvents bool) ([]eventapp.Entity, error) {
 	coll, err := m.collection(modelEvents)
 	if err != nil {
 		return nil, err
 	}
-	filter := bson.M{"_id": bson.M{"$in": ids}, "company": bson.M{"$in": []string{companyID, ""}}}
+	filter := entityFilter(companyID, ids)
 	opts := options.Find().SetProjection(bson.M{"name": 1, "status": 1, "company": 1, "company_origin": 1})
 	cursor, err := coll.Find(ctx, filter, opts)
 	if err != nil {
