@@ -16,6 +16,8 @@ type AccessStack struct {
 	Policy  access.Policy
 	Engine  *access.Engine
 	Service *access.Service
+	// Guard checks the entry of each endpoint; nil when RBAC is off.
+	Guard *access.Guard
 }
 
 func newAccessStack(deps Dependencies) (*AccessStack, error) {
@@ -39,7 +41,11 @@ func newAccessStack(deps Dependencies) (*AccessStack, error) {
 	service := &access.Service{
 		Engine: engine, Grants: grants, Projects: projects, Groups: groups, Logger: deps.Logger, Now: deps.Now,
 	}
-	return &AccessStack{Policy: engine, Engine: engine, Service: service}, nil
+	guard := &access.Guard{
+		Policy: engine, Resolver: accessmongo.NewEntities(deps.Backend), Reshaper: engine,
+		TTL: time.Duration(cfg.CacheSec) * time.Second, Now: deps.Now,
+	}
+	return &AccessStack{Policy: engine, Engine: engine, Service: service, Guard: guard}, nil
 }
 
 // newAccessRegistration registers access_rules.* and user_groups.* only when RBAC is enabled.

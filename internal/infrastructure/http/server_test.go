@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"github.com/clearml/clearml-server/internal/application/debug"
 	"github.com/clearml/clearml-server/internal/application/registry"
 	"github.com/clearml/clearml-server/internal/config"
+	"github.com/clearml/clearml-server/internal/model"
 )
 
 func TestServer_DebugPing(t *testing.T) {
@@ -135,5 +137,38 @@ func TestServer_NullJSONBody(t *testing.T) {
 
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+}
+
+type stubGuard struct {
+	early  *model.Response
+	called bool
+}
+
+func (g *stubGuard) Enter(_ context.Context, _ model.Endpoint, _ *model.Request) (*model.Response, func(*model.Response) *model.Response) {
+	g.called = true
+	return g.early, func(r *model.Response) *model.Response {
+		r.Message = "finished"
+		return r
+	}
+}
+
+func TestServer_Guard(t *testing.T) {
+	t.Parallel()
+
+	guard := &stubGuard{early: model.Error(http.StatusForbidden, 21, "denied", nil)}
+	server := newTestServer(t)
+	server.opts.Guard = guard
+	recorder := httptest.NewRecorder()
+	server.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/debug.ping", strings.NewReader(`{}`)))
+	if !guard.called || recorder.Code != http.StatusForbidden {
+		t.Fatalf("called=%v status=%d, want the guard response", guard.called, recorder.Code)
+	}
+
+	guard.early = nil
+	recorder = httptest.NewRecorder()
+	server.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/debug.ping", strings.NewReader(`{}`)))
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), "Finished") {
+		t.Fatalf("status=%d body=%s, want the finished response", recorder.Code, recorder.Body.String())
 	}
 }

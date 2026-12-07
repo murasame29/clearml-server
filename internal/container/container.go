@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clearml/clearml-server/internal/application/access"
 	"github.com/clearml/clearml-server/internal/application/debug"
 	"github.com/clearml/clearml-server/internal/application/eventingest"
 	"github.com/clearml/clearml-server/internal/application/platformapi/taskops"
@@ -45,7 +46,7 @@ func BuildAPI() (*dig.Container, error) {
 	providers := []any{
 		config.Load,
 		newLogger,
-		func() model.Registry { return registry.New() },
+		func() model.Registry { return registry.NewAnnotated(access.Annotate) },
 		newDependencies,
 		newServerOptions,
 		httpapi.NewServer,
@@ -164,6 +165,9 @@ func newServerOptions(deps Dependencies) httpapi.Options {
 	opts := httpapi.Options{Config: deps.Config, Logger: deps.Logger, Authenticator: deps.Authenticator}
 	if deps.Identity != nil {
 		opts.Routes = deps.Identity.Routes
+	}
+	if deps.Access != nil && deps.Access.Guard != nil {
+		opts.Guard = deps.Access.Guard
 	}
 	return opts
 }
