@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"reflect"
+	"io"
 	"strings"
 	"testing"
 )
@@ -119,3 +120,17 @@ func FuzzDecodeMap(f *testing.F) {
 		}
 	})
 }
+
+func TestReadBodyLimitAndErrorBody(t *testing.T) {
+	big := io.LimitReader(zeroReader{}, maxBodyBytes+1)
+	if err := ReadBody(big, func([]byte) error { return nil }); err == nil {
+		t.Fatal("body over the limit must fail")
+	}
+	if err := ErrorFromBody("400 Bad Request", strings.NewReader(" boom \n")); err == nil || !strings.Contains(err.Error(), "400 Bad Request: boom") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+type zeroReader struct{}
+
+func (zeroReader) Read(p []byte) (int, error) { clear(p); return len(p), nil }

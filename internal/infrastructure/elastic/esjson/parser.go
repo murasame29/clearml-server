@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"unicode/utf8"
 
@@ -42,10 +43,27 @@ func ReadBody(r io.Reader, fn func(body []byte) error) error {
 			bufPool.Put(buf)
 		}
 	}()
-	if _, err := buf.ReadFrom(r); err != nil {
+	if _, err := buf.ReadFrom(io.LimitReader(r, maxBodyBytes+1)); err != nil {
 		return fmt.Errorf("read body: %w", err)
 	}
+	if buf.Len() > maxBodyBytes {
+		return fmt.Errorf("read body: response exceeds %d bytes", maxBodyBytes)
+	}
 	return fn(buf.Bytes())
+}
+
+// maxBodyBytes bounds memory per response. It is far above any page the callers request
+// (scroll pages and histogram aggregations are capped by their own size limits), so it only
+// trips on a misbehaving or hostile upstream.
+const maxBodyBytes = 256 << 20
+
+// maxErrorBody keeps an oversized error page from being copied into the error message.
+const maxErrorBody = 64 << 10
+
+// ErrorFromBody builds the error for a non-2xx Elasticsearch response.
+func ErrorFromBody(status string, r io.Reader) error {
+	raw, _ := io.ReadAll(io.LimitReader(r, maxErrorBody))
+	return fmt.Errorf("elasticsearch error %s: %s", status, strings.TrimSpace(string(raw)))
 }
 
 func (p *Parser) errorf(format string, args ...any) error {

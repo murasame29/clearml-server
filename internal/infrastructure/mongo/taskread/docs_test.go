@@ -94,6 +94,24 @@ func TestNormalizeInPlaceMatchesCopy(t *testing.T) {
 	}
 }
 
+// normalize mutates its input, so it must only be fed freshly decoded documents. Pin that contract:
+// maps and slices are converted in place (same backing storage), which is what callers rely on to avoid copies.
+func TestNormalizeMutatesInput(t *testing.T) {
+	inner := bson.M{"t": bson.DateTime(0)}
+	list := bson.A{bson.ObjectID{}, inner}
+	root := bson.M{"inner": inner, "list": list}
+	got := normalize(root).(map[string]any)
+	if reflect.ValueOf(got).Pointer() != reflect.ValueOf(root).Pointer() {
+		t.Fatal("normalize must reuse the input map")
+	}
+	if _, ok := root["list"].([]any)[0].(string); !ok {
+		t.Fatal("input slice elements must be rewritten in place")
+	}
+	if _, ok := inner["t"].(bson.DateTime); ok {
+		t.Fatal("nested input map must be rewritten in place")
+	}
+}
+
 // Filling defaults only for the projected top-level fields must not change the projected document.
 func TestToProperDocForMatchesFullDefaults(t *testing.T) {
 	includes := [][]string{
@@ -103,6 +121,8 @@ func TestToProperDocForMatchesFullDefaults(t *testing.T) {
 		{"execution", "script", "models", "hyperparams", "configuration", "runtime", "container"},
 		{"execution.artifacts", "execution.parameters", "last_iteration", "system_tags", "report_assets"},
 		{"metric_stats", "unique_metrics", "execution.model_labels", "models.output"},
+		{"execution.queue", "execution.parameters", "script.repository", "script.requirements", "models.input", "models.output.model"},
+		{"models", "execution.docker_cmd", "script"},
 	}
 	sparse, err := bson.Marshal(bson.D{{Key: "_id", Value: "x"}, {Key: "execution", Value: nil}, {Key: "output", Value: "not a map"},
 		{Key: "script", Value: bson.D{{Key: "binary", Value: "bash"}}}, {Key: "defaults", Value: bson.D{}}})

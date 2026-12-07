@@ -123,8 +123,10 @@ func writeResponse(w http.ResponseWriter, req *model.Request, resp *model.Respon
 	out, err := appendEnvelope((*bp)[:0], &body)
 	if err == nil {
 		// Like json.Encoder, a value that cannot be encoded leaves the body empty.
-		_, _ = w.Write(append(out, '\n'))
+		out = append(out, '\n')
+		_, _ = w.Write(out)
 	}
+	// Judge the size after the trailing newline: append may have grown the slice past the cap.
 	if cap(out) <= maxPooledResponse {
 		*bp = out[:0]
 		responseBuffers.Put(bp)

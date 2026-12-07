@@ -36,9 +36,7 @@ func (s *Store) SearchHistogram(ctx context.Context, index string, body map[stri
 func decodeHistogram(res *esapi.Response, agg string) ([]eventapp.MetricHistogram, error) {
 	defer res.Body.Close()
 	if res.IsError() {
-		var raw bytes.Buffer
-		_, _ = raw.ReadFrom(res.Body)
-		return nil, fmt.Errorf("elasticsearch error %s: %s", res.Status(), strings.TrimSpace(raw.String()))
+		return nil, esjson.ErrorFromBody(res.Status(), res.Body)
 	}
 	var out []eventapp.MetricHistogram
 	err := esjson.ReadBody(res.Body, func(body []byte) (err error) {

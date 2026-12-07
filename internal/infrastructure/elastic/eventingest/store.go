@@ -125,11 +125,11 @@ func (s *Store) BulkIndex(ctx context.Context, actions []eventapp.IndexAction) (
 // decodeSearch reads a search or scroll response without reflection.
 func decodeSearch(res *esapi.Response) (*eventapp.SearchResult, error) {
 	defer res.Body.Close()
+	if res.IsError() {
+		return nil, esjson.ErrorFromBody(res.Status(), res.Body)
+	}
 	out := &eventapp.SearchResult{Hits: []eventapp.Hit{}}
 	err := esjson.ReadBody(res.Body, func(body []byte) error {
-		if res.IsError() {
-			return fmt.Errorf("elasticsearch %s: %s", res.Status(), strings.TrimSpace(string(body)))
-		}
 		p := esjson.New(body)
 		return p.Object(func(key []byte) error {
 			switch string(key) {

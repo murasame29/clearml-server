@@ -102,6 +102,8 @@ func appendMarshaler(dst []byte, m json.Marshaler) ([]byte, error) {
 	}
 	buf := bytes.NewBuffer(dst)
 	if err := json.Compact(buf, b); err != nil {
+		// Compact may have written a partial value into dst's spare capacity; the full-slice
+		// expression forces the fallback to append on a copy instead of reading that residue.
 		return appendFallback(dst[:len(dst):len(dst)], m)
 	}
 	return buf.Bytes(), nil
