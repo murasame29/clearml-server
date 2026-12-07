@@ -19,10 +19,11 @@ import (
 func ConfigureMongo(cfg config.Mongo) { dialect.UseDocumentDB(cfg.DocumentDBCompat) }
 
 // ConnectMongo connects with the URI. A URI with authMechanism=MONGODB-AWS and no static key
-// authenticates through the AWS SDK credential chain (IRSA), see docs/aws/documentdb.md.
+// (a URI username keeps the driver's own static-key handling) authenticates through the AWS SDK credential chain (IRSA), see docs/aws/documentdb.md.
 func ConnectMongo(ctx context.Context, uri string) (*mongo.Client, error) {
 	opts := options.Client().ApplyURI(uri)
-	if auth := opts.Auth; auth != nil && auth.AuthMechanism == "MONGODB-AWS" && auth.AWSCredentialsProvider == nil {
+	if needsAWSProvider(opts) {
+		auth := opts.Auth
 		awsCfg, err := awsiam.LoadConfig(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("connect mongodb: %w", err)
@@ -38,6 +39,11 @@ func ConnectMongo(ctx context.Context, uri string) (*mongo.Client, error) {
 		return nil, fmt.Errorf("ping mongodb: %w", err)
 	}
 	return client, nil
+}
+
+func needsAWSProvider(opts *options.ClientOptions) bool {
+	a := opts.Auth
+	return a != nil && a.AuthMechanism == "MONGODB-AWS" && a.Username == "" && a.AWSCredentialsProvider == nil
 }
 
 // Name returns the database named in the URI path, or fallback (the config key) when absent, as mongoengine does.

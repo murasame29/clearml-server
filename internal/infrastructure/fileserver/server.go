@@ -8,17 +8,20 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/redis/go-redis/v9"
-
 	app "github.com/clearml/clearml-server/internal/application/fileserver"
+	"github.com/clearml/clearml-server/internal/config"
+	"github.com/clearml/clearml-server/internal/infrastructure/database"
 )
 
 // Build assembles the fileserver handler; the returned func releases resources.
-func Build(s app.Settings, logger *slog.Logger) (http.Handler, func()) {
+func Build(ctx context.Context, s app.Settings, redisCfg config.Redis, logger *slog.Logger) (http.Handler, func(), error) {
 	h := &Handler{Settings: s, Logger: logger}
 	closeFn := func() {}
 	if s.Auth.Enabled {
-		rc := redis.NewClient(&redis.Options{Addr: s.Auth.RedisAddr, DB: s.Auth.RedisDB})
+		rc, err := database.ConnectRedis(ctx, redisCfg, s.Auth.RedisDB)
+		if err != nil {
+			return nil, nil, fmt.Errorf("fileserver auth redis: %w", err)
+		}
 		closeFn = func() { _ = rc.Close() }
 		h.Auth = &app.Authenticator{
 			Validator:   &APIValidator{Host: s.Auth.APIServer, UserKey: s.Auth.UserKey, UserSecret: s.Auth.UserSecret},
@@ -28,7 +31,7 @@ func Build(s app.Settings, logger *slog.Logger) (http.Handler, func()) {
 			Logger:      logger,
 		}
 	}
-	return NewHandler(h), closeFn
+	return NewHandler(h), closeFn, nil
 }
 
 // Serve runs handler on addr until ctx is cancelled, then shuts down gracefully.

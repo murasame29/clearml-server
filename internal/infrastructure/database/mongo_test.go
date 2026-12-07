@@ -1,6 +1,21 @@
 package database
 
-import "testing"
+import (
+	"testing"
+
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
+)
+
+func TestMongoAWSProviderOverrideNeedsNoUsername(t *testing.T) {
+	for uri, want := range map[string]bool{
+		"mongodb://host/?authMechanism=MONGODB-AWS&authSource=%24external":             true,
+		"mongodb://AKIA:secret@host/?authMechanism=MONGODB-AWS&authSource=%24external": false,
+	} {
+		if got := needsAWSProvider(options.Client().ApplyURI(uri)); got != want {
+			t.Errorf("%s: got %v, want %v", uri, got, want)
+		}
+	}
+}
 
 func TestName(t *testing.T) {
 	tests := []struct {

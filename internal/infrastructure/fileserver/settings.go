@@ -38,7 +38,6 @@ func LoadSettings(cfg config.Config, getenv func(string) string) app.Settings {
 			APIServer:      strings.TrimRight(envString(getenv("CLEARML__hosts__api_server"), defaultAPIServer), "/"),
 			UserKey:        getenv("CLEARML__secure__credentials__fileserver__user_key"),
 			UserSecret:     getenv("CLEARML__secure__credentials__fileserver__user_secret"),
-			RedisAddr:      cfg.Redis.Host + ":" + strconv.Itoa(cfg.Redis.Port),
 			RedisDB:        envInt(getenv("CLEARML__redis__fileserver__db"), defaultRedisDB),
 		},
 	}

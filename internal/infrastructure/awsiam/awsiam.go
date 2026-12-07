@@ -23,6 +23,9 @@ const (
 	// MaxConnectionLifetime is the point at which ElastiCache disconnects an IAM-authenticated connection.
 	MaxConnectionLifetime = 12 * time.Hour
 
+	// credentialTimeout bounds one credential retrieval (an STS call under IRSA).
+	credentialTimeout = 10 * time.Second
+
 	elastiCacheService = "elasticache"
 	emptyPayloadSHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 )
@@ -46,6 +49,8 @@ func NewMongoCredentialsProvider(creds aws.CredentialsProvider) options.AWSCrede
 }
 
 func (p mongoProvider) Retrieve(ctx context.Context) (options.AWSCredentials, error) {
+	ctx, cancel := context.WithTimeout(ctx, credentialTimeout)
+	defer cancel()
 	c, err := p.creds.Retrieve(ctx)
 	if err != nil {
 		return options.AWSCredentials{}, fmt.Errorf("retrieve aws credentials: %w", err)
@@ -75,7 +80,9 @@ type TokenGenerator struct {
 
 // Token returns a token valid for TokenTTL. It is used as the password of AUTH/HELLO.
 func (g TokenGenerator) Token(ctx context.Context) (string, error) {
-	creds, err := g.Credentials.Retrieve(ctx)
+	rctx, cancel := context.WithTimeout(ctx, credentialTimeout)
+	defer cancel()
+	creds, err := g.Credentials.Retrieve(rctx)
 	if err != nil {
 		return "", fmt.Errorf("retrieve aws credentials: %w", err)
 	}
