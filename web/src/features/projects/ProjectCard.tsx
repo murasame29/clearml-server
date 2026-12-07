@@ -4,6 +4,7 @@ import { api } from '../../lib/api';
 import { routes } from '../../lib/routes';
 import { shortName, type ProjectRow, type SubProject } from './api';
 import { Menu, MenuItem } from './widgets';
+import { atLeast, type AccessLevel } from '../access/api';
 import './projects.css';
 
 const OVERVIEW_METRIC_KEY = 'clearml-react-project-overview-metric';
@@ -80,10 +81,15 @@ export type ProjectCardProps = {
   onMoveTo?: (project: ProjectRow) => void;
   onDelete?: (project: ProjectRow) => void;
   onSettings?: (project: ProjectRow) => void;
+  /** The caller's effective level; `none` renders a name-only row. Omitted when RBAC is off. */
+  level?: AccessLevel;
 };
 
 /** Project card with counters, tags and a menu. */
-export function ProjectCard({ project, title, to, hideMenu, onOpen, onOpenSub, onNewProject, onMoveTo, onDelete, onSettings }: ProjectCardProps) {
+export function ProjectCard({ project, title, to, hideMenu, onOpen, onOpenSub, onNewProject, onMoveTo, onDelete, onSettings, level }: ProjectCardProps) {
+  const nameOnly = level === 'none';
+  const canEdit = level === undefined || atLeast(level, 'edit');
+  const canManage = level === undefined || atLeast(level, 'manage');
   const [activeTab, setActiveTab] = useState<1 | 2>(1);
   const isAllTasks = title === 'All Tasks';
   const isRoot = Boolean(project?.isRoot);
@@ -96,7 +102,7 @@ export function ProjectCard({ project, title, to, hideMenu, onOpen, onOpenSub, o
   const running: number | string = infinite ? '∞' : status.in_progress ?? 0;
   const completed: number | string = infinite ? '∞' : stats?.completed_tasks_24h ?? status.completed ?? 0;
   const isExample = Boolean(project) && !isAllTasks && !isRoot && !project?.company?.id;
-  const showMenu = Boolean(project) && !isAllTasks && !isRoot && !isExample && !hideMenu && Boolean(onSettings || onNewProject || onMoveTo || onDelete);
+  const showMenu = Boolean(project) && !isAllTasks && !isRoot && !isExample && !hideMenu && !nameOnly && Boolean(onSettings || onNewProject || onMoveTo || onDelete);
   const name = title ?? (project ? (project.basename || shortName(project.name)) : '');
   const hidden = Boolean(project?.hidden || project?.system_tags?.includes('hidden'));
   const runtime = infinite ? 0 : stats?.total_runtime ?? 0;
@@ -109,7 +115,7 @@ export function ProjectCard({ project, title, to, hideMenu, onOpen, onOpenSub, o
   };
 
   return (
-    <Link className="project-card" to={to} onClick={handleClick} data-id="projectCard">
+    <Link className={`project-card${nameOnly ? ' project-card--restricted' : ''}`} to={to} onClick={handleClick} data-id="projectCard">
       <div className="folder-tab" onClick={(event) => { if (subCount > 0) { event.preventDefault(); event.stopPropagation(); } }}>
         <div className={`first-tab-parts${subCount ? '' : ' hide-second-tab'}`} onClick={() => setActiveTab(1)}>
           <svg width="64" height="20" viewBox="0 0 64 20" aria-hidden="true">
@@ -164,22 +170,22 @@ export function ProjectCard({ project, title, to, hideMenu, onOpen, onOpenSub, o
                       )}
                     >
                       <MenuItem label="Project Settings" icon="al-ico-settings" dataId="Edit" disabled={!project.company?.id} onClick={() => onSettings?.(project)} />
-                      <MenuItem label="New Project" icon="al-ico-add" dataId="New Project" onClick={() => onNewProject?.(project)} />
-                      <MenuItem label="Move to" icon="al-ico-move-to" dataId="Move To" onClick={() => onMoveTo?.(project)} />
-                      <MenuItem label="Delete" icon="al-ico-trash" dataId="Delete" onClick={() => onDelete?.(project)} />
+                      <MenuItem label="New Project" icon="al-ico-add" dataId="New Project" disabled={!canEdit} onClick={() => onNewProject?.(project)} />
+                      <MenuItem label="Move to" icon="al-ico-move-to" dataId="Move To" disabled={!canManage} onClick={() => onMoveTo?.(project)} />
+                      <MenuItem label="Delete" icon="al-ico-trash" dataId="Delete" disabled={!canManage} onClick={() => onDelete?.(project)} />
                     </Menu>
                   ) : null}
                 </div>
               </div>
             </header>
             <div className="line" />
-            <div className="card-body">
+            {nameOnly ? <div className="card-body"><div className="cell-secondary" title="Open to see the sub projects you can use">Restricted</div></div> : <div className="card-body">
               <div className="project-card__stats-row">
                 <Counter label="TOTAL" value={total} variant={counterVariant(total, 'total')} />
                 <Counter label="RUNNING" value={running} variant={counterVariant(running, 'running')} />
                 <Counter label="COMPLETED" value={completed} underLabel="(24 hrs)" variant={counterVariant(completed, 'completed')} />
               </div>
-            </div>
+            </div>}
             <footer>
               <div className="d-flex-center">
                 <div className="tag">{hidden ? <span className="al-icon al-ico-ghost sm-md" /> : null}</div>

@@ -9,12 +9,15 @@ import { useServerInfo } from '../hooks';
 import { useRowKeys } from '../lib/uid';
 import { Button, ErrorBanner, Modal, QueryBoundary } from '../components/ui';
 import { fireAndForget } from '../lib/async';
+import { useRbacStatus } from '../features/access/api';
+import { AccessRulesSection } from '../features/access/AccessRulesSection';
 
 const sections = [
   { id: 'profile', label: 'Profile' },
   { id: 'webapp-configuration', label: 'Configuration' },
   { id: 'workspace-configuration', label: 'Workspace' },
 ];
+const ACCESS_RULES_SECTION = { id: 'access-rules', label: 'Access Rules' };
 
 type Credential = { access_key: string; label?: string; last_used?: string; last_used_from?: string };
 type NewCredential = { access_key: string; secret_key: string };
@@ -257,11 +260,15 @@ function WorkspaceSection() {
 /** Settings: profile, configuration and workspace. */
 export function SettingsPage() {
   const { section } = useParams<{ section?: string }>();
-  if (!section || !sections.some((item) => item.id === section)) return <Navigate to="/settings/profile" replace />;
+  const { user } = useAuth();
+  const { enabled: rbacEnabled, pending: rbacPending } = useRbacStatus();
+  const visible = rbacEnabled && user?.role === 'admin' ? [...sections, ACCESS_RULES_SECTION] : sections;
+  const waitingForRbac = section === ACCESS_RULES_SECTION.id && rbacPending;
+  if (!waitingForRbac && (!section || !visible.some((item) => item.id === section))) return <Navigate to="/settings/profile" replace />;
   return (
     <div className="settings-container">
       <nav className="settings-drawer" aria-label="Settings navigation">
-        {sections.map((item) => (
+        {visible.map((item) => (
           <NavLink key={item.id} to={`/settings/${item.id}`} className={({ isActive }) => `settings-nav-item${isActive ? ' active' : ''}`}>
             {item.label}
           </NavLink>
@@ -272,6 +279,7 @@ export function SettingsPage() {
           {section === 'profile' ? <ProfileSection /> : null}
           {section === 'webapp-configuration' ? <ConfigurationSection /> : null}
           {section === 'workspace-configuration' ? <WorkspaceSection /> : null}
+          {section === ACCESS_RULES_SECTION.id && rbacEnabled ? <AccessRulesSection /> : null}
         </div>
         <Footer />
       </div>

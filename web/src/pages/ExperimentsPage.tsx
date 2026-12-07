@@ -23,6 +23,7 @@ import type { TaskDoneInfo } from '../features/tasks/useTaskActions';
 import '../features/tasks/tasks.css';
 import { errorMessage, parseJson } from '../lib/json';
 import { targetElement } from '../lib/dom';
+import { canModify, useProjectLevel } from '../features/access/api';
 
 const COLS_KEY = 'clearml-react-tasks-cols';
 const VIEW_KEY = 'clearml-react-tasks-view';
@@ -395,6 +396,7 @@ function ExperimentsView({ projectId }: { projectId: string }) {
     queryFn: async () => (await api<{ project: { company?: { id?: string } | string } }>('projects.get_by_id', { project: projectId })).project,
   });
   const company = projectInfo.data?.company;
+  const projectLevel = useProjectLevel(projectId);
   const exampleProject = Boolean(projectInfo.data) && (typeof company === 'object' ? !company?.id : !company);
   const footerVisible = (checked.length > 1 || showAllSelected) && rows.length >= 0;
   const menuTasks = menu ? (checked.length > 1 && checked.includes(menu.task.id) ? checkedTasks : [menu.task]) : undefined;
@@ -404,7 +406,7 @@ function ExperimentsView({ projectId }: { projectId: string }) {
       <div className={`tk-header${archived ? ' archive-mode' : ''}`}>
         <div className="tk-header__left">
           {projectId !== '*' ? (
-            <button type="button" className="tk-new-button" data-id="New Experiment" disabled={archived || exampleProject} onClick={() => setCreating(true)}>
+            <button type="button" className="tk-new-button" data-id="New Experiment" disabled={archived || exampleProject || !canModify(projectLevel)} onClick={() => setCreating(true)}>
               <span className="al-icon al-ico-add" /><span>NEW TASK</span>
             </button>
           ) : null}

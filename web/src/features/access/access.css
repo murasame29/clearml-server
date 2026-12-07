@@ -1,0 +1,36 @@
+.user-menu__popover .menu-heading {
+  padding: 6px 16px 2px;
+  color: var(--color-on-surface-variant);
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.user-menu__popover .menu-error {
+  padding: 6px 16px;
+  color: var(--color-error);
+  font-size: 12px;
+}
+
+.access-groups {
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.access-groups__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.access-row--inherited td {
+  color: var(--color-on-surface-variant);
+}
+
+.project-card--restricted {
+  opacity: 0.55;
+}

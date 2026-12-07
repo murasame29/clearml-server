@@ -13,6 +13,7 @@ import { ProjectSettingsDialog } from '../features/projects/ProjectSettingsDialo
 import { DotsLoadMore, ToastHost } from '../features/projects/widgets';
 import '../features/projects/projects.css';
 import { fireAndForget } from '../lib/async';
+import { canModify, useMyAccess, useProjectLevel } from '../features/access/api';
 
 // ProjectCard is consumed by DashboardPage.
 export { ProjectCard };
@@ -55,7 +56,10 @@ export function ProjectsPage() {
   const rootStats = useProjectDetail(projectId, true);
 
   const searching = debouncedSearch.length > 0;
+  const parentLevel = useProjectLevel(projectId);
   const pageProjects = useMemo(() => list.data?.pages.flatMap((page) => page.projects) ?? [], [list.data]);
+
+  const access = useMyAccess(useMemo(() => visibleProjects.map((project) => project.id), [visibleProjects]));
 
   useEffect(() => {
     if (searchParams.get('new') === '1') setDialog({ type: 'new' });
@@ -105,7 +109,7 @@ export function ProjectsPage() {
             <FilterMenu filters={filters} onChange={setFilters} />
             <CardSearch value={search} onChange={setSearch} placeholder="Search for projects" />
           </div>
-          <Button className="projects-new" variant="primary" icon={<span className="al-ico-add" />} data-id="New Project" onClick={() => setDialog({ type: 'new', base: selected.data ?? null })}>NEW PROJECT</Button>
+          <Button className="projects-new" variant="primary" icon={<span className="al-ico-add" />} data-id="New Project" disabled={!canModify(parentLevel)} onClick={() => setDialog({ type: 'new', base: selected.data ?? null })}>NEW PROJECT</Button>
         </div>
         {loading ? <div style={{ gridColumn: '1 / -1' }}><Loading /></div> : null}
         {list.error ? <div style={{ gridColumn: '1 / -1' }}><ErrorBanner error={list.error} /></div> : null}
@@ -134,6 +138,7 @@ export function ProjectsPage() {
             onNewProject={(item) => setDialog({ type: 'new', base: item })}
             onMoveTo={(item) => setDialog({ type: 'move', project: item })}
             onDelete={(item) => setDialog({ type: 'delete', project: item })}
+            level={access.enabled ? access.levels[project.id] : undefined}
           />
         )) : null}
         {list.hasNextPage ? (

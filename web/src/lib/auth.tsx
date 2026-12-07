@@ -5,6 +5,7 @@ import {
   getLoginMode,
   getLoginUsers,
   getToken,
+  TOKEN_STORAGE_KEY,
   getSSOProvider,
   getWebCredentials,
   login as apiLogin,
@@ -30,6 +31,8 @@ type AuthContextValue = {
   completeSSO: (provider: string) => Promise<void>;
   /** Signs out. It returns false when the browser is redirected to end an SSO session. */
   logout: () => Promise<boolean>;
+  /** Switches to another company the person belongs to; the page reloads on success. */
+  switchCompany: (company: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -84,10 +87,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setLoading(false);
     };
+    // Tabs share one token, so a company switch in another tab reloads this one.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === TOKEN_STORAGE_KEY && event.newValue) window.location.reload();
+    };
     window.addEventListener('clearml:unauthorized', onUnauthorized);
+    window.addEventListener('storage', onStorage);
     return () => {
       scope.cancelled = true;
       window.removeEventListener('clearml:unauthorized', onUnauthorized);
+      window.removeEventListener('storage', onStorage);
     };
   }, []);
 
@@ -123,6 +132,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   }, []);
 
+  const switchCompany = useCallback(async (company: string) => {
+    const data = await api<{ token: string }>('auth.login', { company });
+    if (!data.token) throw new Error('Company switch failed');
+    setToken(data.token);
+    window.location.reload();
+  }, []);
+
   const logout = useCallback(async () => {
     const provider = getSSOProvider();
     if (provider) {
@@ -144,8 +160,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, loginMode, simpleUsers, login, simpleLogin, completeSSO, logout }),
-    [user, loading, loginMode, simpleUsers, login, simpleLogin, completeSSO, logout],
+    () => ({ user, loading, loginMode, simpleUsers, login, simpleLogin, completeSSO, logout, switchCompany }),
+    [user, loading, loginMode, simpleUsers, login, simpleLogin, completeSSO, logout, switchCompany],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
