@@ -4,22 +4,43 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
+	"os"
+	"syscall"
 	"time"
 )
 
+// The defaults are ClearML's published demo keys, which test/perf/compose*.yaml configure for the web user.
+// Override them for any other server.
 const (
-	defaultAccessKey = "EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP"
-	defaultSecretKey = "XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes"
+	demoAccessKey = "EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP"
+	demoSecretKey = "XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes"
 )
+
+// credentials are the API access/secret keys, settable by flag or PERFCTL_ACCESS_KEY / PERFCTL_SECRET_KEY.
+type credentials struct{ access, secret string }
+
+func (cr *credentials) register(fs *flag.FlagSet) {
+	fs.StringVar(&cr.access, "access-key", envOr("PERFCTL_ACCESS_KEY", demoAccessKey), "API access key (env PERFCTL_ACCESS_KEY)")
+	fs.StringVar(&cr.secret, "secret-key", envOr("PERFCTL_SECRET_KEY", demoSecretKey), "API secret key (env PERFCTL_SECRET_KEY)")
+}
+
+func envOr(name, def string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return def
+}
 
 // client is a minimal ClearML API client shared by seeding and load generation.
 type client struct {
 	base  string
 	token string
+	creds credentials
 	http  *http.Client
 }
 
@@ -37,12 +58,13 @@ type envelope struct {
 }
 
 // login stores the bearer token for later calls.
-func (c *client) login(ctx context.Context, accessKey, secretKey string) error {
+func (c *client) login(ctx context.Context, cr credentials) error {
+	c.creds = cr
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/auth.login", bytes.NewReader([]byte("{}")))
 	if err != nil {
 		return fmt.Errorf("build login request: %w", err)
 	}
-	req.SetBasicAuth(accessKey, secretKey)
+	req.SetBasicAuth(cr.access, cr.secret)
 	req.Header.Set("Content-Type", "application/json")
 	body, _, err := c.send(req)
 	if err != nil {
@@ -87,7 +109,7 @@ func (c *client) send(req *http.Request) (json.RawMessage, int, error) {
 	var err error
 	for attempt := 0; ; attempt++ {
 		resp, err = c.http.Do(req)
-		if err == nil || attempt >= dialRetries || !strings.Contains(err.Error(), "cannot assign requested address") || req.GetBody == nil {
+		if err == nil || attempt >= dialRetries || !errors.Is(err, syscall.EADDRNOTAVAIL) || req.GetBody == nil {
 			break
 		}
 		time.Sleep(500 * time.Millisecond)

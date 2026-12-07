@@ -25,6 +25,7 @@ type manifest struct {
 
 type seedOptions struct {
 	url, out                           string
+	creds                              credentials
 	tasks, projects, heavyTasks        int
 	heavyIters, lightTasks, lightIters int
 	logTasks, logLines, workers, conc  int
@@ -41,6 +42,7 @@ func runSeed(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("seed", flag.ContinueOnError)
 	fs.StringVar(&o.url, "url", "http://127.0.0.1:38008", "API server base URL")
 	fs.StringVar(&o.out, "out", "manifest.json", "manifest output path")
+	o.creds.register(fs)
 	fs.IntVar(&o.tasks, "tasks", 10000, "number of tasks")
 	fs.IntVar(&o.projects, "projects", 20, "number of projects")
 	fs.IntVar(&o.heavyTasks, "heavy-tasks", 10, "tasks with many scalar iterations")
@@ -58,7 +60,7 @@ func runSeed(ctx context.Context, args []string) error {
 		return fmt.Errorf("-tasks must be at least 1400 and larger than heavy+light+log task counts")
 	}
 	c := newClient(o.url, o.conc)
-	if err := c.login(ctx, defaultAccessKey, defaultSecretKey); err != nil {
+	if err := c.login(ctx, o.creds); err != nil {
 		return err
 	}
 	start := time.Now()

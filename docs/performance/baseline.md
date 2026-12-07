@@ -19,7 +19,10 @@ PERF_WEB_URL=http://127.0.0.1:38080 PERF_MANIFEST=out/manifest_go.json PERF_OUT=
 PERF_WEB_URL=http://127.0.0.1:38090 PERF_MANIFEST=out/manifest_py.json PERF_OUT=out/web_py.json PERF_LABEL=python-ui npm run perf:pages   # 公式 UI
 ```
 
-- pprof は環境変数 `CLEARML_API_PPROF_LISTEN`（例 `:6060`）を設定したときだけ別ポートで有効になる。既定は無効。`test/perf/compose.go.yaml` が有効化する。プロファイルは `perfctl load -profile-dir ... -pprof-url ...` が最大同時接続の各シナリオで取得する（CPU は計測区間、heap と allocs は直後）。
+- `REPS`（既定 3）で各シナリオ x 同時接続を繰り返し、結果には中央値と rps の最小・最大を記録する。`report` は rps を「中央値 (最小-最大)」で、応答バイト数（`avg_response_bytes`）を Go と Python で並べて出す。待機は `WAIT_TIMEOUT`（秒、既定 300）で打ち切る。認証キーは既定でデモキー。別のサーバーには `-access-key`/`-secret-key` または `PERFCTL_ACCESS_KEY`/`PERFCTL_SECRET_KEY` を使う。
+- 各シナリオは計測前に 1 回だけ応答を検証する（`tasks.get_all_ex` の status 絞り込みは 100 件、`projects.get_all_ex` と `queues.get_all_ex` は seed した件数以上）。件数が合わないと中断するので、空の応答を速いと誤読しない。Go と Python の取得内容の一致は、同じ検証と `avg_response_bytes` の近さで確認する。
+- `events.add_batch` は専用タスク（manifest の `ingest_task`、最後のタスク）にだけ書き込み、他のシナリオは読まない（`tasks.get_by_id_ex` の対象からも除外）。シナリオの実行順で最後に置くので、書き込みが読み取りシナリオのデータを増やさない。ただし `tasks.get_all_ex` の一覧には、この 1 件が更新日時の最新として現れ得る。
+- pprof は環境変数 `CLEARML_API_PPROF_LISTEN`（例 `:6060`）を設定したときだけ別ポートで有効になる。既定は無効。`test/perf/compose.go.yaml` が有効化する。pprof は認証なしでヒープの中身も返すので、本番では `127.0.0.1:6060` のようにループバックだけで待ち受ける。compose のホスト公開ポートも `127.0.0.1` に限定している。プロファイルは `perfctl load -profile-dir ... -pprof-url ...` が最大同時接続の各シナリオで取得する（CPU は計測区間、heap と allocs は直後）。
 - 負荷は **コンテナ IP に直接**送る。公開ポート経由だと docker-proxy が、接続を毎回閉じる Python サーバーに対し大量の接続リセットを起こし、計測が壊れる（実際に発生した）。`stack.sh up` が `api_url_<go|py>.txt` に URL を書く。
 - 資源は cgroup v2 の `cpu.stat` と `memory.stat` を 1 秒間隔で読む（`perfctl resources`）。RSS 相当として `anon`（無名メモリ）を使う。ページキャッシュ（`file`）は別扱い。
 
@@ -37,8 +40,9 @@ PERF_WEB_URL=http://127.0.0.1:38090 PERF_MANIFEST=out/manifest_py.json PERF_OUT=
 データ量の根拠: タスク一覧と projects の統計は件数に比例して重くなるため、数千〜1 万件規模の運用を想定して 10,000 件にした。スカラーは UI の `scalar_metrics_iter_histogram` が 1 タスク当たり数十万点を返し得る規模（10 系列 x 4,000 iter）を重いタスクとして置いた。
 
 注意:
-- 単一ホスト・単一回の計測で、誤差の見積もりは取っていない。差が 2 倍未満の項目は順位付けに使わない。
-- `events.add_batch` は負荷中にデータが増える（1 回の計測で 1 タスクに数万点）。
+- 下の結果表の数値は、`REPS` 導入前の単一ホスト・単一回の計測で、誤差の見積もりは取っていない。すべて**この環境での推定値**であり、他の環境の性能を保証しない。差が 2 倍未満の項目は順位付けに使わない。再計測は `REPS=3` 以上で行い、中央値と rps の最小-最大を確認する。
+- `perfctl resources` は cgroup v2（`/sys/fs/cgroup/system.slice/docker-<id>.scope`）が前提で、無ければエラーで止まる（`test/perf/README.md`）。
+- `events.add_batch` は負荷中に専用タスクのデータが増える（1 回の計測で 1 タスクに数万点）。他のシナリオには影響しない構成にした（上記）が、表の数値は構成変更前の実行順で取ったもの。
 - Python の fileserver コンテナは資源サンプリングに現れなかった（原因は未確認）。Python の資源は apiserver / webserver / データストアのみ。
 - Python（Werkzeug）は応答ごとに接続を閉じる。同時接続 16 の Python の `tasks.get_by_id_ex`（p99 8.1 秒）と `workers.status_report`（p99 4.1 秒）の長い裾は、接続の再確立（SYN の再送待ち）が含まれる可能性が高く、サーバー処理時間だけの値ではない。`auth.login` の 16 件のエラーはクライアントのポート枯渇（`cannot assign requested address`）で、サーバーの失敗ではない。これらの行は同時接続 1 の行と合わせて読むこと。
 

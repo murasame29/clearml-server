@@ -21,7 +21,11 @@ case "$action" in
     compose pull --ignore-buildable >&2
     start=$(date +%s.%N)
     compose up -d >&2 &
-    until curl -fsS "$api/debug.ping" >/dev/null 2>&1; do sleep 0.2; done
+    deadline=$(( SECONDS + ${WAIT_TIMEOUT:-300} ))
+    until curl -fsS --max-time 5 "$api/debug.ping" >/dev/null 2>&1; do
+      [ "$SECONDS" -lt "$deadline" ] || { echo "apiserver did not answer within ${WAIT_TIMEOUT:-300}s" >&2; exit 1; }
+      sleep 0.2
+    done
     end=$(date +%s.%N)
     wait
     echo "$(echo "$end - $start" | bc)" >"$out/startup_seconds_$kind.txt"

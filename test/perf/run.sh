@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Usage: run.sh <go|py> <outdir>
 # Starts a fresh stack, seeds it, and records startup, idle/loaded resources, API latency and profiles.
-# Needs: docker, a built perfctl (PERFCTL, default ./perfctl), curl, bc. Tune with TASKS, DURATION, WARMUP, CONC.
+# Needs: docker, a built perfctl (PERFCTL, default ./perfctl), curl, bc. Tune with TASKS, DURATION, WARMUP, CONC,
+# REPS (repetitions per scenario; results hold the median and rps min/max) and WAIT_TIMEOUT (seconds, default 300).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 kind=${1:?go|py}
@@ -10,6 +11,8 @@ perfctl=${PERFCTL:-./perfctl}
 duration=${DURATION:-20s}
 warmup=${WARMUP:-3s}
 conc=${CONC:-1,16}
+reps=${REPS:-3}
+wait_timeout=${WAIT_TIMEOUT:-300}
 project=perfbase; [ "$kind" = py ] && project=perfbasepy
 
 # RESUME=1 skips setup and measures an already seeded stack (api_url_<kind>.txt must be current).
@@ -31,7 +34,11 @@ cid=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter
 t0=$(date +%s.%N)
 docker restart "$cid" >/dev/null
 # The container IP changes on restart, so resolve it again while polling.
-until api="http://$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$cid"):8008" && curl -fsS "$api/debug.ping" >/dev/null 2>&1; do sleep 0.2; done
+deadline=$(( SECONDS + wait_timeout ))
+until api="http://$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$cid"):8008" && curl -fsS --max-time 5 "$api/debug.ping" >/dev/null 2>&1; do
+  [ "$SECONDS" -lt "$deadline" ] || { echo "apiserver did not answer within ${wait_timeout}s" >&2; exit 1; }
+  sleep 0.2
+done
 echo "$(echo "$(date +%s.%N) - $t0" | bc)" >"$out/restart_seconds_$kind.txt"
 echo "$api" >"$out/api_url_$kind.txt"
 echo "${api%:8008}:6060" >"$out/pprof_url_$kind.txt"
@@ -44,12 +51,11 @@ if [ "$kind" = go ]; then pprof_args=(-profile-dir "$out/profiles_$kind" -pprof-
 sleep 10
 
 # Loaded run: the sampler covers every scenario window plus the settle time.
-scen=10; n_conc=$(echo "$conc" | tr ',' '\n' | wc -l)
-secs=$(( scen * n_conc * ( ${duration%s} + ${warmup%s} + 2 ) + 180 ))
+secs=$("$perfctl" load -estimate -duration "$duration" -warmup "$warmup" -concurrency "$conc" -reps "$reps")
 "$perfctl" resources -project "$project" -duration "${secs}s" -out "$out/resources_load_$kind.csv" &
 sampler=$!
 "$perfctl" load -url "$api" -manifest "$out/manifest_$kind.json" -out "$out/load_$kind.json" \
-  -duration "$duration" -warmup "$warmup" -concurrency "$conc" "${pprof_args[@]}" | tee "$out/load_$kind.log"
+  -duration "$duration" -warmup "$warmup" -concurrency "$conc" -reps "$reps" "${pprof_args[@]}" | tee "$out/load_$kind.log"
 wait "$sampler"
 "$perfctl" resources -project "$project" -duration 20s -out "$out/resources_after_$kind.csv"
 "$perfctl" resources -summary "$out/resources_load_$kind.csv" -results "$out/load_$kind.json" >"$out/resources_by_scenario_$kind.md"

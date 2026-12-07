@@ -27,7 +27,7 @@ services:
       CLEARML__secure__credentials__webserver__user_key: EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP
       CLEARML__secure__credentials__webserver__user_secret: XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes
     volumes: [fileserver:/mnt/fileserver]
-    ports: ["38008:8008", "38060:6060"]
+    ports: ["38008:8008", "127.0.0.1:38060:6060"]
     depends_on:
       mongo: {condition: service_healthy}
       elasticsearch: {condition: service_healthy}

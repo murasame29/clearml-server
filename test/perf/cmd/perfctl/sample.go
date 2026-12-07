@@ -10,7 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -84,6 +84,9 @@ func sampleResources(ctx context.Context, project, outPath string, dur, interval
 	if err != nil {
 		return err
 	}
+	if len(ts) == 0 {
+		return fmt.Errorf("no running containers for compose project %q", project)
+	}
 	f, err := os.Create(outPath)
 	if err != nil {
 		return fmt.Errorf("create csv: %w", err)
@@ -93,8 +96,15 @@ func sampleResources(ctx context.Context, project, outPath string, dur, interval
 	_ = w.Write([]string{"unix_ms", "service", "cpu_cores", "anon_bytes", "file_bytes"})
 	prevUsage := map[string]int64{}
 	prevAt := map[string]time.Time{}
+	for _, t := range ts {
+		if _, err := os.Stat(cgroupDir(t.id)); err != nil {
+			return fmt.Errorf("cgroup v2 directory for %s not found (%w); sampling needs a Linux host with Docker's systemd cgroup driver, see test/perf/README.md", t.service, err)
+		}
+	}
 	deadline := time.Now().Add(dur)
-	for tick := time.NewTicker(interval); time.Now().Before(deadline); {
+	tick := time.NewTicker(interval)
+	defer tick.Stop()
+	for time.Now().Before(deadline) {
 		select {
 		case <-ctx.Done():
 			w.Flush()
@@ -216,7 +226,7 @@ func summarizeResources(csvPath, resultsPath string) error {
 		for n := range st {
 			names = append(names, n)
 		}
-		sort.Strings(names)
+		slices.Sort(names)
 		for _, n := range names {
 			fmt.Printf("| %s | %s | %s |\n", w.name, n, st[n])
 		}

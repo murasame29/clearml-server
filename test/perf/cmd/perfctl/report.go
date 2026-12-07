@@ -42,20 +42,28 @@ func runReport(_ context.Context, args []string) error {
 		return err
 	}
 	var b strings.Builder
-	b.WriteString("| シナリオ | 同時接続 | Go rps | Go p50 | Go p95 | Go p99 | Go err | Py rps | Py p50 | Py p95 | Py p99 | Py err | rps 比 |\n")
-	b.WriteString("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n")
+	b.WriteString("| シナリオ | 同時接続 | Go rps (min-max) | Go p50 | Go p95 | Go p99 | Go err | Go bytes | Py rps (min-max) | Py p50 | Py p95 | Py p99 | Py err | Py bytes | rps 比 |\n")
+	b.WriteString("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n")
 	for _, r := range orderedKeys(*goPath, goRes) {
 		g, p := goRes[r], pyRes[r]
 		ratio := "-"
 		if p.RPS > 0 {
 			ratio = fmt.Sprintf("%.1fx", g.RPS/p.RPS)
 		}
-		fmt.Fprintf(&b, "| %s | %d | %.1f | %.2f | %.2f | %.2f | %d/%d | %.1f | %.2f | %.2f | %.2f | %d/%d | %s |\n",
-			g.Scenario, g.Concurrency, g.RPS, g.P50ms, g.P95ms, g.P99ms, g.Errors, g.Requests,
-			p.RPS, p.P50ms, p.P95ms, p.P99ms, p.Errors, p.Requests, ratio)
+		fmt.Fprintf(&b, "| %s | %d | %s | %.2f | %.2f | %.2f | %d/%d | %d | %s | %.2f | %.2f | %.2f | %d/%d | %d | %s |\n",
+			g.Scenario, g.Concurrency, rpsRange(g), g.P50ms, g.P95ms, g.P99ms, g.Errors, g.Requests, g.AvgBytes,
+			rpsRange(p), p.P50ms, p.P95ms, p.P99ms, p.Errors, p.Requests, p.AvgBytes, ratio)
 	}
 	fmt.Print(b.String())
 	return nil
+}
+
+// rpsRange shows the median rps and, for repeated runs, the min-max.
+func rpsRange(r result) string {
+	if r.Reps < 2 {
+		return fmt.Sprintf("%.1f", r.RPS)
+	}
+	return fmt.Sprintf("%.1f (%.1f-%.1f)", r.RPS, r.RPSMin, r.RPSMax)
 }
 
 // orderedKeys keeps the file order of the Go results.
