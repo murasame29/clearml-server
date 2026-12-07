@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { AceEditor } from './AceEditor';
-import { Modal } from '../../components/ui';
+import { Fragment, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazyNamed } from '../../lib/lazy';
+import { Loading, Modal } from '../../components/ui';
 import { useRowKeys } from '../../lib/uid';
 import { fetchQueues, type CreateTaskData, type QueueRef } from './api';
 import type { ReactNode } from 'react';
@@ -8,6 +8,8 @@ import { Autocomplete, DialogButtons, FlatButton, StrokedButton } from './dialog
 import { TASK_TYPES, TYPE_LABELS } from './model';
 import { fireAndForget } from '../../lib/async';
 import { optionOf } from '../../lib/json';
+
+const AceEditor = lazyNamed(async () => (await import('./AceEditor')).AceEditor);
 
 function OutlineField({ label, children, error }: { label: string; children: ReactNode; error?: string | null; focused?: boolean }) {
   return (
@@ -137,7 +139,7 @@ export function NewTaskDialog({ onResult }: { onResult: (result: { action: Actio
     return (
       <Modal title="Create Task" iconClass="al-ico-training" width={800} onClose={() => setEditing(false)}>
         <div className="tk-new__edit">
-          <AceEditor code={editorText} mode={shell ? 'sh' : 'python'} onChange={setEditorText} />
+          <Suspense fallback={<Loading />}><AceEditor code={editorText} mode={shell ? 'sh' : 'python'} onChange={setEditorText} /></Suspense>
           <DialogButtons>
             <StrokedButton onClick={() => setEditing(false)}>CANCEL</StrokedButton>
             <FlatButton onClick={() => { setUncommited(editorText); if (!script) setScript(`custom_code.${shell ? 'sh' : 'py'}`); setEditing(false); }}>OK</FlatButton>

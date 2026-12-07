@@ -1,4 +1,3 @@
-import Plotly from 'plotly.js-dist-min';
 import type { Data, Layout, PlotData } from 'plotly.js-dist-min';
 import { fieldOf, isRecord, parseJson } from './json';
 
@@ -42,6 +41,7 @@ export function layoutTitleText(layout: Partial<Layout> | undefined): string {
 /** Sets one opacity per trace, one restyle call per distinct value. */
 export async function restyleOpacity(root: HTMLElement, opacities: number[]): Promise<void> {
   const groups = opacities.reduce((acc, opacity, index) => acc.set(opacity, [...(acc.get(opacity) ?? []), index]), new Map<number, number[]>());
+  const { default: Plotly } = await import('plotly.js-dist-min');
   for (const [opacity, traces] of groups) await Plotly.restyle(root, { opacity }, traces);
 }
 

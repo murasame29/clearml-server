@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
+import { lazyNamed } from '../../lib/lazy';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
@@ -7,10 +8,13 @@ import { nextUid } from '../../lib/uid';
 import { Button, Modal, useDebouncedValue } from '../../components/ui';
 import { companyId, editModel, formatModelDate, fetchModelInfo, isArchived, isLocalFile, updateModel, type ModelRow } from './api';
 import { availability, isReadOnly, ModelMenu, TagsPopup, type ModelActions } from './actions';
-import { PlotsView, ScalarsView } from './ModelCharts';
 import { useUnsavedChangesGuard } from '../app/leaveGuard';
 import { ConfirmDialog, CopyButton, IdBadge, Icon, InlineEdit, Spinner, TagList, toast } from './widgets';
 import { errorMessage, isRecord } from '../../lib/json';
+// plotly loads when a chart tab opens.
+const ScalarsView = lazyNamed(async () => (await import('./ModelCharts')).ScalarsView);
+const PlotsView = lazyNamed(async () => (await import('./ModelCharts')).PlotsView);
+
 
 export const INFO_TABS = [
   { name: 'general', label: 'GENERAL' },
@@ -301,8 +305,8 @@ export function ModelInfo({ modelId, projectId, minimized, tab, onTab, listModel
       case 'labels': return <LabelsTab model={model} canEdit={canEdit} onSave={edit} />;
       case 'metadata': return <MetadataTab model={model} canEdit={canEdit} onSave={edit} />;
       case 'tasks': return <LineageTab model={model} />;
-      case 'scalars': return <ScalarsView modelId={modelId} minimized={minimized} refreshKey={refreshKey} />;
-      case 'plots': return <PlotsView modelId={modelId} minimized={minimized} refreshKey={refreshKey} />;
+      case 'scalars': return <Suspense fallback={<Spinner />}><ScalarsView modelId={modelId} minimized={minimized} refreshKey={refreshKey} /></Suspense>;
+      case 'plots': return <Suspense fallback={<Spinner />}><PlotsView modelId={modelId} minimized={minimized} refreshKey={refreshKey} /></Suspense>;
       default: return <GeneralTab model={model} canEdit={canEdit && Boolean(companyId(model))} actions={actions} onUpdate={update} />;
     }
   };
