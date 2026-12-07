@@ -58,11 +58,11 @@ SAML（`{id}` は設定したプロバイダー ID）:
 
 | メソッドとパス | 内容 |
 | --- | --- |
-| `GET /sso/saml/{id}/metadata` | SP メタデータ（`EntityDescriptor`）。ACS、SLO、署名・暗号化の証明書を含む |
+| `GET /sso/saml/{id}/metadata` | SP メタデータ（`EntityDescriptor`）。ACS、署名・暗号化の証明書を含む |
 | `GET /sso/saml/{id}/login?next=/path` | SP-initiated。AuthnRequest を作り IdP へ 302（Redirect）または自動 POST フォーム |
 | `POST /sso/saml/{id}/acs` | Assertion Consumer Service。`SAMLResponse` と `RelayState` を受ける |
-| `GET /sso/saml/{id}/logout` | SP-initiated ログアウト。セッションを失効し、IdP の SLO URL があれば LogoutRequest を送る |
-| `GET,POST /sso/saml/{id}/slo` | IdP からの LogoutRequest / LogoutResponse |
+| `POST /sso/saml/{id}/logout` | SP-initiated ログアウト（GET では副作用を起こさない。リンクや画像でログアウトさせられないため POST のみ）。セッションを失効し、IdP の SLO URL があれば LogoutRequest を送る |
+| `GET,POST /sso/saml/{id}/slo` | IdP が SP-initiated ログアウト後に戻る先。何も検証せず `/login` へ 303 で戻すだけ |
 
 SCIM は `/scim/v2` の下（§4）。どちらも nginx の `/api/` 経由なら `/api/sso/...`、`/api/scim/v2/...` になる。
 
@@ -89,7 +89,7 @@ Web に露出する API は `login.supported_modes` の拡張だけである。
 1. `SkipSignatureValidation` を設定可能にしない（常に false）。
 2. Assertion が 1 つだけで、Response か Assertion のどちらかの署名が検証済みであることを確認する。
 3. 時刻、Audience、`InResponseTo`、リプレイを自前で検証する（gosaml2 は `InResponseTo` と再利用を見ない）。
-4. `MaximumDecompressedBodySize`（既定 1 MiB）と `MaximumXMLTokens`（既定 50000）を設定する。
+4. `MaximumDecompressedBodySize`（1 MiB）と `MaximumXMLTokens`（50000）を、ライブラリの既定に頼らず実装で明示的に設定する。
 
 gosaml2 v0.12.0 には `ClockSkew` が無い（main にはある）。`SAMLServiceProvider.Clock` を許容幅だけ過去にずらして
 SubjectConfirmationData の期限検証に使い、Conditions の `NotBefore` / `NotOnOrAfter` と `AuthnInstant` は自前で実時刻と許容幅で判定する。
@@ -131,10 +131,11 @@ IdP ごとの癖（§4.5）を扱うため、リソース、PATCH、ページン
 | `default_role` | `user` | JIT で作るユーザーの役割。`admin`、`superuser`、`user`、`annotator`、`guest` から選ぶ |
 | `group_roles` | `{}` | グループ名から役割への対応（§5）。空なら IdP は役割を変えない |
 | `allow_idp_initiated` | `false` | IdP-initiated を受ける（§3.4） |
-| `allowed_email_domains` | `[]` | 空でなければ、メールのドメインがこの中にあるユーザーだけを受け入れる |
+| `allowed_email_domains` | `[]` | 空でなければ、メールのドメインがこの中にあるユーザーだけを受け入れる。設定すると `link_by_email` も有効になる（§3.5） |
+| `link_by_email` | `false` | 初回ログインで、メールが `userName` と一致する既存ユーザー（SAML 未結び付け）へ結び付ける。IdP がメールの所有を検証する場合だけ true にする（§3.5） |
 | `clock_skew_sec` | `60` | 時刻検証の許容幅 |
 | `max_assertion_age_sec` | `300` | `IssueInstant` の最大経過秒。IdP-initiated の再利用を狭める |
-| `slo_enabled` | `false` | ログアウト時に IdP へ LogoutRequest を送り、IdP からの LogoutRequest を受ける |
+| `slo_enabled` | `false` | ログアウト時に IdP へ LogoutRequest を送る（SP-initiated のみ）。IdP-initiated の LogoutRequest は受け付けず、`/slo` は LogoutResponse の署名も検証しないため、SP メタデータに SingleLogoutService を載せない（§3.6） |
 
 起動時に設定を検証する。ID の重複、`base_url` の欠落、`sp_entity_id` が URL でない、メタデータ指定が無い、
 `sign_requests` なのに鍵が無い、`group_roles` が system / root を指す、を拒否して apiserver を起動しない。
@@ -146,7 +147,18 @@ IdP ごとの癖（§4.5）を扱うため、リソース、PATCH、ページン
 2. サーバーが AuthnRequest（`ID` は `_` + 128 bit の乱数、`IssueInstant`、`AssertionConsumerServiceURL`、
    `NameIDPolicy`）を作り、乱数の `RelayState` を採番する。Redis に `sso:flow:<RelayState>` = `{provider, request_id, next}` を
    10 分の TTL で保存する。
-3. IdP へ 302（Redirect Binding。署名する場合は `SigAlg` と `Signature` を付ける）か、自動 POST フォームを返す。
+3. 同じ応答で flow nonce の cookie `clearml_sso_flow` を設定する（乱数、`HttpOnly`、`Secure`、`SameSite=None`、10 分、
+   Path は ACS）。nonce は Redis の flow にも保存する。
+4. IdP へ 302（Redirect Binding。署名する場合は `SigAlg` と `Signature` を付ける）か、自動 POST フォームを返す。
+
+**ブラウザ束縛（login CSRF の防止）。** ACS は IdP からのクロスサイト POST なので、`SameSite=Lax`/`Strict` の cookie は
+送られない。そのため flow cookie は `SameSite=None` が必須で、`Secure` も必須になる（HTTPS で公開すること。
+`localhost` の検証は主要ブラウザが Secure cookie を許す）。ACS は `RelayState` で引いた flow の nonce と cookie の値を
+定数時間で比べ、一致しなければ `invalid_response` で拒否する。これにより、攻撃者が自分の flow で得た Response を
+被害者のブラウザへ送り込んでも、被害者は攻撃者のアカウントでログインしない。cookie は ACS の応答で必ず削除する。
+IdP-initiated（`allow_idp_initiated`）の Response には対応する flow が無いためこの束縛が効かず、login CSRF と
+Response の差し替えに対して無防備になる。既定は無効で、必要な場合だけ有効にし、有効にしたら `allowed_email_domains` と
+`max_assertion_age_sec` を併せて絞ること。
 
 ### 3.4 ACS（Response の検証）
 
@@ -164,7 +176,7 @@ IdP ごとの癖（§4.5）を扱うため、リソース、PATCH、ページン
    - ある場合、`RelayState` で引いた Redis の flow の `request_id` と一致する。flow は原子的に取り出して削除する（`GETDEL`）。
      flow が無い、プロバイダーが違う、`request_id` が違う場合は拒否する。
    - 無い場合（IdP-initiated）、`allow_idp_initiated` が true のときだけ受ける。`RelayState` は相対パスだけを `next` として使う。
-6. リプレイ: Assertion の `ID` を `SET sso:replay:<provider>:<id> 1 NX EX <NotOnOrAfter + 許容幅までの秒数>` で記録し、
+6. リプレイ: すべての検証（5 と手順 7、8）に通った後で、Assertion の `ID` を `SET sso:replay:<provider>:<id> 1 NX EX <NotOnOrAfter + 許容幅までの秒数>` で記録し、
    既にあれば拒否する。Redis が使えないときはログインを拒否する（フェイルクローズ）。
 7. `NameID` が空でない。`Format` が `transient` の場合は、属性のメールを安定した識別子として使う（メールが無ければ拒否）。
 8. `allowed_email_domains` を満たす。
@@ -174,8 +186,11 @@ IdP ごとの癖（§4.5）を扱うため、リソース、PATCH、ページン
 識別子は `(provider, NameID)` である。`identity` コレクション（§4.7）に `(provider, subject)` で引く。
 
 1. 見つかった: そのユーザー。
-2. 見つからず、SCIM で先に作られたユーザーの `userName` が NameID（または属性のメール）と大文字小文字を無視して一致し、
-   まだどの SAML 識別子にも結び付いていない: その識別子を結び付ける。
+2. 見つからず、`allowed_email_domains` を設定済み、または `link_by_email: true` のときだけ、属性のメールが既存ユーザー
+   （SCIM で作られたものなど）の `userName` と大文字小文字を無視して一致し、そのユーザーがどの SAML 識別子にも
+   結び付いていない場合に、その識別子を結び付ける。NameID は `userName` と照合しない（IdP によっては利用者が選べる値で、
+   メールの所有の証明にもならない）。別の SAML 識別子（別プロバイダーを含む）に結び付き済みなら `provisioning_failed` で拒否する。
+   どちらの設定も無ければメールでは結び付けず、SCIM で先に作ったユーザーは `jit: true` でも新規作成と衝突して拒否される。
 3. それ以外で `jit` が true: ユーザーを作る。auth の `user`（role は §5 の結果、email は属性のメール）、backend の `user`
    （表示名）、`identity`（`active=true`）の順に作り、途中で失敗したら作ったものを戻す。メールが既存の（SSO 管理でない）
    ユーザーと衝突したら `provisioning_failed` にする。**既存のローカルユーザーへメールだけで自動的に結び付けることはしない**
@@ -194,11 +209,11 @@ IdP ごとの癖（§4.5）を扱うため、リソース、PATCH、ページン
 - ローカル: `auth.logout` が `session_id` を失効し cookie を消す（既存）。
 - ログイン時に `sso:sess:<provider>:<NameID>` へ `session_id` を保存し（TTL はトークンの有効期間）、
   `sso:sessinfo:<session_id>` に `NameID` と `SessionIndex` を保存する。
-- `slo_enabled` かつ `idp_slo_url` がある場合、`GET /sso/saml/{id}/logout` がトークンを失効して cookie を消し、
-  LogoutRequest（`NameID`、`SessionIndex`、署名つき）を IdP へ送る。IdP は LogoutResponse を `/slo` に返し、
-  署名を検証してから `/login` へ戻す。
-- IdP-initiated の LogoutRequest は `/slo` で受ける。署名が検証できなければ拒否する（gosaml2 v0.11.0 以降の挙動に依存する）。
-  検証できたら `sso:sess:<provider>:<NameID>` の `session_id` をすべて失効させ、LogoutResponse を返す。
+- `slo_enabled` かつ `idp_slo_url` がある場合、`POST /sso/saml/{id}/logout` がトークンを失効して cookie を消し、
+  LogoutRequest（`NameID`、`SessionIndex`、署名つき）を IdP へ送る。IdP は `/slo` へ戻り、`/slo` は何も検証せず
+  副作用なしで `/login` へ 303 で戻すだけである（ローカルのセッションは `/logout` の時点で失効済み）。
+- IdP-initiated の LogoutRequest と LogoutResponse の署名検証は実装していない。このため SP メタデータには
+  SingleLogoutService を載せない。IdP 側のセッションの終了が要件なら、IdP のセッション期限で管理する。
 - `slo_enabled` が false なら、ローカルのログアウトだけを行う。IdP 側のセッションは残る。
 
 ### 3.7 複数の IdP
@@ -234,9 +249,10 @@ RFC 7643（スキーマ）と RFC 7644（プロトコル）。IdP ごとの癖�
 | `CLEARML__apiserver__auth__scim__default_role` | `user` | SCIM で作るユーザーの役割 |
 | `CLEARML__apiserver__auth__scim__group_roles` | `{}` | グループ名から役割への対応（JSON、§5） |
 | `CLEARML__apiserver__auth__scim__gate_cache_sec` | `5` | 無効化の判定のキャッシュ秒数（§4.6） |
+| `CLEARML__apiserver__auth__scim__trust_forwarded_headers` | `false` | true のときだけ、SCIM の応答に含めるリンクを `X-Forwarded-Proto`/`X-Forwarded-Host` から作る。値を上書きするプロキシの背後でだけ有効にする（既定は `Host` とリクエストの TLS を使う） |
 
-`Authorization: Bearer <token>` だけを受ける。比較は SHA-256 を取ってから定数時間で行う。トークンが空、4 文字未満、
-重複する場合は起動時に拒否する。トークンごとに company が決まり、そのトークンは自分の company のユーザーとグループだけを扱える。
+`Authorization: Bearer <token>` だけを受ける。比較は SHA-256 を取ってから定数時間で行う。トークンが空、16 文字未満、
+重複する場合は起動時に拒否する。推奨は 32 文字以上の乱数（例: `openssl rand -base64 32`）で、IdP ごとに別のトークンを使う。トークンごとに company が決まり、そのトークンは自分の company のユーザーとグループだけを扱える。
 認証に失敗したら 401 と `WWW-Authenticate: Bearer`、SCIM のエラー本文を返す。SCIM 用のトークンで通常の API は呼べない。
 
 応答の `Content-Type` は `application/scim+json`。要求は `application/scim+json` と `application/json` の両方を受ける。
@@ -386,7 +402,7 @@ not_before, created, last_modified, version, deleted_at, deleted_email
   ログインページにエラーを出す。
 - `/login?sso_error=<code>`: ログインページが分類コードを短い文に置き換えて表示する。
 - ログアウト: SSO のセッションでは `localStorage` にプロバイダー ID を残し、サインアウト時にそのプロバイダーの
-  `/sso/saml/{id}/logout` へ遷移する（`slo_enabled` なら IdP のログアウトを経由する）。
+  `/sso/saml/{id}/logout` へ POST する（フォーム送信）（`slo_enabled` なら IdP のログアウトを経由する）。
 - 本家 UI の見た目に合わせる方針は維持し、既存のボタン、色、余白のクラスだけを使う。
 
 ## 7. 検証

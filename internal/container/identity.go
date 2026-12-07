@@ -58,7 +58,7 @@ func newIdentityStack(deps Dependencies, authSvc *auth.Service) (*IdentityStack,
 			tokens = append(tokens, scimhttp.NewToken(t.Name, t.Token, t.Company))
 		}
 		stack.Routes[scimhttp.PathPrefix+"/"] = &scimhttp.Handler{
-			Service: &scim.Service{Identity: idSvc, MaxResults: cfg.SCIM.MaxResults}, Tokens: tokens, Logger: deps.Logger,
+			Service: &scim.Service{Identity: idSvc, MaxResults: cfg.SCIM.MaxResults}, Tokens: tokens, Logger: deps.Logger, TrustForwarded: cfg.SCIM.TrustForwarded,
 		}
 	}
 	if cfg.SSO.Enabled {

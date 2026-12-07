@@ -55,9 +55,12 @@ type ProviderConfig struct {
 	GroupRoles        map[string]string `json:"group_roles"`
 	AllowIDPInitiated bool              `json:"allow_idp_initiated"`
 	AllowedDomains    []string          `json:"allowed_email_domains"`
-	ClockSkewSec      *int              `json:"clock_skew_sec"`
-	MaxAssertionAge   *int              `json:"max_assertion_age_sec"`
-	SLOEnabled        bool              `json:"slo_enabled"`
+	// LinkByEmail lets a first sign-in take over an existing user with the same e-mail. It is implied by
+	// allowed_email_domains; without either, existing users are never linked by e-mail.
+	LinkByEmail     bool `json:"link_by_email"`
+	ClockSkewSec    *int `json:"clock_skew_sec"`
+	MaxAssertionAge *int `json:"max_assertion_age_sec"`
+	SLOEnabled      bool `json:"slo_enabled"`
 }
 
 // Defaults for optional provider settings.

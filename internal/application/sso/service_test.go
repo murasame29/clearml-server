@@ -117,6 +117,7 @@ type rig struct {
 	flows    *memFlows
 	users    *fakeUsers
 	sessions *fakeSessions
+	nonce    string
 }
 
 func newRig(t *testing.T, mutate func(*sso.ProviderConfig)) *rig {
@@ -154,9 +155,11 @@ func code(t *testing.T, err error) string {
 // begin runs Start and returns the relay state and request ID the response must reference.
 func (r *rig) begin(t *testing.T, next string) (relay, requestID string) {
 	t.Helper()
-	if _, err := r.svc.Start(context.Background(), "kc", next); err != nil {
+	st, err := r.svc.Start(context.Background(), "kc", next)
+	if err != nil {
 		t.Fatal(err)
 	}
+	r.nonce = st.Nonce
 	for k, f := range r.flows.flows {
 		return k, f.RequestID
 	}
@@ -168,7 +171,7 @@ func TestSPInitiatedLogin(t *testing.T) {
 	r := newRig(t, nil)
 	relay, reqID := r.begin(t, "/projects")
 	r.saml.assertion.InResponseTo = reqID
-	res, err := r.svc.Complete(context.Background(), "kc", "resp", relay)
+	res, err := r.svc.Complete(context.Background(), "kc", "resp", relay, r.nonce)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,15 +188,23 @@ func TestSPInitiatedLogin(t *testing.T) {
 }
 
 func TestReplayIsRejected(t *testing.T) {
-	r := newRig(t, nil)
-	relay, reqID := r.begin(t, "/")
-	r.saml.assertion.InResponseTo = reqID
-	if _, err := r.svc.Complete(context.Background(), "kc", "resp", relay); err != nil {
+	r := newRig(t, func(c *sso.ProviderConfig) { c.AllowIDPInitiated = true })
+	if _, err := r.svc.Complete(context.Background(), "kc", "resp", "", ""); err != nil {
 		t.Fatal(err)
 	}
-	_, err := r.svc.Complete(context.Background(), "kc", "resp", relay)
+	_, err := r.svc.Complete(context.Background(), "kc", "resp", "", "")
 	if got := code(t, err); got != sso.CodeReplay {
 		t.Fatalf("code = %s, want replay", got)
+	}
+	// An SP-initiated response cannot be replayed either: the flow is consumed by the first use.
+	r2 := newRig(t, nil)
+	relay, reqID := r2.begin(t, "/")
+	r2.saml.assertion.InResponseTo = reqID
+	if _, err := r2.svc.Complete(context.Background(), "kc", "resp", relay, r2.nonce); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r2.svc.Complete(context.Background(), "kc", "resp", relay, r2.nonce); err == nil {
+		t.Fatal("the second use of a flow must fail")
 	}
 }
 
@@ -201,7 +212,7 @@ func TestInResponseToMustMatchTheFlow(t *testing.T) {
 	r := newRig(t, nil)
 	relay, _ := r.begin(t, "/")
 	r.saml.assertion.InResponseTo = "_someone_elses_request"
-	_, err := r.svc.Complete(context.Background(), "kc", "resp", relay)
+	_, err := r.svc.Complete(context.Background(), "kc", "resp", relay, r.nonce)
 	if got := code(t, err); got != sso.CodeInvalidResponse {
 		t.Fatalf("code = %s", got)
 	}
@@ -210,7 +221,7 @@ func TestInResponseToMustMatchTheFlow(t *testing.T) {
 	}
 	// An unknown relay state fails too: the flow is single use.
 	r.saml.assertion.ID = "_a2"
-	_, err = r.svc.Complete(context.Background(), "kc", "resp", "unknown-relay")
+	_, err = r.svc.Complete(context.Background(), "kc", "resp", "unknown-relay", "")
 	if got := code(t, err); got != sso.CodeInvalidResponse {
 		t.Fatalf("code = %s", got)
 	}
@@ -218,17 +229,17 @@ func TestInResponseToMustMatchTheFlow(t *testing.T) {
 
 func TestIDPInitiatedOnlyWhenAllowed(t *testing.T) {
 	r := newRig(t, nil)
-	_, err := r.svc.Complete(context.Background(), "kc", "resp", "/ignored")
+	_, err := r.svc.Complete(context.Background(), "kc", "resp", "/ignored", "")
 	if got := code(t, err); got != sso.CodeNotAllowed {
 		t.Fatalf("code = %s, want not_allowed", got)
 	}
 	r = newRig(t, func(c *sso.ProviderConfig) { c.AllowIDPInitiated = true })
-	res, err := r.svc.Complete(context.Background(), "kc", "resp", "/experiments")
+	res, err := r.svc.Complete(context.Background(), "kc", "resp", "/experiments", "")
 	if err != nil || res.Next != "/experiments" {
 		t.Fatalf("got %+v, %v", res, err)
 	}
 	r = newRig(t, func(c *sso.ProviderConfig) { c.AllowIDPInitiated = true })
-	res, err = r.svc.Complete(context.Background(), "kc", "resp", "https://evil.example/")
+	res, err = r.svc.Complete(context.Background(), "kc", "resp", "https://evil.example/", "")
 	if err != nil || res.Next != "/" {
 		t.Fatalf("an absolute relay state must not be followed: %+v, %v", res, err)
 	}
@@ -237,16 +248,16 @@ func TestIDPInitiatedOnlyWhenAllowed(t *testing.T) {
 func TestAdapterFailuresPassThrough(t *testing.T) {
 	r := newRig(t, nil)
 	r.saml.err = &sso.Failure{Code: sso.CodeExpired, Err: errors.New("too old")}
-	_, err := r.svc.Complete(context.Background(), "kc", "resp", "")
+	_, err := r.svc.Complete(context.Background(), "kc", "resp", "", "")
 	if got := code(t, err); got != sso.CodeExpired {
 		t.Fatalf("code = %s", got)
 	}
 	r.saml.err = errors.New("signature mismatch")
-	_, err = r.svc.Complete(context.Background(), "kc", "resp", "")
+	_, err = r.svc.Complete(context.Background(), "kc", "resp", "", "")
 	if got := code(t, err); got != sso.CodeInvalidResponse {
 		t.Fatalf("code = %s", got)
 	}
-	_, err = r.svc.Complete(context.Background(), "kc", "", "")
+	_, err = r.svc.Complete(context.Background(), "kc", "", "", "")
 	if got := code(t, err); got != sso.CodeInvalidResponse {
 		t.Fatalf("an empty response: code = %s", got)
 	}
@@ -254,7 +265,7 @@ func TestAdapterFailuresPassThrough(t *testing.T) {
 
 func TestAllowedEmailDomains(t *testing.T) {
 	r := newRig(t, func(c *sso.ProviderConfig) { c.AllowedDomains = []string{"corp.example"}; c.AllowIDPInitiated = true })
-	_, err := r.svc.Complete(context.Background(), "kc", "resp", "")
+	_, err := r.svc.Complete(context.Background(), "kc", "resp", "", "")
 	if got := code(t, err); got != sso.CodeNotAllowed {
 		t.Fatalf("code = %s", got)
 	}
@@ -264,7 +275,7 @@ func TestTransientNameIDUsesEmail(t *testing.T) {
 	r := newRig(t, func(c *sso.ProviderConfig) { c.AllowIDPInitiated = true })
 	r.saml.assertion.NameID = "_opaque-transient"
 	r.saml.assertion.NameIDFormat = "urn:oasis:names:tc:SAML:2.0:nameid-format:transient"
-	if _, err := r.svc.Complete(context.Background(), "kc", "resp", ""); err != nil {
+	if _, err := r.svc.Complete(context.Background(), "kc", "resp", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if r.users.last.Subject != "ada@example.com" {
@@ -273,7 +284,7 @@ func TestTransientNameIDUsesEmail(t *testing.T) {
 	r = newRig(t, func(c *sso.ProviderConfig) { c.AllowIDPInitiated = true })
 	r.saml.assertion.NameIDFormat = "urn:oasis:names:tc:SAML:2.0:nameid-format:transient"
 	r.saml.assertion.Attributes = nil
-	_, err := r.svc.Complete(context.Background(), "kc", "resp", "")
+	_, err := r.svc.Complete(context.Background(), "kc", "resp", "", "")
 	if got := code(t, err); got != sso.CodeInvalidResponse {
 		t.Fatalf("a transient NameID without e-mail: code = %s", got)
 	}
@@ -287,7 +298,7 @@ func TestProvisioningFailureCodes(t *testing.T) {
 	} {
 		r := newRig(t, func(c *sso.ProviderConfig) { c.AllowIDPInitiated = true })
 		r.users.err = cause
-		_, err := r.svc.Complete(context.Background(), "kc", "resp", "")
+		_, err := r.svc.Complete(context.Background(), "kc", "resp", "", "")
 		if got := code(t, err); got != want {
 			t.Errorf("%v: code = %s, want %s", cause, got, want)
 		}
@@ -296,7 +307,7 @@ func TestProvisioningFailureCodes(t *testing.T) {
 
 func TestLogout(t *testing.T) {
 	r := newRig(t, func(c *sso.ProviderConfig) { c.SLOEnabled = true; c.AllowIDPInitiated = true })
-	if _, err := r.svc.Complete(context.Background(), "kc", "resp", ""); err != nil {
+	if _, err := r.svc.Complete(context.Background(), "kc", "resp", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	red, err := r.svc.Logout(context.Background(), "kc", "tok-u1")
@@ -310,7 +321,7 @@ func TestLogout(t *testing.T) {
 		t.Fatalf("an invalid token has nothing to log out: %+v, %v", red, err)
 	}
 	r = newRig(t, func(c *sso.ProviderConfig) { c.AllowIDPInitiated = true })
-	_, _ = r.svc.Complete(context.Background(), "kc", "resp", "")
+	_, _ = r.svc.Complete(context.Background(), "kc", "resp", "", "")
 	if red, _ := r.svc.Logout(context.Background(), "kc", "tok-u1"); red != nil {
 		t.Fatal("single logout is off by default: only the local session ends")
 	}
@@ -362,5 +373,64 @@ func TestListProviders(t *testing.T) {
 	}
 	if got := r.svc.ListProviders("https://other.example/api/"); got[0].URL != "https://other.example/api/sso/saml/kc/login" {
 		t.Fatalf("prefix ignored: %+v", got)
+	}
+}
+
+func TestLoginCSRFIsRejected(t *testing.T) {
+	for name, nonce := range map[string]string{"no cookie": "", "another browser": "other-nonce"} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t, nil)
+			relay, reqID := r.begin(t, "/")
+			r.saml.assertion.InResponseTo = reqID
+			_, err := r.svc.Complete(context.Background(), "kc", "resp", relay, nonce)
+			if got := code(t, err); got != sso.CodeInvalidResponse {
+				t.Fatalf("code = %s", got)
+			}
+			if r.users.last.Subject != "" {
+				t.Fatal("no user may be provisioned without the flow cookie")
+			}
+		})
+	}
+}
+
+func TestRejectedResponseDoesNotBurnTheAssertion(t *testing.T) {
+	r := newRig(t, func(c *sso.ProviderConfig) { c.AllowedDomains = []string{"corp.example"} })
+	relay, reqID := r.begin(t, "/")
+	r.saml.assertion.InResponseTo = reqID
+	if _, err := r.svc.Complete(context.Background(), "kc", "resp", relay, r.nonce); code(t, err) != sso.CodeNotAllowed {
+		t.Fatal("the domain must be rejected")
+	}
+	if r.flows.used["replay:kc:_a1"] {
+		t.Fatal("a response rejected before provisioning must not claim the assertion ID")
+	}
+}
+
+func TestLinkByEmailFollowsConfig(t *testing.T) {
+	for name, tc := range map[string]struct {
+		mutate func(*sso.ProviderConfig)
+		want   bool
+	}{
+		"default":         {nil, false},
+		"allowed domains": {func(c *sso.ProviderConfig) { c.AllowedDomains = []string{"example.com"} }, true},
+		"opt-in":          {func(c *sso.ProviderConfig) { c.LinkByEmail = true }, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t, tc.mutate)
+			if _, err := r.svc.Complete(context.Background(), "kc", "resp", "", ""); err == nil {
+				t.Fatal("IdP-initiated must be refused by default")
+			}
+			r2 := newRig(t, func(c *sso.ProviderConfig) {
+				c.AllowIDPInitiated = true
+				if tc.mutate != nil {
+					tc.mutate(c)
+				}
+			})
+			if _, err := r2.svc.Complete(context.Background(), "kc", "resp", "", ""); err != nil {
+				t.Fatal(err)
+			}
+			if r2.users.last.LinkByEmail != tc.want {
+				t.Fatalf("LinkByEmail = %v, want %v", r2.users.last.LinkByEmail, tc.want)
+			}
+		})
 	}
 }

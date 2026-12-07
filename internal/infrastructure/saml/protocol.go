@@ -35,9 +35,7 @@ func (c *Client) Metadata(_ context.Context) ([]byte, error) {
 			Binding: saml2.BindingHttpPost, Location: st.ACSURL(cfg.ID), Index: 1,
 		}},
 	}
-	if cfg.SLOEnabled {
-		spd.SingleLogoutServices = []types.Endpoint{{Binding: saml2.BindingHttpPost, Location: st.SLOURL(cfg.ID)}}
-	}
+	// No SingleLogoutService: /slo does not validate IdP-initiated LogoutRequests, so it is not advertised.
 	if c.spKey != nil {
 		cert := dsigtypes.X509Data{X509Certificates: []dsigtypes.X509Certificate{{Data: base64Std(c.spKey.Cert)}}}
 		spd.KeyDescriptors = []types.KeyDescriptor{

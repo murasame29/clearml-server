@@ -39,6 +39,9 @@ type Handler struct {
 	Service *scim.Service
 	Tokens  []Token
 	Logger  *slog.Logger
+	// TrustForwarded builds links from X-Forwarded-Proto and X-Forwarded-Host. Enable it only behind a proxy
+	// that overwrites them; otherwise a client chooses the host in the links.
+	TrustForwarded bool
 }
 
 func (h *Handler) logger() *slog.Logger {
@@ -78,16 +81,16 @@ func writeError(w http.ResponseWriter, e *scim.Error) {
 }
 
 // baseURL is the externally visible URL of the SCIM root, derived from the request and proxy headers.
-func baseURL(r *http.Request) string {
+func (h *Handler) baseURL(r *http.Request) string {
 	scheme := "http"
 	if r.TLS != nil {
 		scheme = "https"
 	}
-	if v := r.Header.Get("X-Forwarded-Proto"); v != "" {
+	if v := r.Header.Get("X-Forwarded-Proto"); h.TrustForwarded && v != "" {
 		scheme, _, _ = strings.Cut(v, ",")
 	}
 	host := r.Host
-	if v := r.Header.Get("X-Forwarded-Host"); v != "" {
+	if v := r.Header.Get("X-Forwarded-Host"); h.TrustForwarded && v != "" {
 		host, _, _ = strings.Cut(v, ",")
 	}
 	prefix := ""
@@ -105,9 +108,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	i := strings.Index(r.URL.Path, PathPrefix)
+	if i < 0 {
+		writeError(w, &scim.Error{Status: http.StatusNotFound, Detail: "unknown path"})
+		return
+	}
 	rest := strings.Trim(r.URL.Path[i+len(PathPrefix):], "/")
 	parts := strings.Split(rest, "/")
-	base := baseURL(r)
+	base := h.baseURL(r)
 	var err error
 	switch strings.ToLower(parts[0]) {
 	case "serviceproviderconfig":

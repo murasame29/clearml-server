@@ -413,8 +413,8 @@ func TestLogoutRequestNeedsSLOURL(t *testing.T) {
 	}
 	c := newClient(t, s, withKey)
 	md, err := c.Metadata(context.Background())
-	if err != nil || !strings.Contains(string(md), "SingleLogoutService") || !strings.Contains(string(md), `use="encryption"`) {
-		t.Fatalf("metadata with an SP key must list the key and SLO: %v\n%s", err, md)
+	if err != nil || strings.Contains(string(md), "SingleLogoutService") || !strings.Contains(string(md), `use="encryption"`) {
+		t.Fatalf("metadata with an SP key must list the key and no SLO endpoint: %v\n%s", err, md)
 	}
 	red, err := c.NewLogoutRequest(context.Background(), "ada@example.com", "idx-1", "r")
 	if err != nil || !strings.HasPrefix(red.URL, "https://idp.example/realms/clearml/protocol/saml/slo?") {

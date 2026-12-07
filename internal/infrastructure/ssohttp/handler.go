@@ -16,6 +16,12 @@ const PathPrefix = "/sso/saml/"
 
 const maxFormBytes = 1 << 20
 
+// flowCookie carries the login flow nonce from /login to the ACS.
+const (
+	flowCookie = "clearml_sso_flow"
+	flowMaxAge = 600
+)
+
 // Handler is the SAML HTTP handler.
 type Handler struct {
 	Service *sso.Service
@@ -40,6 +46,15 @@ func (h *Handler) webURL(path string, query url.Values) string {
 		u += "?" + query.Encode()
 	}
 	return u
+}
+
+// acsPath is the request path of the ACS as the browser sees it, including any proxy prefix before PathPrefix.
+func acsPath(r *http.Request, id string) string {
+	prefix := ""
+	if i := strings.Index(r.URL.Path, PathPrefix); i > 0 {
+		prefix = r.URL.Path[:i]
+	}
+	return prefix + PathPrefix + id + "/acs"
 }
 
 func setNoStore(w http.ResponseWriter) {
@@ -67,7 +82,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.login(w, r, id)
 	case action == "acs" && r.Method == http.MethodPost:
 		h.acs(w, r, id)
-	case action == "logout" && r.Method == http.MethodGet:
+	case action == "logout" && r.Method == http.MethodPost:
 		h.logout(w, r, id)
 	case action == "slo" && (r.Method == http.MethodGet || r.Method == http.MethodPost):
 		// The identity provider returns here after single logout; the local session already ended.
@@ -110,7 +125,7 @@ func writeRedirect(w http.ResponseWriter, r *http.Request, red *sso.Redirect) {
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request, id string) {
-	red, err := h.Service.Start(r.Context(), id, r.URL.Query().Get("next"))
+	st, err := h.Service.Start(r.Context(), id, r.URL.Query().Get("next"))
 	if h.unknown(w, r, err) {
 		return
 	}
@@ -119,7 +134,13 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request, id string) {
 		h.fail(w, r, sso.CodeInvalidResponse)
 		return
 	}
-	writeRedirect(w, r, red)
+	// The ACS is a cross-site POST from the identity provider, which a Lax or Strict cookie would not accompany.
+	// Secure is required for SameSite=None; the cookie only holds a single-use value bound to the stored flow.
+	http.SetCookie(w, &http.Cookie{
+		Name: flowCookie, Value: st.Nonce, Path: acsPath(r, id), MaxAge: flowMaxAge,
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteNoneMode,
+	})
+	writeRedirect(w, r, &st.Redirect)
 }
 
 func (h *Handler) fail(w http.ResponseWriter, r *http.Request, code string) {
@@ -133,7 +154,13 @@ func (h *Handler) acs(w http.ResponseWriter, r *http.Request, id string) {
 		h.fail(w, r, sso.CodeInvalidResponse)
 		return
 	}
-	res, err := h.Service.Complete(r.Context(), id, r.PostForm.Get("SAMLResponse"), r.PostForm.Get("RelayState"))
+	nonce := ""
+	if c, err := r.Cookie(flowCookie); err == nil {
+		nonce = c.Value
+	}
+	// The flow is single use, so the cookie is dropped whatever the outcome.
+	http.SetCookie(w, &http.Cookie{Name: flowCookie, Path: acsPath(r, id), MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteNoneMode})
+	res, err := h.Service.Complete(r.Context(), id, r.PostForm.Get("SAMLResponse"), r.PostForm.Get("RelayState"), nonce)
 	if h.unknown(w, r, err) {
 		return
 	}

@@ -33,6 +33,9 @@ type SAMLLogin struct {
 	// JIT allows creating the user on first sign-in.
 	JIT         bool
 	DefaultRole string
+	// LinkByEmail allows linking an existing, not yet SAML-linked user by e-mail. The e-mail is IdP-asserted,
+	// so enable it only for an IdP that verifies e-mail ownership.
+	LinkByEmail bool
 }
 
 // SAMLResult identifies the user that signed in.
@@ -66,21 +69,18 @@ func (s *Service) LoginSAML(ctx context.Context, in SAMLLogin) (*SAMLResult, err
 }
 
 func (s *Service) linkOrCreate(ctx context.Context, in SAMLLogin) (*Identity, bool, error) {
-	for _, candidate := range []string{in.Subject, in.Email} {
-		if candidate == "" {
-			continue
-		}
-		ident, err := s.Identities.GetByUserName(ctx, in.Company, candidate)
-		if errors.Is(err, model.ErrNotFound) {
-			continue
-		}
-		if err != nil {
+	// NameID is never matched against user names: it is attacker-influenced on some IdPs and is not an e-mail proof.
+	if in.LinkByEmail && in.Email != "" {
+		ident, err := s.Identities.GetByUserName(ctx, in.Company, in.Email)
+		switch {
+		case errors.Is(err, model.ErrNotFound):
+			return s.createOrReject(ctx, in)
+		case err != nil:
 			return nil, false, fmt.Errorf("look up user name: %w", err)
-		}
-		if ident.Deleted {
-			continue
-		}
-		if _, linked := ident.Link(in.Provider); linked {
+		case ident.Deleted:
+			return s.createOrReject(ctx, in)
+		case len(ident.SAML) > 0:
+			// Already bound to some identity provider (maybe another): do not rebind.
 			return nil, false, ErrLinkConflict
 		}
 		ident.SAML = append(ident.SAML, SAMLLink{Provider: in.Provider, Subject: in.Subject})
@@ -93,6 +93,10 @@ func (s *Service) linkOrCreate(ctx context.Context, in SAMLLogin) (*Identity, bo
 		}
 		return ident, false, nil
 	}
+	return s.createOrReject(ctx, in)
+}
+
+func (s *Service) createOrReject(ctx context.Context, in SAMLLogin) (*Identity, bool, error) {
 	if !in.JIT {
 		return nil, false, ErrNotProvisioned
 	}

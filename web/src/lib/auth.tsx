@@ -12,7 +12,7 @@ import {
   logout as apiLogout,
   setSSOProvider,
   setToken,
-  ssoLogoutUrl,
+  ssoLogout,
   type LoginMode,
   type LoginUser,
   type WebCredentials,
@@ -130,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setToken(null);
       setSSOProvider(null);
       setUser(null);
-      window.location.assign(ssoLogoutUrl(provider));
+      ssoLogout(provider);
       return false;
     }
     try {

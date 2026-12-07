@@ -3,6 +3,7 @@ package sso
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -88,6 +89,9 @@ type Flow struct {
 	Provider  string `json:"provider"`
 	RequestID string `json:"request_id"`
 	Next      string `json:"next"`
+	// Nonce binds the flow to the browser that started it: the ACS is a cross-site POST, so RelayState alone
+	// would let an attacker complete their own flow in a victim's browser (login CSRF).
+	Nonce string `json:"nonce"`
 }
 
 // SessionRecord links a ClearML session to the identity provider session.
@@ -222,8 +226,14 @@ func randomToken(n int) string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
+// Started is a begun login: the redirect to the identity provider and the nonce the browser must present at the ACS.
+type Started struct {
+	Redirect
+	Nonce string
+}
+
 // Start begins an SP-initiated login.
-func (s *Service) Start(ctx context.Context, id, next string) (*Redirect, error) {
+func (s *Service) Start(ctx context.Context, id, next string) (*Started, error) {
 	p, err := s.provider(id)
 	if err != nil {
 		return nil, err
@@ -233,10 +243,11 @@ func (s *Service) Start(ctx context.Context, id, next string) (*Redirect, error)
 	if err != nil {
 		return nil, fmt.Errorf("build authn request: %w", err)
 	}
-	if err := s.Flows.SaveFlow(ctx, relay, Flow{Provider: id, RequestID: req.ID, Next: SafeNext(next)}, flowTTL); err != nil {
+	nonce := randomToken(24)
+	if err := s.Flows.SaveFlow(ctx, relay, Flow{Provider: id, RequestID: req.ID, Next: SafeNext(next), Nonce: nonce}, flowTTL); err != nil {
 		return nil, fmt.Errorf("save login flow: %w", err)
 	}
-	return &req.Redirect, nil
+	return &Started{Redirect: req.Redirect, Nonce: nonce}, nil
 }
 
 // LoginResult is a successful sign-in.
@@ -245,8 +256,9 @@ type LoginResult struct {
 	Next    string
 }
 
-// Complete verifies the response of the identity provider and signs the user in.
-func (s *Service) Complete(ctx context.Context, id, samlResponse, relayState string) (*LoginResult, error) {
+// Complete verifies the response of the identity provider and signs the user in. nonce is the value of the flow
+// cookie the browser sent; it is only checked for SP-initiated responses.
+func (s *Service) Complete(ctx context.Context, id, samlResponse, relayState, nonce string) (*LoginResult, error) {
 	p, err := s.provider(id)
 	if err != nil {
 		return nil, err
@@ -261,15 +273,16 @@ func (s *Service) Complete(ctx context.Context, id, samlResponse, relayState str
 		}
 		return nil, &Failure{Code: CodeInvalidResponse, Err: err}
 	}
-	if err := s.claimAssertion(ctx, p, a); err != nil {
-		return nil, err
-	}
-	next, err := s.resolveFlow(ctx, p, a, relayState)
+	next, err := s.resolveFlow(ctx, p, a, relayState, nonce)
 	if err != nil {
 		return nil, err
 	}
 	login, err := s.userFromAssertion(p.Config, a)
 	if err != nil {
+		return nil, err
+	}
+	// Claimed last so that a response rejected above does not burn the assertion ID.
+	if err := s.claimAssertion(ctx, p, a); err != nil {
 		return nil, err
 	}
 	res, err := s.Users.LoginSAML(ctx, login)
@@ -306,7 +319,7 @@ func (s *Service) claimAssertion(ctx context.Context, p *Provider, a *Assertion)
 }
 
 // resolveFlow ties the response to the login the browser started, or accepts an unsolicited one when allowed.
-func (s *Service) resolveFlow(ctx context.Context, p *Provider, a *Assertion, relayState string) (string, error) {
+func (s *Service) resolveFlow(ctx context.Context, p *Provider, a *Assertion, relayState, nonce string) (string, error) {
 	if a.InResponseTo == "" {
 		if !p.Config.AllowIDPInitiated {
 			return "", fail(CodeNotAllowed, "IdP-initiated login is disabled")
@@ -321,6 +334,8 @@ func (s *Service) resolveFlow(ctx context.Context, p *Provider, a *Assertion, re
 		return "", fail(CodeInvalidResponse, "login state unavailable: %v", err)
 	case flow.Provider != p.Config.ID || flow.RequestID != a.InResponseTo:
 		return "", fail(CodeInvalidResponse, "InResponseTo %q does not match the pending login", a.InResponseTo)
+	case flow.Nonce == "" || subtle.ConstantTimeCompare([]byte(flow.Nonce), []byte(nonce)) != 1:
+		return "", fail(CodeInvalidResponse, "the browser does not hold the flow cookie of this login")
 	}
 	return flow.Next, nil
 }
@@ -363,6 +378,7 @@ func (s *Service) userFromAssertion(cfg ProviderConfig, a *Assertion) (identity.
 		Provider: cfg.ID, Company: cfg.Company, Subject: subject, Email: email,
 		DisplayName: first(a.Attributes[attrs.Name]), GivenName: first(a.Attributes[attrs.GivenName]),
 		FamilyName: first(a.Attributes[attrs.FamilyName]), Groups: groups, JIT: cfg.JITEnabled(), DefaultRole: cfg.DefaultRole,
+		LinkByEmail: len(cfg.AllowedDomains) > 0 || cfg.LinkByEmail,
 	}, nil
 }
 

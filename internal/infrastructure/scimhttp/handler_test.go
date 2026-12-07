@@ -3,6 +3,7 @@ package scimhttp_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -474,4 +475,20 @@ func TestUnknownRoutes(t *testing.T) {
 	e.mustDo(http.MethodGet, root+"/Bulk", nil, 404)
 	e.mustDo(http.MethodDelete, root+"/Users", nil, 405)
 	e.mustDo(http.MethodPost, root+"/ServiceProviderConfig", nil, 405)
+}
+
+func TestForwardedHeadersAreIgnoredByDefault(t *testing.T) {
+	e := newEnv(t, nil)
+	req, _ := http.NewRequest(http.MethodGet, e.srv.URL+"/api"+scimhttp.PathPrefix+"/ServiceProviderConfig", nil)
+	req.Header.Set("Authorization", "Bearer "+secret)
+	req.Header.Set("X-Forwarded-Host", "evil.example")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if strings.Contains(string(raw), "evil.example") {
+		t.Fatalf("X-Forwarded-Host leaked into links: %s", raw)
+	}
 }

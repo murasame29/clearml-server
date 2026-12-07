@@ -33,6 +33,8 @@ type SCIM struct {
 	DefaultRole string
 	GroupRoles  identity.RoleMapping
 	GateTTLSec  int
+	// TrustForwarded builds SCIM links from X-Forwarded-* headers.
+	TrustForwarded bool
 }
 
 // Settings is everything SSO and SCIM need.
@@ -142,6 +144,9 @@ func loadSCIM(s *SCIM, environ []string, get getenv, defaultCompany string) erro
 		return err
 	}
 	if s.GateTTLSec, err = intValue(get, scimPrefix+"gate_cache_sec", 5); err != nil {
+		return err
+	}
+	if s.TrustForwarded, err = boolValue(get, scimPrefix+"trust_forwarded_headers", false); err != nil {
 		return err
 	}
 	s.DefaultRole = strings.TrimSpace(get(scimPrefix + "default_role"))

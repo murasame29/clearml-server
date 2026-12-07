@@ -32,6 +32,7 @@ const (
 	metadataRetryAfter = time.Minute
 	maxMetadataBytes   = 2 << 20
 	maxBodyBytes       = 1 << 20
+	maxXMLTokens       = 50000
 )
 
 // Options configures one provider adapter.
@@ -177,6 +178,7 @@ func (c *Client) reloadLocked(ctx context.Context) error {
 		NameIdFormat:                cfg.NameIDFormat,
 		Clock:                       dsig.NewFakeClock(skewClock{Clock: clockwork.NewRealClock(), now: c.now, skew: c.skew}),
 		MaximumDecompressedBodySize: maxBodyBytes,
+		MaximumXMLTokens:            maxXMLTokens,
 	}
 	if c.spKey != nil {
 		if err := sp.SetSPKeyStore(c.spKey); err != nil {

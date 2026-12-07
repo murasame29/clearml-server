@@ -321,6 +321,10 @@ func TestSAMLJITDisabledAndLinking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := e.svc.LoginSAML(ctx, in); !errors.Is(err, identity.ErrNotProvisioned) {
+		t.Fatalf("without link_by_email the SCIM user must not be taken over: %v", err)
+	}
+	in.LinkByEmail = true
 	res, err := e.svc.LoginSAML(ctx, in)
 	if err != nil || res.UserID != scim.ID || res.Created {
 		t.Fatalf("a SCIM provisioned user must be linked by userName: %+v, %v", res, err)
@@ -330,6 +334,38 @@ func TestSAMLJITDisabledAndLinking(t *testing.T) {
 	other.Email = "grace@example.com"
 	if _, err := e.svc.LoginSAML(ctx, other); !errors.Is(err, identity.ErrLinkConflict) {
 		t.Fatalf("a second subject for the same user must not be linked: %v", err)
+	}
+}
+
+func TestSAMLNeverLinksByNameID(t *testing.T) {
+	e := newEnv(t, identity.Settings{})
+	ctx := context.Background()
+	if _, err := e.svc.CreateUser(ctx, company, attrs("victim@example.com")); err != nil {
+		t.Fatal(err)
+	}
+	in := samlLogin("victim@example.com")
+	in.Email = "attacker@example.net"
+	in.JIT, in.LinkByEmail = false, true
+	if _, err := e.svc.LoginSAML(ctx, in); !errors.Is(err, identity.ErrNotProvisioned) {
+		t.Fatalf("a NameID equal to another user's name must not link: %v", err)
+	}
+}
+
+func TestSAMLDoesNotRebindUserLinkedToAnotherProvider(t *testing.T) {
+	e := newEnv(t, identity.Settings{})
+	ctx := context.Background()
+	if _, err := e.svc.CreateUser(ctx, company, attrs("grace@example.com")); err != nil {
+		t.Fatal(err)
+	}
+	first := samlLogin("grace@example.com")
+	first.LinkByEmail = true
+	if _, err := e.svc.LoginSAML(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	second := first
+	second.Provider, second.Subject = "other-idp", "g-2"
+	if _, err := e.svc.LoginSAML(ctx, second); !errors.Is(err, identity.ErrLinkConflict) {
+		t.Fatalf("got %v, want ErrLinkConflict for a user already linked to another provider", err)
 	}
 }
 
