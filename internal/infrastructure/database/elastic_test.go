@@ -94,6 +94,59 @@ func TestSigV4RegionFromHost(t *testing.T) {
 	}
 }
 
+func TestSigV4HostRegionBeatsSDKRegion(t *testing.T) {
+	auth := fixedAuth()
+	auth.Region = ""
+	t.Setenv("AWS_REGION", "us-east-1")
+	t.Setenv("AWS_CONFIG_FILE", "/nonexistent")
+	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", "/nonexistent")
+	tr, err := newSigV4Transport(context.Background(), http.DefaultTransport, auth, []string{"https://user:pw@vpc-d.eu-west-2.es.amazonaws.com:443/x"})
+	if err != nil || tr.region != "eu-west-2" {
+		t.Fatalf("tr=%v err=%v", tr, err)
+	}
+	auth.Region = "ap-south-1"
+	tr, err = newSigV4Transport(context.Background(), http.DefaultTransport, auth, []string{"https://vpc-d.eu-west-2.es.amazonaws.com"})
+	if err != nil || tr.region != "ap-south-1" {
+		t.Fatalf("explicit region must win: tr=%v err=%v", tr, err)
+	}
+}
+
+func TestSigV4SignsEachRequestAndEmptyBody(t *testing.T) {
+	var seen []*http.Request
+	var key string
+	auth := fixedAuth()
+	auth.Credentials = aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
+		return aws.Credentials{AccessKeyID: key, SecretAccessKey: "s"}, nil
+	})
+	auth.Base = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		seen = append(seen, r)
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: http.NoBody}, nil
+	})
+	rt, err := NewElasticTransport(context.Background(), auth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"AKIDONE", "AKIDTWO"} {
+		key = k
+		req, _ := http.NewRequest(http.MethodGet, "https://search-x.ap-northeast-1.es.amazonaws.com/_cat", nil)
+		req.Header.Set("Authorization", "stale")
+		if _, err := rt.RoundTrip(req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, k := range []string{"AKIDONE", "AKIDTWO"} {
+		if a := seen[i].Header.Get("Authorization"); !strings.Contains(a, "Credential="+k+"/") {
+			t.Errorf("request %d not re-signed with %s: %q", i, k, a)
+		}
+	}
+}
+
+func TestBasicRequiresUsername(t *testing.T) {
+	if _, err := NewElasticTransport(context.Background(), ElasticAuth{Mode: ElasticAuthBasic}); err == nil {
+		t.Error("want error for empty username")
+	}
+}
+
 func TestUnknownMode(t *testing.T) {
 	if _, err := NewElasticTransport(context.Background(), ElasticAuth{Mode: "kerberos"}); err == nil {
 		t.Error("want error")

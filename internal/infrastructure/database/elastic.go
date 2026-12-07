@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -30,7 +30,7 @@ type ElasticAuth struct {
 	Mode     string
 	Username string
 	Password string
-	// Region and Service apply to sigv4. Empty Region falls back to the SDK region, then to the endpoint host.
+	// Region and Service apply to sigv4. Empty Region falls back to the endpoint host, then to the SDK region.
 	Region  string
 	Service string
 	// Credentials overrides the AWS default credential chain (tests only).
@@ -54,13 +54,16 @@ func NewElastic(auth ElasticAuth, addresses ...string) (*elasticsearch.Client, e
 	return client, nil
 }
 
+// elasticHTTPTimeout bounds raw REST calls (bootstrap); a hung endpoint would otherwise block startup forever.
+const elasticHTTPTimeout = 60 * time.Second
+
 // NewElasticHTTPClient returns a plain HTTP client with the same authentication, for raw REST calls.
 func NewElasticHTTPClient(ctx context.Context, auth ElasticAuth, addresses ...string) (*http.Client, error) {
 	rt, err := NewElasticTransport(ctx, auth, addresses...)
 	if err != nil {
 		return nil, err
 	}
-	return &http.Client{Transport: rt}, nil
+	return &http.Client{Transport: rt, Timeout: elasticHTTPTimeout}, nil
 }
 
 // NewElasticTransport builds the authenticating round tripper for the given mode.
@@ -74,6 +77,9 @@ func NewElasticTransport(ctx context.Context, auth ElasticAuth, addresses ...str
 	case "", ElasticAuthNone:
 		rt = base
 	case ElasticAuthBasic:
+		if auth.Username == "" {
+			return nil, fmt.Errorf("elasticsearch basic auth requires a username")
+		}
 		rt = &basicAuthTransport{base: base, username: auth.Username, password: auth.Password}
 	case ElasticAuthSigV4:
 		signer, err := newSigV4Transport(ctx, base, auth, addresses)
@@ -136,6 +142,10 @@ var hostRegion = regexp.MustCompile(`\.([a-z]{2}(?:-[a-z]+)+-\d)\.(?:es|aoss)\.a
 
 func newSigV4Transport(ctx context.Context, base http.RoundTripper, auth ElasticAuth, addresses []string) (*sigV4Transport, error) {
 	creds, region := auth.Credentials, auth.Region
+	// The endpoint host names the domain's real region, so it outranks an ambient AWS_REGION that may point elsewhere.
+	if region == "" {
+		region = regionFromAddresses(addresses)
+	}
 	if creds == nil || region == "" {
 		cfg, err := awsconfig.LoadDefaultConfig(ctx)
 		if err != nil {
@@ -146,14 +156,6 @@ func newSigV4Transport(ctx context.Context, base http.RoundTripper, auth Elastic
 		}
 		if region == "" {
 			region = cfg.Region
-		}
-	}
-	if region == "" {
-		for _, address := range addresses {
-			if m := hostRegion.FindStringSubmatch(hostOf(address)); m != nil {
-				region = m[1]
-				break
-			}
 		}
 	}
 	if region == "" {
@@ -170,11 +172,17 @@ func newSigV4Transport(ctx context.Context, base http.RoundTripper, auth Elastic
 	return &sigV4Transport{base: base, signer: v4.NewSigner(), creds: creds, region: region, service: service, now: now}, nil
 }
 
-func hostOf(address string) string {
-	address = strings.TrimPrefix(strings.TrimPrefix(address, "https://"), "http://")
-	host, _, _ := strings.Cut(address, "/")
-	host, _, _ = strings.Cut(host, ":")
-	return host
+func regionFromAddresses(addresses []string) string {
+	for _, address := range addresses {
+		u, err := url.Parse(address)
+		if err != nil {
+			continue
+		}
+		if m := hostRegion.FindStringSubmatch(u.Hostname()); m != nil {
+			return m[1]
+		}
+	}
+	return ""
 }
 
 func (t *sigV4Transport) RoundTrip(req *http.Request) (*http.Response, error) {

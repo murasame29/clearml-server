@@ -150,6 +150,11 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("parse environment: %w", err)
 	}
 	cfg.applyDefaults()
+	switch cfg.Elastic.AuthMode {
+	case "none", "basic", "sigv4":
+	default:
+		return Config{}, fmt.Errorf("CLEARML_ELASTIC_AUTH_MODE must be none, basic or sigv4, got %q", cfg.Elastic.AuthMode)
+	}
 	return cfg, nil
 }
 

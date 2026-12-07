@@ -175,10 +175,10 @@ func (h *Handler) checkCredential(ctx context.Context, accessKey, token string) 
 		}
 		first, ok := h.firstSeen[accessKey]
 		if !ok {
-			first = time.Now()
+			first = h.now()
 			h.firstSeen[accessKey] = first
 		}
-		if time.Since(first) > h.MaxCredentialAge {
+		if h.now().Sub(first) > h.MaxCredentialAge {
 			return fail("ExpiredToken", "the security token included in the request is expired")
 		}
 	}

@@ -194,7 +194,8 @@ func TestMaxCredentialAge(t *testing.T) {
 	now := time.Date(2026, 12, 7, 1, 0, 0, 0, time.UTC)
 	h, upstream := newHandler("es", now)
 	defer upstream.Close()
-	h.MaxCredentialAge = 200 * time.Millisecond
+	h.MaxCredentialAge = time.Minute
+	h.Now = func() time.Time { return now }
 	proxy := httptest.NewServer(h)
 	defer proxy.Close()
 	status := func() (int, string) {
@@ -208,7 +209,7 @@ func TestMaxCredentialAge(t *testing.T) {
 	if got, _ := status(); got != http.StatusOK {
 		t.Fatalf("fresh credential: %d", got)
 	}
-	time.Sleep(300 * time.Millisecond)
+	now = now.Add(2 * time.Minute)
 	if got, code := status(); got != http.StatusForbidden || code != "ExpiredToken" {
 		t.Fatalf("old credential: %d %q", got, code)
 	}
