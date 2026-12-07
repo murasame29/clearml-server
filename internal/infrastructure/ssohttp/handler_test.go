@@ -18,7 +18,7 @@ type samlStub struct{}
 
 func (samlStub) Metadata(context.Context) ([]byte, error) { return nil, nil }
 func (samlStub) NewAuthnRequest(context.Context, string) (*sso.AuthnRequest, error) {
-	return &sso.AuthnRequest{ID: "_r", Redirect: sso.Redirect{URL: "https://idp.example/sso"}}, nil
+	return &sso.AuthnRequest{ID: "_r", URL: "https://idp.example/sso"}, nil
 }
 func (samlStub) ParseResponse(context.Context, string) (*sso.Assertion, error) {
 	return &sso.Assertion{ID: "_a", NameID: "a@example.com", InResponseTo: "_r", NotOnOrAfter: time.Now().Add(time.Minute)}, nil
