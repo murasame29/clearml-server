@@ -1,0 +1,63 @@
+{
+  "v": {
+    "$and": [
+      {
+        "$and": [
+          {
+            "$and": [
+              {
+                "project": {
+                  "$in": [
+                    "p1",
+                    "p2"
+                  ]
+                }
+              },
+              {
+                "status": {
+                  "$in": [
+                    "created"
+                  ]
+                }
+              },
+              {
+                "$and": [
+                  {
+                    "tags": {
+                      "$in": [
+                        "a"
+                      ]
+                    }
+                  },
+                  {
+                    "tags": {
+                      "$nin": [
+                        "b"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "name": {
+                  "$regularExpression": {
+                    "pattern": "abc",
+                    "options": ""
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "company": "c1"
+          }
+        ]
+      },
+      {
+        "system_tags": {
+          "$ne": "hidden"
+        }
+      }
+    ]
+  }
+}

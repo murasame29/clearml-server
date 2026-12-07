@@ -91,12 +91,16 @@ func toAnySlice(in []string) bson.A {
 	return out
 }
 
+func findByIDsFilter(unique []any, company string, allowPublic bool) bson.M {
+	return combine(opAnd, bson.M{"_id": bson.M{"$in": unique}}, permFilter(taskClass, company, allowPublic))
+}
+
 func (r *Repository) FindTasksByID(ctx context.Context, company string, ids []string, allowPublic bool, only []string) ([]contract.Document, error) {
 	unique := uniqueStrings(ids)
 	if len(unique) == 0 {
 		return []contract.Document{}, nil
 	}
-	filter := combine(opAnd, bson.M{"_id": bson.M{"$in": unique}}, permFilter(taskClass, company, allowPublic))
+	filter := findByIDsFilter(unique, company, allowPublic)
 	coll := r.db.Collection(taskClass.collection)
 
 	// A limited find can validate the entire request unless there are more IDs than the page can hold.
@@ -145,15 +149,24 @@ func (r *Repository) FindTasksByID(ctx context.Context, company string, ids []st
 	return docs, nil
 }
 
-func (r *Repository) TaskTypes(ctx context.Context, company string, projects []string) ([]string, error) {
+func taskTypesFilter(company string, withProjects bool, allProjects []string) bson.M {
 	filter := permFilter(taskClass, company, true)
+	if withProjects {
+		filter = combine(opAnd, filter, bson.M{"project": bson.M{"$in": toAnySlice(allProjects)}})
+	}
+	return filter
+}
+
+func (r *Repository) TaskTypes(ctx context.Context, company string, projects []string) ([]string, error) {
+	var all []string
 	if len(projects) > 0 {
-		all, err := r.ProjectsWithChildren(ctx, projects)
+		var err error
+		all, err = r.ProjectsWithChildren(ctx, projects)
 		if err != nil {
 			return nil, err
 		}
-		filter = combine(opAnd, filter, bson.M{"project": bson.M{"$in": toAnySlice(all)}})
 	}
+	filter := taskTypesFilter(company, len(projects) > 0, all)
 	var types []string
 	if err := r.db.Collection(taskClass.collection).Distinct(ctx, "type", filter).Decode(&types); err != nil {
 		return nil, toAPIError(err)
@@ -195,7 +208,7 @@ func (r *Repository) ProjectsWithChildren(ctx context.Context, ids []string) ([]
 	return sortedKeys(set), nil
 }
 
-func (r *Repository) ConfigurationNames(ctx context.Context, company string, ids []string, skipEmpty bool) (map[string][]string, error) {
+func configurationNamesPipeline(company string, ids []string, skipEmpty bool) bson.A {
 	pipeline := bson.A{
 		bson.M{"$match": bson.M{"company": bson.M{"$in": bson.A{"", company}}, "_id": bson.M{"$in": toAnySlice(ids)}}},
 		bson.M{"$project": bson.M{"items": bson.M{"$objectToArray": "$configuration"}}},
@@ -204,8 +217,11 @@ func (r *Repository) ConfigurationNames(ctx context.Context, company string, ids
 	if skipEmpty {
 		pipeline = append(pipeline, bson.M{"$match": bson.M{"items.v.value": bson.M{"$nin": bson.A{nil, ""}}}})
 	}
-	pipeline = append(pipeline, bson.M{"$group": bson.M{"_id": "$_id", "names": bson.M{"$addToSet": "$items.k"}}})
+	return append(pipeline, bson.M{"$group": bson.M{"_id": "$_id", "names": bson.M{"$addToSet": "$items.k"}}})
+}
 
+func (r *Repository) ConfigurationNames(ctx context.Context, company string, ids []string, skipEmpty bool) (map[string][]string, error) {
+	pipeline := configurationNamesPipeline(company, ids, skipEmpty)
 	cur, err := r.db.Collection(taskClass.collection).Aggregate(ctx, pipeline, options.Aggregate().SetAllowDiskUse(true))
 	if err != nil {
 		return nil, toAPIError(err)
@@ -230,6 +246,14 @@ func (r *Repository) ConfigurationNames(ctx context.Context, company string, ids
 	return out, nil
 }
 
+func listScopeFilter(filter bson.M, company string, allowPublic, excludeHidden bool) bson.M {
+	filter = combine(opAnd, filter, permFilter(taskClass, company, allowPublic))
+	if excludeHidden {
+		filter = combine(opAnd, filter, bson.M{"system_tags": bson.M{"$ne": "hidden"}})
+	}
+	return filter
+}
+
 // ListTasks ports Task.get_many / Task.get_many_with_join.
 func (r *Repository) ListTasks(ctx context.Context, req contract.ListRequest) (contract.ListResult, error) {
 	params := make(map[string]any, len(req.Params))
@@ -238,10 +262,7 @@ func (r *Repository) ListTasks(ctx context.Context, req contract.ListRequest) (c
 	if err != nil {
 		return contract.ListResult{}, err
 	}
-	filter = combine(opAnd, filter, permFilter(taskClass, req.Company, req.AllowPublic))
-	if req.ExcludeHidden {
-		filter = combine(opAnd, filter, bson.M{"system_tags": bson.M{"$ne": "hidden"}})
-	}
+	filter = listScopeFilter(filter, req.Company, req.AllowPublic, req.ExcludeHidden)
 
 	var helper *projectionHelper
 	var override []string
@@ -314,13 +335,17 @@ func (r *Repository) ListTasks(ctx context.Context, req contract.ListRequest) (c
 	return contract.ListResult{Tasks: docs, ScrollID: scrollID}, nil
 }
 
+func fetchByIDsFilter(spec *classSpec, company string, allowPublic bool, ids []string) bson.M {
+	return combine(opAnd, bson.M{"_id": bson.M{"$in": toAnySlice(ids)}}, permFilter(spec, company, allowPublic))
+}
+
 // fetchByIDs is the join sub-query: get_many_with_join(query=id__in) of a referenced class.
 func (r *Repository) fetchByIDs(ctx context.Context, spec *classSpec, company string, allowPublic bool, projection, ids []string) ([]map[string]any, error) {
 	helper, err := newProjectionHelper(spec, projection, true)
 	if err != nil {
 		return nil, err
 	}
-	filter := combine(opAnd, bson.M{"_id": bson.M{"$in": toAnySlice(ids)}}, permFilter(spec, company, allowPublic))
+	filter := fetchByIDsFilter(spec, company, allowPublic, ids)
 	args := manyArgs{spec: spec, filter: filter, params: map[string]any{}}
 	if helper.hasProjection {
 		args.override, args.hasOverride = helper.docProjection, true

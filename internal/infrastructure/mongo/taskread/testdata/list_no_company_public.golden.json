@@ -1,0 +1,25 @@
+{
+  "v": {
+    "$and": [
+      {
+        "$and": [
+          {
+            "type": {
+              "$in": [
+                "training"
+              ]
+            }
+          },
+          {
+            "company": ""
+          }
+        ]
+      },
+      {
+        "system_tags": {
+          "$ne": "hidden"
+        }
+      }
+    ]
+  }
+}

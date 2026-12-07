@@ -1,0 +1,47 @@
+{
+  "v": [
+    {
+      "$match": {
+        "_id": {
+          "$in": [
+            "t1"
+          ]
+        },
+        "company": {
+          "$in": [
+            "",
+            "c1"
+          ]
+        }
+      }
+    },
+    {
+      "$project": {
+        "items": {
+          "$objectToArray": "$configuration"
+        }
+      }
+    },
+    {
+      "$unwind": "$items"
+    },
+    {
+      "$match": {
+        "items.v.value": {
+          "$nin": [
+            null,
+            ""
+          ]
+        }
+      }
+    },
+    {
+      "$group": {
+        "_id": "$_id",
+        "names": {
+          "$addToSet": "$items.k"
+        }
+      }
+    }
+  ]
+}
