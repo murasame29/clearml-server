@@ -21,8 +21,9 @@ RUN apk add --no-cache build-base git pcre2-dev zlib-dev openssl-dev
 WORKDIR /build
 RUN wget -q "https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz" && echo "${NGINX_TARBALL_SHA256}  nginx-${NGINX_VERSION}.tar.gz" | sha256sum -c - && tar -xzf "nginx-${NGINX_VERSION}.tar.gz" && \
     git init -q ngx_brotli && git -C ngx_brotli fetch -q --depth 1 https://github.com/google/ngx_brotli "${NGX_BROTLI_COMMIT}" && \
-    git -C ngx_brotli checkout -q FETCH_HEAD && \
-    cd "nginx-${NGINX_VERSION}" && ./configure --with-compat --add-dynamic-module=/build/ngx_brotli/static && make modules
+    git -C ngx_brotli checkout -q FETCH_HEAD
+WORKDIR /build/nginx-${NGINX_VERSION}
+RUN ./configure --with-compat --add-dynamic-module=/build/ngx_brotli/static && make modules
 
 FROM nginx:${NGINX_VERSION}-alpine AS web
 RUN apk upgrade --no-cache
