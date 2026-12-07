@@ -129,6 +129,26 @@ func strField(data map[string]any, key string) (string, error) {
 	return strings.TrimSpace(str), nil
 }
 
+// projectFilter reads `project` as one id or a list of ids; empty means no filter.
+func projectFilter(data map[string]any) ([]string, error) {
+	switch v := data["project"].(type) {
+	case nil:
+		return nil, nil
+	case string:
+		if p := strings.TrimSpace(v); p != "" {
+			return []string{p}, nil
+		}
+		return nil, nil
+	case []any:
+		list, err := strList(data, "project")
+		if err != nil {
+			return nil, err
+		}
+		return list, nil
+	}
+	return nil, apierr.ValidationError.New("Field 'project' should be a string or a list of strings")
+}
+
 func levelField(data map[string]any, required bool) (Level, error) {
 	raw, err := strField(data, "level")
 	if err != nil {
@@ -237,13 +257,11 @@ func findGrant(grants []Grant, group string) *Grant {
 // GetAll implements access_rules.get_all. Callers see the rules of the projects they manage.
 func (s *Service) GetAll(ctx context.Context, id *model.Identity, data map[string]any) (map[string]any, error) {
 	f := GrantFilter{}
-	project, err := strField(data, "project")
+	projects, err := projectFilter(data)
 	if err != nil {
 		return nil, err
 	}
-	if project != "" {
-		f.Projects = []string{project}
-	}
+	f.Projects = projects
 	if f.Group, err = strField(data, "group"); err != nil {
 		return nil, err
 	}
@@ -254,12 +272,12 @@ func (s *Service) GetAll(ctx context.Context, id *model.Identity, data map[strin
 	if err != nil {
 		return nil, err
 	}
-	projects, all, err := s.Engine.Manageable(ctx, id)
+	manageable, all, err := s.Engine.Manageable(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	if !all {
-		grants = slices.DeleteFunc(grants, func(g Grant) bool { return !slices.Contains(projects, g.Project) })
+		grants = slices.DeleteFunc(grants, func(g Grant) bool { return !slices.Contains(manageable, g.Project) })
 	}
 	sort.SliceStable(grants, func(i, j int) bool {
 		if grants[i].Project != grants[j].Project {

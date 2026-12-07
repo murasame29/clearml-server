@@ -18,7 +18,7 @@
 | エンドポイント | 要求 | 応答 |
 | --- | --- | --- |
 | `access_rules.create` | `{project, groups: [name], level}` | `{ids: [...]}`。同じ `(project, group)` は上書き。グループ名は大文字小文字を区別しない |
-| `access_rules.get_all` | `{project?, group?, level?}` | `{rules: [{id, project, group, level, created, created_by, last_modified}], projects: [{id, name}], total}`。呼び出し元が `manage` を持つプロジェクトの付与だけ（admin は全部） |
+| `access_rules.get_all` | `{project?: id または [id], group?, level?}` | `{rules: [{id, project, group, level, created, created_by, last_modified}], projects: [{id, name}], total}`。呼び出し元が `manage` を持つプロジェクトの付与だけ（admin は全部） |
 | `access_rules.update` | `{id, level}` | `{updated: 1, rule}` |
 | `access_rules.delete` | `{ids: [...]}` | `{deleted: n}` |
 | `access_rules.get_my_access` | `{projects: [id]}` | `{access: {<id>: "none"\|"view"\|"edit"\|"manage"}}`。付与に覆われないプロジェクトは `manage` |

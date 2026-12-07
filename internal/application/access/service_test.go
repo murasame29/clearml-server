@@ -101,6 +101,28 @@ func TestGetAllShowsOnlyManagedProjects(t *testing.T) {
 	}
 }
 
+func TestGetAllProjectAcceptsListOrString(t *testing.T) {
+	s, _ := newService(
+		[]Grant{grant("1", "A", "g", View), grant("2", "B", "g", View), grant("3", "C", "g", View)},
+		nil,
+	)
+	ctx := context.Background()
+	admin := user("a", "admin")
+	for name, project := range map[string]any{"list": []any{"A", "B"}, "string": "A", "none": nil} {
+		out, err := s.GetAll(ctx, admin, map[string]any{"project": project})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		want := map[string]int{"list": 2, "string": 1, "none": 3}[name]
+		if out["total"] != want {
+			t.Errorf("%s: total = %v, want %d", name, out["total"], want)
+		}
+	}
+	if _, err := s.GetAll(ctx, admin, map[string]any{"project": 5}); !apierr.ValidationError.Is(err) {
+		t.Errorf("number: err = %v", err)
+	}
+}
+
 func TestGetMyAccess(t *testing.T) {
 	s, _ := newService([]Grant{grant("1", "A", "g", Edit)}, map[string][]string{"u": {"g"}})
 	out, err := s.GetMyAccess(context.Background(), user("u", "user"), map[string]any{"projects": []any{"A1", "B", "P"}})
