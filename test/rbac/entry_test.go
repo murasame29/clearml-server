@@ -223,3 +223,67 @@ func TestEntryDecisions(t *testing.T) {
 		want(t, "admin", s.call(s.admin, "queues.create", map[string]any{"name": "q-" + run}), 200, 0)
 	})
 }
+
+func ids(t *testing.T, data map[string]any, key string) []string {
+	t.Helper()
+	items, _ := data[key].([]any)
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		if m, ok := it.(map[string]any); ok {
+			out = append(out, fmt.Sprint(m["id"]))
+		}
+	}
+	return out
+}
+
+// TestListFiltering checks that lists and pages drop projects the caller cannot read (docs/auth/rbac.md §3.3).
+func TestListFiltering(t *testing.T) {
+	s := &stack{t: t, api: env(t, "RBAC_API_URL"), scimT: env(t, "RBAC_SCIM_TOKEN")}
+	s.admin = "Basic " + base64.StdEncoding.EncodeToString([]byte(env(t, "RBAC_ACCESS_KEY")+":"+env(t, "RBAC_SECRET_KEY")))
+	run := fmt.Sprint(time.Now().UnixNano())
+
+	secret := s.project("rbac-list-secret-"+run, "")
+	child := s.project("rbac-list-secret-"+run+"/child", "")
+	free := s.project("rbac-list-free-"+run, "")
+	tSecret, tChild, tFree := s.task("l-secret", secret), s.task("l-child", child), s.task("l-free", free)
+	viewerID, viewer := s.member("lview" + run)
+	_, outsider := s.member("lout" + run)
+	s.group("lviewers-"+run, viewerID)
+	s.must(s.admin, "access_rules.create", map[string]any{"project": secret, "groups": []string{"lviewers-" + run}, "level": "view"})
+	time.Sleep(2 * time.Second)
+	projects := []string{secret, child, free}
+
+	t.Run("task list drops unreadable projects", func(t *testing.T) {
+		got := ids(t, s.must(outsider, "tasks.get_all_ex", map[string]any{"project": projects, "only_fields": []string{"id"}}), "tasks")
+		if len(got) != 1 || got[0] != tFree {
+			t.Fatalf("outsider tasks = %v, want only %s", got, tFree)
+		}
+		got = ids(t, s.must(viewer, "tasks.get_all_ex", map[string]any{"project": projects, "only_fields": []string{"id"}}), "tasks")
+		if len(got) != 3 {
+			t.Fatalf("viewer tasks = %v, want %s, %s and %s", got, tSecret, tChild, tFree)
+		}
+	})
+
+	t.Run("pages are counted after filtering", func(t *testing.T) {
+		first := ids(t, s.must(outsider, "tasks.get_all_ex", map[string]any{
+			"project": projects, "only_fields": []string{"id"}, "page": 0, "page_size": 1, "order_by": []string{"name"},
+		}), "tasks")
+		second := ids(t, s.must(outsider, "tasks.get_all_ex", map[string]any{
+			"project": projects, "only_fields": []string{"id"}, "page": 1, "page_size": 1, "order_by": []string{"name"},
+		}), "tasks")
+		if len(first) != 1 || first[0] != tFree || len(second) != 0 {
+			t.Fatalf("pages = %v then %v, want [%s] then []", first, second, tFree)
+		}
+	})
+
+	t.Run("project list drops unreadable projects", func(t *testing.T) {
+		got := ids(t, s.must(outsider, "projects.get_all_ex", map[string]any{"id": projects, "only_fields": []string{"id"}}), "projects")
+		if len(got) != 1 || got[0] != free {
+			t.Fatalf("outsider projects = %v, want only %s", got, free)
+		}
+		got = ids(t, s.must(viewer, "projects.get_all_ex", map[string]any{"id": projects, "only_fields": []string{"id"}}), "projects")
+		if len(got) != 3 {
+			t.Fatalf("viewer projects = %v, want all three", got)
+		}
+	})
+}

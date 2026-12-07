@@ -57,6 +57,15 @@ SSO_WEB_URL=http://127.0.0.1:39074 SSO_API_URL=http://127.0.0.1:39008 SSO_KEYCLO
 
 `compose.rbac.yaml` turns RBAC on and maps `clearml-admins` (`ada`) to an admin of the default company, who makes the
 first grants. Use it with the multicompany overlay on a fresh stack. `e2e/rbac.spec.ts` skips itself when SSO or RBAC is off.
+With RBAC on, queue changes are admin only, so pass an admin or system credential to the E2E seeding through
+`E2E_ACCESS_KEY` and `E2E_SECRET_KEY` (for example the default `webserver` credential of `apiserver/config/default/secure.conf`).
+
+`test/rbac` checks the API decisions and list filtering against the same stack started with RBAC and SCIM on:
+
+```bash
+RBAC_API_URL=http://127.0.0.1:39008 RBAC_ACCESS_KEY=<system key> RBAC_SECRET_KEY=<system secret> \
+  RBAC_SCIM_TOKEN=synthetic-scim-token-0001 go test -tags integration -count=1 ./test/rbac/
+```
 The server does not enforce access yet, so it only checks what the screens show.
 
 ```bash

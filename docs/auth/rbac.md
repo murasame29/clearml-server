@@ -562,3 +562,25 @@ SSO 文書 §7 のスタックに、グループ属性を含むユーザーと c
 - Enterprise の RBAC と複数 company の実際の画面と API は、公開ドキュメントから確認できなかった。この設計の API 名、レベル（`manage`）、
   切り替えの操作は独自の判断である。
 - 性能の数字（§3.7 の合格条件）は目標であり、実測していない。
+
+## 11. 実装で設計から変えた点
+
+§9 の決めきれない点は、すべて推奨を採った。実装の途中で次を変えた。
+
+| 箇所 | 変更 | 理由 |
+| --- | --- | --- |
+| 最初の付与（§4.1） | 付与の無いプロジェクトに最初の付与を作れるのは admin（system、root を含む）だけ。付与があるプロジェクトでは `manage` を持つ人も作れる | 付与の無いプロジェクトは全員が `manage` 扱いなので、一般ユーザーが自分のグループだけに付与して他を締め出せてしまう |
+| RBAC が有効かどうかの通知 | `users.get_current_user` の応答に、有効なときだけ `rbac: {enabled: true}` を足す | Web がログイン後に必ず呼ぶ API だから。無効なら応答は今と同じ。**有効にすると、権限が 0 件でも `test/compat` でこのフィールドだけが Python と異なる**（§6.1 の 3 の例外） |
+| ワーカー（§1.7、§3.4） | `workers.register`、`unregister`、`status_report` は company の全員が使える。キューの作成、変更、削除、メタデータ、`clear_queue` は admin だけ | clearml-agent は一般ユーザーの API キーで登録と報告をする |
+| `Endpoint.Access`（§3.2） | 各サービスの登録には書かず、`internal/application/access/classify.go` の分類表 1 か所から登録時に付ける。1 つのエンドポイントに複数の ID 項目があるので配列にし、`Mode`（`many`、`filter`、`batch`）を足した。親をパス名で決める `projects.create` などのため、`project_name` / `parent_name` を足した | 分類漏れをテスト 1 か所で検出するため |
+| `identity_company_saml` | `sparse` ではなく `saml.provider` が存在する文書だけの partial filter にした | 複合の sparse インデックスは `company` だけがある文書も対象にするので、SAML を持たない identity が 2 件目で重複になった |
+| 設定の置き場所（§1.5） | `group_companies` と `unmapped_groups` は SSO の設定ローダー（`internal/infrastructure/ssoconfig`）のプロバイダー設定に入れた | 既存の SSO 設定と同じ場所で読むため |
+| ログイン直後の company（§2.4） | `last_login` が無いときは company の ID の昇順 | identity の層は company 名を持たないため |
+| `person_id`（§1.3） | 最初の identity は自分の `_id` を入れる。2 つ目以降は再利用する | 新しい UUID を作る必要が無いため |
+| projects の絞り込み（§3.3） | 子プロジェクトの集計は `ListableDenied` を使う。`DeniedProjects` が空でないときは、ユーザーごとに結果が変わるので、`distinctValues` とタグのキャッシュを使わない | 一覧に出るプロジェクトだけを数えるため |
+
+既知の制約:
+
+- `auth.login {company}` で切り替えた後のログアウトは、IdP のシングルログアウトを送らない（SSO セッションの記録がログインしたユーザーにしか無い）。
+- `queues.get_next_task`（エージェントの取り出し）は、取り出すまでタスクが決まらないので company 全体のまま。
+- RBAC を有効にした環境で Web の E2E を流すときは、`E2E_ACCESS_KEY` / `E2E_SECRET_KEY` に admin か system の資格情報を渡す（準備で作るキューが admin 専用になるため）。
