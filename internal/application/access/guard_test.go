@@ -181,6 +181,15 @@ func TestGuardFilterDropsDeniedIDs(t *testing.T) {
 	}
 }
 
+func TestGuardLetsAgentsReportAsUsers(t *testing.T) {
+	g, _, _ := newGuard()
+	for _, name := range []string{"workers.register", "workers.unregister", "workers.status_report"} {
+		if resp, _, _ := enter(g, name, map[string]any{"worker": "w1"}); resp != nil {
+			t.Fatalf("%s must pass for a user, got %+v", name, resp)
+		}
+	}
+}
+
 func TestGuardAdminOnlyScope(t *testing.T) {
 	g, _, _ := newGuard()
 	if resp, _, _ := enter(g, "queues.create", map[string]any{"name": "q"}); resp == nil || resp.Code != 403 || resp.Subcode != 20 {

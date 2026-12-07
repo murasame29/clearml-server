@@ -148,7 +148,9 @@ func buildClasses() map[string]class {
 
 	// queues and workers are company-wide; their changes are for admins (docs/auth/rbac.md §1.7).
 	set(admin, "queues.create", "queues.update", "queues.delete", "queues.add_or_update_metadata",
-		"queues.delete_metadata", "queues.clear_queue", "workers.register", "workers.unregister", "workers.status_report")
+		"queues.delete_metadata", "queues.clear_queue")
+	// clearml-agent registers and reports with the API key of an ordinary user.
+	set(company, "workers.register", "workers.unregister", "workers.status_report")
 	set(checks(taskOf("task", edit)), "queues.add_task", "queues.remove_task", "queues.move_task_backward",
 		"queues.move_task_forward", "queues.move_task_to_back", "queues.move_task_to_front", "queues.move_task_to_queue")
 	set(company, "queues.get_all", "queues.get_all_ex", "queues.get_by_id", "queues.get_default", "queues.get_next_task",
