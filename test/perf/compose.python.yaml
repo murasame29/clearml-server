@@ -24,7 +24,7 @@ services:
       CLEARML__secure__credentials__webserver__user_key: EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP
       CLEARML__secure__credentials__webserver__user_secret: XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes
     volumes: [fileserver:/mnt/fileserver]
-    ports: ["38018:8008"]
+    ports: ["127.0.0.1:38018:8008"]
     depends_on: [mongo, elasticsearch, redis, fileserver]
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://127.0.0.1:8008/debug.ping || exit 1"]
@@ -36,13 +36,13 @@ services:
     image: clearml/server:2.4.0
     command: [fileserver]
     volumes: [fileserver:/mnt/fileserver]
-    ports: ["38091:8081"]
+    ports: ["127.0.0.1:38091:8081"]
 
   webserver:
     image: clearml/server:2.4.0
     command: [webserver]
     depends_on: [apiserver]
-    ports: ["38090:80"]
+    ports: ["127.0.0.1:38090:80"]
 
   elasticsearch:
     image: elasticsearch:8.19.9
