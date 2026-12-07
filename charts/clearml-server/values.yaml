@@ -1,0 +1,130 @@
+nameOverride: ""
+fullnameOverride: ""
+
+global:
+  imageRegistry: ghcr.io/murasame29
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  # Applied to apiserver and async-delete. A value is a string or a map used as valueFrom.
+  env: {}
+  # Applied to apiserver and async-delete, e.g. an existing Secret with database credentials.
+  envFrom: []
+
+serviceAccount:
+  create: true
+  name: ""
+  # IRSA: eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/clearml
+  annotations: {}
+  automountServiceAccountToken: true
+
+podSecurityContext: &podSecurityContext
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext: &securityContext
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+apiserver:
+  replicas: 1
+  image:
+    repository: clearml-server-apiserver
+    tag: ""
+  service:
+    type: ClusterIP
+    port: 8008
+    annotations: {}
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podLabels: {}
+  podAnnotations: {}
+  podSecurityContext: *podSecurityContext
+  securityContext: *securityContext
+  extraEnv: []
+  envFrom: []
+  extraVolumes: []
+  extraVolumeMounts: []
+
+fileserver:
+  replicas: 1
+  # A ReadWriteOnce volume cannot be attached by the old and new Pod at once.
+  strategy:
+    type: Recreate
+  image:
+    repository: clearml-server-fileserver
+    tag: ""
+  service:
+    type: ClusterIP
+    port: 8081
+    annotations: {}
+  persistence:
+    # existingClaim wins; otherwise enabled creates a PVC; otherwise emptyDir (data is lost with the Pod).
+    existingClaim: ""
+    enabled: false
+    size: 10Gi
+    storageClass: ""
+    accessModes: [ReadWriteOnce]
+    annotations: {}
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podLabels: {}
+  podAnnotations: {}
+  podSecurityContext: *podSecurityContext
+  securityContext: *securityContext
+  extraEnv: []
+  envFrom: []
+  extraVolumes: []
+  extraVolumeMounts: []
+
+webserver:
+  replicas: 1
+  image:
+    repository: clearml-server-web
+    tag: ""
+  service:
+    type: ClusterIP
+    port: 8080
+    annotations: {}
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podLabels: {}
+  podAnnotations: {}
+  podSecurityContext: *podSecurityContext
+  securityContext: *securityContext
+  # USER_KEY / USER_SECRET / COMPANY_ID can be passed here or through envFrom.
+  extraEnv: []
+  envFrom: []
+  extraVolumes: []
+  extraVolumeMounts: []
+
+asyncDelete:
+  replicas: 0
+  image:
+    repository: clearml-server-async-delete
+    tag: ""
+  # Defaults to the chart's fileserver Service.
+  fileserverHost: ""
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podLabels: {}
+  podAnnotations: {}
+  podSecurityContext: *podSecurityContext
+  securityContext: *securityContext
+  extraEnv: []
+  envFrom: []
+  extraVolumes: []
+  extraVolumeMounts: []

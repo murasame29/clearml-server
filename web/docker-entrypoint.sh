@@ -14,4 +14,14 @@ cat > /tmp/clearml-credentials.json <<EOF
 {"userKey":"$(json_escape "$user_key")","userSecret":"$(json_escape "$user_secret")","companyID":"$(json_escape "$company_id")"}
 EOF
 
-exec nginx -g 'daemon off;'
+# nginx.conf hard-codes the compose service names; chart Service names differ per release.
+api_upstream=${CLEARML_WEB_API_UPSTREAM:-apiserver:8008}
+files_upstream=${CLEARML_WEB_FILES_UPSTREAM:-fileserver:8081}
+for v in "$api_upstream" "$files_upstream"; do
+  case "$v" in *[!A-Za-z0-9.:_-]*|'') echo "invalid upstream: $v" >&2; exit 1 ;; esac
+done
+sed -e "s#http://apiserver:8008/#http://${api_upstream}/#" \
+    -e "s#http://fileserver:8081/#http://${files_upstream}/#" \
+    /etc/nginx/nginx.conf > /tmp/nginx.conf
+
+exec nginx -c /tmp/nginx.conf -g 'daemon off;'
