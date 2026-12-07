@@ -27,13 +27,13 @@ func updateSet(ctx context.Context, coll *mongo.Collection, filter, set bson.D, 
 		if many {
 			res, err := coll.UpdateMany(ctx, filter, update)
 			if err != nil {
-				return 0, err
+				return 0, fmt.Errorf("update many: %w", err)
 			}
 			return res.MatchedCount, nil
 		}
 		res, err := coll.UpdateOne(ctx, filter, update)
 		if err != nil {
-			return 0, err
+			return 0, fmt.Errorf("update one: %w", err)
 		}
 		return res.MatchedCount, nil
 	}
@@ -66,7 +66,7 @@ func updateSetEvaluated(ctx context.Context, coll *mongo.Collection, filter, set
 			beforeWrite()
 			res, err := coll.UpdateOne(ctx, guard, writeBack(doc, set))
 			if err != nil {
-				return matched, err
+				return matched, fmt.Errorf("write evaluated update: %w", err)
 			}
 			if res.MatchedCount == 0 {
 				conflicts = append(conflicts, id)
