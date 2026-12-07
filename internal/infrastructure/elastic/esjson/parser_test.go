@@ -3,8 +3,8 @@ package esjson
 import (
 	"bytes"
 	"encoding/json"
-	"reflect"
 	"io"
+	"reflect"
 	"strings"
 	"testing"
 )
