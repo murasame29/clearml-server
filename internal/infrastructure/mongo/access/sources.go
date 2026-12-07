@@ -18,7 +18,9 @@ type Projects struct{ coll *mongo.Collection }
 var _ access.ProjectSource = (*Projects)(nil)
 
 // NewProjects returns the reader on the backend database.
-func NewProjects(db *mongo.Database) *Projects { return &Projects{coll: db.Collection(projectCollection)} }
+func NewProjects(db *mongo.Database) *Projects {
+	return &Projects{coll: db.Collection(projectCollection)}
+}
 
 type projectDoc struct {
 	ID   string   `bson:"_id"`

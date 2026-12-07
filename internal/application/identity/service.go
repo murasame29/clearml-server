@@ -56,6 +56,8 @@ type Service struct {
 	Creator    UserCreator
 	Gate       *Gate
 	Settings   Settings
+	// Access is nil unless RBAC is enabled.
+	Access AccessSync
 }
 
 // UserAttrs are the user attributes SCIM and SAML can set.
@@ -86,6 +88,9 @@ type User struct {
 func (s *Service) invalidate(id string) {
 	if s.Gate != nil {
 		s.Gate.Invalidate(id)
+	}
+	if s.Access != nil {
+		s.Access.InvalidateUser(id)
 	}
 }
 
@@ -397,6 +402,7 @@ func (s *Service) CreateGroup(ctx context.Context, company string, a GroupAttrs)
 		}
 		return nil, fmt.Errorf("store group: %w", err)
 	}
+	s.accessMembersChanged(g.Members)
 	if err := s.recomputeRoles(ctx, company, g.Members); err != nil {
 		return nil, err
 	}
@@ -433,6 +439,7 @@ func (s *Service) UpdateGroup(ctx context.Context, company, id string, a GroupAt
 	if !strings.EqualFold(g.DisplayName, a.DisplayName) {
 		affected = union(g.Members, a.Members)
 	}
+	oldName := g.DisplayName
 	g.DisplayName, g.ExternalID, g.Members = a.DisplayName, a.ExternalID, a.Members
 	if err := s.Groups.Update(ctx, g); err != nil {
 		if errors.Is(err, model.ErrDuplicate) {
@@ -440,6 +447,10 @@ func (s *Service) UpdateGroup(ctx context.Context, company, id string, a GroupAt
 		}
 		return nil, fmt.Errorf("store group: %w", err)
 	}
+	if err := s.accessGroupRenamed(ctx, company, oldName, g.DisplayName); err != nil {
+		return nil, fmt.Errorf("rename group grants: %w", err)
+	}
+	s.accessMembersChanged(affected)
 	if err := s.recomputeRoles(ctx, company, affected); err != nil {
 		return nil, err
 	}
@@ -455,6 +466,7 @@ func (s *Service) DeleteGroup(ctx context.Context, company, id string) error {
 	if err := s.Groups.Delete(ctx, id); err != nil {
 		return fmt.Errorf("delete group: %w", err)
 	}
+	s.accessMembersChanged(g.Members)
 	return s.recomputeRoles(ctx, company, g.Members)
 }
 

@@ -80,6 +80,7 @@ func registrationProviders() []any {
 		newOrganizationRegistration,
 		newReportRegistration,
 		newPlatformRegistration,
+		newAccessRegistration,
 	}
 }
 
@@ -200,6 +201,9 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, erro
 	authSvc, err := newAuthService(deps)
 	if err != nil {
 		return Dependencies{}, fmt.Errorf("create auth service: %w", err)
+	}
+	if deps.Access, err = newAccessStack(deps); err != nil {
+		return Dependencies{}, err
 	}
 	if deps.Identity, err = newIdentityStack(deps, authSvc); err != nil {
 		return Dependencies{}, err

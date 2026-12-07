@@ -149,7 +149,7 @@ func (s *Grants) RenameGroup(ctx context.Context, company, from, to string) (int
 	var moved int64
 	for _, old := range olds {
 		if strings.ToLower(from) == toLC {
-			_, err = s.coll.UpdateOne(ctx, bson.D{{Key: "_id", Value: old.ID}}, bson.D{{Key: "$set", Value: bson.D{{Key: "group", Value: to}}}})
+			err = wrap(s.coll.UpdateOne(ctx, bson.D{{Key: "_id", Value: old.ID}}, bson.D{{Key: "$set", Value: bson.D{{Key: "group", Value: to}}}}))
 		} else {
 			err = s.merge(ctx, old, to)
 		}
@@ -166,21 +166,27 @@ func (s *Grants) merge(ctx context.Context, old access.Grant, to string) error {
 	var existing grantDoc
 	err := s.coll.FindOne(ctx, bson.D{{Key: "company", Value: old.Company}, {Key: "project", Value: old.Project}, {Key: "group_lc", Value: toLC}}).Decode(&existing)
 	if errors.Is(err, mongo.ErrNoDocuments) {
-		_, err = s.coll.UpdateOne(ctx, bson.D{{Key: "_id", Value: old.ID}},
-			bson.D{{Key: "$set", Value: bson.D{{Key: "group", Value: to}, {Key: "group_lc", Value: toLC}, {Key: "last_modified", Value: s.now()}}}})
-		return err
+		return wrap(s.coll.UpdateOne(ctx, bson.D{{Key: "_id", Value: old.ID}},
+			bson.D{{Key: "$set", Value: bson.D{{Key: "group", Value: to}, {Key: "group_lc", Value: toLC}, {Key: "last_modified", Value: s.now()}}}}))
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("find target grant: %w", err)
 	}
 	if lvl, _ := access.ParseLevel(existing.Level); old.Level > lvl {
-		if _, err := s.coll.UpdateOne(ctx, bson.D{{Key: "_id", Value: existing.ID}},
-			bson.D{{Key: "$set", Value: bson.D{{Key: "level", Value: old.Level.String()}, {Key: "last_modified", Value: s.now()}}}}); err != nil {
+		if err := wrap(s.coll.UpdateOne(ctx, bson.D{{Key: "_id", Value: existing.ID}},
+			bson.D{{Key: "$set", Value: bson.D{{Key: "level", Value: old.Level.String()}, {Key: "last_modified", Value: s.now()}}}})); err != nil {
 			return err
 		}
 	}
-	_, err = s.coll.DeleteOne(ctx, bson.D{{Key: "_id", Value: old.ID}})
-	return err
+	return wrap(s.coll.DeleteOne(ctx, bson.D{{Key: "_id", Value: old.ID}}))
+}
+
+// wrap adds context to the error of a write whose result is not needed.
+func wrap[T any](_ T, err error) error {
+	if err != nil {
+		return fmt.Errorf("write grant: %w", err)
+	}
+	return nil
 }
 
 // EnsureIndexes creates the indexes of project_access and the (company, path) index of project. It is idempotent.

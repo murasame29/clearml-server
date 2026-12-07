@@ -25,5 +25,7 @@ type Dependencies struct {
 	Authenticator model.Authenticator
 	// Identity is nil unless SSO or SCIM is enabled.
 	Identity *IdentityStack
-	Now      func() time.Time
+	// Access holds the RBAC policy; it is nil only in tests that build Dependencies by hand.
+	Access *AccessStack
+	Now    func() time.Time
 }

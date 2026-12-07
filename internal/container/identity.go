@@ -52,6 +52,9 @@ func newIdentityStack(deps Dependencies, authSvc *auth.Service) (*IdentityStack,
 		Users: authmongo.NewUsers(deps.Auth, now), Backend: authmongo.NewBackendUsers(deps.Backend, now), Creator: authSvc, Gate: gate,
 		Settings: identity.Settings{DefaultRole: cfg.SCIM.DefaultRole, SCIMRoles: cfg.SCIM.GroupRoles, SAMLRoles: samlRoles, MaxMembers: 10000},
 	}
+	if deps.Access != nil && deps.Access.Engine != nil {
+		idSvc.Access = deps.Access.Engine
+	}
 	stack := &IdentityStack{Gate: gate, Routes: map[string]http.Handler{}}
 	if cfg.SCIM.Enabled {
 		tokens := make([]scimhttp.Token, 0, len(cfg.SCIM.Tokens))
