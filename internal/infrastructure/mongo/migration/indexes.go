@@ -232,6 +232,8 @@ func projectIndexes() []mongo.IndexModel {
 	}
 }
 
+const documentDBMaxTextWeights = 3
+
 func textIndex(name string, weights bson.M) mongo.IndexModel {
 	if dialect.DocumentDB() {
 		return documentDBTextIndex(name, weights)
@@ -249,6 +251,9 @@ func textIndex(name string, weights bson.M) mongo.IndexModel {
 
 // documentDBTextIndex declares the fields as real text keys, since DocumentDB rejects the internal
 // _fts/_ftsx spec, and skips _id and array fields, which DocumentDB text indexes do not support.
+// default_language is not set: DocumentDB rejects the field and only supports English.
+// DocumentDB accepts at most documentDBMaxTextWeights weights, so a larger index keeps every field
+// searchable without weights; only the $text_score ranking then differs from MongoDB.
 func documentDBTextIndex(name string, weights bson.M) mongo.IndexModel {
 	fields := make([]string, 0, len(weights))
 	for field := range weights {
@@ -263,5 +268,9 @@ func documentDBTextIndex(name string, weights bson.M) mongo.IndexModel {
 		keys[i] = bson.E{Key: field, Value: "text"}
 		kept[field] = weights[field]
 	}
-	return mongo.IndexModel{Keys: keys, Options: options.Index().SetName(name).SetWeights(kept).SetDefaultLanguage("english")}
+	opts := options.Index().SetName(name)
+	if len(kept) <= documentDBMaxTextWeights {
+		opts.SetWeights(kept)
+	}
+	return mongo.IndexModel{Keys: keys, Options: opts}
 }

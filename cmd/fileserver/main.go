@@ -25,10 +25,12 @@ func run() error {
 		return err
 	}
 	logger := slog.Default()
-	handler, closeFn := infrafs.Build(infrafs.LoadSettings(cfg, os.Getenv), logger)
-	defer closeFn()
-
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	handler, closeFn, err := infrafs.Build(ctx, infrafs.LoadSettings(cfg, os.Getenv), cfg.Redis, logger)
+	if err != nil {
+		return err
+	}
+	defer closeFn()
 	return infrafs.Serve(ctx, cfg.FileserverListenAddress(), handler, logger)
 }

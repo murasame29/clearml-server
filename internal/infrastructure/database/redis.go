@@ -27,6 +27,11 @@ func ConnectRedis(ctx context.Context, cfg config.Redis, db int) (*redis.Client,
 	if err != nil {
 		return nil, err
 	}
+	return ConnectRedisOptions(ctx, opts)
+}
+
+// ConnectRedisOptions connects with prebuilt options, so callers sharing one cfg resolve IAM settings once.
+func ConnectRedisOptions(ctx context.Context, opts *redis.Options) (*redis.Client, error) {
 	client := redis.NewClient(opts)
 	if err := client.Ping(ctx).Err(); err != nil {
 		_ = client.Close()
@@ -54,6 +59,9 @@ func RedisOptions(ctx context.Context, cfg config.Redis, db int) (*redis.Options
 	}
 	if cfg.IAMUser == "" || cfg.IAMCacheName == "" {
 		return nil, errors.New("redis iam auth needs CLEARML_REDIS_IAM_USER and CLEARML_REDIS_IAM_CACHE_NAME")
+	}
+	if opts.ConnMaxLifetime < 0 {
+		return nil, errors.New("CLEARML_REDIS_CONN_MAX_LIFETIME must not be negative")
 	}
 	if opts.ConnMaxLifetime == 0 {
 		opts.ConnMaxLifetime = defaultIAMConnMaxLifetime
