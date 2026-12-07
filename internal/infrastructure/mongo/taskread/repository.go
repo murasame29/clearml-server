@@ -114,8 +114,8 @@ func (r *Repository) FindTasksByID(ctx context.Context, company string, ids []st
 	if err != nil {
 		return nil, toAPIError(err)
 	}
-	var raws []bson.M
-	if err := cur.All(ctx, &raws); err != nil {
+	raws, err := decodeAll(ctx, cur)
+	if err != nil {
 		return nil, toAPIError(err)
 	}
 	docs := make([]contract.Document, 0, len(raws))
@@ -170,8 +170,8 @@ func (r *Repository) ProjectsWithChildren(ctx context.Context, ids []string) ([]
 	if err != nil {
 		return nil, toAPIError(err)
 	}
-	var raws []bson.M
-	if err := cur.All(ctx, &raws); err != nil {
+	raws, err := decodeAll(ctx, cur)
+	if err != nil {
 		return nil, toAPIError(err)
 	}
 	set := map[string]struct{}{}
@@ -201,8 +201,8 @@ func (r *Repository) ConfigurationNames(ctx context.Context, company string, ids
 	if err != nil {
 		return nil, toAPIError(err)
 	}
-	var raws []bson.M
-	if err := cur.All(ctx, &raws); err != nil {
+	raws, err := decodeAll(ctx, cur)
+	if err != nil {
 		return nil, toAPIError(err)
 	}
 	out := make(map[string][]string, len(raws))

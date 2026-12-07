@@ -348,8 +348,8 @@ func (r *Repository) find(ctx context.Context, spec *classSpec, f findSpec) ([]b
 	if err != nil {
 		return nil, toAPIError(err)
 	}
-	var raws []bson.M
-	if err := cur.All(ctx, &raws); err != nil {
+	raws, err := decodeAll(ctx, cur)
+	if err != nil {
 		return nil, toAPIError(err)
 	}
 	return raws, nil
@@ -417,10 +417,11 @@ func (r *Repository) getManyDicts(ctx context.Context, a manyArgs) ([]contract.D
 		}
 	}
 
+	wanted := topFields(include)
 	convert := func(raws []bson.M) []contract.Document {
 		docs := make([]contract.Document, 0, len(raws))
 		for _, raw := range raws {
-			d := toProperDoc(a.spec, raw)
+			d := toProperDocFor(a.spec, raw, wanted)
 			if len(include) > 0 {
 				d = projectDict(d, include)
 			}

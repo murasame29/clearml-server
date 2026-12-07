@@ -1,0 +1,89 @@
+# Go stack for benchmarks: docker compose -p perfbase -f test/perf/compose.go.yaml up -d --build
+# Host ports 38000-38099 only; data lives in named volumes (docker compose down -v removes it).
+name: perfbase
+
+x-backend-env: &backend-env
+  CLEARML_ELASTIC_SERVICE_HOST: elasticsearch
+  CLEARML_ELASTIC_SERVICE_PORT: 9200
+  CLEARML_MONGODB_SERVICE_HOST: mongo
+  CLEARML_MONGODB_SERVICE_PORT: 27017
+  CLEARML_REDIS_SERVICE_HOST: redis
+  CLEARML_REDIS_SERVICE_PORT: 6379
+  CLEARML_SERVER_DEPLOYMENT_TYPE: linux
+  CLEARML_SERVER_VERSION: 2.4.0
+  CLEARML_SERVER_BUILD: "722"
+
+services:
+  apiserver:
+    build: {context: ../.., dockerfile: docker/Dockerfile.server, target: apiserver}
+    image: perfbase/apiserver:dev
+    environment:
+      <<: *backend-env
+      CLEARML_API_PPROF_LISTEN: ":6060"
+      CLEARML__apiserver__pre_populate__enabled: "true"
+      CLEARML__apiserver__pre_populate__zip_files: "/opt/clearml/db-pre-populate"
+      CLEARML__apiserver__pre_populate__artifacts_path: "/mnt/fileserver"
+      CLEARML__services__async_urls_delete__enabled: "false"
+      CLEARML__secure__credentials__webserver__user_key: EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP
+      CLEARML__secure__credentials__webserver__user_secret: XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes
+    volumes: [fileserver:/mnt/fileserver]
+    ports: ["127.0.0.1:38008:8008", "127.0.0.1:38060:6060"]
+    depends_on:
+      mongo: {condition: service_healthy}
+      elasticsearch: {condition: service_healthy}
+      redis: {condition: service_started}
+      fileserver: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthprobe", "http://127.0.0.1:8008/debug.ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  fileserver:
+    build: {context: ../.., dockerfile: docker/Dockerfile.server, target: fileserver}
+    image: perfbase/fileserver:dev
+    volumes: [fileserver:/mnt/fileserver]
+    ports: ["127.0.0.1:38081:8081"]
+
+  webserver:
+    build: {context: ../../web, dockerfile: Dockerfile}
+    image: perfbase/web:dev
+    depends_on:
+      apiserver: {condition: service_healthy}
+    ports: ["127.0.0.1:38080:8080"]
+
+  elasticsearch:
+    image: elasticsearch:8.19.9
+    environment:
+      ES_JAVA_OPTS: -Xms2g -Xmx2g
+      cluster.name: clearml
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      cluster.routing.allocation.disk.watermark.low: 500mb
+      cluster.routing.allocation.disk.watermark.high: 500mb
+      cluster.routing.allocation.disk.watermark.flood_stage: 500mb
+    ulimits: {nofile: {soft: 65536, hard: 65536}}
+    volumes: [elastic:/usr/share/elasticsearch/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:9200/_cluster/health || exit 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 60
+
+  mongo:
+    image: mongo:8.0.15
+    command: --setParameter internalQueryMaxBlockingSortMemoryUsageBytes=196100200
+    volumes: [mongo:/data/db]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok' | grep -c 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  redis:
+    image: redis:8.2.3
+
+volumes:
+  fileserver:
+  elastic:
+  mongo:

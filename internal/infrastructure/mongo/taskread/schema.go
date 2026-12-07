@@ -17,9 +17,10 @@ type classSpec struct {
 	// refs maps reference field paths to the referenced class name.
 	refs map[string]string
 	// listPaths are paths of lists of embedded documents (a "*" step is inserted when searching).
-	listPaths  []string
-	noCompany  bool
-	defaults   func(doc map[string]any)
+	listPaths []string
+	noCompany bool
+	// defaults fills mongoengine defaults for the top-level fields w selects.
+	defaults   func(doc map[string]any, w fieldSet)
 	collations []collationPrefix
 }
 
@@ -98,11 +99,11 @@ var projectClass = &classSpec{
 	},
 	exclude: []string{"logo_blob", "company_origin", "path"},
 	refs:    map[string]string{"company": "Company", "user": "User", "parent": "Project"},
-	defaults: func(d map[string]any) {
-		setDefault(d, "tags", emptyList)
-		setDefault(d, "system_tags", emptyList)
-		setDefault(d, "featured", int32(9999))
-		setDefault(d, "path", emptyList)
+	defaults: func(d map[string]any, w fieldSet) {
+		w.setDefault(d, "tags", emptyList)
+		w.setDefault(d, "system_tags", emptyList)
+		w.setDefault(d, "featured", int32(9999))
+		w.setDefault(d, "path", emptyList)
 	},
 }
 
@@ -116,11 +117,11 @@ var queueClass = &classSpec{
 	refs:       map[string]string{"company": "Company", "entries.task": "Task"},
 	listPaths:  []string{"entries"},
 	collations: []collationPrefix{{"metadata."}},
-	defaults: func(d map[string]any) {
-		setDefault(d, "tags", emptyList)
-		setDefault(d, "system_tags", emptyList)
-		setDefault(d, "entries", emptyList)
-		setDefault(d, "metadata", emptyMap)
+	defaults: func(d map[string]any, w fieldSet) {
+		w.setDefault(d, "tags", emptyList)
+		w.setDefault(d, "system_tags", emptyList)
+		w.setDefault(d, "entries", emptyList)
+		w.setDefault(d, "metadata", emptyMap)
 	},
 }
 
@@ -136,17 +137,17 @@ var modelClass = &classSpec{
 	refs: map[string]string{
 		"company": "Company", "user": "User", "parent": "Model", "project": "Project", "task": "Task",
 	},
-	defaults: func(d map[string]any) {
-		setDefault(d, "tags", emptyList)
-		setDefault(d, "system_tags", emptyList)
-		setDefault(d, "uri", "")
-		setDefault(d, "design", emptyMap)
-		setDefault(d, "labels", emptyMap)
-		setDefault(d, "ui_cache", emptyMap)
-		setDefault(d, "metadata", emptyMap)
-		setDefault(d, "last_iteration", int32(0))
-		setDefault(d, "last_metrics", emptyMap)
-		setDefault(d, "unique_metrics", emptyList)
+	defaults: func(d map[string]any, w fieldSet) {
+		w.setDefault(d, "tags", emptyList)
+		w.setDefault(d, "system_tags", emptyList)
+		w.setDefault(d, "uri", "")
+		w.setDefault(d, "design", emptyMap)
+		w.setDefault(d, "labels", emptyMap)
+		w.setDefault(d, "ui_cache", emptyMap)
+		w.setDefault(d, "metadata", emptyMap)
+		w.setDefault(d, "last_iteration", int32(0))
+		w.setDefault(d, "last_metrics", emptyMap)
+		w.setDefault(d, "unique_metrics", emptyList)
 	},
 }
 
@@ -158,7 +159,7 @@ var userClass = &classSpec{
 	},
 	exclude:  []string{"preferences"},
 	refs:     map[string]string{"company": "Company"},
-	defaults: func(d map[string]any) { setDefault(d, "preferences", "") },
+	defaults: func(d map[string]any, w fieldSet) { w.setDefault(d, "preferences", "") },
 }
 
 var companyClass = &classSpec{
@@ -166,7 +167,10 @@ var companyClass = &classSpec{
 	collection: "company",
 	fields:     []string{"id", "name", "defaults"},
 	noCompany:  true,
-	defaults: func(d map[string]any) {
+	defaults: func(d map[string]any, w fieldSet) {
+		if !w.has("defaults") {
+			return
+		}
 		def, ok := d["defaults"].(map[string]any)
 		if !ok {
 			def = map[string]any{}
@@ -214,6 +218,36 @@ func setDefault(d map[string]any, key string, def any) {
 	d[key] = def
 }
 
+// fieldSet selects top-level fields; nil selects every field.
+type fieldSet map[string]struct{}
+
+func (w fieldSet) has(key string) bool {
+	if w == nil {
+		return true
+	}
+	_, ok := w[key]
+	return ok
+}
+
+func (w fieldSet) setDefault(d map[string]any, key string, def any) {
+	if w.has(key) {
+		setDefault(d, key, def)
+	}
+}
+
+// topFields returns the first path segments of an include projection, or nil when there is none.
+func topFields(include []string) fieldSet {
+	if len(include) == 0 {
+		return nil
+	}
+	w := make(fieldSet, len(include))
+	for _, p := range include {
+		first, _, _ := strings.Cut(p, ".")
+		w[first] = struct{}{}
+	}
+	return w
+}
+
 func subDoc(d map[string]any, key string) map[string]any {
 	m, ok := d[key].(map[string]any)
 	if !ok {
@@ -224,50 +258,62 @@ func subDoc(d map[string]any, key string) map[string]any {
 }
 
 // taskDefaults mirrors the mongoengine field defaults applied when a Task is loaded.
-func taskDefaults(d map[string]any) {
-	setDefault(d, "status", "created")
-	setDefault(d, "report_assets", emptyList)
-	setDefault(d, "tags", emptyList)
-	setDefault(d, "system_tags", emptyList)
-	setDefault(d, "last_iteration", int32(0))
-	setDefault(d, "last_metrics", emptyMap)
-	setDefault(d, "unique_metrics", emptyList)
-	setDefault(d, "metric_stats", emptyMap)
-	setDefault(d, "hyperparams", emptyMap)
-	setDefault(d, "configuration", emptyMap)
-	setDefault(d, "runtime", emptyMap)
-	setDefault(d, "container", emptyMap)
+func taskDefaults(d map[string]any, w fieldSet) {
+	w.setDefault(d, "status", "created")
+	w.setDefault(d, "report_assets", emptyList)
+	w.setDefault(d, "tags", emptyList)
+	w.setDefault(d, "system_tags", emptyList)
+	w.setDefault(d, "last_iteration", int32(0))
+	w.setDefault(d, "last_metrics", emptyMap)
+	w.setDefault(d, "unique_metrics", emptyList)
+	w.setDefault(d, "metric_stats", emptyMap)
+	w.setDefault(d, "hyperparams", emptyMap)
+	w.setDefault(d, "configuration", emptyMap)
+	w.setDefault(d, "runtime", emptyMap)
+	w.setDefault(d, "container", emptyMap)
 
-	subDoc(d, "output")
+	if w.has("output") {
+		subDoc(d, "output")
+	}
 
-	exec := subDoc(d, "execution")
-	setDefault(exec, "test_split", int32(0))
-	setDefault(exec, "parameters", emptyMap)
-	setDefault(exec, "model_desc", emptyMap)
-	setDefault(exec, "model_labels", emptyMap)
-	setDefault(exec, "artifacts", emptyMap)
-	if arts, ok := exec["artifacts"].(map[string]any); ok {
-		for _, a := range arts {
-			if art, isMap := a.(map[string]any); isMap {
-				setDefault(art, "mode", "output")
-				setDefault(art, "display_data", emptyList)
+	if w.has("execution") {
+		exec := subDoc(d, "execution")
+		setDefault(exec, "test_split", int32(0))
+		setDefault(exec, "parameters", emptyMap)
+		setDefault(exec, "model_desc", emptyMap)
+		setDefault(exec, "model_labels", emptyMap)
+		setDefault(exec, "artifacts", emptyMap)
+		if arts, ok := exec["artifacts"].(map[string]any); ok {
+			for _, a := range arts {
+				if art, isMap := a.(map[string]any); isMap {
+					setDefault(art, "mode", "output")
+					setDefault(art, "display_data", emptyList)
+				}
 			}
 		}
 	}
 
-	script := subDoc(d, "script")
-	setDefault(script, "binary", "python")
-	setDefault(script, "repository", "")
-	setDefault(script, "entry_point", "")
-	setDefault(script, "requirements", emptyMap)
+	if w.has("script") {
+		script := subDoc(d, "script")
+		setDefault(script, "binary", "python")
+		setDefault(script, "repository", "")
+		setDefault(script, "entry_point", "")
+		setDefault(script, "requirements", emptyMap)
+	}
 
-	models := subDoc(d, "models")
-	setDefault(models, "input", emptyList)
-	setDefault(models, "output", emptyList)
+	if w.has("models") {
+		models := subDoc(d, "models")
+		setDefault(models, "input", emptyList)
+		setDefault(models, "output", emptyList)
+	}
 }
 
 // toProperDoc converts a raw Mongo document into the API shape (defaults, id rename, private keys stripped).
-func toProperDoc(spec *classSpec, raw bson.M) map[string]any {
+func toProperDoc(spec *classSpec, raw bson.M) map[string]any { return toProperDocFor(spec, raw, nil) }
+
+// toProperDocFor is toProperDoc that fills defaults only for the top-level fields in w. Defaults of one field
+// never depend on another, so a doc later cut by an include projection on w is unchanged.
+func toProperDocFor(spec *classSpec, raw bson.M, w fieldSet) map[string]any {
 	d, _ := normalize(raw).(map[string]any)
 	if d == nil {
 		d = map[string]any{}
@@ -281,7 +327,7 @@ func toProperDoc(spec *classSpec, raw bson.M) map[string]any {
 		}
 	}
 	if spec.defaults != nil {
-		spec.defaults(d)
+		spec.defaults(d, w)
 	}
 	return d
 }

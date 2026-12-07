@@ -14,8 +14,11 @@
     "preview": "vite preview",
     "typecheck": "node ./node_modules/typescript7/bin/tsc -b --pretty false",
     "lint": "eslint .",
+    "test": "node --test src/lib/lazy.test.ts",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "perf:bundle": "node perf/bundle-size.mjs dist",
+    "perf:pages": "node perf/pages.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
@@ -27,10 +30,7 @@
     "plotly.js-dist-min": "2.35.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-markdown": "^10.1.0",
-    "react-router-dom": "7.18.7",
-    "recharts": "3.11.3",
-    "remark-gfm": "^4.0.1"
+    "react-router-dom": "7.18.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

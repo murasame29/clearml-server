@@ -1,13 +1,18 @@
+import { Suspense } from 'react';
+import { lazyNamed } from '../lib/lazy';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { routes } from '../lib/routes';
 import { TaskDetailPanel } from '../features/task-detail/TaskDetailPanel';
 import { ExperimentsPage } from '../pages/ExperimentsPage';
-import { ModelsComparePage } from '../features/models/ModelsComparePage';
 import { ModelsPage } from '../pages/ModelsPage';
-import { ProjectDetailPage } from '../pages/ProjectDetailPage';
 import { ProjectsPage } from '../pages/ProjectsPage';
-import { ComparePage } from '../features/compare/ComparePage';
-import { WorkloadsPage } from '../features/workloads/WorkloadsPage';
+import { Loading } from '../components/ui';
+
+// Pages that draw charts or editors load on demand so the task list does not carry plotly or ace.
+const ModelsComparePage = lazyNamed(async () => (await import('../features/models/ModelsComparePage')).ModelsComparePage);
+const ProjectDetailPage = lazyNamed(async () => (await import('../pages/ProjectDetailPage')).ProjectDetailPage);
+const ComparePage = lazyNamed(async () => (await import('../features/compare/ComparePage')).ComparePage);
+const WorkloadsPage = lazyNamed(async () => (await import('../features/workloads/WorkloadsPage')).WorkloadsPage);
 
 // Official: /projects/:projectId/{overview,projects,tasks,models,compare-tasks,compare-models}.
 function ProjectIndex() {
@@ -41,6 +46,7 @@ function TasksRoute() {
 /** Routes under /projects. */
 export function ProjectRoutes() {
   return (
+    <Suspense fallback={<Loading />}>
     <Routes>
       <Route index element={<ProjectsPage />} />
       <Route path=":projectId" element={<ProjectIndex />} />
@@ -52,5 +58,6 @@ export function ProjectRoutes() {
       <Route path=":projectId/models/*" element={<ModelsPage />} />
       <Route path=":projectId/:section/*" element={<CompareRoute />} />
     </Routes>
+    </Suspense>
   );
 }

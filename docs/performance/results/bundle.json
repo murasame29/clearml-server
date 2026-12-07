@@ -1,0 +1,72 @@
+{
+  "initial": {
+    "files": 2,
+    "raw": 6871629,
+    "gzip": 1931950,
+    "brotli": 1443866
+  },
+  "total": {
+    "files": 8,
+    "raw": 6918308,
+    "gzip": 1949206,
+    "brotli": 1459473
+  },
+  "chunks": [
+    {
+      "file": "assets/index-DT9Gyqqh.js",
+      "initial": true,
+      "raw": 6265148,
+      "gzip": 1834313,
+      "brotli": 1371026
+    },
+    {
+      "file": "assets/index-CnKYC6zV.css",
+      "initial": true,
+      "raw": 606481,
+      "gzip": 97637,
+      "brotli": 72840
+    },
+    {
+      "file": "assets/HyperParamsGraph-B03h6tnF.js",
+      "initial": false,
+      "raw": 15495,
+      "gzip": 4845,
+      "brotli": 4357
+    },
+    {
+      "file": "assets/ScalarGraphs-BbZCsMXM.js",
+      "initial": false,
+      "raw": 10644,
+      "gzip": 3966,
+      "brotli": 3618
+    },
+    {
+      "file": "assets/ScalarValues-DiZcRzT5.js",
+      "initial": false,
+      "raw": 5794,
+      "gzip": 2377,
+      "brotli": 2131
+    },
+    {
+      "file": "assets/PlotsView-BGIB88Q_.js",
+      "initial": false,
+      "raw": 5622,
+      "gzip": 2553,
+      "brotli": 2343
+    },
+    {
+      "file": "assets/DebugImagesView-BRFDEp4b.js",
+      "initial": false,
+      "raw": 5050,
+      "gzip": 2032,
+      "brotli": 1821
+    },
+    {
+      "file": "assets/MetricList-Bov62rcz.js",
+      "initial": false,
+      "raw": 4074,
+      "gzip": 1483,
+      "brotli": 1337
+    }
+  ]
+}

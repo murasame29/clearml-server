@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useDebouncedValue } from '../../components/ui';
 import { Link } from 'react-router-dom';
 import { fetchParents, fetchProjectOptions, fetchTaskTags, fetchTaskTypes, fetchUsers } from './api';
@@ -165,6 +165,55 @@ function SelectionHeader({ rows, checked, onChecked, onSelectAllMatching }: { ro
   );
 }
 
+function renderCell(task: TaskRow, col: TaskCol, isChecked: boolean, projectId: string | undefined, toggle: (value: boolean) => void): ReactNode {
+  switch (col.id) {
+    case 'selected': return <Checkbox checked={isChecked} disabled={!task.company} onChange={toggle} testId="Select Task" />;
+    case 'id': return <div className="tk-ellipsis" title={task.id}>{task.id}</div>;
+    case 'type': return <TypeLabel type={task.type} />;
+    case 'name': return (
+      <div className="tk-name">
+        <Link
+          className={`tk-ellipsis experiment-name${isDevelopment(task) ? ' italic' : ''}`}
+          title={task.name}
+          to={routes.task(task.id, projectId ?? task.project?.id)}
+          onClick={(event) => event.stopPropagation()}
+        >{task.name}</Link>
+        {task.system_tags?.includes('shared') ? <span className="al-icon al-ico-link sm ms-2" /> : null}
+      </div>
+    );
+    case 'tags': return <TagList tags={task.tags} systemTags={task.system_tags} />;
+    case 'status': return <StatusLabel status={task.status} progress={task.runtime?.progress} />;
+    case 'project.name': return <span className="tk-ellipsis" title={task.project?.name}>{task.project?.name}</span>;
+    case 'users': return <span className="tk-ellipsis" title={cellText(task, 'users')}>{cellText(task, 'users')}</span>;
+    case 'started': return <span className="tk-ellipsis" title={fullDate(task.started)}>{timeAgo(task.started)}</span>;
+    case 'last_update': return <span className="tk-ellipsis" title={fullDate(task.last_update)}>{timeAgo(task.last_update)}</span>;
+    case 'last_iteration': return <span className="tk-ellipsis">{task.last_iteration ?? ''}</span>;
+    case 'comment': return <span className="tk-ellipsis" title={task.comment}>{task.comment}</span>;
+    case 'active_duration': return <span className="tk-ellipsis">{formatRunTime(task.active_duration)}</span>;
+    case 'parent.name': return task.parent?.id ? <span className="tk-ellipsis" title={task.parent.project?.name ? `${task.parent.project.name} / ${task.parent.name}` : task.parent.name}>{task.parent.name}</span> : null;
+    default: return col.custom ? <span className="tk-ellipsis" title={customCellValue(task, col)}>{customCellValue(task, col)}</span> : null;
+  }
+}
+
+type RowHandlers = { click: (task: TaskRow) => void; menu: (task: TaskRow, event: React.MouseEvent) => void; toggle: (task: TaskRow, value: boolean) => void };
+
+// Memoized so loading another page renders only the new rows; handlers come through a ref to stay stable.
+const TaskTableRow = memo(function TaskTableRow({ task, visible, isChecked, isActive, projectId, handlers }: {
+  task: TaskRow; visible: TaskCol[]; isChecked: boolean; isActive: boolean; projectId?: string; handlers: RefObject<RowHandlers>;
+}) {
+  return (
+    <tr
+      data-id={task.id}
+      data-row-link="true"
+      className={`${isChecked ? 'checked ' : ''}${isActive ? 'context-active' : ''}`}
+      onClick={() => handlers.current.click(task)}
+      onContextMenu={(event) => { event.preventDefault(); handlers.current.menu(task, event); }}
+    >
+      {visible.map((col) => <td key={col.id} className={col.id === 'selected' ? 'selected-col-body type-col' : undefined}>{renderCell(task, col, isChecked, projectId, (value) => handlers.current.toggle(task, value))}</td>)}
+    </tr>
+  );
+});
+
 /** Tasks table with sorting, filtering, resizing and column reordering. */
 export function TasksTable(props: Props) {
   const { rows, cols, loading, hasMore, projectId, archived, sort, filters, checked, activeRowId, onLoadMore, onColsChange, onColsReordered, onSort, onFilter, onChecked, onSelectAllMatching, onRowClick, onRowContextMenu, empty } = props;
@@ -191,36 +240,13 @@ export function TasksTable(props: Props) {
     onColsReordered?.(next.filter((col) => !col.hidden).map((col) => col.id));
   };
 
-  const toggleRow = (task: TaskRow, value: boolean) => onChecked(value ? [...checked, task.id] : checked.filter((id) => id !== task.id));
-  const renderCell = (task: TaskRow, col: TaskCol): ReactNode => {
-    switch (col.id) {
-      case 'selected': return <Checkbox checked={checked.includes(task.id)} disabled={!task.company} onChange={(value) => toggleRow(task, value)} testId="Select Task" />;
-      case 'id': return <div className="tk-ellipsis" title={task.id}>{task.id}</div>;
-      case 'type': return <TypeLabel type={task.type} />;
-      case 'name': return (
-        <div className="tk-name">
-          <Link
-            className={`tk-ellipsis experiment-name${isDevelopment(task) ? ' italic' : ''}`}
-            title={task.name}
-            to={routes.task(task.id, projectId ?? task.project?.id)}
-            onClick={(event) => event.stopPropagation()}
-          >{task.name}</Link>
-          {task.system_tags?.includes('shared') ? <span className="al-icon al-ico-link sm ms-2" /> : null}
-        </div>
-      );
-      case 'tags': return <TagList tags={task.tags} systemTags={task.system_tags} />;
-      case 'status': return <StatusLabel status={task.status} progress={task.runtime?.progress} />;
-      case 'project.name': return <span className="tk-ellipsis" title={task.project?.name}>{task.project?.name}</span>;
-      case 'users': return <span className="tk-ellipsis" title={cellText(task, 'users')}>{cellText(task, 'users')}</span>;
-      case 'started': return <span className="tk-ellipsis" title={fullDate(task.started)}>{timeAgo(task.started)}</span>;
-      case 'last_update': return <span className="tk-ellipsis" title={fullDate(task.last_update)}>{timeAgo(task.last_update)}</span>;
-      case 'last_iteration': return <span className="tk-ellipsis">{task.last_iteration ?? ''}</span>;
-      case 'comment': return <span className="tk-ellipsis" title={task.comment}>{task.comment}</span>;
-      case 'active_duration': return <span className="tk-ellipsis">{formatRunTime(task.active_duration)}</span>;
-      case 'parent.name': return task.parent?.id ? <span className="tk-ellipsis" title={task.parent.project?.name ? `${task.parent.project.name} / ${task.parent.name}` : task.parent.name}>{task.parent.name}</span> : null;
-      default: return col.custom ? <span className="tk-ellipsis" title={customCellValue(task, col)}>{customCellValue(task, col)}</span> : null;
-    }
+  const handlers = useRef<RowHandlers>({ click: onRowClick, menu: onRowContextMenu, toggle: () => {} });
+  handlers.current = {
+    click: onRowClick,
+    menu: onRowContextMenu,
+    toggle: (task, value) => onChecked(value ? [...checked, task.id] : checked.filter((id) => id !== task.id)),
   };
+  const checkedSet = useMemo(() => new Set(checked), [checked]);
 
   return (
     <div className="tk-table-container" ref={containerRef} onScroll={maybeLoadMore}>
@@ -256,16 +282,7 @@ export function TasksTable(props: Props) {
         </thead>
         <tbody>
           {rows.map((task) => (
-            <tr
-              key={task.id}
-              data-id={task.id}
-              data-row-link="true"
-              className={`${checked.includes(task.id) ? 'checked ' : ''}${activeRowId === task.id ? 'context-active' : ''}`}
-              onClick={() => onRowClick(task)}
-              onContextMenu={(event) => { event.preventDefault(); onRowContextMenu(task, event); }}
-            >
-              {visible.map((col) => <td key={col.id} className={col.id === 'selected' ? 'selected-col-body type-col' : undefined}>{renderCell(task, col)}</td>)}
-            </tr>
+            <TaskTableRow key={task.id} task={task} visible={visible} isChecked={checkedSet.has(task.id)} isActive={activeRowId === task.id} projectId={projectId} handlers={handlers} />
           ))}
         </tbody>
       </table>
