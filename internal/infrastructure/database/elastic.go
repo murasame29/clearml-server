@@ -67,7 +67,7 @@ func NewElasticHTTPClient(ctx context.Context, auth ElasticAuth, addresses ...st
 func NewElasticTransport(ctx context.Context, auth ElasticAuth, addresses ...string) (http.RoundTripper, error) {
 	base := auth.Base
 	if base == nil {
-		base = http.DefaultTransport
+		base = newPooledTransport()
 	}
 	var rt http.RoundTripper
 	switch auth.Mode {
@@ -85,6 +85,17 @@ func NewElasticTransport(ctx context.Context, auth ElasticAuth, addresses ...str
 		return nil, fmt.Errorf("unknown elasticsearch auth mode %q", auth.Mode)
 	}
 	return productHeaderTransport{base: rt}, nil
+}
+
+// elasticIdleConnsPerHost keeps enough idle connections for concurrent requests; the net/http default of 2
+// closes the rest after each request and exhausted local ports under load.
+const elasticIdleConnsPerHost = 64
+
+func newPooledTransport() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.MaxIdleConns = 4 * elasticIdleConnsPerHost
+	t.MaxIdleConnsPerHost = elasticIdleConnsPerHost
+	return t
 }
 
 // productHeaderTransport sets X-Elastic-Product on successful responses; OpenSearch does not send it.
