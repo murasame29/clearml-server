@@ -22,10 +22,25 @@ type SAMLLink struct {
 	Groups []string
 }
 
+// Membership values: what makes the identity belong to its company (docs/auth/rbac.md §1.3).
+const (
+	MembershipSCIM      = "scim"
+	MembershipSAMLGroup = "saml-group"
+	MembershipBoth      = "both"
+)
+
 // Identity is the SSO/SCIM state of a user. Its ID is the auth user ID.
 type Identity struct {
-	ID           string
-	Company      string
+	ID      string
+	Company string
+	// PersonID is shared by the identities of one person in different companies; empty means the ID itself.
+	PersonID string
+	// Email is kept here when the auth user cannot hold it because another company's user already has it.
+	Email string
+	// LastLogin is the latest SAML sign-in, used to pick the company after login.
+	LastLogin time.Time
+	// Membership is empty for identities created before multi-company support; MembershipKind derives it.
+	Membership   string
 	Active       bool
 	Deleted      bool
 	UserName     string
@@ -38,6 +53,30 @@ type Identity struct {
 	Version      int64
 	DeletedAt    time.Time
 	DeletedEmail string
+}
+
+// Person returns the ID that ties the identities of one person together.
+func (i *Identity) Person() string {
+	if i.PersonID != "" {
+		return i.PersonID
+	}
+	return i.ID
+}
+
+// Secondary reports whether the auth user of this identity has no e-mail of its own.
+func (i *Identity) Secondary() bool { return i.PersonID != "" && i.PersonID != i.ID }
+
+// MembershipKind returns what makes the identity belong to its company.
+func (i *Identity) MembershipKind() string {
+	switch {
+	case i.Membership != "":
+		return i.Membership
+	case i.Source == SourceSAML:
+		return MembershipSAMLGroup
+	case i.Source == SourceSCIM+"+"+SourceSAML:
+		return MembershipBoth
+	}
+	return MembershipSCIM
 }
 
 // Link returns the link of the provider, if any.
@@ -68,6 +107,10 @@ type Store interface {
 	GetByUserName(ctx context.Context, company, userName string) (*Identity, error)
 	GetByExternalID(ctx context.Context, company, externalID string) (*Identity, error)
 	GetBySAML(ctx context.Context, provider, subject string) (*Identity, error)
+	// ListBySAML returns every identity (one per company) bound to the subject that is not deleted.
+	ListBySAML(ctx context.Context, provider, subject string) ([]*Identity, error)
+	// ListByPerson returns the identities of the person that are not deleted, including the one whose ID is personID.
+	ListByPerson(ctx context.Context, personID string) ([]*Identity, error)
 	// List returns the identities of the company that are not deleted, ordered by user name.
 	List(ctx context.Context, company string) ([]*Identity, error)
 	// Insert stamps Created, LastModified and Version.

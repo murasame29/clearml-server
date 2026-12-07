@@ -39,3 +39,16 @@ COMPAT_REFERENCE_URL=http://127.0.0.1:39018 COMPAT_CANDIDATE_URL=http://127.0.0.
 ```
 
 Run the Playwright suite and `test/compat` on separate fresh stacks, because both create data.
+
+## Multiple companies
+
+`compose.multicompany.yaml` adds a second company and maps the groups `team-a` and `team-b` to companies
+(`docs/auth/rbac.md` §1.5). The realm has `ken` (both groups) and `lin` (`team-a`). On a fresh stack:
+
+```bash
+docker compose -f compose.yaml -f compose.multicompany.yaml -p <name> up -d --build --wait
+SSO_WEB_URL=http://127.0.0.1:39074 SSO_API_URL=http://127.0.0.1:39008 SSO_KEYCLOAK_URL=http://127.0.0.1:39080 \
+  go test -tags integration -count=1 ./test/sso/
+```
+
+`KEYCLOAK_REALM_FILE` replaces the realm file when the ports are changed (the realm holds the ACS URL).

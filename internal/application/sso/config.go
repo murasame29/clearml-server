@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/clearml/clearml-server/internal/application/identity"
@@ -53,8 +54,11 @@ type ProviderConfig struct {
 	JIT               *bool             `json:"jit"`
 	DefaultRole       string            `json:"default_role"`
 	GroupRoles        map[string]string `json:"group_roles"`
-	AllowIDPInitiated bool              `json:"allow_idp_initiated"`
-	AllowedDomains    []string          `json:"allowed_email_domains"`
+	// GroupCompanies maps SAML groups to companies and roles; see docs/auth/rbac.md §1.5.
+	GroupCompanies    map[string]identity.GroupCompanyGrant `json:"group_companies"`
+	UnmappedGroups    string                                `json:"unmapped_groups"`
+	AllowIDPInitiated bool                                  `json:"allow_idp_initiated"`
+	AllowedDomains    []string                              `json:"allowed_email_domains"`
 	// LinkByEmail lets a first sign-in take over an existing user with the same e-mail. It is implied by
 	// allowed_email_domains; without either, existing users are never linked by e-mail.
 	LinkByEmail     bool `json:"link_by_email"`
@@ -88,6 +92,9 @@ func (p ProviderConfig) WithDefaults(settings Settings, defaultCompany string) P
 	}
 	if p.DefaultRole == "" {
 		p.DefaultRole = "user"
+	}
+	if len(p.GroupCompanies) > 0 && p.UnmappedGroups == "" {
+		p.UnmappedGroups = identity.UnmappedDeny
 	}
 	d := &p.Attributes
 	for field, def := range map[*string]string{
@@ -173,5 +180,21 @@ func (p ProviderConfig) validate() error {
 	if _, err := identity.NewRoleMapping(p.GroupRoles); err != nil {
 		return err
 	}
+	if len(p.GroupCompanies) > 0 && len(p.GroupRoles) > 0 {
+		return errors.New("group_roles and group_companies cannot be used together: group_companies decides the role of each company")
+	}
+	if _, err := identity.NewGroupCompanies(p.GroupCompanies); err != nil {
+		return err
+	}
+	switch p.UnmappedGroups {
+	case "", identity.UnmappedDeny, identity.UnmappedProviderCompany:
+	default:
+		return fmt.Errorf("unmapped_groups %q must be deny or provider_company", p.UnmappedGroups)
+	}
 	return nil
+}
+
+// MultiCompany reports whether any provider maps groups to companies.
+func (s Settings) MultiCompany() bool {
+	return s.Enabled && slices.ContainsFunc(s.Providers, func(p ProviderConfig) bool { return len(p.GroupCompanies) > 0 })
 }

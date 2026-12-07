@@ -36,6 +36,10 @@ type SAMLLogin struct {
 	// LinkByEmail allows linking an existing, not yet SAML-linked user by e-mail. The e-mail is IdP-asserted,
 	// so enable it only for an IdP that verifies e-mail ownership.
 	LinkByEmail bool
+	// GroupCompanies is not empty when the provider maps groups to companies; Company is then only the
+	// fallback of UnmappedGroups.
+	GroupCompanies GroupCompanies
+	UnmappedGroups string
 }
 
 // SAMLResult identifies the user that signed in.
@@ -43,16 +47,29 @@ type SAMLResult struct {
 	UserID  string
 	Company string
 	Created bool
+	// Companies is the number of companies the person can use after this login (multi-company providers only).
+	Companies int
+}
+
+// provisionOpts adjusts how a missing user is created or linked.
+type provisionOpts struct {
+	// role overrides the role from the provider mapping.
+	role string
+	// person is the person ID of the identities the user already has in other companies.
+	person string
 }
 
 // LoginSAML finds, links or creates the user of a verified assertion and refreshes its name and groups.
 func (s *Service) LoginSAML(ctx context.Context, in SAMLLogin) (*SAMLResult, error) {
+	if len(in.GroupCompanies) > 0 {
+		return s.loginSAMLMulti(ctx, in)
+	}
 	ident, err := s.Identities.GetBySAML(ctx, in.Provider, in.Subject)
 	created := false
 	switch {
 	case err == nil:
 	case errors.Is(err, model.ErrNotFound):
-		ident, created, err = s.linkOrCreate(ctx, in)
+		ident, created, err = s.linkOrCreate(ctx, in, provisionOpts{})
 		if err != nil {
 			return nil, err
 		}
@@ -68,23 +85,27 @@ func (s *Service) LoginSAML(ctx context.Context, in SAMLLogin) (*SAMLResult, err
 	return &SAMLResult{UserID: ident.ID, Company: ident.Company, Created: created}, nil
 }
 
-func (s *Service) linkOrCreate(ctx context.Context, in SAMLLogin) (*Identity, bool, error) {
+func (s *Service) linkOrCreate(ctx context.Context, in SAMLLogin, opts provisionOpts) (*Identity, bool, error) {
 	// NameID is never matched against user names: it is attacker-influenced on some IdPs and is not an e-mail proof.
 	if in.LinkByEmail && in.Email != "" {
 		ident, err := s.Identities.GetByUserName(ctx, in.Company, in.Email)
 		switch {
 		case errors.Is(err, model.ErrNotFound):
-			return s.createOrReject(ctx, in)
+			return s.createOrReject(ctx, in, opts)
 		case err != nil:
 			return nil, false, fmt.Errorf("look up user name: %w", err)
 		case ident.Deleted:
-			return s.createOrReject(ctx, in)
+			return s.createOrReject(ctx, in, opts)
 		case len(ident.SAML) > 0:
 			// Already bound to some identity provider (maybe another): do not rebind.
 			return nil, false, ErrLinkConflict
 		}
 		ident.SAML = append(ident.SAML, SAMLLink{Provider: in.Provider, Subject: in.Subject})
 		ident.Source = SourceSCIM + "+" + SourceSAML
+		ident.Membership = MembershipBoth
+		if opts.person != "" && opts.person != ident.ID {
+			ident.PersonID = opts.person
+		}
 		if err := s.Identities.Update(ctx, ident, false); err != nil {
 			if errors.Is(err, model.ErrDuplicate) {
 				return nil, false, ErrLinkConflict
@@ -93,17 +114,17 @@ func (s *Service) linkOrCreate(ctx context.Context, in SAMLLogin) (*Identity, bo
 		}
 		return ident, false, nil
 	}
-	return s.createOrReject(ctx, in)
+	return s.createOrReject(ctx, in, opts)
 }
 
-func (s *Service) createOrReject(ctx context.Context, in SAMLLogin) (*Identity, bool, error) {
+func (s *Service) createOrReject(ctx context.Context, in SAMLLogin, opts provisionOpts) (*Identity, bool, error) {
 	if !in.JIT {
 		return nil, false, ErrNotProvisioned
 	}
-	return s.createSAMLUser(ctx, in)
+	return s.createSAMLUser(ctx, in, opts)
 }
 
-func (s *Service) createSAMLUser(ctx context.Context, in SAMLLogin) (*Identity, bool, error) {
+func (s *Service) createSAMLUser(ctx context.Context, in SAMLLogin, opts provisionOpts) (*Identity, bool, error) {
 	userName := in.Email
 	if userName == "" {
 		userName = in.Subject
@@ -113,7 +134,15 @@ func (s *Service) createSAMLUser(ctx context.Context, in SAMLLogin) (*Identity, 
 	if mapping := s.Settings.SAMLRoles[in.Provider].Mapping; len(mapping) > 0 {
 		role, _ = ResolveRole(in.DefaultRole, RoleSource{Mapping: mapping, Groups: in.Groups})
 	}
-	id, err := s.Creator.CreateUser(ctx, name, in.Company, role, in.Email, in.FamilyName, in.GivenName, "")
+	if opts.role != "" {
+		role = opts.role
+	}
+	// A person's second user cannot hold the e-mail: the auth e-mail is unique.
+	authEmail, identEmail := in.Email, ""
+	if opts.person != "" {
+		authEmail, identEmail = "", in.Email
+	}
+	id, err := s.Creator.CreateUser(ctx, name, in.Company, role, authEmail, in.FamilyName, in.GivenName, "")
 	if isUniqueError(err) {
 		return nil, false, ErrLinkConflict
 	}
@@ -122,7 +151,8 @@ func (s *Service) createSAMLUser(ctx context.Context, in SAMLLogin) (*Identity, 
 	}
 	ident := &Identity{
 		ID: id, Company: in.Company, Active: true, UserName: userName, Source: SourceSAML,
-		SAML: []SAMLLink{{Provider: in.Provider, Subject: in.Subject}},
+		SAML:     []SAMLLink{{Provider: in.Provider, Subject: in.Subject}},
+		PersonID: firstNonEmpty(opts.person, id), Email: identEmail, Membership: MembershipSAMLGroup,
 	}
 	if err := s.Identities.Insert(ctx, ident); err != nil {
 		s.rollbackUser(ctx, id, in.Company)

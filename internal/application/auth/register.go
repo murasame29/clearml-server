@@ -74,13 +74,44 @@ func (h *handlers) login(ctx context.Context, req *model.Request) *model.Respons
 	if err != nil {
 		return infra.ErrorResponse(err)
 	}
-	token, err := h.svc.TokenForUser(ctx, req.Identity.UserID, req.Identity.CompanyID, exp)
+	userID, company := req.Identity.UserID, req.Identity.CompanyID
+	if h.svc.Switcher != nil {
+		target, ok, err := h.switchTarget(ctx, req)
+		if err != nil {
+			return infra.ErrorResponse(err)
+		}
+		if ok {
+			userID, company = target.user, target.company
+		}
+	}
+	token, err := h.svc.TokenForUser(ctx, userID, company, exp)
 	if err != nil {
 		return infra.ErrorResponse(err)
 	}
 	resp := model.OK(map[string]any{"token": token})
 	resp.Cookies = []*http.Cookie{h.authCookie(token)}
 	return resp
+}
+
+type switchTarget struct{ user, company string }
+
+// switchTarget resolves the optional company of auth.login to the user of the same person in it.
+func (h *handlers) switchTarget(ctx context.Context, req *model.Request) (switchTarget, bool, error) {
+	company, _, err := infra.String(req.Data, "company")
+	if err != nil {
+		return switchTarget{}, false, err
+	}
+	if company == "" || company == req.Identity.CompanyID {
+		return switchTarget{}, false, nil
+	}
+	id, ok, err := h.svc.Switcher.SwitchCompany(ctx, req.Identity.UserID, company)
+	if err != nil {
+		return switchTarget{}, false, err
+	}
+	if !ok {
+		return switchTarget{}, false, infra.InvalidID("cannot generate token in another company", "company", company)
+	}
+	return switchTarget{user: id, company: company}, true, nil
 }
 
 func (h *handlers) logout(ctx context.Context, req *model.Request) *model.Response {

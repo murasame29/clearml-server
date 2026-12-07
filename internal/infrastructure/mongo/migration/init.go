@@ -181,6 +181,25 @@ func EnsureData(ctx context.Context, backend, auth Database, o InitOptions) erro
 	return nil
 }
 
+// ExtraCompany is a company created in addition to the default one.
+type ExtraCompany struct{ ID, Name string }
+
+// EnsureCompanies creates the companies and their default queues when missing. Existing companies are left alone.
+func EnsureCompanies(ctx context.Context, backend Database, companies []ExtraCompany, now time.Time, log *slog.Logger) error {
+	if log == nil {
+		log = slog.Default()
+	}
+	for _, c := range companies {
+		if err := ensureCompany(ctx, backend, c.ID, c.Name, log); err != nil {
+			return err
+		}
+		if err := ensureDefaultQueue(ctx, backend, c.ID, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func newUUID() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)

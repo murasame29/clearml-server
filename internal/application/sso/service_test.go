@@ -434,3 +434,17 @@ func TestLinkByEmailFollowsConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestMultiCompanySettings(t *testing.T) {
+	p := sso.ProviderConfig{ID: "kc", IDPMetadataURL: "x", GroupCompanies: map[string]identity.GroupCompanyGrant{"g": {Company: "c2", Role: "user"}}}
+	s := sso.Settings{Enabled: true, BaseURL: "https://a.example/api", Providers: []sso.ProviderConfig{p}}
+	if err := s.Validate(); err != nil || !s.MultiCompany() {
+		t.Fatalf("validate = %v, multi = %v", err, s.MultiCompany())
+	}
+	if got := p.WithDefaults(s, "c1").UnmappedGroups; got != identity.UnmappedDeny {
+		t.Fatalf("unmapped_groups default = %q, want deny", got)
+	}
+	if (sso.Settings{Enabled: true, Providers: []sso.ProviderConfig{{ID: "kc"}}}).MultiCompany() {
+		t.Fatal("providers without group_companies are single-company")
+	}
+}

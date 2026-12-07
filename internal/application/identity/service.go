@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	auth "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"github.com/clearml/clearml-server/internal/model"
@@ -58,6 +59,8 @@ type Service struct {
 	Settings   Settings
 	// Access is nil unless RBAC is enabled.
 	Access AccessSync
+	// Now is the clock for last_login; it defaults to time.Now.
+	Now func() time.Time
 }
 
 // UserAttrs are the user attributes SCIM and SAML can set.
@@ -253,6 +256,9 @@ func (s *Service) hydrate(ctx context.Context, company string, idents []*Identit
 		if au := byID[ident.ID]; au != nil {
 			u.Name, u.Email, u.Role = au.Name, au.Email, au.Role
 		}
+		if u.Email == "" {
+			u.Email = ident.Email
+		}
 		u.GivenName, u.FamilyName = names[ident.ID][0], names[ident.ID][1]
 		out = append(out, u)
 	}
@@ -278,7 +284,9 @@ func (s *Service) UpdateUser(ctx context.Context, company, id string, a UserAttr
 	if err != nil {
 		return nil, err
 	}
-	if a.Email != au.Email {
+	if ident.Secondary() {
+		ident.Email = a.Email
+	} else if a.Email != au.Email {
 		if err := s.Users.SetEmail(ctx, id, a.Email); err != nil {
 			if isUniqueError(err) {
 				return nil, &ConflictError{Attribute: "emails"}

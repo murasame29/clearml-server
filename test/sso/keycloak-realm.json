@@ -5,7 +5,9 @@
   "registrationAllowed": false,
   "groups": [
     { "name": "clearml-admins" },
-    { "name": "ml-engineers" }
+    { "name": "ml-engineers" },
+    { "name": "team-a" },
+    { "name": "team-b" }
   ],
   "users": [
     {
@@ -27,6 +29,26 @@
       "lastName": "Hopper",
       "credentials": [{ "type": "password", "value": "synthetic-pass-grace", "temporary": false }],
       "groups": ["/ml-engineers"]
+    },
+    {
+      "username": "ken",
+      "enabled": true,
+      "email": "ken@example.com",
+      "emailVerified": true,
+      "firstName": "Ken",
+      "lastName": "Thompson",
+      "credentials": [{ "type": "password", "value": "synthetic-pass-ken", "temporary": false }],
+      "groups": ["/team-a", "/team-b"]
+    },
+    {
+      "username": "lin",
+      "enabled": true,
+      "email": "lin@example.com",
+      "emailVerified": true,
+      "firstName": "Lin",
+      "lastName": "Clark",
+      "credentials": [{ "type": "password", "value": "synthetic-pass-lin", "temporary": false }],
+      "groups": ["/team-a"]
     }
   ],
   "clients": [

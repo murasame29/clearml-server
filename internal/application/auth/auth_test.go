@@ -317,3 +317,52 @@ func TestFixedUsersMode(t *testing.T) {
 		t.Fatalf("data = %+v", data)
 	}
 }
+
+type fakeSwitcher struct {
+	members map[string]string
+	calls   int
+}
+
+func (f *fakeSwitcher) SwitchCompany(_ context.Context, _, company string) (string, bool, error) {
+	f.calls++
+	id, ok := f.members[company]
+	return id, ok, nil
+}
+
+func TestLoginSwitchesCompany(t *testing.T) {
+	e := newEnv(t)
+	e.mem.Users["u2"] = &contract.User{ID: "u2", Name: "Bob", Company: "c2", Role: contract.RoleAdmin}
+	sw := &fakeSwitcher{members: map[string]string{"c2": "u2"}}
+	e.svc.Switcher = sw
+	v := model.Version{Major: 2, Minor: 35}
+	resp := e.call(t, "auth.login", v, ident("u1", "c1", contract.RoleUser), map[string]any{"company": "c2"})
+	if resp.Code != 200 || len(resp.Cookies) != 1 {
+		t.Fatalf("resp = %+v", resp)
+	}
+	token := asMap(t, resp.Data)["token"].(string)
+	tok, err := e.svc.Tokens.Decode(token)
+	if err != nil || tok.Identity.User != "u2" || tok.Identity.Company != "c2" || tok.Identity.CompanyName != "Other" || tok.Identity.Role != contract.RoleAdmin {
+		t.Fatalf("tok = %+v, %v", tok, err)
+	}
+	if resp.Cookies[0].Value != token {
+		t.Fatal("the cookie must carry the token of the new company")
+	}
+	denied := e.call(t, "auth.login", v, ident("u1", "c1", contract.RoleUser), map[string]any{"company": "c9"})
+	if denied.Code != 400 {
+		t.Fatalf("a company the person is not in must fail: %+v", denied)
+	}
+	before := sw.calls
+	same := e.call(t, "auth.login", v, ident("u1", "c1", contract.RoleUser), map[string]any{"company": "c1"})
+	if same.Code != 200 || sw.calls != before {
+		t.Fatalf("the current company needs no switch: %+v", same)
+	}
+}
+
+func TestLoginIgnoresCompanyWithoutSwitcher(t *testing.T) {
+	e := newEnv(t)
+	resp := e.call(t, "auth.login", model.Version{Major: 2, Minor: 35}, ident("u1", "c1", contract.RoleUser), map[string]any{"company": "c2"})
+	tok, err := e.svc.Tokens.Decode(asMap(t, resp.Data)["token"].(string))
+	if resp.Code != 200 || err != nil || tok.Identity.Company != "c1" {
+		t.Fatalf("resp = %+v, tok = %+v, %v", resp, tok, err)
+	}
+}

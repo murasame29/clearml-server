@@ -483,3 +483,45 @@ func TestRegistration(t *testing.T) {
 		t.Fatalf("handler without database must fail at call time, got %+v", resp)
 	}
 }
+
+type fakeMemberships struct {
+	list []Membership
+	err  error
+}
+
+func (f fakeMemberships) Memberships(context.Context, string) ([]Membership, error) {
+	return f.list, f.err
+}
+
+func TestGetUserCompaniesListsAllCompanies(t *testing.T) {
+	repo := &fakeRepo{users: []map[string]any{{"id": "1", "name": "amy"}}}
+	s, _ := newService(repo)
+	s.Memberships = fakeMemberships{list: []Membership{
+		{CompanyID: "co", Name: "stale", UserID: "u", Role: "user"},
+		{CompanyID: "co2", Name: "Beta", UserID: "u2", Role: "admin"},
+	}}
+	resp := call(t, s.handle(s.GetUserCompanies), map[string]any{})
+	list := resp.Data.(map[string]any)["companies"].([]any)
+	if len(list) != 2 {
+		t.Fatalf("companies = %#v", list)
+	}
+	cur, other := list[0].(map[string]any), list[1].(map[string]any)
+	if cur["id"] != "co" || cur["name"] != "Acme" || cur["current"] != true || cur["user_id"] != "u" || cur["role"] != "user" {
+		t.Fatalf("current = %#v: the caller's own company name comes from the token", cur)
+	}
+	if other["id"] != "co2" || other["name"] != "Beta" || other["current"] != false || other["user_id"] != "u2" || other["role"] != "admin" {
+		t.Fatalf("other = %#v", other)
+	}
+}
+
+func TestGetUserCompaniesWithoutMembershipsIsUnchanged(t *testing.T) {
+	s, _ := newService(&fakeRepo{})
+	s.Memberships = fakeMemberships{}
+	resp := call(t, s.handle(s.GetUserCompanies), map[string]any{})
+	company := resp.Data.(map[string]any)["companies"].([]any)[0].(map[string]any)
+	for _, key := range []string{"user_id", "role", "current"} {
+		if _, ok := company[key]; ok {
+			t.Fatalf("%s must not appear for a user without a multi-company identity: %#v", key, company)
+		}
+	}
+}

@@ -55,6 +55,9 @@ func newAuthRegistration(deps Dependencies) model.Registration {
 		if err != nil {
 			return err
 		}
+		if deps.Identity != nil {
+			svc.Switcher = deps.Identity.Switcher
+		}
 		return auth.RegisterWithService(registry, svc)
 	}}
 }
@@ -153,7 +156,11 @@ func newOrganizationRegistration(deps Dependencies) model.Registration {
 			r := mongoorg.NewRepository(deps.Backend, deps.Cache, deps.Now)
 			repo, kv = r, r
 		}
-		return organization.RegisterService(registry, organization.NewService(repo, kv, organization.DefaultConfig()))
+		svc := organization.NewService(repo, kv, organization.DefaultConfig())
+		if deps.Identity != nil {
+			svc.Memberships = deps.Identity.Memberships
+		}
+		return organization.RegisterService(registry, svc)
 	}}
 }
 
