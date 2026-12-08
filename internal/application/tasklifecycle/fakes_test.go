@@ -190,11 +190,8 @@ func (f *fakeTasks) TasksUsingInputModels(_ context.Context, ids []string) ([]st
 }
 
 type fakeQueues struct {
-	mu       sync.Mutex
 	queues   map[string]*Queue
 	defaults []Queue
-	addErr   error
-	nextID   int
 }
 
 func newFakeQueues(queues ...*Queue) *fakeQueues {
@@ -205,113 +202,60 @@ func newFakeQueues(queues ...*Queue) *fakeQueues {
 	return f
 }
 
-func (f *fakeQueues) has(queueID, taskID string) bool {
-	q := f.queues[queueID]
-	if q == nil {
-		return false
-	}
-	for _, e := range q.Entries {
-		if e.Task == taskID {
-			return true
-		}
-	}
-	return false
+func (f *fakeQueues) GetByID(_ context.Context, id string) (*Queue, error) {
+	return f.queues[id], nil
 }
 
-func (f *fakeQueues) copyOf(q *Queue) *Queue {
-	if q == nil {
-		return nil
-	}
-	c := *q
-	c.Entries = append([]QueueEntry(nil), q.Entries...)
-	return &c
-}
-
-func (f *fakeQueues) GetByID(_ context.Context, _, id string) (*Queue, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.copyOf(f.queues[id]), nil
-}
-
-func (f *fakeQueues) GetByName(_ context.Context, _, name string) (*Queue, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+func (f *fakeQueues) GetByName(_ context.Context, name string) (*Queue, error) {
 	for _, q := range f.queues {
 		if q.Name == name {
-			return f.copyOf(q), nil
+			return q, nil
 		}
 	}
 	return nil, nil
 }
 
-func (f *fakeQueues) GetWithTask(_ context.Context, _, queueID, taskID string) (*Queue, error) {
+func (f *fakeQueues) FindDefaults(context.Context) ([]Queue, error) { return f.defaults, nil }
+
+// fakeLaunches records the launch requests like the Mongo store: one request per task.
+type fakeLaunches struct {
+	mu      sync.Mutex
+	queue   map[string]string
+	seq     map[string]int
+	active  map[string]bool
+	company map[string]string
+	err     error
+}
+
+func newFakeLaunches() *fakeLaunches {
+	return &fakeLaunches{queue: map[string]string{}, seq: map[string]int{}, active: map[string]bool{}, company: map[string]string{}}
+}
+
+func (f *fakeLaunches) Request(_ context.Context, company, taskID, queueID string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if !f.has(queueID, taskID) {
-		return nil, nil
+	if f.err != nil {
+		return f.err
 	}
-	return f.copyOf(f.queues[queueID]), nil
+	f.queue[taskID], f.company[taskID] = queueID, company
+	f.seq[taskID]++
+	f.active[taskID] = true
+	return nil
 }
 
-func (f *fakeQueues) FindDefaults(context.Context, string) ([]Queue, error) {
-	return f.defaults, nil
-}
-
-func (f *fakeQueues) Create(_ context.Context, _, name string) (*Queue, error) {
+func (f *fakeLaunches) Cancel(_ context.Context, taskID string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.nextID++
-	q := &Queue{ID: "created-" + name, Name: name}
-	f.queues[q.ID] = q
-	return f.copyOf(q), nil
+	was := f.active[taskID]
+	f.active[taskID] = false
+	return was, nil
 }
 
-func (f *fakeQueues) PushEntry(_ context.Context, _, queueID, taskID string) (int64, error) {
+// queued reports whether the task has an active request for the queue.
+func (f *fakeLaunches) queued(queueID, taskID string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.addErr != nil {
-		return 0, f.addErr
-	}
-	q := f.queues[queueID]
-	if q == nil || f.has(queueID, taskID) {
-		return 0, nil
-	}
-	q.Entries = append(q.Entries, QueueEntry{Task: taskID, Added: testNow})
-	return 1, nil
-}
-
-func (f *fakeQueues) PullEntries(_ context.Context, _, queueID, taskID string) (int64, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if !f.has(queueID, taskID) {
-		return 0, nil
-	}
-	f.pull(queueID, taskID)
-	return 1, nil
-}
-
-func (f *fakeQueues) pull(queueID, taskID string) {
-	q := f.queues[queueID]
-	var kept []QueueEntry
-	for _, e := range q.Entries {
-		if e.Task != taskID {
-			kept = append(kept, e)
-		}
-	}
-	q.Entries = kept
-}
-
-func (f *fakeQueues) PullFromAll(_ context.Context, _, taskID, exclude string) (int64, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	var n int64
-	for id := range f.queues {
-		if id != exclude && f.has(id, taskID) {
-			f.pull(id, taskID)
-			n++
-		}
-	}
-	return n, nil
+	return f.active[taskID] && f.queue[taskID] == queueID
 }
 
 type fakeModels struct {
@@ -416,15 +360,6 @@ func (f *fakeEvents) DeleteEvents(_ context.Context, _ string, ids []string, mod
 		f.deleted = append(f.deleted, ids)
 	}
 	return f.err
-}
-
-type fakeWorkers struct {
-	watched bool
-	err     error
-}
-
-func (f fakeWorkers) QueueHasWorkers(context.Context, string, string) (bool, error) {
-	return f.watched, f.err
 }
 
 type scheduled struct {

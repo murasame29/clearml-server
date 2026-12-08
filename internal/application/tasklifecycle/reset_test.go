@@ -16,7 +16,7 @@ func TestReset(t *testing.T) {
 
 	t.Run("queued task is dequeued and reset", func(t *testing.T) {
 		e := newEnv(t, &Task{ID: "t1", Status: StatusQueued, Queue: "q1"})
-		e.queues.queues["q1"].Entries = []QueueEntry{{Task: "t1"}}
+		e.launches.active["t1"], e.launches.queue["t1"] = true, "q1"
 		body := okBody(t, e.call(t, "tasks.reset", map[string]any{"task": "t1"}))
 		fields := fieldsOf(t, body)
 		if fields["status"] != StatusCreated || fields["status_reason"] != "reset" || fields["status_message"] != "reset" {
@@ -29,7 +29,7 @@ func TestReset(t *testing.T) {
 		if urls, ok := body["urls"].(map[string]any); !ok || len(urls) != 0 {
 			t.Fatalf("urls = %#v, want empty object", body["urls"])
 		}
-		if e.queues.has("q1", "t1") {
+		if e.launches.queued("q1", "t1") {
 			t.Fatal("task still queued")
 		}
 		upd := e.tasks.updates[len(e.tasks.updates)-1]
@@ -138,7 +138,7 @@ func TestResetMany(t *testing.T) {
 		&Task{ID: "b", Status: StatusPublished},
 		&Task{ID: "c", Status: StatusStopped},
 	)
-	e.queues.queues["q1"].Entries = []QueueEntry{{Task: "a"}}
+	e.launches.active["a"], e.launches.queue["a"] = true, "q1"
 	body := okBody(t, e.call(t, "tasks.reset_many", map[string]any{"ids": []any{"a", "b", "c"}, "return_file_urls": true}))
 	succeeded := body["succeeded"].([]any)
 	if len(succeeded) != 2 {

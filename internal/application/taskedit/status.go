@@ -98,6 +98,9 @@ func (s *Service) leaveActiveStatus(ctx context.Context, user string, task domai
 	if status != statusQueued && status != statusInProgress {
 		return map[string]any{"updated": int64(0)}, nil
 	}
+	if _, err := s.Launches.Cancel(ctx, docString(task, "_id")); err != nil {
+		return nil, err
+	}
 	if newStatusForAborted != "" && status == statusInProgress {
 		newStatus = newStatusForAborted
 	}

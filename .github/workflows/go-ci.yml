@@ -44,7 +44,7 @@ jobs:
         run: make test
       - name: integration tests must not skip
         run: |
-          go test -count=1 -v -run 'TestEnsureIndexes|TestWithDistributedLock|TestTaskStatsByProjectMatchesPythonPipeline' ./internal/infrastructure/... > "$RUNNER_TEMP/integration.log" 2>&1 || { cat "$RUNNER_TEMP/integration.log"; exit 1; }
+          go test -count=1 -v -run 'TestEnsureIndexes|TestWithDistributedLock|TestTaskStatsByProjectMatchesPythonPipeline|TestLaunchStore' ./internal/infrastructure/... > "$RUNNER_TEMP/integration.log" 2>&1 || { cat "$RUNNER_TEMP/integration.log"; exit 1; }
           grep -E -- '--- (PASS|SKIP)' "$RUNNER_TEMP/integration.log"
           if grep -- '--- SKIP' "$RUNNER_TEMP/integration.log"; then exit 1; fi
       - name: build

@@ -191,14 +191,14 @@ func (s *Service) resetTask(ctx context.Context, a Actor, taskID string, force, 
 		return nil, errInvalidTaskStatus("", "task_id", task.ID, "status", task.Status)
 	}
 
-	dequeued, err := s.dequeueFromQueue(ctx, a.Company, task, true)
+	dequeued, err := s.dequeueFromQueue(ctx, task, true)
 	if err != nil && !isAPIError(err) {
 		return nil, err
 	}
 	if err != nil {
 		dequeued = nil
 	}
-	if err := s.removeTaskFromAllQueues(ctx, a.Company, task.ID, ""); err != nil {
+	if _, err := s.launches.Cancel(ctx, task.ID); err != nil {
 		return nil, err
 	}
 

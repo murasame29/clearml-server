@@ -65,17 +65,10 @@ type Update struct {
 	MinNow []string
 }
 
-// QueueEntry is a task entry of a queue.
-type QueueEntry struct {
-	Task  string
-	Added time.Time
-}
-
-// Queue is a queue document.
+// Queue is a ClearML queue backed by a Kueue LocalQueue.
 type Queue struct {
-	ID      string
-	Name    string
-	Entries []QueueEntry
+	ID   string
+	Name string
 }
 
 // ModelRef is a model referenced by a task.
@@ -116,20 +109,19 @@ type TaskRepository interface {
 	TasksUsingInputModels(ctx context.Context, modelIDs []string) ([]string, error)
 }
 
-// QueueRepository accesses the queue collection.
+// QueueRepository reads the LocalQueue catalog kept up to date by the launcher.
 type QueueRepository interface {
-	GetByID(ctx context.Context, company, id string) (*Queue, error)
-	GetByName(ctx context.Context, company, name string) (*Queue, error)
-	// GetWithTask returns the queue only if it holds an entry of the task.
-	GetWithTask(ctx context.Context, company, queueID, taskID string) (*Queue, error)
-	FindDefaults(ctx context.Context, company string) ([]Queue, error)
-	Create(ctx context.Context, company, name string) (*Queue, error)
-	// PushEntry appends the task unless already present and returns the matched count.
-	PushEntry(ctx context.Context, company, queueID, taskID string) (int64, error)
-	// PullEntries removes the task entries and returns the matched count.
-	PullEntries(ctx context.Context, company, queueID, taskID string) (int64, error)
-	// PullFromAll removes the task from all company queues except the excluded one.
-	PullFromAll(ctx context.Context, company, taskID, excludeQueueID string) (int64, error)
+	GetByID(ctx context.Context, id string) (*Queue, error)
+	GetByName(ctx context.Context, name string) (*Queue, error)
+	FindDefaults(ctx context.Context) ([]Queue, error)
+}
+
+// LaunchRequests hands start and cancel requests over to the launcher.
+type LaunchRequests interface {
+	// Request asks the launcher to run the task on the queue; a newer call supersedes an earlier one.
+	Request(ctx context.Context, company, taskID, queueID string) error
+	// Cancel withdraws the active request and reports whether there was one.
+	Cancel(ctx context.Context, taskID string) (bool, error)
 }
 
 // ModelRepository accesses the model collection.
@@ -159,19 +151,9 @@ type EventService interface {
 	DeleteEvents(ctx context.Context, company string, ids []string, model, wait bool) error
 }
 
-// WorkerService checks whether workers watch a queue.
-type WorkerService interface {
-	QueueHasWorkers(ctx context.Context, company, queueID string) (bool, error)
-}
-
 // URLScheduler schedules file URLs for asynchronous deletion.
 type URLScheduler interface {
 	Schedule(ctx context.Context, company, user, taskID string, urls []string, canDeleteFolders bool) ([]string, error)
-}
-
-// QueueMetrics logs queue metrics after queue changes (best effort).
-type QueueMetrics interface {
-	LogQueueMetrics(ctx context.Context, company, queueID string) error
 }
 
 // Config holds the service settings.

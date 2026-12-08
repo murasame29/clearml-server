@@ -9,6 +9,7 @@ import (
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/launchstore"
 	elasticsearch "github.com/elastic/go-elasticsearch/v8"
 	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -20,6 +21,7 @@ type Repositories struct {
 	Tasks    domain.TaskRepository
 	Models   domain.ModelRepository
 	Projects domain.ProjectRepository
+	Launches domain.LaunchRequests
 	Tags     domain.TagsCache
 	Events   domain.EventStore
 }
@@ -39,6 +41,7 @@ func New(db *mongo.Database, rds *redis.Client, es *elasticsearch.Client, urls U
 		Tasks:    &tasks{coll: db.Collection("task"), trash: "task__trash", now: now},
 		Models:   &models{coll: db.Collection("model"), now: now},
 		Projects: &projects{coll: db.Collection("project"), now: now},
+		Launches: launchstore.New(db, now),
 		Tags:     noopTags{},
 	}
 	if rds != nil {

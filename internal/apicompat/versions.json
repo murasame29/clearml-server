@@ -284,6 +284,21 @@
  "projects.validate_delete": [
   "1.0"
  ],
+ "queues.get_all": [
+  "2.4"
+ ],
+ "queues.get_all_ex": [
+  "2.4"
+ ],
+ "queues.get_by_id": [
+  "2.4"
+ ],
+ "queues.get_default": [
+  "2.4"
+ ],
+ "queues.get_num_entries": [
+  "2.15"
+ ],
  "reports.archive": [
   "1.0"
  ],
@@ -403,6 +418,12 @@
  "tasks.delete_models": [
   "2.13"
  ],
+ "tasks.dequeue": [
+  "1.0"
+ ],
+ "tasks.dequeue_many": [
+  "1.0"
+ ],
  "tasks.edit": [
   "1.0"
  ],
@@ -413,6 +434,12 @@
   "1.0"
  ],
  "tasks.edit_runtime": [
+  "1.0"
+ ],
+ "tasks.enqueue": [
+  "1.0"
+ ],
+ "tasks.enqueue_many": [
   "1.0"
  ],
  "tasks.failed": [

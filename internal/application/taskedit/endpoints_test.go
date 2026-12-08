@@ -334,6 +334,7 @@ func TestArchiveAndUnarchive(t *testing.T) {
 	assertEqual(t, "archived counts the listed tasks only", data["archived"], 2)
 	doc := e.tasks.get("q1")
 	assertEqual(t, "legacy queued status", doc["status"], "created")
+	assertEqual(t, "launch request cancelled", e.launches.cancelled, []string{"step1", "q1"})
 	assertEqual(t, "archived tag", doc["system_tags"], "[archived]")
 	assertEqual(t, "reason", doc["status_reason"], "r")
 	step := e.tasks.get("step1")

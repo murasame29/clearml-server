@@ -338,6 +338,13 @@ func (f *fakeProjects) FindOrCreate(_ context.Context, _, company, id, name stri
 	return newID, nil
 }
 
+type fakeLaunches struct{ cancelled []string }
+
+func (f *fakeLaunches) Cancel(_ context.Context, taskID string) (bool, error) {
+	f.cancelled = append(f.cancelled, taskID)
+	return true, nil
+}
+
 type fakeTags struct{ updates, resets []string }
 
 func (f *fakeTags) UpdateTags(_ context.Context, _ string, projects []string, tags, system bool) error {
@@ -380,6 +387,7 @@ type env struct {
 	tasks    *fakeTasks
 	models   *fakeModels
 	projects *fakeProjects
+	launches *fakeLaunches
 	tags     *fakeTags
 	events   *fakeEvents
 	now      time.Time
@@ -395,6 +403,7 @@ func newEnv(t *testing.T) *env {
 		tasks:    &fakeTasks{memColl: newMemColl()},
 		models:   &fakeModels{memColl: newMemColl()},
 		projects: &fakeProjects{memColl: newMemColl()},
+		launches: &fakeLaunches{},
 		tags:     &fakeTags{},
 		events:   &fakeEvents{},
 		now:      time.Date(2024, 5, 1, 12, 0, 0, 0, time.UTC),
@@ -402,7 +411,7 @@ func newEnv(t *testing.T) *env {
 	e.tasks.now = func() time.Time { return e.now }
 	e.models.now = e.tasks.now
 	e.svc = &Service{
-		Tasks: e.tasks, Models: e.models, Projects: e.projects, Tags: e.tags, Events: e.events,
+		Tasks: e.tasks, Models: e.models, Projects: e.projects, Launches: e.launches, Tags: e.tags, Events: e.events,
 		NewID: func() string {
 			e.seq++
 			return fmt.Sprintf("id%03d", e.seq)

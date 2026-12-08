@@ -10,6 +10,7 @@ import (
 	"github.com/clearml/clearml-server/internal/application/organization"
 	"github.com/clearml/clearml-server/internal/application/project"
 	projectdomain "github.com/clearml/clearml-server/internal/application/project/domain"
+	"github.com/clearml/clearml-server/internal/application/queue"
 	"github.com/clearml/clearml-server/internal/application/report"
 	"github.com/clearml/clearml-server/internal/application/taskedit"
 	"github.com/clearml/clearml-server/internal/application/tasklifecycle"
@@ -21,6 +22,7 @@ import (
 	eventmetricinfra "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventmetric"
 	authmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/auth"
 	eventmetricmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/eventmetric"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/launchstore"
 	modelfamilystore "github.com/clearml/clearml-server/internal/infrastructure/mongo/modelfamily"
 	mongoorg "github.com/clearml/clearml-server/internal/infrastructure/mongo/organization"
 	mongoproject "github.com/clearml/clearml-server/internal/infrastructure/mongo/project"
@@ -126,6 +128,7 @@ func newTaskEditRegistration(deps Dependencies) model.Registration {
 		svc := &taskedit.Service{DisableAsyncURLsDelete: !deps.Config.AsyncDel.Enabled}
 		if repos := mongotaskedit.New(deps.Backend, deps.Redis, deps.Elastic, taskEditURLs(deps), clock.NowFunc(deps.Now)); repos != nil {
 			svc.Tasks, svc.Models, svc.Projects = repos.Tasks, repos.Models, repos.Projects
+			svc.Launches = repos.Launches
 			svc.Tags, svc.Events = repos.Tags, repos.Events
 		}
 		return taskedit.RegisterService(registry, svc)
@@ -231,7 +234,19 @@ func newTaskLifecycleRegistration(deps Dependencies) model.Registration {
 		if deps.Mongo != nil {
 			repos := mongotasklifecycle.NewRepositories(deps.Backend, deps.Config.AsyncDel.FileserverPrefixes(), clock.NowFunc(deps.Now))
 			d.Tasks, d.Models, d.Projects, d.URLs = repos.Tasks, repos.Models, repos.Projects, repos.URLs
+			d.Queues, d.Launches = repos.Queues, repos.Launches
 		}
 		return tasklifecycle.RegisterWithDeps(registry, d)
+	}}
+}
+
+func newQueueRegistration(deps Dependencies) model.Registration {
+	return model.Registration{Register: func(registry model.Registry) error {
+		svc := &queue.Service{}
+		if deps.Mongo != nil {
+			store := launchstore.New(deps.Backend, clock.NowFunc(deps.Now))
+			svc.Catalog, svc.Counts = store, store
+		}
+		return svc.Register(registry)
 	}}
 }

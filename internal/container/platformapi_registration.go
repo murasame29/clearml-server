@@ -13,6 +13,7 @@ import (
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/clearml/clearml-server/internal/infrastructure/elastic/elasticstats"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/launchstore"
 	mongostore "github.com/clearml/clearml-server/internal/infrastructure/mongo/platformapi"
 	redisstore "github.com/clearml/clearml-server/internal/infrastructure/redis/platformapi"
 	"github.com/clearml/clearml-server/internal/model"
@@ -86,6 +87,7 @@ func registerPipelines(registry model.Registry, deps Dependencies, tasks port.Ta
 	if deps.Mongo != nil {
 		db := deps.Backend
 		svc.Repo = mongostore.NewPipelineRepository(db)
+		svc.Workers = launchstore.New(db, clock.NowFunc(deps.Now))
 	}
 	return svc.Register(registry)
 }
