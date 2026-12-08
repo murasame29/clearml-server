@@ -10,7 +10,6 @@ import { LoginPage } from './pages/LoginPage';
 // Route modules load on first visit so the initial bundle only holds the shell.
 const DashboardPage = lazyNamed(async () => (await import('./pages/DashboardPage')).DashboardPage);
 const SettingsPage = lazyNamed(async () => (await import('./pages/SettingsPage')).SettingsPage);
-const EndpointsRoutes = lazyNamed(async () => (await import('./routes/EndpointsRoutes')).EndpointsRoutes);
 const ProjectRoutes = lazyNamed(async () => (await import('./routes/ProjectRoutes')).ProjectRoutes);
 const PipelinesRoutes = lazyNamed(async () => (await import('./routes/PipelinesRoutes')).PipelinesRoutes);
 const ReportsRoutes = lazyNamed(async () => (await import('./routes/ReportsRoutes')).ReportsRoutes);
@@ -42,7 +41,6 @@ export function App() {
       <Route path="/reports/*" element={<Protected><ReportsRoutes /></Protected>} />
       <Route path="/pipelines/*" element={<Protected><PipelinesRoutes /></Protected>} />
       <Route path="/workers-and-queues/*" element={<Protected><WorkersQueuesRoutes /></Protected>} />
-      <Route path="/endpoints/*" element={<Protected><EndpointsRoutes /></Protected>} />
       <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
       <Route path="/settings/:section" element={<Protected><SettingsPage /></Protected>} />
       {/* Pre-official React URLs kept as redirects. */}
@@ -52,7 +50,6 @@ export function App() {
       <Route path="/models/:id" element={<LegacyRedirect to={(id) => routes.model(id)} />} />
       <Route path="/queues" element={<Navigate to={routes.queues()} replace />} />
       <Route path="/workers" element={<Navigate to={routes.workers()} replace />} />
-      <Route path="/serving" element={<Navigate to={routes.endpoints()} replace />} />
       <Route path="*" element={<Protected><div className="empty-state"><h3>Page not found</h3><p>The requested ClearML page does not exist.</p></div></Protected>} />
     </Routes>
   );
