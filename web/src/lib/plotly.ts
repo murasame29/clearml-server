@@ -1,3 +1,4 @@
+import type Plotly from 'plotly.js-dist-min';
 import type { Data, Layout, PlotData } from 'plotly.js-dist-min';
 import { fieldOf, isRecord, parseJson } from './json';
 
@@ -39,10 +40,15 @@ export function layoutTitleText(layout: Partial<Layout> | undefined): string {
 }
 
 /** Sets one opacity per trace, one restyle call per distinct value. */
-export async function restyleOpacity(root: HTMLElement, opacities: number[]): Promise<void> {
-  const groups = opacities.reduce((acc, opacity, index) => acc.set(opacity, [...(acc.get(opacity) ?? []), index]), new Map<number, number[]>());
-  const { default: Plotly } = await import('plotly.js-dist-min');
-  for (const [opacity, traces] of groups) await Plotly.restyle(root, { opacity }, traces);
+export async function restyleOpacity(plotly: typeof Plotly, root: HTMLElement, opacities: number[]): Promise<void> {
+  const groups = new Map<number, number[]>();
+  opacities.forEach((opacity, index) => {
+    const traces = groups.get(opacity);
+    // eslint-disable-next-line no-restricted-syntax -- avoid copying a growing trace group for each index.
+    if (traces) traces.push(index);
+    else groups.set(opacity, [index]);
+  });
+  for (const [opacity, traces] of groups) await plotly.restyle(root, { opacity }, traces);
 }
 
 /** Mode bar icon; plotly also reads `fill`, which @types/plotly.js does not declare. */

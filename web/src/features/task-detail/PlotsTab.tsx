@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type Plotly from 'plotly.js-dist-min';
 import { api } from '../../lib/api';
 import { Icon } from './widgets';
-import { themedLayout } from './PlotlyChart';
+import { themedLayout } from './plotTheme';
 import { GraphChart } from '../graphs/GraphChart';
 import { GraphViewer, type PlotEvent, type ViewerSpec } from '../graphs/GraphViewer';
 import { copyEmbedCode } from '../graphs/embed';

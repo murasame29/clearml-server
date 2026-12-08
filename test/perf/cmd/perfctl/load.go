@@ -98,6 +98,9 @@ func scenarios(m *manifest) []scenario {
 		{name: "tasks.get_by_id_ex", endpoint: "tasks.get_by_id_ex", contentType: jsonCT, build: func(r *rand.Rand) []byte {
 			return jsonBody(map[string]any{"id": []string{pick(r, readTasks)}})
 		}},
+		{name: "tasks.get_by_id", endpoint: "tasks.get_by_id", contentType: jsonCT, build: func(r *rand.Rand) []byte {
+			return jsonBody(map[string]any{"task": pick(r, readTasks)})
+		}},
 		{name: "events.scalar_metrics_iter_histogram (10 series x 4000 iters)", endpoint: "events.scalar_metrics_iter_histogram", contentType: jsonCT, build: func(r *rand.Rand) []byte {
 			return jsonBody(map[string]any{"task": pick(r, m.ScalarTasks), "samples": 6000, "key": "iter"})
 		}},

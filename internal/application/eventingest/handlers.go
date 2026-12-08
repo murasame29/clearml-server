@@ -236,6 +236,8 @@ func (h *handlers) getTaskLog(ctx context.Context, req *model.Request) *model.Re
 	fromTS, hasFrom := p.optionalInt("from_timestamp")
 	order := p.enum("order", "", "asc", "desc")
 	metrics := p.metricVariants("metrics")
+	onlyFields := p.strList("only_fields")
+	includeTotal := p.boolean("include_total", true)
 	if p.err != nil {
 		return fail(p.err)
 	}
@@ -246,7 +248,8 @@ func (h *handlers) getTaskLog(ctx context.Context, req *model.Request) *model.Re
 
 	r := TaskLogEventsRequest{
 		CompanyID: task.IndexCompany(), TaskID: taskID, BatchSize: batchSize,
-		NavigateEarlier: navigateEarlier, MetricVariants: metrics,
+		NavigateEarlier: navigateEarlier, MetricVariants: metrics, OnlyFields: onlyFields,
+		SkipTotal: !includeTotal,
 	}
 	if hasFrom {
 		r.FromTimestamp = fromTS
@@ -257,6 +260,9 @@ func (h *handlers) getTaskLog(ctx context.Context, req *model.Request) *model.Re
 	}
 	if order != "" && ((navigateEarlier && order == "asc") || (!navigateEarlier && order == "desc")) {
 		events = reversed(events)
+	}
+	if !includeTotal {
+		return model.OK(map[string]any{"events": events, "returned": len(events)})
 	}
 	return logResponse(events, total, nil)
 }

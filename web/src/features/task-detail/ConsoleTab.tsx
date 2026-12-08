@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { api, apiUrl, getToken } from '../../lib/api';
 import { Icon } from './widgets';
 import type { TaskFull } from './api';
 import { fireAndForget } from '../../lib/async';
+import type { ConsoleFilterRequest, ConsoleFilterResult } from './console-filter.worker';
 
-type LogEvent = { timestamp: number; msg: string; level?: string; worker?: string };
+type LogEvent = { timestamp: number; msg: string };
+type LogLine = { key: number; timestamp: number; text: string; height: number };
+type FilteredLines = { pattern: string; source: LogLine[]; lines: LogLine[] };
 
 const BATCH = 500;
 // eslint-disable-next-line no-control-regex -- strips ANSI color escapes from console output.
@@ -18,71 +22,105 @@ function stamp(ts: number) {
 
 /** Task console log tab. */
 export function ConsoleTab({ task, refreshKey }: { task: TaskFull; refreshKey: number }) {
-  const [events, setEvents] = useState<LogEvent[]>([]);
-  const [total, setTotal] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState<LogLine[]>([]);
+  const [loadedOnce, setLoadedOnce] = useState(false);
   const [atStart, setAtStart] = useState(false);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
+  const [filtered, setFiltered] = useState<FilteredLines>();
   const viewport = useRef<HTMLDivElement>(null);
   const stickToEnd = useRef(true);
+  const nextKey = useRef(0);
+  const olderRequest = useRef<AbortController>(null);
+  const lines = filter && filtered ? filtered.lines : loaded;
+  const filtering = Boolean(filter && loaded.length && (filtered?.pattern !== filter || filtered.source !== loaded));
+  const getItemKey = useCallback((index: number) => lines[index].key, [lines]);
+  const hasSeparator = (index: number) => index === 0 || Math.floor(lines[index].timestamp / 1000) !== Math.floor(lines[index - 1].timestamp / 1000);
+  const list = useVirtualizer({
+    count: lines.length,
+    getScrollElement: () => viewport.current,
+    getItemKey,
+    estimateSize: (index) => lines[index].height + Number(hasSeparator(index)),
+    anchorTo: 'end',
+    overscan: 12,
+  });
 
-  const fetchPage = useCallback(async (from: number | null, earlier: boolean) => {
+  const fetchPage = useCallback(async (from: number | null, signal: AbortSignal) => {
     const res = await api<{ events: LogEvent[]; total?: number }>('events.get_task_log', {
       task: task.id,
       batch_size: BATCH,
-      navigate_earlier: earlier,
+      navigate_earlier: true,
+      only_fields: ['timestamp', 'msg'],
+      include_total: false,
       ...(from === null ? {} : { from_timestamp: from }),
-    });
-    return res;
+    }, { signal });
+    const events = (res.events ?? []).map(({ timestamp, msg }) => {
+      const text = (msg ?? '').replace(ANSI, '');
+      const height = 25 * (1 + (text.match(/\n/g)?.length ?? 0));
+      return { key: nextKey.current++, timestamp, text, height };
+    }).sort((a, b) => a.timestamp - b.timestamp);
+    return { lines: events, total: res.total };
   }, [task.id]);
 
   useEffect(() => {
-    const scope = { cancelled: false };
+    const controller = new AbortController();
     setLoading(true);
     fireAndForget(async () => {
-      const res = await fetchPage(null, true);
-      if (scope.cancelled) return;
-      const sorted = (res.events ?? []).slice().sort((a, b) => a.timestamp - b.timestamp);
-      setEvents(sorted);
-      setTotal(res.total ?? sorted.length);
-      setAtStart((res.events ?? []).length === 0 || (res.total ?? 0) <= sorted.length);
-      setLoading(false);
+      const page = await fetchPage(null, controller.signal);
+      if (controller.signal.aborted) return;
       stickToEnd.current = true;
-    }, () => { if (!scope.cancelled) setLoading(false); });
-    return () => { scope.cancelled = true; };
+      setLoaded(page.lines);
+      setLoadedOnce(true);
+      setAtStart(page.lines.length < BATCH || (page.total !== undefined && page.total <= page.lines.length));
+      setLoading(false);
+    }, () => { if (!controller.signal.aborted) setLoading(false); });
+    return () => {
+      controller.abort();
+      olderRequest.current?.abort();
+      olderRequest.current = null;
+    };
   }, [fetchPage, refreshKey]);
 
   useEffect(() => {
-    const el = viewport.current;
-    if (el && stickToEnd.current) el.scrollTop = el.scrollHeight;
-  }, [events, filter]);
+    if (!filter || loaded.length === 0) return;
+    const worker = new Worker(new URL('./console-filter.worker.ts', import.meta.url), { type: 'module' });
+    const finish = (matches: ConsoleFilterResult) => {
+      setFiltered({ pattern: filter, source: loaded, lines: matches?.map((index) => loaded[index]) ?? loaded });
+      worker.terminate();
+    };
+    worker.onmessage = ({ data }: MessageEvent<ConsoleFilterResult>) => finish(data);
+    worker.onerror = () => finish(null);
+    const pending = window.setTimeout(() => {
+      const request: ConsoleFilterRequest = { pattern: filter, messages: loaded.map((line) => line.text) };
+      worker.postMessage(request);
+    }, 100);
+    return () => {
+      window.clearTimeout(pending);
+      worker.terminate();
+    };
+  }, [filter, loaded]);
 
-  const loadOlder = useCallback(async () => {
-    if (loading || atStart || !events.length) return;
+  useLayoutEffect(() => {
+    if (stickToEnd.current && lines.length) list.scrollToEnd();
+  }, [lines, list]);
+
+  const loadOlder = async () => {
+    if (loading || olderRequest.current || atStart || !loaded.length) return;
+    const controller = new AbortController();
+    olderRequest.current = controller;
     setLoading(true);
-    const el = viewport.current;
-    const prevHeight = el?.scrollHeight ?? 0;
-    const res = await fetchPage(events[0].timestamp, true);
-    const older = (res.events ?? []).slice().sort((a, b) => a.timestamp - b.timestamp);
-    if (!older.length) setAtStart(true);
-    stickToEnd.current = false;
-    setEvents((current) => [...older, ...current]);
-    setLoading(false);
-    requestAnimationFrame(() => { if (el) el.scrollTop = el.scrollHeight - prevHeight; });
-  }, [atStart, events, fetchPage, loading]);
-
-  const regex = useMemo(() => {
-    if (!filter) return null;
-    try { return new RegExp(filter, 'i'); } catch { return null; }
-  }, [filter]);
-
-  const lines = useMemo(() => {
-    const shown = events
-      .map((event, i) => ({ key: `${event.timestamp}-${i}`, ts: event.timestamp, text: (event.msg ?? '').replace(ANSI, '') }))
-      .filter((line) => !regex || regex.test(line.text));
-    // A separator starts each new second of log time.
-    return shown.map((line, i) => ({ ...line, separator: i === 0 || Math.floor(line.ts / 1000) !== Math.floor(shown[i - 1].ts / 1000) }));
-  }, [events, regex]);
+    try {
+      const page = await fetchPage(loaded[0].timestamp, controller.signal);
+      if (controller.signal.aborted) return;
+      if (page.lines.length) setLoaded((current) => [...page.lines, ...current]);
+      if (page.lines.length < BATCH) setAtStart(true);
+    } finally {
+      if (olderRequest.current === controller) {
+        olderRequest.current = null;
+        setLoading(false);
+      }
+    }
+  };
 
   const download = async () => {
     const res = await fetch(`${apiUrl('events.download_task_log')}?line_type=text&task=${task.id}`, { headers: getToken() ? { Authorization: `Bearer ${getToken()}` } : {} });
@@ -94,7 +132,7 @@ export function ConsoleTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
     URL.revokeObjectURL(url);
   };
 
-  if (!loading && total === 0 && !events.length) {
+  if (!loading && loadedOnce && !loaded.length) {
     return <div className="td-no-output"><Icon name="log" className="td-xxl" /><h4>NO LOG DATA</h4></div>;
   }
 
@@ -103,27 +141,38 @@ export function ConsoleTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
       <div className="td-console__header">
         <div className="td-ellipsis" title={task.last_worker}><b>Hostname:</b> {task.last_worker ?? ''}</div>
         <button type="button" className="td-btn td-btn--stroked" data-id="downloadFullLogButton" onClick={() => void download()}><Icon name="download" />Download full log</button>
-        <input className="td-console__filter" placeholder="Filter By Regex" data-id="filterByRegexField" value={filter} onChange={(event) => setFilter(event.target.value)} />
+        {filter && !atStart ? <button type="button" className="td-btn td-btn--flat" disabled={loading} onClick={() => fireAndForget(loadOlder)}>Load older logs</button> : null}
+        <input className="td-console__filter" placeholder="Filter By Regex" title="Filter the log lines loaded in this tab" data-id="filterByRegexField" value={filter} onChange={(event) => {
+          setFilter(event.target.value);
+          if (!event.target.value) setFiltered(undefined);
+        }} />
       </div>
       <div
         className="td-console__viewport"
         ref={viewport}
         tabIndex={0}
+        aria-busy={loading || filtering}
         onScroll={(event) => {
           const el = event.currentTarget;
           stickToEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-          if (el.scrollTop < 30) void loadOlder();
+          if (!filtering && el.scrollTop < 30 && el.scrollHeight > el.clientHeight) fireAndForget(loadOlder);
         }}
       >
-        {loading ? <div className="td-console__spinner">Loading…</div> : null}
-        {lines.map((line) => (
-          <div className={`td-log-line ${line.separator ? 'td-log-line--separator' : ''}`} key={line.key} data-id="logLine">
-            <div className="td-log-line__ts">{line.separator ? stamp(line.ts) : ''}</div>
-            <div className="td-log-line__entry">{line.text}</div>
-          </div>
-        ))}
+        <div className="td-console__space" style={{ height: list.getTotalSize() }}>
+          {loading || filtering ? <div className="td-console__spinner" role="status">{loading ? 'Loading…' : 'Filtering…'}</div> : null}
+          {list.getVirtualItems().map(({ key, index, start }) => {
+            const line = lines[index];
+            const separator = hasSeparator(index);
+            return (
+              <div className={`td-log-line${separator ? ' td-log-line--separator' : ''}`} key={key} data-index={index} data-id="logLine" ref={list.measureElement} style={{ top: start }}>
+                <div className="td-log-line__ts">{separator ? stamp(line.timestamp) : ''}</div>
+                <div className="td-log-line__entry">{line.text}</div>
+              </div>
+            );
+          })}
+        </div>
       </div>
-      <button type="button" className="td-btn td-btn--flat td-console__jump" data-id="jumpToEndButton" onClick={() => { const el = viewport.current; if (el) el.scrollTop = el.scrollHeight; }}>
+      <button type="button" className="td-btn td-btn--flat td-console__jump" data-id="jumpToEndButton" onClick={() => list.scrollToEnd()}>
         <Icon name="arrow-down" />Jump to end
       </button>
     </div>

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type Plotly from 'plotly.js-dist-min';
 import { api } from '../../lib/api';
 import { Icon, IconButton } from './widgets';
-import { themedLayout } from './PlotlyChart';
+import { themedLayout } from './plotTheme';
 import type { TaskFull } from './api';
 import { useTaskDetailContext } from './context';
 import { GraphChart } from '../graphs/GraphChart';
@@ -392,6 +392,7 @@ export function ScalarsTab({ task, refreshKey }: { task: TaskFull; refreshKey: n
                             layout={built.layout}
                             height={450}
                             scalar
+                            basic
                             title={spec.title}
                             titleColor={built.layout.showlegend === false ? colorFor(spec.traces[0].name) : null}
                             onTitleColor={(position) => openPicker(spec.traces[0].name, colorFor(spec.traces[0].name), position)}

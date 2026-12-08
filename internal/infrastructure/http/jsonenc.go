@@ -85,6 +85,18 @@ func appendJSON(dst []byte, v any) ([]byte, error) {
 			dst = appendString(dst, item)
 		}
 		return append(dst, ']'), nil
+	case []int64:
+		if t == nil {
+			return append(dst, "null"...), nil
+		}
+		dst = append(dst, '[')
+		for i, item := range t {
+			if i > 0 {
+				dst = append(dst, ',')
+			}
+			dst = strconv.AppendInt(dst, item, 10)
+		}
+		return append(dst, ']'), nil
 	case json.Marshaler:
 		return appendMarshaler(dst, t)
 	}

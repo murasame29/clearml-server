@@ -73,9 +73,10 @@ func TestParseHistogramNoAggregations(t *testing.T) {
 }
 
 func TestStoreSearchHistogram(t *testing.T) {
-	var gotPath, gotBody string
+	var gotPath, gotBody, gotTrackHits string
 	store := newTestStore(t, func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path
+		gotTrackHits = r.URL.Query().Get("track_total_hits")
 		b, _ := io.ReadAll(r.Body)
 		gotBody = string(b)
 		_, _ = io.WriteString(w, histogramResponse)
@@ -86,6 +87,9 @@ func TestStoreSearchHistogram(t *testing.T) {
 	}
 	if gotPath != "/a,b/_search" || gotBody != `{"size":0}` {
 		t.Fatalf("path %q body %q", gotPath, gotBody)
+	}
+	if gotTrackHits != "false" {
+		t.Fatalf("track_total_hits %q", gotTrackHits)
 	}
 	if len(got) != 2 || len(got[0].Variants) != 2 || len(got[0].Variants[0].Buckets) != 2 {
 		t.Fatalf("unexpected result %#v", got)

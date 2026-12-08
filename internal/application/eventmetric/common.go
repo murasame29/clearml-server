@@ -74,9 +74,10 @@ func (s *Service) metricVariantCounts(ctx context.Context, companies []string, e
 		return s.settings.MaxMetricsCount, s.settings.MaxVariantsCount, nil
 	}
 	body := obj{
-		"size":  0,
-		"query": query,
-		"aggs":  obj{"metrics_count": obj{"cardinality": obj{"field": "metric"}}},
+		"size":             0,
+		"track_total_hits": false,
+		"query":            query,
+		"aggs":             obj{"metrics_count": obj{"cardinality": obj{"field": "metric"}}},
 	}
 	res, err := s.search(ctx, companies, eventType, body, SearchOptions{})
 	if err != nil {
@@ -200,15 +201,19 @@ func (k scalarKey) aggregation(interval int64) obj {
 
 // iterationsData converts the histogram buckets of a variant into x and y arrays.
 func (k scalarKey) iterationsData(buckets []HistogramBucket) obj {
-	xs := make([]any, 0, len(buckets))
-	ys := make([]any, 0, len(buckets))
-	for _, bucket := range buckets {
-		if k.enum == scalarKeyISOTime {
-			xs = append(xs, bucket.KeyAsString)
-		} else {
-			xs = append(xs, intOr(bucket.Key, 0))
+	ys := make([]any, len(buckets))
+	if k.enum == scalarKeyISOTime {
+		xs := make([]any, len(buckets))
+		for i, bucket := range buckets {
+			xs[i] = bucket.KeyAsString
+			ys[i] = bucket.Avg
 		}
-		ys = append(ys, bucket.Avg)
+		return obj{"x": xs, "y": ys}
+	}
+	xs := make([]int64, len(buckets))
+	for i, bucket := range buckets {
+		xs[i] = intOr(bucket.Key, 0)
+		ys[i] = bucket.Avg
 	}
 	return obj{"x": xs, "y": ys}
 }

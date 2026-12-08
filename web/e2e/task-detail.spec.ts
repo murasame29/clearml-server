@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { api, seed } from './api';
+import { parseJson } from '../src/lib/json';
 
 const USERNAME = process.env.E2E_USERNAME ?? 'demo';
 const PASSWORD = process.env.E2E_PASSWORD ?? 'demo1234';
@@ -93,6 +94,42 @@ test('task detail: charts and logs render for a task with data', async ({ page }
   await expect(page.locator('.js-plotly-plot').first()).toBeVisible();
   await page.goto(`/projects/*/tasks/${id}/output/log`);
   await expect(page.locator('[data-id="logLine"]').first()).toBeVisible();
+});
+
+test('task console keeps the scroll anchor and filters loaded history', async ({ page }) => {
+  await signIn(page);
+  const base = 1_700_000_000_000;
+  await page.route('**/events.get_task_log', async (route) => {
+    const { from_timestamp: from } = parseJson<{ from_timestamp?: number }>(route.request().postData() ?? '{}');
+    const end = from === undefined ? 2_000 : from - base;
+    const events = Array.from({ length: Math.min(500, end) }, (_, offset) => {
+      const line = end - 1 - offset;
+      return { timestamp: base + line, msg: `line ${line}` };
+    });
+    await route.fulfill({ json: { meta: { result_code: 200 }, data: { events, total: 2_000 } } });
+  });
+  await page.goto(`/projects/*/tasks/${seed().taskId}/output/log`);
+  const viewport = page.locator('.td-console__viewport');
+  const rows = page.locator('[data-id="logLine"]');
+  await expect(page.getByText('line 1999', { exact: true })).toBeInViewport();
+  const older = page.waitForResponse((response) => response.url().endsWith('events.get_task_log') && parseJson<{ from_timestamp?: number }>(response.request().postData() ?? '{}').from_timestamp === base + 1500);
+  await viewport.evaluate((element) => { element.scrollTop = 0; });
+  await older;
+  await expect(viewport).toHaveAttribute('aria-busy', 'false');
+  await expect(page.getByText('line 1500', { exact: true })).toBeInViewport();
+  expect(await rows.count()).toBeLessThan(100);
+
+  const filter = page.getByPlaceholder('Filter By Regex');
+  await filter.fill('^LINE 1001$');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('line 1001');
+  await filter.fill('^LINE 501$');
+  await expect(rows).toHaveCount(0);
+  await page.getByRole('button', { name: 'Load older logs' }).click();
+  await expect(rows.first()).toContainText('line 501');
+  await filter.clear();
+  await page.getByRole('button', { name: 'Jump to end' }).click();
+  await expect(page.getByText('line 1999', { exact: true })).toBeInViewport();
 });
 
 test('task detail: scalar graph viewer opens and embed code is copied', async ({ page, context }) => {
