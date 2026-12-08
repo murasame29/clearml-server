@@ -1,4 +1,4 @@
-// Package taskedit implements the task editing storage ports on MongoDB, Redis and Elasticsearch.
+// Package taskedit implements the task editing storage ports on MongoDB and Elasticsearch.
 package taskedit
 
 import (
@@ -11,7 +11,6 @@ import (
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/clearml/clearml-server/internal/infrastructure/mongo/launchstore"
 	elasticsearch "github.com/elastic/go-elasticsearch/v8"
-	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -26,6 +25,11 @@ type Repositories struct {
 	Events   domain.EventStore
 }
 
+// TagsCache is the process-local tags cache that task edits invalidate.
+type TagsCache interface {
+	DeleteByPattern(ctx context.Context, pattern string) error
+}
+
 // URLs are the collaborators that collect and schedule the external urls of deleted events.
 type URLs struct {
 	Collector URLCollector
@@ -33,7 +37,7 @@ type URLs struct {
 }
 
 // New builds the adapters; it returns nil when no backend database is available.
-func New(db *mongo.Database, rds *redis.Client, es *elasticsearch.Client, urls URLs, now clock.NowFunc) *Repositories {
+func New(db *mongo.Database, tags TagsCache, es *elasticsearch.Client, urls URLs, now clock.NowFunc) *Repositories {
 	if db == nil {
 		return nil
 	}
@@ -44,8 +48,8 @@ func New(db *mongo.Database, rds *redis.Client, es *elasticsearch.Client, urls U
 		Launches: launchstore.New(db, now),
 		Tags:     noopTags{},
 	}
-	if rds != nil {
-		repos.Tags = &tagsCache{redis: rds}
+	if tags != nil {
+		repos.Tags = &tagsCache{cache: tags}
 	}
 	if es != nil {
 		repos.Events = &events{es: es, collector: urls.Collector, scheduler: urls.Scheduler}

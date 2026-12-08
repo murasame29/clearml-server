@@ -3,8 +3,6 @@ global:
     CLEARML_MONGODB_DOCUMENTDB_COMPAT: "true"
     CLEARML_MONGODB_BACKEND_URI: "mongodb://docdb.example:27017/backend?tls=true&tlsCAFile=/etc/ssl/docdb/global-bundle.pem&replicaSet=rs0&retryWrites=false&authSource=%24external&authMechanism=MONGODB-AWS"
     CLEARML_MONGODB_AUTH_URI: "mongodb://docdb.example:27017/auth?tls=true&tlsCAFile=/etc/ssl/docdb/global-bundle.pem&replicaSet=rs0&retryWrites=false&authSource=%24external&authMechanism=MONGODB-AWS"
-    CLEARML_REDIS_SERVICE_HOST: valkey.example
-    CLEARML_REDIS_IAM_AUTH: "true"
     CLEARML_ELASTIC_SERVICE_HOST: search.example
     CLEARML_ELASTIC_AUTH_MODE: aws
     CLEARML_ELASTIC_PASSWORD:

@@ -12,8 +12,6 @@ x-backend-env: &backend-env
   CLEARML_ELASTIC_SERVICE_PORT: 9200
   CLEARML_MONGODB_SERVICE_HOST: mongo
   CLEARML_MONGODB_SERVICE_PORT: 27017
-  CLEARML_REDIS_SERVICE_HOST: redis
-  CLEARML_REDIS_SERVICE_PORT: 6379
   CLEARML_SERVER_DEPLOYMENT_TYPE: linux
   CLEARML_SERVER_VERSION: 2.4.0
   CLEARML_SERVER_BUILD: "722"
@@ -42,8 +40,6 @@ services:
     ports:
       - "8008:8008"
     depends_on:
-      redis:
-        condition: service_started
       mongo:
         condition: service_healthy
       elasticsearch:
@@ -122,8 +118,6 @@ services:
     depends_on:
       apiserver:
         condition: service_healthy
-      redis:
-        condition: service_started
       mongo:
         condition: service_healthy
       elasticsearch:
@@ -176,19 +170,6 @@ services:
       interval: 15s
       timeout: 10s
       retries: 10
-
-  redis:
-    networks: [backend]
-    container_name: clearml-redis
-    image: redis:8.2.3
-    restart: unless-stopped
-    volumes:
-      - /opt/clearml/data/redis:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
 
 networks:
   backend:

@@ -11,7 +11,6 @@ require (
 	github.com/elastic/go-elasticsearch/v8 v8.19.7
 	github.com/joho/godotenv v1.5.1
 	github.com/o3co/go.hocon v1.14.4
-	github.com/redis/go-redis/v9 v9.24.1
 	go.mongodb.org/mongo-driver/v2 v2.10.1
 	go.uber.org/dig v1.19.0
 	golang.org/x/crypto v0.59.0
@@ -70,7 +69,6 @@ require (
 	go.opentelemetry.io/otel/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/sdk v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
-	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/net v0.63.0 // indirect

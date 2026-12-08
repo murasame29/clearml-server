@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/caarlos0/env/v11"
 	"github.com/joho/godotenv"
@@ -16,7 +15,6 @@ type Config struct {
 	Fileserver Fileserver
 	Webserver  Webserver
 	Mongo      Mongo
-	Redis      Redis
 	Elastic    Elastic
 	Featured   FeaturedProjects
 	AsyncDel   AsyncURLsDelete
@@ -102,26 +100,6 @@ type Mongo struct {
 	AuthURI    string `env:"CLEARML_MONGODB_AUTH_URI"`
 	// DocumentDBCompat switches query shapes DocumentDB lacks; see docs/aws/documentdb.md.
 	DocumentDBCompat bool `env:"CLEARML_MONGODB_DOCUMENTDB_COMPAT" envDefault:"false"`
-}
-
-type Redis struct {
-	Host        string `env:"CLEARML_REDIS_SERVICE_HOST" envDefault:"127.0.0.1"`
-	Port        int    `env:"CLEARML_REDIS_SERVICE_PORT" envDefault:"6379"`
-	APIServerDB int    `env:"CLEARML_REDIS_APISERVER_DB" envDefault:"0"`
-
-	// TLS enables TLS to Redis; TLSCAFile adds a CA bundle and TLSServerName overrides the verified host name.
-	TLS           bool   `env:"CLEARML_REDIS_TLS" envDefault:"false"`
-	TLSCAFile     string `env:"CLEARML_REDIS_TLS_CA_FILE"`
-	TLSServerName string `env:"CLEARML_REDIS_TLS_SERVER_NAME"`
-	// ConnMaxLifetime bounds how long a connection is reused; with IAM it defaults to 11h, below the 12h server cut-off.
-	ConnMaxLifetime time.Duration `env:"CLEARML_REDIS_CONN_MAX_LIFETIME"`
-
-	// IAM authenticates with an ElastiCache IAM token instead of a password (docs/aws/elasticache.md).
-	IAM           bool   `env:"CLEARML_REDIS_IAM_AUTH" envDefault:"false"`
-	IAMUser       string `env:"CLEARML_REDIS_IAM_USER"`
-	IAMCacheName  string `env:"CLEARML_REDIS_IAM_CACHE_NAME"`
-	IAMServerless bool   `env:"CLEARML_REDIS_IAM_SERVERLESS" envDefault:"false"`
-	IAMRegion     string `env:"CLEARML_REDIS_IAM_REGION"`
 }
 
 type Elastic struct {

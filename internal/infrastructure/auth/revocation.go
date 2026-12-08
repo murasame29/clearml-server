@@ -3,45 +3,42 @@ package auth
 import (
 	"context"
 	"errors"
-	"fmt"
-	"strconv"
 	"time"
 
-	"github.com/redis/go-redis/v9"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
 )
 
-const revokedTokensKey = "revoked_tokens"
+const revokedKeyPrefix = "revoked_token/"
 
-// RedisRevocations stores revoked session IDs in a sorted set scored by expiry.
-type RedisRevocations struct {
-	Client *redis.Client
+var errNoRevocationStore = errors.New("revocation store is not configured")
+
+// Revocations stores revoked session IDs until their token would have expired anyway.
+type Revocations struct {
+	Store *sharedstate.Store
 }
 
-var errRedisMissing = errors.New("redis is not configured")
-
-func (r RedisRevocations) IsRevoked(ctx context.Context, sessionID string) (bool, error) {
-	if r.Client == nil {
-		return false, errRedisMissing
+func (r Revocations) IsRevoked(ctx context.Context, sessionID string) (bool, error) {
+	if r.Store == nil {
+		return false, errNoRevocationStore
 	}
-	_, err := r.Client.ZScore(ctx, revokedTokensKey, sessionID).Result()
-	if errors.Is(err, redis.Nil) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("is revoked: zscore: %w", err)
-	}
-	return true, nil
+	_, found, err := r.Store.Get(ctx, revokedKeyPrefix+sessionID)
+	return found, err
 }
 
-func (r RedisRevocations) Revoke(ctx context.Context, sessionID string, expiresAt, now time.Time) error {
-	if r.Client == nil {
-		return errRedisMissing
+func (r Revocations) Revoke(ctx context.Context, sessionID string, expiresAt, now time.Time) error {
+	if r.Store == nil {
+		return errNoRevocationStore
 	}
-	if err := r.Client.ZAdd(ctx, revokedTokensKey, redis.Z{Score: float64(expiresAt.Unix()), Member: sessionID}).Err(); err != nil {
-		return fmt.Errorf("revoke: err: %w", err)
+	ttl := expiresAt.Sub(now)
+	if ttl <= 0 {
+		return nil
 	}
-	if err := r.Client.ZRemRangeByScore(ctx, revokedTokensKey, "0", strconv.FormatInt(now.Unix(), 10)).Err(); err != nil {
-		return fmt.Errorf("revoke: remove expired: %w", err)
-	}
-	return nil
+	return r.Store.Set(ctx, revokedKeyPrefix+sessionID, "1", ttl)
+}
+
+// TokenRevoker adapts Revocations to the platform API port, which passes unix seconds.
+type TokenRevoker struct{ Revocations Revocations }
+
+func (r TokenRevoker) Revoke(ctx context.Context, sessionID string, expiration, now int64) error {
+	return r.Revocations.Revoke(ctx, sessionID, time.Unix(expiration, 0), time.Unix(now, 0))
 }

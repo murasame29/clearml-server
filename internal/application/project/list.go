@@ -77,7 +77,7 @@ func (s *Service) getMany(ctx context.Context, o manyOpts) ([]domain.Doc, error)
 	if state != nil {
 		state.Position, _ = toInt(o.params["start"])
 		raw, _ := json.Marshal(state)
-		if err := s.kv.SetEx(ctx, scrollKeyPrefix+state.ID, string(raw), scrollTTL); err != nil {
+		if err := s.state.Set(ctx, scrollKeyPrefix+state.ID, string(raw), scrollTTL); err != nil {
 			return nil, err
 		}
 		if o.ret != nil {
@@ -89,7 +89,7 @@ func (s *Service) getMany(ctx context.Context, o manyOpts) ([]domain.Doc, error)
 
 func (s *Service) loadScrollState(ctx context.Context, id string) (*scrollState, error) {
 	if id != "" {
-		raw, ok, err := s.kv.Get(ctx, scrollKeyPrefix+id)
+		raw, ok, err := s.state.Get(ctx, scrollKeyPrefix+id)
 		if err != nil {
 			return nil, err
 		}

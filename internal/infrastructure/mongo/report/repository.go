@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -35,11 +34,11 @@ type Repository struct {
 }
 
 // NewRepository builds a repository on top of the organization repository helpers.
-func NewRepository(db *mongo.Database, rc *redis.Client, now func() time.Time) *Repository {
+func NewRepository(db *mongo.Database, now func() time.Time) *Repository {
 	if now == nil {
 		now = time.Now
 	}
-	return &Repository{db: db, orgs: org.NewRepository(db, rc, now), now: now}
+	return &Repository{db: db, orgs: org.NewRepository(db, nil, now), now: now}
 }
 
 func dbErr(err error) error {

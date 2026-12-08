@@ -27,11 +27,10 @@ import (
 	mongoorg "github.com/clearml/clearml-server/internal/infrastructure/mongo/organization"
 	mongoproject "github.com/clearml/clearml-server/internal/infrastructure/mongo/project"
 	mongoreport "github.com/clearml/clearml-server/internal/infrastructure/mongo/report"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
 	mongotaskedit "github.com/clearml/clearml-server/internal/infrastructure/mongo/taskedit"
 	mongotasklifecycle "github.com/clearml/clearml-server/internal/infrastructure/mongo/tasklifecycle"
 	mongotaskread "github.com/clearml/clearml-server/internal/infrastructure/mongo/taskread"
-	eventmetricredis "github.com/clearml/clearml-server/internal/infrastructure/redis/eventmetric"
-	projectredis "github.com/clearml/clearml-server/internal/infrastructure/redis/project"
 	"github.com/clearml/clearml-server/internal/model"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -41,7 +40,7 @@ func newModelRegistration(deps Dependencies) model.Registration {
 		stores := modelfamily.Stores{Events: newEventAdapter(deps)}
 		var refs modelfamily.RefChecker
 		if deps.Mongo != nil {
-			st := modelfamilystore.New(deps.Backend, deps.Redis, clock.NowFunc(deps.Now))
+			st := modelfamilystore.New(deps.Backend, deps.Cache, clock.NowFunc(deps.Now))
 			stores.Models, stores.Tasks, stores.Projects, stores.Tags = st, st, st, st
 			refs = st
 		}
@@ -74,7 +73,7 @@ func newAuthService(deps Dependencies) (*auth.Service, error) {
 		Companies: authmongo.NewCompanies(deps.Backend),
 		Backend:   authmongo.NewBackendUsers(deps.Backend, clock.NowFunc(deps.Now)),
 		Tokens: &infraauth.Tokens{
-			Settings: settings, Revocations: infraauth.RedisRevocations{Client: deps.Redis},
+			Settings: settings, Revocations: infraauth.Revocations{Store: sharedstate.New(deps.Backend, deps.Now)},
 			APIVersion: deps.Config.APIServer.MaxVersion, Now: deps.Now,
 		},
 		Settings:   settings,
@@ -117,7 +116,7 @@ func newTaskReadRegistration(deps Dependencies) model.Registration {
 	return model.Registration{Register: func(registry model.Registry) error {
 		var repo contract.Repository
 		if deps.Mongo != nil {
-			repo = mongotaskread.NewRepository(deps.Backend, deps.Redis, mongotaskread.Options{})
+			repo = mongotaskread.NewRepository(deps.Backend, mongotaskread.Options{})
 		}
 		return taskread.RegisterWithRepository(registry, deps.Logger, repo)
 	}}
@@ -126,7 +125,7 @@ func newTaskReadRegistration(deps Dependencies) model.Registration {
 func newTaskEditRegistration(deps Dependencies) model.Registration {
 	return model.Registration{Register: func(registry model.Registry) error {
 		svc := &taskedit.Service{DisableAsyncURLsDelete: !deps.Config.AsyncDel.Enabled}
-		if repos := mongotaskedit.New(deps.Backend, deps.Redis, deps.Elastic, taskEditURLs(deps), clock.NowFunc(deps.Now)); repos != nil {
+		if repos := mongotaskedit.New(deps.Backend, deps.Cache, deps.Elastic, taskEditURLs(deps), clock.NowFunc(deps.Now)); repos != nil {
 			svc.Tasks, svc.Models, svc.Projects = repos.Tasks, repos.Models, repos.Projects
 			svc.Launches = repos.Launches
 			svc.Tags, svc.Events = repos.Tags, repos.Events
@@ -147,7 +146,7 @@ func newOrganizationRegistration(deps Dependencies) model.Registration {
 		var repo organization.Repository
 		var kv organization.KV
 		if deps.Mongo != nil {
-			r := mongoorg.NewRepository(deps.Backend, deps.Redis, deps.Now)
+			r := mongoorg.NewRepository(deps.Backend, deps.Cache, deps.Now)
 			repo, kv = r, r
 		}
 		return organization.RegisterService(registry, organization.NewService(repo, kv, organization.DefaultConfig()))
@@ -173,7 +172,7 @@ func newEventMetricService(deps Dependencies) *eventmetric.Service {
 	return eventmetric.NewService(
 		eventmetricinfra.NewAdapter(deps.Elastic),
 		eventmetricmongo.NewEntities(backend),
-		eventmetricredis.NewStates(deps.Redis),
+		sharedstate.New(backend, deps.Now),
 		eventmetric.DefaultSettings(),
 		logger,
 	)
@@ -184,7 +183,7 @@ func newReportRegistration(deps Dependencies) model.Registration {
 	return model.Registration{Register: func(registry model.Registry) error {
 		svc := &report.Service{Events: events}
 		if deps.Mongo != nil {
-			svc.Repo = mongoreport.NewRepository(deps.Backend, deps.Redis, deps.Now)
+			svc.Repo = mongoreport.NewRepository(deps.Backend, deps.Now)
 		}
 		return report.RegisterService(registry, svc)
 	}}
@@ -204,9 +203,7 @@ func registerProject(registry model.Registry, deps Dependencies, cleaner project
 	if deps.Mongo != nil {
 		repo = mongoproject.New(deps.Backend, clock.NowFunc(deps.Now))
 	}
-	if deps.Redis != nil {
-		opts = append(opts, project.WithKV(projectredis.NewKV(deps.Redis)))
-	}
+	opts = append(opts, project.WithKV(deps.Cache), project.WithStateStore(sharedstate.New(deps.Backend, deps.Now)))
 	if cleaner != nil {
 		opts = append(opts, project.WithCleaner(cleaner))
 	}

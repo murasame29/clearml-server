@@ -13,6 +13,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/clearml/clearml-server/internal/infrastructure/mongo/dialect"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
 )
 
 // EnsureIndexes creates the indexes declared by the Python mongoengine models.
@@ -26,6 +27,8 @@ func EnsureIndexes(ctx context.Context, backend, auth Database) error {
 		{collection: "project", indexes: projectIndexes()},
 		{collection: "url_to_delete", indexes: urlToDeleteIndexes()},
 		{collection: "versions", indexes: []mongo.IndexModel{index("created_-1_num_-1", bson.D{{Key: "created", Value: -1}, {Key: "num", Value: -1}})}},
+		{collection: sharedstate.Collection, indexes: []mongo.IndexModel{expiryIndex()}},
+		{collection: sharedstate.LockCollection, indexes: []mongo.IndexModel{expiryIndex()}},
 	} {
 		if item.collection == "url_to_delete" {
 			if err := dedupeURLsToDelete(ctx, backend); err != nil {
@@ -132,6 +135,14 @@ func key(fields ...string) bson.D {
 
 func index(name string, keys bson.D) mongo.IndexModel {
 	return mongo.IndexModel{Keys: keys, Options: options.Index().SetName(name)}
+}
+
+// expiryIndex lets MongoDB drop the shared state documents once expires_at has passed.
+func expiryIndex() mongo.IndexModel {
+	return mongo.IndexModel{
+		Keys:    bson.D{{Key: sharedstate.ExpiresField, Value: 1}},
+		Options: options.Index().SetName("expires_at_ttl").SetExpireAfterSeconds(0),
+	}
 }
 
 func uniqueIndex(name string, fields ...string) mongo.IndexModel {

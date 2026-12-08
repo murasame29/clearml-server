@@ -7,6 +7,7 @@ import (
 	"fmt"
 	app "github.com/clearml/clearml-server/internal/application/modelfamily"
 	"github.com/clearml/clearml-server/internal/infrastructure/mongo/dialect"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
 	"maps"
 	"slices"
 	"sort"
@@ -14,7 +15,6 @@ import (
 	"time"
 
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
-	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -31,13 +31,19 @@ var numericCollation = &options.Collation{Locale: "en_US", NumericOrdering: true
 // Store implements the persistence ports used by the models.* endpoints.
 type Store struct {
 	db    *mongo.Database
-	redis *redis.Client
+	state *sharedstate.Store
+	tags  TagsCache
 	now   func() time.Time
 }
 
-// New creates a Store over the backend database db. redisClient may be nil.
-func New(db *mongo.Database, redisClient *redis.Client, now clock.NowFunc) *Store {
-	return &Store{db: db, redis: redisClient, now: now.Now}
+// TagsCache is the process-local tags cache that InvalidateTags clears.
+type TagsCache interface {
+	DeleteByPattern(ctx context.Context, pattern string) error
+}
+
+// New creates a Store over the backend database db. tags may be nil when no tags are cached.
+func New(db *mongo.Database, tags TagsCache, now clock.NowFunc) *Store {
+	return &Store{db: db, state: sharedstate.New(db, now.Now), tags: tags, now: now.Now}
 }
 
 func (s *Store) coll(name string) *mongo.Collection { return s.db.Collection(name) }
@@ -636,18 +642,18 @@ type scrollState struct {
 }
 
 func (s *Store) loadScroll(ctx context.Context, id string) (*scrollState, error) {
-	if s.redis == nil || id == "" {
+	if id == "" {
 		return &scrollState{ID: newID()}, nil
 	}
-	raw, err := s.redis.Get(ctx, scrollKeyPrefix+id).Bytes()
-	if errors.Is(err, redis.Nil) {
-		return &scrollState{ID: newID()}, nil
-	}
+	raw, found, err := s.state.Get(ctx, scrollKeyPrefix+id)
 	if err != nil {
 		return nil, fmt.Errorf("load scroll state: %w", err)
 	}
+	if !found {
+		return &scrollState{ID: newID()}, nil
+	}
 	var st scrollState
-	if err := json.Unmarshal(raw, &st); err != nil {
+	if err := json.Unmarshal([]byte(raw), &st); err != nil {
 		return nil, fmt.Errorf("decode scroll state: %w", err)
 	}
 	if st.ID == "" {
@@ -657,14 +663,11 @@ func (s *Store) loadScroll(ctx context.Context, id string) (*scrollState, error)
 }
 
 func (s *Store) saveScroll(ctx context.Context, st *scrollState) error {
-	if s.redis == nil {
-		return nil
-	}
 	raw, err := json.Marshal(st)
 	if err != nil {
 		return fmt.Errorf("encode scroll state: %w", err)
 	}
-	if err := s.redis.Set(ctx, scrollKeyPrefix+st.ID, raw, scrollTTL).Err(); err != nil {
+	if err := s.state.Set(ctx, scrollKeyPrefix+st.ID, string(raw), scrollTTL); err != nil {
 		return fmt.Errorf("save scroll state: %w", err)
 	}
 	return nil

@@ -26,7 +26,7 @@ type Repository interface {
 	Workloads(ctx context.Context, company string, projectIDs []string, from, to string, includeDev bool, breakdown, usage []string) (map[string]any, error)
 }
 
-// KV is the key/value store (Redis) that holds prepared downloads.
+// KV is the key/value store, shared between replicas, that holds prepared downloads.
 type KV interface {
 	SetEx(ctx context.Context, key string, ttl time.Duration, value []byte) error
 	Get(ctx context.Context, key string) (value []byte, found bool, err error)

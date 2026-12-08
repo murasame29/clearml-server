@@ -1,4 +1,4 @@
-// Package taskread is the Mongo/Redis adapter of the read-only task endpoints.
+// Package taskread is the Mongo adapter of the read-only task endpoints.
 package taskread
 
 import (
@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/taskread/contract"
-	"github.com/redis/go-redis/v9"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -33,7 +33,7 @@ type Options struct {
 	ScrollTTL   time.Duration
 }
 
-// Repository implements contract.Repository on top of MongoDB and Redis.
+// Repository implements contract.Repository on top of MongoDB.
 type Repository struct {
 	db          *mongo.Database
 	scroll      *scrollStore
@@ -42,7 +42,7 @@ type Repository struct {
 
 var _ contract.Repository = (*Repository)(nil)
 
-func NewRepository(db *mongo.Database, rdb *redis.Client, opts Options) *Repository {
+func NewRepository(db *mongo.Database, opts Options) *Repository {
 	if opts.MaxPageSize <= 0 {
 		opts.MaxPageSize = defaultPageSize
 	}
@@ -51,7 +51,7 @@ func NewRepository(db *mongo.Database, rdb *redis.Client, opts Options) *Reposit
 	}
 	return &Repository{
 		db:          db,
-		scroll:      newScrollStore(rdb, opts.ScrollTTL),
+		scroll:      newScrollStore(sharedstate.New(db, nil), opts.ScrollTTL),
 		maxPageSize: opts.MaxPageSize,
 	}
 }

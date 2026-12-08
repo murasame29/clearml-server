@@ -31,7 +31,7 @@ type ServerRepository interface {
 	SetStatsOption(ctx context.Context, companyID string, option StatsOption) (StatsOption, error)
 }
 
-// TokenRevoker revokes auth token sessions (Redis zset keyed by session id).
+// TokenRevoker revokes auth token sessions (keyed by session id).
 type TokenRevoker interface {
 	Revoke(ctx context.Context, sessionID string, expiration int64, now int64) error
 }

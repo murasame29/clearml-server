@@ -8,34 +8,26 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/redis/go-redis/v9"
-
 	app "github.com/clearml/clearml-server/internal/application/fileserver"
-	"github.com/clearml/clearml-server/internal/config"
-	"github.com/clearml/clearml-server/internal/infrastructure/database"
+	"github.com/clearml/clearml-server/internal/infrastructure/memcache"
 )
 
-// Build assembles the fileserver handler; the returned func releases resources.
-func Build(ctx context.Context, s app.Settings, redisCfg config.Redis, logger *slog.Logger) (http.Handler, func(), error) {
+// maxCachedTokens bounds the validated tokens kept in memory.
+const maxCachedTokens = 10000
+
+// Build assembles the fileserver handler.
+func Build(s app.Settings, logger *slog.Logger) http.Handler {
 	h := &Handler{Settings: s, Logger: logger}
-	closeFn := func() {}
 	if s.Auth.Enabled {
-		opts, err := database.RedisOptions(ctx, redisCfg, s.Auth.RedisDB)
-		if err != nil {
-			return nil, nil, fmt.Errorf("fileserver auth redis: %w", err)
-		}
-		// No startup ping: Redis is only a token cache here, and an unreachable Redis must not keep the fileserver from starting.
-		rc := redis.NewClient(opts)
-		closeFn = func() { _ = rc.Close() }
 		h.Auth = &app.Authenticator{
 			Validator:   &APIValidator{Host: s.Auth.APIServer, UserKey: s.Auth.UserKey, UserSecret: s.Auth.UserSecret},
-			Cache:       RedisCache{Client: rc},
+			Cache:       tokenCache{cache: memcache.New(maxCachedTokens)},
 			CookieNames: s.Auth.CookieNames,
 			CacheTTL:    time.Duration(s.Auth.TokensCacheSec) * time.Second,
 			Logger:      logger,
 		}
 	}
-	return NewHandler(h), closeFn, nil
+	return NewHandler(h)
 }
 
 // Serve runs handler on addr until ctx is cancelled, then shuts down gracefully.
