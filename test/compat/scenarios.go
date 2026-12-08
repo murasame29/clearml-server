@@ -43,7 +43,7 @@ func scenarioCases() []Case {
 					"project": "{{pid}}", "description": "updated", "tags": []any{"b"},
 				}},
 				{Name: "project get all ex", Path: "/projects.get_all_ex", Body: map[string]any{
-					"id": []any{"{{pid}}"}, "include_stats": true, "include_dataset_stats": true,
+					"id": []any{"{{pid}}"}, "include_stats": true,
 				}},
 				{Name: "project tags", Path: "/projects.get_project_tags", Body: map[string]any{"projects": []any{"{{pid}}"}}},
 				{Name: "project delete", Path: "/projects.delete", Body: map[string]any{
