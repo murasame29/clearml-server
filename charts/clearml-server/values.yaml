@@ -128,3 +128,49 @@ asyncDelete:
   envFrom: []
   extraVolumes: []
   extraVolumeMounts: []
+
+# Runs tasks as Kueue-admitted Jobs. It is the only component that talks to the Kubernetes API.
+# Kueue itself and the ClusterQueues / LocalQueues are installed separately (docs/kueue.md).
+launcher:
+  enabled: false
+  replicas: 1
+  image:
+    repository: clearml-server-launcher
+    tag: ""
+  # Namespaces whose LocalQueues become ClearML queues and where Jobs run. Empty means the release namespace.
+  namespaces: []
+  # LocalQueue marked as the default queue: "name" or "namespace/name".
+  defaultQueue: ""
+  # Served version of kueue.x-k8s.io LocalQueues (v1beta2 for Kueue 0.21, v1beta1 for older releases).
+  kueueApiVersion: v1beta2
+  syncInterval: 5s
+  lease: 30s
+  # URLs the agent inside a Job uses. Empty means this chart's Services.
+  agent:
+    apiHost: ""
+    webHost: ""
+    filesHost: ""
+  # Generated default.yaml, used by every LocalQueue without its own template.
+  jobTemplate:
+    # Image with clearml-agent, for example one built from the clearml-agent PyPI package.
+    image: ""
+    imagePullPolicy: IfNotPresent
+    # Secret with CLEARML_API_ACCESS_KEY and CLEARML_API_SECRET_KEY of the user the agent acts as.
+    credentialsSecret: ""
+    resources: {}
+    ttlSecondsAfterFinished: 3600
+    activeDeadlineSeconds: null
+  # Full batch/v1 Job manifests keyed by file name: "<localqueue>.yaml" for one LocalQueue, "default.yaml" to replace the generated default.
+  jobTemplates: {}
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podLabels: {}
+  podAnnotations: {}
+  podSecurityContext: *podSecurityContext
+  securityContext: *securityContext
+  extraEnv: []
+  envFrom: []
+  extraVolumes: []
+  extraVolumeMounts: []

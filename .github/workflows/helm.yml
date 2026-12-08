@@ -46,6 +46,9 @@ jobs:
       - name: Lint chart with test values
         run: helm lint "${CHART_PATH}" --strict --values "${CHART_PATH}/ci/test-values.yaml"
 
+      - name: Lint chart with launcher values
+        run: helm lint "${CHART_PATH}" --strict --values "${CHART_PATH}/ci/test-values.yaml" --values "${CHART_PATH}/ci/launcher-values.yaml"
+
       - name: Render defaults
         run: helm template clearml "${CHART_PATH}" --namespace clearml > "${RUNNER_TEMP}/defaults.yaml"
 
@@ -55,6 +58,14 @@ jobs:
           --namespace clearml
           --values "${CHART_PATH}/ci/test-values.yaml"
           > "${RUNNER_TEMP}/test-values.yaml"
+
+      - name: Render launcher
+        run: >-
+          helm template clearml "${CHART_PATH}"
+          --namespace clearml
+          --values "${CHART_PATH}/ci/test-values.yaml"
+          --values "${CHART_PATH}/ci/launcher-values.yaml"
+          > "${RUNNER_TEMP}/launcher.yaml"
 
       - name: Verify rendered wiring
         shell: bash
@@ -68,6 +79,13 @@ jobs:
           fi
           # global.env reaches apiserver and async-delete only.
           test "$(grep --count 'name: CLEARML_MONGODB_DOCUMENTDB_COMPAT' "${RUNNER_TEMP}/test-values.yaml")" -eq 2
+          # The launcher is opt-in and holds the only Kubernetes RBAC of the chart: one Role per namespace.
+          if grep --quiet 'kind: Role$' "${RUNNER_TEMP}/defaults.yaml"; then
+            echo "launcher RBAC must not be rendered by default" >&2
+            exit 1
+          fi
+          test "$(grep --count '^kind: Role$' "${RUNNER_TEMP}/launcher.yaml")" -eq 2
+          grep --fixed-strings --quiet 'resources: [localqueues]' "${RUNNER_TEMP}/launcher.yaml"
 
       - name: Package chart
         run: helm package "${CHART_PATH}" --destination "${RUNNER_TEMP}"

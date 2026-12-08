@@ -1,0 +1,7 @@
+launcher:
+  enabled: true
+  namespaces: [ml, team-b]
+  defaultQueue: default
+  jobTemplate:
+    image: registry.example/clearml-agent:1.0
+    credentialsSecret: clearml-agent-credentials

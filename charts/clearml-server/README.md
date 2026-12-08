@@ -32,6 +32,10 @@ helm install clearml oci://ghcr.io/murasame29/charts/clearml-server \
 | `fileserver.persistence.existingClaim` | `""` | 既存 PVC を `/mnt/fileserver` にマウントする。最優先 |
 | `fileserver.persistence.enabled` / `size` / `storageClass` / `accessModes` | `false` / `10Gi` / `""` / `[ReadWriteOnce]` | `existingClaim` が空で `enabled` なら PVC を作る。どちらも無ければ emptyDir(Pod と一緒に消える) |
 | `asyncDelete.fileserverHost` | `""` | 空なら chart の fileserver Service |
+| `launcher.enabled` | `false` | Kueue 連携の launcher を有効にする。詳細は [docs/kueue.md](../../docs/kueue.md) |
+| `launcher.namespaces` / `defaultQueue` / `kueueApiVersion` | リリースの namespace / `""` / `v1beta2` | LocalQueue を読む namespace、default queue、LocalQueue の API バージョン |
+| `launcher.jobTemplate.image` / `credentialsSecret` / `resources` | 空 | 生成される `default.yaml` の agent イメージ、認証情報の Secret、resources |
+| `launcher.jobTemplates` | `{}` | `<LocalQueue 名>.yaml` や `default.yaml` を完全な Job マニフェストで渡す |
 
 `<component>` は `apiserver`、`fileserver`、`webserver`、`asyncDelete`。
 ルートファイルシステムを読み取り専用にするため、全 Pod の `/tmp` に emptyDir をマウントする。

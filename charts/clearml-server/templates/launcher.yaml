@@ -1,0 +1,132 @@
+{{- if .Values.launcher.enabled }}
+{{- $fullname := include "clearml-server.fullname" . -}}
+{{- $namespaces := default (list .Release.Namespace) .Values.launcher.namespaces -}}
+{{- $agent := .Values.launcher.agent -}}
+{{- $apiHost := default (printf "http://%s-apiserver:%d" $fullname (int .Values.apiserver.service.port)) $agent.apiHost -}}
+{{- $webHost := default (printf "http://%s-webserver:%d" $fullname (int .Values.webserver.service.port)) $agent.webHost -}}
+{{- $filesHost := default (printf "http://%s-fileserver:%d" $fullname (int .Values.fileserver.service.port)) $agent.filesHost -}}
+{{- $env := list
+  (dict "name" "CLEARML_LAUNCHER_NAMESPACES" "value" (join "," $namespaces))
+  (dict "name" "CLEARML_LAUNCHER_TEMPLATE_DIR" "value" "/etc/clearml/launcher/templates")
+  (dict "name" "CLEARML_LAUNCHER_DEFAULT_QUEUE" "value" .Values.launcher.defaultQueue)
+  (dict "name" "CLEARML_LAUNCHER_KUEUE_API_VERSION" "value" .Values.launcher.kueueApiVersion)
+  (dict "name" "CLEARML_LAUNCHER_SYNC_INTERVAL" "value" .Values.launcher.syncInterval)
+  (dict "name" "CLEARML_LAUNCHER_LEASE" "value" .Values.launcher.lease)
+  (dict "name" "CLEARML_LAUNCHER_AGENT_API_HOST" "value" $apiHost)
+  (dict "name" "CLEARML_LAUNCHER_AGENT_WEB_HOST" "value" $webHost)
+  (dict "name" "CLEARML_LAUNCHER_AGENT_FILES_HOST" "value" $filesHost) -}}
+{{- $mounts := list (dict "name" "job-templates" "mountPath" "/etc/clearml/launcher/templates" "readOnly" true) -}}
+{{- $volumes := list (dict "name" "job-templates" "configMap" (dict "name" (printf "%s-launcher-templates" $fullname))) -}}
+{{- $c := dict "root" . "component" "launcher" "cfg" .Values.launcher "serviceAccountName" (printf "%s-launcher" $fullname) "mounts" $mounts "volumes" $volumes -}}
+{{- $_ := set $c "env" (trim (concat (list (include "clearml-server.env" (dict "root" . "global" true "extra" .Values.launcher.extraEnv))) (list (toYaml $env)) | join "\n")) -}}
+{{- $_ := set $c "envFrom" (concat .Values.global.envFrom .Values.launcher.envFrom) -}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $fullname }}-launcher
+  labels:
+    {{- include "clearml-server.labels" . | nindent 4 }}
+    app.kubernetes.io/component: launcher
+  {{- with .Values.serviceAccount.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+automountServiceAccountToken: true
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullname }}-launcher-templates
+  labels:
+    {{- include "clearml-server.labels" . | nindent 4 }}
+    app.kubernetes.io/component: launcher
+data:
+  {{- if not (hasKey .Values.launcher.jobTemplates "default.yaml") }}
+  {{- $t := .Values.launcher.jobTemplate }}
+  default.yaml: |
+    apiVersion: batch/v1
+    kind: Job
+    spec:
+      ttlSecondsAfterFinished: {{ $t.ttlSecondsAfterFinished }}
+      {{- if $t.activeDeadlineSeconds }}
+      activeDeadlineSeconds: {{ $t.activeDeadlineSeconds }}
+      {{- end }}
+      template:
+        spec:
+          restartPolicy: Never
+          {{- with .Values.global.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          containers:
+            - name: task
+              image: {{ required "launcher.jobTemplate.image or launcher.jobTemplates.default.yaml is required" $t.image | quote }}
+              imagePullPolicy: {{ $t.imagePullPolicy }}
+              {{- if $t.credentialsSecret }}
+              envFrom:
+                - secretRef:
+                    name: {{ $t.credentialsSecret }}
+              {{- end }}
+              {{- with $t.resources }}
+              resources:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+  {{- end }}
+  {{- range $name, $body := .Values.launcher.jobTemplates }}
+  {{ $name }}: |
+    {{- $body | nindent 4 }}
+  {{- end }}
+{{- range $ns := $namespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $fullname }}-launcher
+  namespace: {{ $ns }}
+  labels:
+    {{- include "clearml-server.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: launcher
+rules:
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, watch, create, delete]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  - apiGroups: [kueue.x-k8s.io]
+    resources: [localqueues]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $fullname }}-launcher
+  namespace: {{ $ns }}
+  labels:
+    {{- include "clearml-server.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: launcher
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $fullname }}-launcher
+subjects:
+  - kind: ServiceAccount
+    name: {{ $fullname }}-launcher
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-launcher
+  labels:
+    {{- include "clearml-server.labels" . | nindent 4 }}
+    app.kubernetes.io/component: launcher
+spec:
+  replicas: {{ .Values.launcher.replicas }}
+  selector:
+    matchLabels:
+      {{- include "clearml-server.selectorLabels" $c | nindent 6 }}
+  template:
+    {{- include "clearml-server.podTemplate" $c | nindent 4 }}
+{{- end }}
