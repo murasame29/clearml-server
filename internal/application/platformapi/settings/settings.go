@@ -30,8 +30,6 @@ type Settings struct {
 	StatisticsReportHours      int
 	AgentRelevantThresholdDays int
 
-	Storage StorageDefaults
-
 	Version        string
 	Build          string
 	Commit         string
@@ -59,13 +57,6 @@ type Guest struct {
 	Username string
 	Password string
 	Name     string
-}
-
-// StorageDefaults are the default credentials used when a company has no stored settings.
-type StorageDefaults struct {
-	AWSKey, AWSSecret, AWSToken, AWSRegion string
-	AWSUseCredentialsChain                 bool
-	GoogleProject, GoogleCredentials       string
 }
 
 // Load merges the Go config with the CLEARML__* overrides read through getenv (os.Getenv when nil).
@@ -98,19 +89,6 @@ func Load(api APIServer, getenv func(string) string) Settings {
 		StatisticsSupported:        e.boolv(true, "apiserver", "statistics", "supported"),
 		StatisticsReportHours:      e.intv(24, "apiserver", "statistics", "report_interval_hours"),
 		AgentRelevantThresholdDays: e.intv(30, "apiserver", "statistics", "agent_relevant_threshold_days"),
-
-		Storage: StorageDefaults{
-			AWSKey:                 firstNonEmpty(e.str("", "services", "storage_credentials", "aws", "s3", "key"), getenv("AWS_ACCESS_KEY_ID")),
-			AWSSecret:              firstNonEmpty(e.str("", "services", "storage_credentials", "aws", "s3", "secret"), getenv("AWS_SECRET_ACCESS_KEY")),
-			AWSToken:               firstNonEmpty(e.str("", "services", "storage_credentials", "aws", "s3", "token"), getenv("AWS_SESSION_TOKEN")),
-			AWSRegion:              firstNonEmpty(e.str("", "services", "storage_credentials", "aws", "s3", "region"), getenv("AWS_DEFAULT_REGION")),
-			AWSUseCredentialsChain: e.boolv(false, "services", "storage_credentials", "aws", "s3", "use_credentials_chain"),
-			GoogleProject:          e.str("", "services", "storage_credentials", "google", "storage", "project"),
-			GoogleCredentials: firstNonEmpty(
-				e.str("", "services", "storage_credentials", "google", "storage", "credentials_json"),
-				getenv("GOOGLE_APPLICATION_CREDENTIALS"),
-			),
-		},
 
 		Version:        firstNonEmpty(getenv("CLEARML_SERVER_VERSION"), getenv("TRAINS_SERVER_VERSION"), defaultVersion),
 		Build:          firstNonEmpty(getenv("CLEARML_SERVER_BUILD"), getenv("TRAINS_SERVER_BUILD")),

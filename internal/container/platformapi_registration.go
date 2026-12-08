@@ -1,14 +1,11 @@
 package container
 
 import (
-	"os"
-
 	"github.com/clearml/clearml-server/internal/application/platformapi/login"
 	"github.com/clearml/clearml-server/internal/application/platformapi/pipelines"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/server"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
-	"github.com/clearml/clearml-server/internal/application/platformapi/storage"
 	"github.com/clearml/clearml-server/internal/application/platformapi/workers"
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
@@ -31,7 +28,6 @@ func registerPlatformAPIs(registry model.Registry, deps Dependencies, tasks port
 	register := []func(model.Registry, Dependencies) error{
 		registerLogin,
 		registerServer,
-		registerStorage,
 		registerWorkers,
 	}
 	for _, fn := range register {
@@ -58,15 +54,6 @@ func registerServer(registry model.Registry, deps Dependencies) error {
 	}
 	if deps.WorkersElastic != nil {
 		svc.Agents = elasticstats.New(deps.WorkersElastic, elasticstats.Options{Now: deps.Now}).Agents()
-	}
-	return svc.Register(registry)
-}
-
-func registerStorage(registry model.Registry, deps Dependencies) error {
-	svc := &storage.Service{Settings: platformSettings(deps.Config), Getenv: os.Getenv}
-	if deps.Mongo != nil {
-		db := deps.Backend
-		svc.Repo = mongostore.NewStorageRepository(db, deps.Now)
 	}
 	return svc.Register(registry)
 }

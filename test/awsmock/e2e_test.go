@@ -21,18 +21,13 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
-	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
 	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	asyncapp "github.com/clearml/clearml-server/internal/application/asyncjob"
-	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/infrastructure/awsiam"
 	"github.com/clearml/clearml-server/internal/infrastructure/database"
-	"github.com/clearml/clearml-server/internal/infrastructure/storage/asyncjob"
 	"github.com/clearml/clearml-server/test/awsmock/docdbproxy"
 	"github.com/clearml/clearml-server/test/awsmock/mockkit"
 	"github.com/clearml/clearml-server/test/awsmock/valkeyproxy"
@@ -54,7 +49,6 @@ func env(key, def string) string {
 
 var (
 	stsURL     = env("AWSMOCK_STS_URL", "http://sts:5001")
-	s3Addr     = env("AWSMOCK_S3_ADDR", "s3:5002")
 	motoURL    = env("AWSMOCK_MOTO_URL", "http://moto:5000")
 	docdbAddr  = env("AWSMOCK_DOCDB_ADDR", "docdbproxy:27017")
 	mongoAddr  = env("AWSMOCK_MONGO_ADDR", "mongo:27017")
@@ -484,69 +478,5 @@ func TestValkeyRejectsUnauthenticatedAndExpiredByServerClock(t *testing.T) {
 	defer func() { _ = client.Close() }()
 	if err := client.Ping(t.Context()).Err(); err == nil || !strings.Contains(err.Error(), "WRONGPASS") {
 		t.Fatalf("a 15 minute token must be refused after it expired, got %v", err)
-	}
-}
-
-// ---- S3 (async-delete, IRSA through the default credential chain) ----
-
-func TestS3DeleteWithIRSACredentials(t *testing.T) {
-	useIRSA(t, roleARN)
-	t.Setenv("AWS_ENDPOINT_URL_S3", "http://"+s3Addr)
-	cfg, err := awsiam.LoadConfig(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	admin := s3.NewFromConfig(cfg, func(o *s3.Options) { o.UsePathStyle = true })
-	bucket := fmt.Sprintf("awsmock-%d", time.Now().UnixNano())
-	if _, err := admin.CreateBucket(t.Context(), &s3.CreateBucketInput{
-		Bucket: aws.String(bucket), CreateBucketConfiguration: &s3types.CreateBucketConfiguration{LocationConstraint: s3types.BucketLocationConstraint(region)},
-	}); err != nil {
-		t.Fatalf("create bucket with IRSA credentials: %v", err)
-	}
-	keys := []string{"proj/a.txt", "proj/b.txt"}
-	for _, k := range keys {
-		if _, err := admin.PutObject(t.Context(), &s3.PutObjectInput{Bucket: aws.String(bucket), Key: aws.String(k), Body: strings.NewReader("x")}); err != nil {
-			t.Fatalf("put %s: %v", k, err)
-		}
-	}
-
-	yes := true
-	secure := false
-	store := asyncjob.NewS3Storage(&port.AWSSettings{
-		Region: region, UseCredentialsChain: &yes,
-		Buckets: []port.AWSBucket{{Bucket: bucket, Host: s3Addr, Secure: &secure, UseCredentialsChain: &yes}},
-	})
-	var paths []string
-	groups := store.GroupURLs([]asyncapp.URL{{URL: "s3://" + bucket + "/" + keys[0]}, {URL: "s3://" + bucket + "/" + keys[1]}})
-	if len(groups) != 1 {
-		t.Fatalf("groups = %+v", groups)
-	}
-	client, err := store.NewClient(t.Context(), groups[0].Base, groups[0].URLs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, u := range groups[0].URLs {
-		p, err := client.Path(u)
-		if err != nil {
-			t.Fatal(err)
-		}
-		paths = append(paths, p)
-	}
-	deleted, failed, err := client.DeleteMany(t.Context(), paths)
-	if err != nil || len(failed) != 0 || len(deleted) != 2 {
-		t.Fatalf("delete with IRSA credentials: deleted=%v failed=%v err=%v", deleted, failed, err)
-	}
-	list, err := admin.ListObjectsV2(t.Context(), &s3.ListObjectsV2Input{Bucket: aws.String(bucket)})
-	if err != nil || len(list.Contents) != 0 {
-		t.Fatalf("objects left after delete: %v %v", list, err)
-	}
-
-	creds := irsaCredentials(t)
-	forged := s3.New(s3.Options{
-		Region: region, BaseEndpoint: aws.String("http://" + s3Addr), UsePathStyle: true,
-		Credentials: staticCreds(creds.AccessKeyID, "wrong-secret", creds.SessionToken),
-	})
-	if _, err := forged.ListObjectsV2(t.Context(), &s3.ListObjectsV2Input{Bucket: aws.String(bucket)}); err == nil {
-		t.Fatal("an S3 request signed with the wrong secret must be rejected")
 	}
 }

@@ -97,7 +97,6 @@ Go 版も migration 後に同じインデックスを作成するようにした
 - task / model / project の検索・ソート用インデックスと text インデックス
 - project の `(name, company)` 一意制約
 - queue の `(name, company)` 一意制約
-- storage_settings の `company` 一意制約
 - versions の `(created, num)` インデックス
 - auth user の `email` 一意・sparse インデックス
 

@@ -24,7 +24,6 @@ const settingsNames: Record<string, string> = {
   profile: 'Profile',
   'webapp-configuration': 'Configuration',
   'workspace-configuration': 'Workspace',
-  'storage-credentials': 'Storage Cleanup',
 };
 
 type HelpItem = { label: string; icon: string; href?: string; action?: 'setup' | 'tips' };

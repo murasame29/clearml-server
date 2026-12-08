@@ -211,9 +211,6 @@ func scenarioCases() []Case {
 			Name: "users current", Path: "/users.get_current_user", Body: map[string]any{},
 		},
 		{
-			Name: "storage settings", Path: "/storage.get_settings", Body: map[string]any{},
-		},
-		{
 			Name: "organization entities", Path: "/organization.get_entities_count", Body: map[string]any{},
 		},
 	}

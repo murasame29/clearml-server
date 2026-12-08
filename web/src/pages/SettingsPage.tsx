@@ -1,4 +1,4 @@
-import { useEffect, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { NavLink, Navigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -14,7 +14,6 @@ const sections = [
   { id: 'profile', label: 'Profile' },
   { id: 'webapp-configuration', label: 'Configuration' },
   { id: 'workspace-configuration', label: 'Workspace' },
-  { id: 'storage-credentials', label: 'Storage Cleanup' },
 ];
 
 type Credential = { access_key: string; label?: string; last_used?: string; last_used_from?: string };
@@ -307,203 +306,7 @@ function WorkspaceSection() {
   );
 }
 
-type Bucket = Record<string, string | boolean>;
-type StorageSettings = {
-  aws: { key: string; secret: string; token: string; region: string; use_credentials_chain: boolean; buckets: Bucket[] };
-  google: { project: string | null; credentials_json: string | null; buckets: Bucket[] };
-  azure: { containers: Bucket[] };
-};
-
-const providers = [
-  { id: 'google', label: 'Google Cloud Storage', icon: 'i-google-cloud' },
-  { id: 'aws', label: 'AWS S3 Storage', note: '(Use for  as well)', icon: 'i-aws-cloud' },
-  { id: 'azure', label: 'Azure Blob Storage', icon: 'i-azure-cloud' },
-] as const;
-
-function bucketsOf(settings: StorageSettings, provider: keyof StorageSettings): Bucket[] {
-  return provider === 'azure' ? settings.azure.containers : settings[provider].buckets;
-}
-
-type FieldSpec = { key: string; label: string; info?: string; kind?: 'text' | 'password' | 'checkbox' | 'file' | 'break' };
-
-const defaultFields: Record<'aws' | 'google' | 'azure', FieldSpec[]> = {
-  aws: [
-    { key: 'key', label: 'Access key', info: 'The default access key for any bucket that is not specified in the buckets list' },
-    { key: 'secret', label: 'Secret', kind: 'password', info: 'The default secret access key for any bucket that is not specified in the buckets list' },
-    { key: 'token', label: 'Access token', info: 'The session key for your AWS account. This is only needed when you are using temporary credentials' },
-    { key: 'region', label: 'Region', info: 'The default region name for any bucket that is not specified in the buckets list' },
-    { key: 'use_credentials_chain', label: 'Credentials Chain', kind: 'checkbox', info: 'System looks for credentials in environment variables, a credential file, and metadata service with an IAM role configured' },
-  ],
-  google: [
-    { key: 'project', label: 'Project' },
-    { key: 'credentials_json', label: 'Credentials JSON', kind: 'file' },
-  ],
-  azure: [],
-};
-
-const bucketFields: Record<'aws' | 'google' | 'azure', FieldSpec[]> = {
-  aws: [
-    { key: 'bucket', label: 'Bucket', info: 'The bucket name for an individual bucket with specifying credentials' },
-    { key: 'region', label: 'Region', info: 'The region name for current bucket' },
-    { key: 'host', label: 'Host', info: 'The host URL and port number of the specific bucket. Note that for non-AWS endpoints, port specification is always needed' },
-    { key: 'secure', label: 'Secure host', kind: 'checkbox', info: 'Indicates whether the host is secure when specifying credentials for individual buckets by host' },
-    { key: 'verify', label: 'Verify SSL certificate', kind: 'checkbox' },
-    { key: 'break', label: '', kind: 'break' },
-    { key: 'key', label: 'Access key', info: 'The access key for current bucket' },
-    { key: 'secret', label: 'Secret', kind: 'password', info: 'The secret access key for current bucket' },
-    { key: 'token', label: 'Access token', info: 'The session key for current bucket' },
-    { key: 'subdir', label: 'Subdir' },
-    { key: 'use_credentials_chain', label: 'Use credentials chain', kind: 'checkbox' },
-  ],
-  google: [
-    { key: 'bucket', label: 'Bucket' },
-    { key: 'project', label: 'Project' },
-    { key: 'credentials_json', label: 'Credentials JSON *', kind: 'file' },
-  ],
-  azure: [
-    { key: 'account_name', label: 'Account name' },
-    { key: 'account_key', label: 'Account key', kind: 'password' },
-    { key: 'container_name', label: 'Container name' },
-  ],
-};
-
-type StorageValue = string | boolean | null;
-
-function StorageField({ spec, value, onChange, ariaPrefix }: { spec: FieldSpec; value: unknown; onChange: (value: StorageValue) => void; ariaPrefix: string }) {
-  const info = spec.info ? <span className="al-icon al-ico-info-circle storage-info" title={spec.info} /> : null;
-  if (spec.kind === 'break') return <div className="storage-break" />;
-  if (spec.kind === 'checkbox') {
-    return (
-      <label className="storage-checkbox">
-        <input type="checkbox" aria-label={`${ariaPrefix} ${spec.label}`} checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} />
-        <span>{spec.label}</span>{info}
-      </label>
-    );
-  }
-  if (spec.kind === 'file') {
-    const text = typeof value === 'string' ? value : '';
-    return (
-      <div className="storage-file">
-        <div className="storage-field__label">{spec.label}</div>
-        <div className="storage-file__input">
-          <span className={`storage-file__name${text ? '' : ' empty'}`}>{text ? 'credentials.json' : 'No file selected'}</span>
-          {text ? <button type="button" className="icon-only" aria-label="Clear file" onClick={() => onChange(null)}><span className="al-icon al-ico-dialog-x" /></button> : null}
-          <label className="add-button storage-file__choose">
-            {text ? 'Replace' : 'Choose file'}
-            <input type="file" accept="application/JSON" hidden aria-label={`${ariaPrefix} ${spec.label}`} onChange={(event) => { const file = event.target.files?.[0]; if (file) fireAndForget(async () => onChange(await file.text())); }} />
-          </label>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <label className="storage-field">
-      <span className="storage-field__label">{spec.label}{info}</span>
-      <input className="input" aria-label={`${ariaPrefix} ${spec.label}`} type={spec.kind === 'password' ? 'password' : 'text'} value={typeof value === 'string' ? value : ''} onChange={(event) => onChange(event.target.value)} />
-    </label>
-  );
-}
-
-function StorageSection() {
-  const queryClient = useQueryClient();
-  const [provider, setProvider] = useState<'aws' | 'google' | 'azure' | null>(null);
-  const [form, setForm] = useState<StorageSettings | null>(null);
-  const [saving, startSaving] = useTransition();
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const settings = useQuery({
-    queryKey: ['storage-settings'],
-    queryFn: async () => (await api<{ settings: StorageSettings }>('storage.get_settings', {})).settings,
-  });
-  useEffect(() => { if (settings.data) setForm(structuredClone(settings.data)); }, [settings.data]);
-
-  const configured = (id: 'aws' | 'google' | 'azure') => {
-    if (!settings.data) return false;
-    if (id === 'aws') return Boolean(settings.data.aws?.key || settings.data.aws?.buckets?.length);
-    if (id === 'google') return Boolean(settings.data.google?.project || settings.data.google?.buckets?.length);
-    return Boolean(settings.data.azure?.containers?.length);
-  };
-
-  const save = () => startSaving(async () => {
-    if (!form || !provider) return;
-    setError(null);
-    try {
-      await api('storage.set_settings', { [provider]: form[provider] });
-      setSaved(true);
-      await queryClient.invalidateQueries({ queryKey: ['storage-settings'] });
-    } catch (caught) {
-      setError(caught);
-    }
-  });
-
-  const list = provider && form ? bucketsOf(form, provider) : [];
-  const bucketKeys = useRowKeys(list.length);
-
-  if (!provider || !form) {
-    return (
-      <div className="storage-section">
-        <div className="storage-title">Storage Providers</div>
-        <div className="storage-desc">Configure storage provider access credentials to enable ClearML to delete artifacts stored in cloud storage when tasks or models are deleted.</div>
-        <QueryBoundary loading={settings.isLoading} error={settings.error}>
-          <div className="storage-options">
-            {providers.map((item) => (
-              <button type="button" className={`tablet ${item.id}`} key={item.id} onClick={() => { setProvider(item.id); setSaved(false); }}>
-                <span className={`al-icon ${item.icon} xxl`} />
-                <span className="tablet__label">{item.label}</span>
-                {item.id === 'aws' ? <span className="subtitle">(Use for <span className="al-icon i-minio xl" /> as well)</span> : null}
-                {configured(item.id) ? <span className="active-badge"><span className="al-icon al-ico-success sm-md" />Configured</span> : null}
-              </button>
-            ))}
-          </div>
-        </QueryBoundary>
-      </div>
-    );
-  }
-
-  const listKey = provider === 'azure' ? 'containers' : 'buckets';
-  const current: Record<string, unknown> = form[provider];
-  const pristine = JSON.stringify(form[provider]) === JSON.stringify(settings.data?.[provider]);
-  const setProviderValue = (key: string, value: unknown) => { setSaved(false); setForm({ ...form, [provider]: { ...current, [key]: value } }); };
-  const setBucket = (index: number, key: string, value: unknown) => setProviderValue(listKey, list.map((bucket, i) => (i === index ? { ...bucket, [key]: value } : bucket)));
-  const icon = providers.find((item) => item.id === provider)?.icon ?? '';
-
-  return (
-    <div className="storage-section storage-section--detail">
-      <header className="sm-entity-page-header">
-        <button type="button" className="icon-only" aria-label="Back" onClick={() => { if (settings.data) setForm(structuredClone(settings.data)); setProvider(null); }}><span className="al-icon al-ico-arrow-left" /></button>
-        <span className="storage-header__title">{`${provider.toUpperCase()} STORAGE CREDENTIALS`}</span>
-        <div className="actions">
-          <button type="button" className="btn btn--stroked" disabled={pristine} onClick={() => { if (settings.data) setForm(structuredClone(settings.data)); setSaved(false); }}>RESET CHANGES</button>
-          <button type="button" className="btn btn--primary btn--flat" disabled={pristine || saving} onClick={() => void save()}>
-            {saving ? <span className="spinner spinner--small" /> : saved ? <span className="al-icon al-ico-success" /> : null}SAVE
-          </button>
-        </div>
-      </header>
-      <ErrorBanner error={error} />
-      <div className="storage-panel">
-        <div className="provider-icon"><span className={`al-icon ${icon} md`} /></div>
-        {defaultFields[provider].length ? (
-          <div className="storage-defaults">
-            <div className="sub-title">Default credentials</div>
-            {defaultFields[provider].map((spec) => <StorageField key={spec.key} spec={spec} ariaPrefix="Default" value={current[spec.key]} onChange={(value) => setProviderValue(spec.key, value)} />)}
-          </div>
-        ) : null}
-        <div className="storage-buckets">
-          <div className="sub-title">{provider === 'azure' ? 'Containers' : 'Bucket specific credentials'}</div>
-          {list.map((bucket, index) => (
-            <div className="bucket-row" key={bucketKeys.keys[index]}>
-              <button type="button" className="icon-only trash" aria-label="Remove bucket" onClick={() => { bucketKeys.remove(index); setProviderValue(listKey, list.filter((_, i) => i !== index)); }}><span className="al-icon al-ico-trash" /></button>
-              {bucketFields[provider].map((spec) => <StorageField key={spec.key} spec={spec} ariaPrefix={`Bucket ${index + 1}`} value={bucket[spec.key]} onChange={(value) => setBucket(index, spec.key, value)} />)}
-            </div>
-          ))}
-          <button type="button" className="add-button" onClick={() => setProviderValue(listKey, [...list, provider === 'aws' ? { secure: true, verify: true } : {}])}><span className="al-icon al-ico-add" />Add Credentials</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** Settings: profile, configuration, workspace and storage credentials. */
+/** Settings: profile, configuration and workspace. */
 export function SettingsPage() {
   const { section } = useParams<{ section?: string }>();
   if (!section || !sections.some((item) => item.id === section)) return <Navigate to="/settings/profile" replace />;
@@ -521,7 +324,6 @@ export function SettingsPage() {
           {section === 'profile' ? <ProfileSection /> : null}
           {section === 'webapp-configuration' ? <ConfigurationSection /> : null}
           {section === 'workspace-configuration' ? <WorkspaceSection /> : null}
-          {section === 'storage-credentials' ? <StorageSection /> : null}
         </div>
         <Footer />
       </div>

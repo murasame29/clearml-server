@@ -3604,75 +3604,6 @@
       ]
     },
     {
-      "action": "get_settings",
-      "allow_roles": [
-        "*"
-      ],
-      "authorize": true,
-      "go_sources": [
-        "internal/application/platformapi/storage/storage.go"
-      ],
-      "go_status": "implemented",
-      "internal": true,
-      "name": "storage.get_settings",
-      "schema_file": "assets/schema/services/storage.conf",
-      "service": "storage",
-      "versions": [
-        {
-          "batch": false,
-          "request_schema": "inline",
-          "response_schema": "inline",
-          "version": "2.22"
-        }
-      ]
-    },
-    {
-      "action": "reset_settings",
-      "allow_roles": [
-        "*"
-      ],
-      "authorize": true,
-      "go_sources": [
-        "internal/application/platformapi/storage/storage.go"
-      ],
-      "go_status": "implemented",
-      "internal": true,
-      "name": "storage.reset_settings",
-      "schema_file": "assets/schema/services/storage.conf",
-      "service": "storage",
-      "versions": [
-        {
-          "batch": false,
-          "request_schema": "inline",
-          "response_schema": "inline",
-          "version": "2.31"
-        }
-      ]
-    },
-    {
-      "action": "set_settings",
-      "allow_roles": [
-        "*"
-      ],
-      "authorize": true,
-      "go_sources": [
-        "internal/application/platformapi/storage/storage.go"
-      ],
-      "go_status": "implemented",
-      "internal": true,
-      "name": "storage.set_settings",
-      "schema_file": "assets/schema/services/storage.conf",
-      "service": "storage",
-      "versions": [
-        {
-          "batch": false,
-          "request_schema": "inline",
-          "response_schema": "inline",
-          "version": "2.31"
-        }
-      ]
-    },
-    {
       "action": "add_or_update_artifacts",
       "allow_roles": [
         "*"
@@ -5498,9 +5429,9 @@
     }
   ],
   "summary": {
-    "endpoints": 198,
-    "go_implemented": 198,
+    "endpoints": 195,
+    "go_implemented": 195,
     "go_missing": 0,
-    "versions": 352
+    "versions": 349
   }
 }

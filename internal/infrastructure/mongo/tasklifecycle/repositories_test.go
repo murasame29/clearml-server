@@ -80,7 +80,7 @@ func TestNewID(t *testing.T) {
 func TestURLStorageAndFolders(t *testing.T) {
 	s := NewURLScheduler(nil, nil, nil)
 	cases := map[string]string{
-		"s3://b/k": "s3", "gs://b/k": "gs", "azure://c/b": "azure",
+		"s3://b/k": "", "gs://b/k": "", "azure://c/b": "",
 		"https://files/x/y.bin": "fileserver", "ftp://x": "",
 	}
 	for u, want := range cases {
@@ -106,7 +106,7 @@ func TestURLStorageHonorsFileserverPrefixes(t *testing.T) {
 		{"configured prefix matches", []string{"http://files:8081"}, "http://files:8081/a/b.png", "fileserver"},
 		{"other host is not scheduled", []string{"http://files:8081"}, "http://other/a/b.png", ""},
 		{"empty list disables fileserver", []string{}, "http://files:8081/a/b.png", ""},
-		{"empty list keeps cloud storages", []string{}, "s3://b/k", "s3"},
+		{"cloud storage urls are left to the client", nil, "s3://b/k", ""},
 		{"nil selects http and https", nil, "https://any/a.png", "fileserver"},
 	}
 	for _, c := range cases {
