@@ -326,13 +326,14 @@ function ExperimentsView({ projectId }: { projectId: string }) {
     downloadCsv(collected.slice(0, MAX_DOWNLOAD), cols, `ClearML ${projectId === '*' ? 'All' : 'Project'} Experiments`);
   };
 
-  const create = async (result: { action: 'save'; data: CreateTaskData } | null) => {
+  const create = async (result: { action: 'save' | 'run'; data: CreateTaskData } | null) => {
     setCreating(false);
     if (!result) return;
     try {
       const created = await createTask(projectId, result.data);
       void queryClient.invalidateQueries({ queryKey: ['tasks'] });
       notify('success', `Successfully created task ${result.data.name}`, [{ name: 'open task', run: () => { navigate(routes.task(created.id, projectId)); } }]);
+      if (created.queueWatched === false) notify('warn', `There are no workers listening to the queue ${result.data.queue?.name ?? ''}`);
       void refreshLoaded();
     } catch (err) {
       notify('error', `Failed to create tasks.\n${errorMessage(err)}`);

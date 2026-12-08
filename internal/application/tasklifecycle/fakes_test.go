@@ -64,6 +64,14 @@ func (f *fakeTasks) apply(t *Task, u Update) {
 		switch k {
 		case "status":
 			t.Status = v.(string)
+		case "execution.queue":
+			t.Queue = v.(string)
+		case "enqueue_status":
+			if v == nil {
+				t.EnqueueStatus = ""
+			} else {
+				t.EnqueueStatus = v.(string)
+			}
 		case "started":
 			ts := v.(time.Time)
 			t.Started = &ts
@@ -71,6 +79,10 @@ func (f *fakeTasks) apply(t *Task, u Update) {
 	}
 	for _, k := range u.Unset {
 		switch k {
+		case "enqueue_status":
+			t.EnqueueStatus = ""
+		case "execution.queue":
+			t.Queue = ""
 		case "started":
 			t.Started = nil
 		}
@@ -152,6 +164,13 @@ func (f *fakeTasks) ListPipelineSteps(_ context.Context, company, controller str
 	return out, nil
 }
 
+func (f *fakeTasks) ExistsIncludingPublic(_ context.Context, company, id string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	t := f.tasks[id]
+	return t != nil && (t.Company == company || t.Company == "public"), nil
+}
+
 func (f *fakeTasks) CountPublishedChildren(_ context.Context, parent string) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -168,6 +187,131 @@ func (f *fakeTasks) TasksUsingInputModels(_ context.Context, ids []string) ([]st
 		}
 	}
 	return out, nil
+}
+
+type fakeQueues struct {
+	mu       sync.Mutex
+	queues   map[string]*Queue
+	defaults []Queue
+	addErr   error
+	nextID   int
+}
+
+func newFakeQueues(queues ...*Queue) *fakeQueues {
+	f := &fakeQueues{queues: map[string]*Queue{}}
+	for _, q := range queues {
+		f.queues[q.ID] = q
+	}
+	return f
+}
+
+func (f *fakeQueues) has(queueID, taskID string) bool {
+	q := f.queues[queueID]
+	if q == nil {
+		return false
+	}
+	for _, e := range q.Entries {
+		if e.Task == taskID {
+			return true
+		}
+	}
+	return false
+}
+
+func (f *fakeQueues) copyOf(q *Queue) *Queue {
+	if q == nil {
+		return nil
+	}
+	c := *q
+	c.Entries = append([]QueueEntry(nil), q.Entries...)
+	return &c
+}
+
+func (f *fakeQueues) GetByID(_ context.Context, _, id string) (*Queue, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.copyOf(f.queues[id]), nil
+}
+
+func (f *fakeQueues) GetByName(_ context.Context, _, name string) (*Queue, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, q := range f.queues {
+		if q.Name == name {
+			return f.copyOf(q), nil
+		}
+	}
+	return nil, nil
+}
+
+func (f *fakeQueues) GetWithTask(_ context.Context, _, queueID, taskID string) (*Queue, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.has(queueID, taskID) {
+		return nil, nil
+	}
+	return f.copyOf(f.queues[queueID]), nil
+}
+
+func (f *fakeQueues) FindDefaults(context.Context, string) ([]Queue, error) {
+	return f.defaults, nil
+}
+
+func (f *fakeQueues) Create(_ context.Context, _, name string) (*Queue, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.nextID++
+	q := &Queue{ID: "created-" + name, Name: name}
+	f.queues[q.ID] = q
+	return f.copyOf(q), nil
+}
+
+func (f *fakeQueues) PushEntry(_ context.Context, _, queueID, taskID string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.addErr != nil {
+		return 0, f.addErr
+	}
+	q := f.queues[queueID]
+	if q == nil || f.has(queueID, taskID) {
+		return 0, nil
+	}
+	q.Entries = append(q.Entries, QueueEntry{Task: taskID, Added: testNow})
+	return 1, nil
+}
+
+func (f *fakeQueues) PullEntries(_ context.Context, _, queueID, taskID string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.has(queueID, taskID) {
+		return 0, nil
+	}
+	f.pull(queueID, taskID)
+	return 1, nil
+}
+
+func (f *fakeQueues) pull(queueID, taskID string) {
+	q := f.queues[queueID]
+	var kept []QueueEntry
+	for _, e := range q.Entries {
+		if e.Task != taskID {
+			kept = append(kept, e)
+		}
+	}
+	q.Entries = kept
+}
+
+func (f *fakeQueues) PullFromAll(_ context.Context, _, taskID, exclude string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var n int64
+	for id := range f.queues {
+		if id != exclude && f.has(id, taskID) {
+			f.pull(id, taskID)
+			n++
+		}
+	}
+	return n, nil
 }
 
 type fakeModels struct {
@@ -203,6 +347,16 @@ func (f *fakeModels) ListByIDs(_ context.Context, ids []string) ([]ModelRef, err
 	return out, nil
 }
 
+func (f *fakeModels) ExistingIDs(_ context.Context, _ string, ids []string) ([]string, error) {
+	var out []string
+	for _, id := range ids {
+		if f.existing[id] {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeModels) GetOwned(_ context.Context, _, id string) (*ModelRef, error) {
 	m, ok := f.byID[id]
 	if !ok {
@@ -227,7 +381,16 @@ func (f *fakeModels) UnsetTask(_ context.Context, ids []string, _ string) error 
 }
 
 type fakeProjects struct {
-	touched []string
+	projects map[string]ProjectRef
+	touched  []string
+}
+
+func (f *fakeProjects) Get(_ context.Context, _, id string) (*ProjectRef, error) {
+	p, ok := f.projects[id]
+	if !ok {
+		return nil, nil
+	}
+	return &p, nil
 }
 
 func (f *fakeProjects) Touch(_ context.Context, ids []string) error {
@@ -253,6 +416,15 @@ func (f *fakeEvents) DeleteEvents(_ context.Context, _ string, ids []string, mod
 		f.deleted = append(f.deleted, ids)
 	}
 	return f.err
+}
+
+type fakeWorkers struct {
+	watched bool
+	err     error
+}
+
+func (f fakeWorkers) QueueHasWorkers(context.Context, string, string) (bool, error) {
+	return f.watched, f.err
 }
 
 type scheduled struct {

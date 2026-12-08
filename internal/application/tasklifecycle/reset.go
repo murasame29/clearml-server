@@ -176,8 +176,9 @@ func (s *Service) cleanupTaskForReset(ctx context.Context, a Actor, task *Task, 
 
 // ResetOutcome is the result of resetting one task.
 type ResetOutcome struct {
-	Cleanup *CleanupResult
-	Res     *statusResult
+	Dequeued *int
+	Cleanup  *CleanupResult
+	Res      *statusResult
 }
 
 // resetTask mirrors task_operations.reset_task.
@@ -188,6 +189,17 @@ func (s *Service) resetTask(ctx context.Context, a Actor, taskID string, force, 
 	}
 	if !force && task.Status == StatusPublished {
 		return nil, errInvalidTaskStatus("", "task_id", task.ID, "status", task.Status)
+	}
+
+	dequeued, err := s.dequeueFromQueue(ctx, a.Company, task, true)
+	if err != nil && !isAPIError(err) {
+		return nil, err
+	}
+	if err != nil {
+		dequeued = nil
+	}
+	if err := s.removeTaskFromAllQueues(ctx, a.Company, task.ID, ""); err != nil {
+		return nil, err
 	}
 
 	cleanup, err := s.cleanupTaskForReset(ctx, a, task, force, deleteOutputModels)
@@ -235,7 +247,7 @@ func (s *Service) resetTask(ctx context.Context, a Actor, taskID string, force, 
 	if err != nil {
 		return nil, err
 	}
-	return &ResetOutcome{Cleanup: cleanup, Res: res}, nil
+	return &ResetOutcome{Dequeued: dequeued, Cleanup: cleanup, Res: res}, nil
 }
 
 type resetTarget struct {

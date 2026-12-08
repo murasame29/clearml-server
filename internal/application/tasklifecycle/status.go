@@ -78,6 +78,9 @@ func (s *Service) changeStatus(ctx context.Context, c statusChange, ex extras) (
 	maps.Copy(update.Set, ex.Raw.Set)
 	maps.Copy(update.Pull, ex.Raw.Pull)
 	maps.Copy(update.Min, ex.Raw.Min)
+	if c.newStatus == StatusQueued {
+		update.Pull["system_tags"] = systemTagDevelopment
+	}
 
 	updated, at, err := s.tasks.ChangeStatus(ctx, c.task.ID, current, update)
 	if err != nil {

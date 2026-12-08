@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, useTransition } from 'react';
 import { Modal, useDebouncedValue } from '../../components/ui';
-import { fetchProjectOptions, type CloneData, type ProjectOption } from './api';
+import { fetchProjectOptions, fetchQueues, fetchTasksForEnqueue, type CloneData, type ProjectOption, type QueueRef } from './api';
 import { isDevelopment, isReadOnly, type TaskRow } from './model';
 import { containsTarget } from '../../lib/dom';
 import { errorMessage } from '../../lib/json';
@@ -156,6 +156,77 @@ function useProjectSearch(initial: string) {
     return () => { scope.cancelled = true; };
   }, [debounced]);
   return { search, setSearch, options };
+}
+
+/* ------------------------------ Select queue ------------------------------ */
+
+const DEFAULT_QUEUE_TAG = 'default';
+const queueMemory: { previous: QueueRef | null } = { previous: null };
+/** Remembers the queue used last so the next enqueue dialog preselects it. */
+export const setPreviouslyUsedQueue = (queue: QueueRef) => { queueMemory.previous = queue; };
+
+/** Picks the last used queue, else the default-tagged one, else the first. */
+export function pickDefaultQueue(queues: QueueRef[]) {
+  return queues.find((queue) => queueMemory.previous?.id === queue.id) ?? queues.find((queue) => queue.system_tags?.includes(DEFAULT_QUEUE_TAG)) ?? queues[0];
+}
+
+/** Dialog to choose the queue to enqueue tasks to. */
+export function SelectQueueDialog({ tasks, retry, onResult }: { tasks: TaskRow[]; retry?: boolean; onResult: (queue: QueueRef | null) => void }) {
+  const [queues, setQueues] = useState<QueueRef[] | null>(null);
+  const [forEnqueue, setForEnqueue] = useState<TaskRow[] | null>(null);
+  const [text, setText] = useState('');
+  const [selected, setSelected] = useState<QueueRef | null>(null);
+
+  useEffect(() => {
+    fireAndForget(async () => {
+      const list = await fetchQueues();
+      setQueues(list);
+      const initial = pickDefaultQueue(list);
+      if (initial) { setSelected(initial); setText(initial.caption ?? initial.name); }
+    });
+    fireAndForget(async () => { setForEnqueue(await fetchTasksForEnqueue(tasks.map((task) => task.id))); }, () => setForEnqueue([]));
+  }, [tasks]);
+
+  const warning = forEnqueue?.some((task) => {
+    const script = task.script;
+    return !(script && (script.diff || (script.repository && script.entry_point)));
+  });
+  const filtered = useMemo(() => {
+    const needle = text.toLowerCase();
+    if (!selected || selected.caption !== text) return (queues ?? []).filter((queue) => !needle || queue.name.toLowerCase().includes(needle) || queue.display_name?.toLowerCase().includes(needle));
+    return queues ?? [];
+  }, [queues, text, selected]);
+  const reference = tasks.length < 2 ? tasks[0]?.name ?? '' : `${tasks.length} tasks `;
+
+  return (
+    <Modal title={`${retry ? 'Retry' : 'Enqueue'} Task`} iconClass={retry ? 'al-ico-retry' : 'al-ico-enqueue'} width={DIALOG_MD} onClose={() => onResult(null)}>
+      <form className="tk-form" onSubmit={(event) => { event.preventDefault(); if (selected) onResult(selected); }}>
+        {reference ? (
+          <p className="tk-enqueue-text">
+            <b title={reference.length > 80 ? reference : undefined}>{truncate(reference)}</b>
+            {retry ? (
+              <> {tasks.length > 1 ? 'have' : 'has'} previously failed - Make sure you’ve corrected the problem before rerunning.<br />Select queue for execution.</>
+            ) : <> will be scheduled for execution through the selected queue.</>}
+          </p>
+        ) : null}
+        {warning ? <p className="tk-warning-text"><b>Note: Some tasks seems to not contain any executable code.<br />If enqueued to run, they might produce no results.</b></p> : null}
+        <Autocomplete
+          label="Queue"
+          value={text}
+          options={filtered}
+          display={(queue) => queue.caption ?? queue.name}
+          onChange={(value) => { setText(value); setSelected(null); }}
+          onSelect={(queue) => { setSelected(queue); setText(queue.caption ?? queue.name); }}
+          error={text && !selected ? 'Please provide a value' : null}
+          testId="Select Queue"
+        />
+      </form>
+      <DialogButtons>
+        <StrokedButton onClick={() => onResult(null)} testId="CancelButton">CANCEL</StrokedButton>
+        <FlatButton onClick={() => selected && onResult(selected)} disabled={!selected} testId="EnqueueButton">ENQUEUE</FlatButton>
+      </DialogButtons>
+    </Modal>
+  );
 }
 
 /* ------------------------------ Delete / Reset ------------------------------ */

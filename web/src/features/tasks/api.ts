@@ -2,6 +2,7 @@ import { api } from '../../lib/api';
 import { EXCLUDED_KEY, PAGE_SIZE, type SortField, type TableFilters, type TaskCol, type TaskRow } from './model';
 import { withFallback } from '../../lib/async';
 
+export type QueueRef = { id: string; name: string; display_name?: string; system_tags?: string[]; caption?: string };
 export type ProjectOption = { id: string; name: string; company?: { id?: string } };
 export type BatchResult = { succeeded: Array<{ id: string; fields?: Record<string, unknown>; [key: string]: unknown }>; failed: Array<{ id: string; error?: { msg?: string } }> };
 
@@ -134,6 +135,33 @@ export async function fetchProjectOptions(search: string): Promise<ProjectOption
   return data.projects ?? [];
 }
 
+/** Lists queues for the enqueue dialogs. */
+export async function fetchQueues(): Promise<QueueRef[]> {
+  const data = await api<{ queues: QueueRef[] }>('queues.get_all_ex', { only_fields: ['id', 'name', 'display_name', 'system_tags'] });
+  return (data.queues ?? []).map((queue) => ({
+    ...queue,
+    caption: queue.display_name ? `${queue.display_name} (${queue.name})` : queue.name,
+  }));
+}
+
+/** Loads the script fields needed to warn about tasks without code. */
+export async function fetchTasksForEnqueue(ids: string[]): Promise<TaskRow[]> {
+  const data = await api<{ tasks: TaskRow[] }>('tasks.get_all_ex', { id: ids, only_fields: ['status', 'script.repository', 'script.entry_point', 'script.diff'] });
+  return data.tasks ?? [];
+}
+
+/** Enqueues tasks. */
+export const enqueueMany = (ids: string[], queue: QueueRef) =>
+  api<BatchResult & { queue_watched?: boolean }>('tasks.enqueue_many', {
+    ids,
+    queue: queue.id,
+    ...(!queue.id && { queue_name: queue.name }),
+    validate_tasks: true,
+    verify_watched_queue: true,
+  });
+
+/** Dequeues tasks. */
+export const dequeueMany = (ids: string[]) => api<BatchResult>('tasks.dequeue_many', { ids });
 /** Aborts tasks, optionally with their pipeline steps. */
 export const stopMany = (ids: string[], includePipelineSteps = false) => api<BatchResult>('tasks.stop_many', { ids, include_pipeline_steps: includePipelineSteps });
 /** Publishes tasks. */
@@ -187,6 +215,12 @@ export async function cloneTask(origin: TaskRow, data: CloneData) {
   });
 }
 
+/** Returns the display name of the queue a task is in. */
+export async function fetchQueueNameForTask(id: string): Promise<string | undefined> {
+  const data = await withFallback(api<{ queue?: { name?: string; display_name?: string } }>('queues.get_by_task_id', { task: id }), undefined);
+  return data?.queue?.display_name || data?.queue?.name;
+}
+
 /** Lists queued or running children of pipeline tasks. */
 export async function fetchRunningChildren(parents: string[]): Promise<TaskRow[]> {
   const data = await withFallback(api<{ tasks: TaskRow[] }>('tasks.get_all_ex', { page_size: 2000, only_fields: ['name', 'status'], status: ['queued', 'in_progress'], parent: parents }), { tasks: [] });
@@ -215,9 +249,10 @@ export type CreateTaskData = {
   vars: Array<{ key: string; value: string }>;
   docker: { image: string; args: string; script: string };
   output: string;
+  queue?: QueueRef | null;
 };
 
-/** Creates a task from the new-task dialog. */
+/** Creates a task from the new-task dialog and optionally enqueues it. */
 export async function createTask(projectId: string, data: CreateTaskData) {
   const response = await api<{ id: string }>('tasks.create', {
     project: projectId === '*' ? undefined : projectId,
@@ -247,13 +282,15 @@ export async function createTask(projectId: string, data: CreateTaskData) {
         .trimStart(),
     },
   });
-  return { id: response.id };
+  const queue = data.queue;
+  const enqueued = queue ? await api<{ queue_watched?: boolean }>('tasks.enqueue', { queue: queue.id, task: response.id, verify_watched_queue: true }) : undefined;
+  return { id: response.id, queueWatched: enqueued?.queue_watched };
 }
 
 export const EXPORT_FIELDS = [
   'id', 'name', 'user.name', 'parent.name', 'parent.project.name', 'project.name', 'company', 'type', 'status', 'status_changed', 'status_message', 'status_reason',
   'comment', 'user', 'created', 'started', 'completed', 'published', 'last_update', 'last_change', 'active_duration', 'tags', 'system_tags', 'container', 'runtime',
-  'script.repository', 'script.tag', 'script.version_num', 'script.branch', 'script.entry_point', 'script.working_dir', 'script.binary',
+  'execution.queue', 'script.repository', 'script.tag', 'script.version_num', 'script.branch', 'script.entry_point', 'script.working_dir', 'script.binary',
   'script.requirements', 'script.diff', 'hyperparams', 'configuration', 'models.output.name', 'models.output.model.name', 'models.output.model.design',
   'models.output.model.uri', 'models.output.model.framework', 'models.output.model.created', 'models.input.name', 'models.input.model.name',
   'models.input.model.design', 'models.input.model.uri', 'models.input.model.framework', 'models.input.model.created', 'models.input.model.task.id',

@@ -18,6 +18,7 @@ import (
 // Repositories groups the repository implementations backed by one client.
 type Repositories struct {
 	Tasks    *TaskRepository
+	Queues   *QueueRepository
 	Models   *ModelRepository
 	Projects *ProjectRepository
 	URLs     *URLScheduler
@@ -28,6 +29,7 @@ type Repositories struct {
 func NewRepositories(db *mongo.Database, fileserverPrefixes []string, now clock.NowFunc) Repositories {
 	return Repositories{
 		Tasks:    &TaskRepository{coll: db.Collection("task"), now: now},
+		Queues:   &QueueRepository{coll: db.Collection("queue"), now: now},
 		Models:   &ModelRepository{coll: db.Collection("model"), now: now},
 		Projects: &ProjectRepository{coll: db.Collection("project"), now: now},
 		URLs:     NewURLScheduler(db.Collection("url_to_delete"), fileserverPrefixes, now),
@@ -61,18 +63,20 @@ func BuildUpdate(u domain.Update) bson.D {
 }
 
 type taskDoc struct {
-	ID         string     `bson:"_id"`
-	Company    string     `bson:"company"`
-	Status     string     `bson:"status"`
-	Project    string     `bson:"project"`
-	Parent     string     `bson:"parent"`
-	Type       string     `bson:"type"`
-	SystemTags []string   `bson:"system_tags"`
-	Started    *time.Time `bson:"started"`
-	LastWorker string     `bson:"last_worker"`
-	LastUpdate *time.Time `bson:"last_update"`
-	Output     bson.M     `bson:"output"`
-	Execution  *struct {
+	ID            string     `bson:"_id"`
+	Company       string     `bson:"company"`
+	Status        string     `bson:"status"`
+	Project       string     `bson:"project"`
+	Parent        string     `bson:"parent"`
+	Type          string     `bson:"type"`
+	SystemTags    []string   `bson:"system_tags"`
+	Started       *time.Time `bson:"started"`
+	LastWorker    string     `bson:"last_worker"`
+	LastUpdate    *time.Time `bson:"last_update"`
+	EnqueueStatus string     `bson:"enqueue_status"`
+	Output        bson.M     `bson:"output"`
+	Execution     *struct {
+		Queue     string            `bson:"queue"`
 		Artifacts map[string]bson.M `bson:"artifacts"`
 	} `bson:"execution"`
 	Models *struct {
@@ -89,9 +93,10 @@ func (d taskDoc) toDomain() domain.Task {
 	t := domain.Task{
 		ID: d.ID, Company: d.Company, Status: d.Status, Project: d.Project, Parent: d.Parent,
 		Type: d.Type, SystemTags: d.SystemTags, Started: d.Started, LastWorker: d.LastWorker,
-		LastUpdate: d.LastUpdate, Output: map[string]any(d.Output),
+		LastUpdate: d.LastUpdate, EnqueueStatus: d.EnqueueStatus, Output: map[string]any(d.Output),
 	}
 	if d.Execution != nil {
+		t.Queue = d.Execution.Queue
 		if len(d.Execution.Artifacts) > 0 {
 			t.Artifacts = make(map[string]domain.Artifact, len(d.Execution.Artifacts))
 			for key, raw := range d.Execution.Artifacts {
@@ -222,6 +227,14 @@ func (r *TaskRepository) ListPipelineSteps(ctx context.Context, company, control
 	return out, nil
 }
 
+func (r *TaskRepository) ExistsIncludingPublic(ctx context.Context, company, id string) (bool, error) {
+	n, err := r.coll.CountDocuments(ctx, bson.M{"_id": id, "company": companyOrPublic(company)})
+	if err != nil {
+		return n > 0, fmt.Errorf("exists including public: count documents: %w", err)
+	}
+	return n > 0, nil
+}
+
 func (r *TaskRepository) CountPublishedChildren(ctx context.Context, parentID string) (int64, error) {
 	n, err := r.coll.CountDocuments(ctx, bson.M{"parent": parentID, "status": domain.StatusPublished})
 	if err != nil {
@@ -263,6 +276,21 @@ func (r *TaskRepository) TasksUsingInputModels(ctx context.Context, modelIDs []s
 type ProjectRepository struct {
 	coll *mongo.Collection
 	now  clock.NowFunc
+}
+
+func (r *ProjectRepository) Get(ctx context.Context, company, id string) (*domain.ProjectRef, error) {
+	var doc struct {
+		ID      string `bson:"_id"`
+		Company string `bson:"company"`
+	}
+	err := r.coll.FindOne(ctx, bson.M{"_id": id, "company": companyOrPublic(company)}).Decode(&doc)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get: decode: %w", err)
+	}
+	return &domain.ProjectRef{ID: doc.ID, Company: doc.Company}, nil
 }
 
 func (r *ProjectRepository) Touch(ctx context.Context, ids []string) error {
@@ -308,6 +336,18 @@ func (r *ModelRepository) ListByTask(ctx context.Context, taskID string) ([]doma
 
 func (r *ModelRepository) ListByIDs(ctx context.Context, ids []string) ([]domain.ModelRef, error) {
 	return r.find(ctx, bson.M{"_id": bson.M{"$in": ids}})
+}
+
+func (r *ModelRepository) ExistingIDs(ctx context.Context, company string, ids []string) ([]string, error) {
+	models, err := r.find(ctx, bson.M{"_id": bson.M{"$in": ids}, "company": companyOrPublic(company)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(models))
+	for i, m := range models {
+		out[i] = m.ID
+	}
+	return out, nil
 }
 
 func (r *ModelRepository) GetOwned(ctx context.Context, company, id string) (*domain.ModelRef, error) {

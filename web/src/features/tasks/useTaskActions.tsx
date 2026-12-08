@@ -4,19 +4,19 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../../components/ui';
 import { routes } from '../../lib/routes';
 import {
-  archiveMany, cloneTask, deleteMany, exportTask, fetchRunningChildren,
-  moveTasks, publishMany, resetMany, stopMany, unarchiveMany, updateTags, type BatchResult, type CloneData,
+  archiveMany, cloneTask, deleteMany, dequeueMany, enqueueMany, exportTask, fetchQueueNameForTask, fetchRunningChildren,
+  moveTasks, publishMany, resetMany, stopMany, unarchiveMany, updateTags, type BatchResult, type CloneData, type QueueRef,
 } from './api';
 import {
-  AbortChildrenDialog, CloneDialog, ConfirmDialog, DeleteResetDialog, DialogButtons, DIALOG_MD, MoveDialog, StrokedButton, TaskNames,
+  AbortChildrenDialog, CloneDialog, ConfirmDialog, DeleteResetDialog, DialogButtons, DIALOG_MD, MoveDialog, SelectQueueDialog, setPreviouslyUsedQueue, StrokedButton, TaskNames,
 } from './dialogs';
 import { isArchived, type TaskRow } from './model';
-import { forAbort, forAbortAllChildren, forArchive, forDelete, forMoveTo, forPublish, forReset } from './selection';
+import { forAbort, forAbortAllChildren, forArchive, forDelete, forDequeue, forEnqueue, forMoveTo, forPublish, forReset, forRetry } from './selection';
 import { notify } from './toast';
 import { parseJson } from '../../lib/json';
 
 export type TaskActionType =
-  | 'abort' | 'publish' | 'reset' | 'archive' | 'restore' | 'delete' | 'move' | 'clone' | 'tag' | 'untag';
+  | 'enqueue' | 'dequeue' | 'abort' | 'publish' | 'reset' | 'archive' | 'restore' | 'delete' | 'move' | 'clone' | 'tag' | 'untag';
 
 export type TaskDoneInfo = {
   type: TaskActionType;
@@ -32,7 +32,7 @@ const readNever = (): string[] => {
 };
 const addNever = (id: string) => localStorage.setItem(NEVER_SHOW_KEY, JSON.stringify([...new Set([...readNever(), id])]));
 
-const PAST: Record<string, string> = { abort: 'aborted', archive: 'archived', restore: 'restored', delete: 'deleted', reset: 'reset', publish: 'published' };
+const PAST: Record<string, string> = { abort: 'aborted', archive: 'archived', restore: 'restored', delete: 'deleted', dequeue: 'dequeued', enqueue: 'enqueued', reset: 'reset', publish: 'published' };
 
 function failureReason(item: { id: string; error?: { msg?: string } }) {
   return item.error?.msg ?? 'Unknown error';
@@ -121,6 +121,50 @@ export function useTaskActions({ projectId, onDone }: { projectId?: string | nul
       finish({ type: 'archive', ids: res.succeeded.map((item) => item.id), reload: true });
     } catch (error) {
       fail(`Failed To ${restoring ? 'Restore' : 'Archive'} Tasks`, error);
+    }
+  }, [fail, finish, notifyBatch, show]);
+
+  const enqueue = useCallback(async (tasks: TaskRow[], retry = false) => {
+    const selected = (retry ? forRetry(tasks) : forEnqueue(tasks)).selected;
+    if (selected.length === 0) return;
+    const queue = await show<QueueRef | null>((resolve) => <SelectQueueDialog tasks={selected} retry={retry} onResult={resolve} />);
+    if (!queue) return;
+    setPreviouslyUsedQueue(queue);
+    try {
+      const res = await enqueueMany(selected.map((task) => task.id), queue);
+      notifyBatch(res, 'enqueue', selected);
+      finish({ type: 'enqueue', ids: res.succeeded.map((item) => item.id), changes: res.succeeded.map((item) => ({ id: item.id, fields: item.fields })) });
+      if (res.queue_watched === false) {
+        const never = readNever().includes('orphanedQueue');
+        if (!never) {
+          await show<{ yes: boolean; never?: boolean }>((resolve) => (
+            <ConfirmDialog title="NO WORKERS IN QUEUE" iconClass="al-ico-alert" yes="OK" no="Close" extra onResult={(yes, neverAgain) => { if (neverAgain) addNever('orphanedQueue'); resolve({ yes }); }}>
+              There are no workers listening to the queue <b>{queue.display_name || queue.name}</b>. The task will remain pending until a worker is assigned to it.
+            </ConfirmDialog>
+          ));
+        }
+      }
+    } catch (error) {
+      fail('Enqueue failed', error);
+    }
+  }, [fail, finish, notifyBatch, show]);
+
+  const dequeue = useCallback(async (tasks: TaskRow[]) => {
+    const selected = forDequeue(tasks).selected;
+    if (selected.length === 0) return;
+    const queueName = await fetchQueueNameForTask(selected[0].id);
+    const yes = await show<boolean>((resolve) => (
+      <ConfirmDialog title="Dequeue Task" iconClass="al-ico-alert" yes="Dequeue" onResult={(value) => resolve(value)}>
+        <div><TaskNames tasks={selected} /> will be removed from the {queueName ? <b>{queueName}</b> : null} execution queue.</div>
+      </ConfirmDialog>
+    ));
+    if (!yes) return;
+    try {
+      const res = await dequeueMany(selected.map((task) => task.id));
+      notifyBatch(res, 'dequeue', selected);
+      finish({ type: 'dequeue', ids: res.succeeded.map((item) => item.id), changes: res.succeeded.map((item) => ({ id: item.id, fields: item.fields })) });
+    } catch (error) {
+      fail('Dequeue failed', error);
     }
   }, [fail, finish, notifyBatch, show]);
 
@@ -269,7 +313,7 @@ export function useTaskActions({ projectId, onDone }: { projectId?: string | nul
 
   return {
     dialog,
-    actions: { archive, abort, abortAllChildren, publish, reset, remove, move, clone, addTag, removeTag, compare, details, fullScreen, exportTask },
+    actions: { archive, enqueue, dequeue, abort, abortAllChildren, publish, reset, remove, move, clone, addTag, removeTag, compare, details, fullScreen, exportTask },
   };
 }
 

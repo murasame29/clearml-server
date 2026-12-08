@@ -1094,6 +1094,11 @@
   color: var(--color-on-surface-variant);
 }
 
+.tk-enqueue-text {
+  margin: 14px 0 0;
+  color: var(--color-on-surface-variant);
+}
+
 .tk-error-text, .tk-error-reason {
   color: var(--color-error);
   font-size: 12px;

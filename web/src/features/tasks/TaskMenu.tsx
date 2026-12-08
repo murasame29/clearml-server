@@ -203,6 +203,9 @@ export function TaskMenu({ task, tasks, projectId, anchor, onClose, onDone, tabl
             disabled={data.archive.disable}
             onClick={run(() => actions.archive(selection))}
           />
+          {!data.enqueue.disable && !archived ? <MenuItem icon={ICONS.enqueue} label={text(data.enqueue.available, 'Enqueue')} testId="Enqueue Option" onClick={run(() => actions.enqueue(selection))} /> : null}
+          {!data.retry.disable && !archived ? <MenuItem icon={ICONS.retry} label={text(data.retry.available, 'Retry')} testId="Retry Option" onClick={run(() => actions.enqueue(selection, true))} /> : null}
+          {!data.dequeue.disable ? <MenuItem icon={ICONS.dequeue} label={text(data.dequeue.available, 'Dequeue')} testId="Dequeue Option" onClick={run(() => actions.dequeue(selection))} /> : null}
           <MenuItem icon={ICONS.reset} label={text(data.reset.available, 'Reset')} testId="Reset Option" disabled={data.reset.disable} onClick={run(() => actions.reset(selection))} />
           <MenuItem icon={ICONS.abort} label={text(data.abort.available, 'Abort')} testId="Abort Option" disabled={data.abort.disable} onClick={run(() => actions.abort(selection))} />
           {!data.abortAllChildren.disable ? <MenuItem icon={ICONS.abortAll} label={text(data.abortAllChildren.available, 'Abort All Children')} onClick={run(() => actions.abortAllChildren(selection))} /> : null}

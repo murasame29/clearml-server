@@ -7,13 +7,16 @@ import (
 	"time"
 )
 
-// Deps are the collaborators of Service. Events and URLs may be nil.
+// Deps are the collaborators of Service. Events, Workers, URLs and Metrics may be nil.
 type Deps struct {
 	Tasks    TaskRepository
+	Queues   QueueRepository
 	Models   ModelRepository
 	Projects ProjectRepository
 	Events   EventService
+	Workers  WorkerService
 	URLs     URLScheduler
+	Metrics  QueueMetrics
 	Config   Config
 	Clock    func() time.Time
 	Logger   *slog.Logger
@@ -22,10 +25,13 @@ type Deps struct {
 // Service implements the task lifecycle operations of the Python tasks service.
 type Service struct {
 	tasks    TaskRepository
+	queues   QueueRepository
 	models   ModelRepository
 	projects ProjectRepository
 	events   EventService
+	workers  WorkerService
 	urls     URLScheduler
+	metrics  QueueMetrics
 	cfg      Config
 	clock    func() time.Time
 	log      *slog.Logger
@@ -42,8 +48,8 @@ func NewService(d Deps) *Service {
 		logger = slog.Default()
 	}
 	return &Service{
-		tasks: d.Tasks, models: d.Models, projects: d.Projects,
-		events: d.Events, urls: d.URLs,
+		tasks: d.Tasks, queues: d.Queues, models: d.Models, projects: d.Projects,
+		events: d.Events, workers: d.Workers, urls: d.URLs, metrics: d.Metrics,
 		cfg: cfg, clock: d.Clock, log: logger,
 	}
 }

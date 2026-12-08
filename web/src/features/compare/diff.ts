@@ -143,12 +143,12 @@ type ConfigItem = { name?: string; type?: string; value?: string; description?: 
 export type RawTask = {
   id: string; name: string; status: string; last_iteration?: number; last_update?: string; last_change?: string;
   created?: string; started?: string; completed?: string; active_duration?: number;
-  status_message?: string; status_reason?: string;
+  status_message?: string; status_reason?: string; last_worker?: string;
   project?: { id?: string; name?: string }; tags?: string[]; system_tags?: string[];
   user?: { name?: string }; parent?: { name?: string };
   runtime?: Record<string, JsonValue>;
   models?: { input?: RawModelRef[]; output?: RawModelRef[] };
-  execution?: { artifacts?: RawArtifact[] };
+  execution?: { queue?: { name?: string; display_name?: string }; artifacts?: RawArtifact[] };
   script?: {
     binary?: string; repository?: string; working_dir?: string; entry_point?: string; branch?: string; version_num?: string; tag?: string;
     diff?: string | string[]; requirements?: { pip?: string | string[] };
@@ -220,6 +220,8 @@ function revertInfo(task: RawTask): JsonObject {
     'last update at': formatDetailDate(task.last_update),
     'completed at': formatDetailDate(task.completed),
     'run time': durationPipe(task.active_duration) || NA,
+    queue: task.execution?.queue?.display_name || task.execution?.queue?.name || NA,
+    worker: task.last_worker || NA,
     'created by': task.user?.name || NA,
     'parent task': task.parent?.name || NA,
     project: task.project?.name || NA,

@@ -22,7 +22,7 @@ func (s *Service) handler(fn endpointFunc) model.Handler {
 		if err != nil {
 			return toResponse(err)
 		}
-		if s.tasks == nil || s.models == nil || s.projects == nil {
+		if s.tasks == nil || s.queues == nil || s.models == nil || s.projects == nil {
 			return toResponse(errNotConfigured("task repositories"))
 		}
 		data := req.Data
@@ -157,6 +157,120 @@ func (s *Service) pingHandler(ctx context.Context, a Actor, data map[string]any)
 	return map[string]any{}, nil
 }
 
+func (s *Service) queueWatched(ctx context.Context, company string, fields map[string]any) (*bool, error) {
+	queueID, _ := fields["execution.queue"].(string)
+	if queueID == "" {
+		return nil, nil
+	}
+	if s.workers == nil {
+		return nil, errNotConfigured("workers service")
+	}
+	watched, err := s.workers.QueueHasWorkers(ctx, company, queueID)
+	if err != nil {
+		return nil, err
+	}
+	return &watched, nil
+}
+
+func (s *Service) enqueueHandler(ctx context.Context, a Actor, data map[string]any) (any, error) {
+	req, err := parseEnqueue(data)
+	if err != nil {
+		return nil, err
+	}
+	if req.VerifyWatchedQueue && !req.UpdateExecutionQueue {
+		return nil, errValidation("verify_watched_queue cannot be used with update_execution_queue=False")
+	}
+	res, err := s.enqueueTask(ctx, a, req.Task, enqueueParams{
+		QueueID: req.Queue, QueueName: req.QueueName, Message: req.StatusMessage,
+		Reason: req.StatusReason, Force: req.Force, UpdateExecutionQueue: req.UpdateExecutionQueue,
+	})
+	if err != nil {
+		return nil, err
+	}
+	body := updateBody(&res.Res)
+	body["queued"] = res.Queued
+	if req.VerifyWatchedQueue {
+		watched, err := s.queueWatched(ctx, a.Company, res.Res.Fields)
+		if err != nil {
+			return nil, err
+		}
+		if watched != nil {
+			body["queue_watched"] = *watched
+		}
+	}
+	return body, nil
+}
+
+func (s *Service) enqueueManyHandler(ctx context.Context, a Actor, data map[string]any) (any, error) {
+	req, err := parseEnqueueMany(data)
+	if err != nil {
+		return nil, err
+	}
+	results, failures, err := runBatch(req.IDs, func(id string) (*EnqueueResult, error) {
+		return s.enqueueTask(ctx, a, id, enqueueParams{
+			QueueID: req.Queue, QueueName: req.QueueName, Message: req.StatusMessage,
+			Reason: req.StatusReason, Validate: req.ValidateTasks, UpdateExecutionQueue: true,
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	body := map[string]any{"failed": failures}
+	if req.VerifyWatchedQueue && len(results) > 0 {
+		watched, err := s.queueWatched(ctx, a.Company, results[0].val.Res.Fields)
+		if err != nil {
+			return nil, err
+		}
+		if watched != nil {
+			body["queue_watched"] = *watched
+		}
+	}
+	succeeded := make([]map[string]any, 0, len(results))
+	for _, r := range results {
+		item := updateBody(&r.val.Res)
+		item["id"] = r.id
+		item["queued"] = r.val.Queued != 0
+		succeeded = append(succeeded, item)
+	}
+	body["succeeded"] = succeeded
+	return body, nil
+}
+
+func (s *Service) dequeueHandler(ctx context.Context, a Actor, data map[string]any) (any, error) {
+	req, err := parseDequeue(data)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.dequeueTask(ctx, a, req.Task, req.StatusMessage, req.StatusReason, req.RemoveFromAllQueues, req.NewStatus)
+	if err != nil {
+		return nil, err
+	}
+	body := updateBody(&res.Res)
+	body["dequeued"] = res.Dequeued
+	return body, nil
+}
+
+func (s *Service) dequeueManyHandler(ctx context.Context, a Actor, data map[string]any) (any, error) {
+	req, err := parseDequeueMany(data)
+	if err != nil {
+		return nil, err
+	}
+	results, failures, err := runBatch(req.IDs, func(id string) (*DequeueResult, error) {
+		return s.dequeueTask(ctx, a, id, req.StatusMessage, req.StatusReason, req.RemoveFromAllQueues, req.NewStatus)
+	})
+	if err != nil {
+		return nil, err
+	}
+	succeeded := make([]map[string]any, 0, len(results))
+	for _, r := range results {
+		item := updateBody(&r.val.Res)
+		item["id"] = r.id
+		item["dequeued"] = r.val.Dequeued != 0
+		succeeded = append(succeeded, item)
+	}
+	return map[string]any{"succeeded": succeeded, "failed": failures}, nil
+}
+
 func (s *Service) resetHandler(ctx context.Context, a Actor, data map[string]any) (any, error) {
 	req, err := parseReset(data)
 	if err != nil {
@@ -170,7 +284,12 @@ func (s *Service) resetHandler(ctx context.Context, a Actor, data map[string]any
 	if err != nil {
 		return nil, err
 	}
+	dequeued := map[string]any{}
+	if out.Dequeued != nil {
+		dequeued["removed"] = *out.Dequeued
+	}
 	body := updateBody(out.Res)
+	body["dequeued"] = dequeued
 	body["events"] = map[string]any{}
 	body["deleted_models"] = out.Cleanup.DeletedModels
 	// Python's reset response schema renders the omitted urls as an empty object.
@@ -199,6 +318,7 @@ func (s *Service) resetManyHandler(ctx context.Context, a Actor, data map[string
 		targets = append(targets, resetTarget{taskID: r.id, cleanup: r.val.Cleanup})
 		item := updateBody(r.val.Res)
 		item["id"] = r.id
+		item["dequeued"] = r.val.Dequeued != nil && *r.val.Dequeued != 0
 		item["deleted_models"] = r.val.Cleanup.DeletedModels
 		item["urls"] = map[string]any{}
 		if req.ReturnFileURLs {

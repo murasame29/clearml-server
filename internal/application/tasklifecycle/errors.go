@@ -15,6 +15,10 @@ func errInvalidTaskID(args ...any) *APIError {
 	return apierr.InvalidTaskID.New("", args...)
 }
 
+func errInvalidTaskIDExtra(extra string, args ...any) *APIError {
+	return apierr.InvalidTaskID.New(extra, args...)
+}
+
 func errInvalidTaskStatus(extra string, args ...any) *APIError {
 	return apierr.InvalidTaskStatus.New(extra, args...)
 }
@@ -31,12 +35,40 @@ func errInvalidID(args ...any) *APIError {
 	return apierr.InvalidID.New("", args...)
 }
 
+func errMissingRequiredFields(extra string, args ...any) *APIError {
+	return apierr.MissingRequiredFields.New(extra, args...)
+}
+
 func errNoWritePermission(extra string) *APIError {
 	return apierr.NoWritePermission.New(extra)
 }
 
+func errInvalidQueueID(args ...any) *APIError {
+	return apierr.InvalidQueueID.New("", args...)
+}
+
+func errInvalidQueueOrTaskNotQueued(args ...any) *APIError {
+	return apierr.InvalidQueueOrTaskNotQueued.New("", args...)
+}
+
+func errTaskAlreadyQueued(args ...any) *APIError {
+	return apierr.TaskAlreadyQueued.New("", args...)
+}
+
+func errNoDefaultQueue() *APIError {
+	return apierr.NoDefaultQueue.New("")
+}
+
+func errMultipleDefaultQueues(queues []string) *APIError {
+	return apierr.MultipleDefaultQueues.New("", "queues", queues)
+}
+
 func errTaskCannotBeDeleted(extra string, args ...any) *APIError {
 	return apierr.TaskCannotBeDeleted.New(extra, args...)
+}
+
+func errInvalidProjectID(args ...any) *APIError {
+	return apierr.InvalidProjectID.New("", args...)
 }
 
 func errInvalidModelID(args ...any) *APIError {
@@ -45,6 +77,10 @@ func errInvalidModelID(args ...any) *APIError {
 
 func errModelIsReady(args ...any) *APIError {
 	return apierr.ModelIsReady.New("", args...)
+}
+
+func errDataValidation(extra string) *APIError {
+	return apierr.DataValidationError.New(extra)
 }
 
 func errInternal(extra string) *APIError {

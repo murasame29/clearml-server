@@ -78,6 +78,17 @@ export type Model = {
   labels?: Record<string, unknown>;
 };
 
+export type Queue = {
+  id: string;
+  name: string;
+  display_name?: string;
+  entries?: { task: string; added?: string }[];
+  created?: string;
+  last_update?: string;
+  tags?: string[];
+  metadata?: Record<string, unknown>;
+};
+
 export type ServerInfo = {
   version: string;
   build: string;

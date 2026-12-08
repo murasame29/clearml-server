@@ -16,24 +16,28 @@ type env struct {
 	svc      *Service
 	registry *registry.Registry
 	tasks    *fakeTasks
+	queues   *fakeQueues
 	models   *fakeModels
 	projects *fakeProjects
 	events   *fakeEvents
 	urls     *fakeURLs
+	workers  fakeWorkers
 }
 
 func newEnv(t *testing.T, tasks ...*Task) *env {
 	t.Helper()
 	e := &env{
 		tasks:    newFakeTasks(tasks...),
+		queues:   newFakeQueues(&Queue{ID: "q1", Name: "default-q"}, &Queue{ID: "q2", Name: "other"}),
 		models:   newFakeModels(),
-		projects: &fakeProjects{},
+		projects: &fakeProjects{projects: map[string]ProjectRef{"p1": {ID: "p1", Company: "acme"}, "pub": {ID: "pub"}}},
 		events:   &fakeEvents{},
 		urls:     &fakeURLs{},
+		workers:  fakeWorkers{watched: true},
 	}
 	e.svc = NewService(Deps{
-		Tasks: e.tasks, Models: e.models, Projects: e.projects,
-		Events: e.events, URLs: e.urls,
+		Tasks: e.tasks, Queues: e.queues, Models: e.models, Projects: e.projects,
+		Events: e.events, Workers: e.workers, URLs: e.urls,
 		Config: DefaultConfig(), Clock: func() time.Time { return testNow },
 	})
 	e.registry = registry.New()
@@ -286,21 +290,26 @@ func TestStop(t *testing.T) {
 		task       Task
 		wantStatus string
 		wantMsg    string
+		wantQueued bool
 	}{
 		{name: "running with worker is only asked to stop", task: Task{ID: "t1", Status: StatusInProgress, LastWorker: "w", LastUpdate: &recent}, wantStatus: StatusInProgress, wantMsg: "stopping"},
 		{name: "development task stops immediately", task: Task{ID: "t1", Status: StatusInProgress, LastWorker: "w", LastUpdate: &recent, SystemTags: []string{"development"}}, wantStatus: StatusStopped, wantMsg: "Stopped by Jane"},
 		{name: "stale worker stops immediately", task: Task{ID: "t1", Status: StatusInProgress, LastWorker: "w", LastUpdate: &stale}, wantStatus: StatusStopped, wantMsg: "Stopped by Jane"},
 		{name: "no worker stops immediately", task: Task{ID: "t1", Status: StatusInProgress}, wantStatus: StatusStopped, wantMsg: "Stopped by Jane"},
-		{name: "legacy queued task is stopped", task: Task{ID: "t1", Status: StatusQueued}, wantStatus: StatusStopped, wantMsg: "Stopped by Jane"},
+		{name: "queued task is dequeued and stopped", task: Task{ID: "t1", Status: StatusQueued, Queue: "q1"}, wantStatus: StatusStopped, wantMsg: "Stopped by Jane", wantQueued: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			task := tc.task
 			e := newEnv(t, &task)
+			e.queues.queues["q1"].Entries = []QueueEntry{{Task: "t1"}}
 			body := okBody(t, e.call(t, "tasks.stop", map[string]any{"task": "t1", "status_reason": "r"}))
 			fields := fieldsOf(t, body)
 			if fields["status"] != tc.wantStatus || fields["status_message"] != tc.wantMsg || fields["status_reason"] != "r" {
 				t.Fatalf("unexpected fields %v", fields)
+			}
+			if tc.wantQueued && e.queues.has("q1", "t1") {
+				t.Fatal("task still in queue")
 			}
 		})
 	}
