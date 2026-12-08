@@ -41,14 +41,6 @@ func (r *ServerRepository) ServerUUID(ctx context.Context) (string, error) {
 	return "", nil
 }
 
-func (r *ServerRepository) QueueCount(ctx context.Context, companyID string) (int64, error) {
-	count, err := r.backend.Collection("queue").CountDocuments(ctx, bson.M{"company": companyID})
-	if err != nil {
-		return 0, fmt.Errorf("count queues: %w", err)
-	}
-	return count, nil
-}
-
 func (r *ServerRepository) UserCount(ctx context.Context, companyID string) (int64, error) {
 	count, err := r.auth.Collection("user").CountDocuments(ctx, bson.M{"company": companyID})
 	if err != nil {
@@ -57,23 +49,17 @@ func (r *ServerRepository) UserCount(ctx context.Context, companyID string) (int
 	return count, nil
 }
 
-func (r *ServerRepository) ExperimentStats(ctx context.Context, companyID string, workers []string) (map[string]port.ExperimentStats, []string, error) {
-	match := bson.M{
-		"company":     companyID,
-		"started":     bson.M{"$exists": true, "$ne": nil},
-		"last_update": bson.M{"$exists": true, "$ne": nil},
-		"status":      bson.M{"$nin": bson.A{"created", "queued"}},
-	}
-	var groupID any
-	if len(workers) > 0 {
-		match["last_worker"] = bson.M{"$in": workers}
-		groupID = "$last_worker"
-	}
+func (r *ServerRepository) ExperimentStats(ctx context.Context, companyID string) (port.ExperimentStats, bool, error) {
 	pipeline := mongo.Pipeline{
-		{{Key: "$match", Value: match}},
-		{{Key: "$project", Value: bson.M{"last_worker": 1, "last_update": 1, "started": 1, "last_iteration": 1}}},
+		{{Key: "$match", Value: bson.M{
+			"company":     companyID,
+			"started":     bson.M{"$exists": true, "$ne": nil},
+			"last_update": bson.M{"$exists": true, "$ne": nil},
+			"status":      bson.M{"$nin": bson.A{"created", "queued"}},
+		}}},
+		{{Key: "$project", Value: bson.M{"last_update": 1, "started": 1, "last_iteration": 1}}},
 		{{Key: "$group", Value: bson.M{
-			"_id":   groupID,
+			"_id":   nil,
 			"count": bson.M{"$sum": 1},
 			"avg_run_time_sec": bson.M{"$avg": bson.M{"$divide": bson.A{
 				bson.M{"$subtract": bson.A{"$last_update", "$started"}}, 1000,
@@ -88,29 +74,22 @@ func (r *ServerRepository) ExperimentStats(ctx context.Context, companyID string
 	}
 	cursor, err := r.backend.Collection("task").Aggregate(ctx, pipeline)
 	if err != nil {
-		return nil, nil, fmt.Errorf("aggregate experiment stats: %w", err)
+		return port.ExperimentStats{}, false, fmt.Errorf("aggregate experiment stats: %w", err)
 	}
 	var rows []struct {
-		ID            *string  `bson:"_id"`
 		Count         int64    `bson:"count"`
 		AvgRunTimeSec *float64 `bson:"avg_run_time_sec"`
 		AvgIterations *float64 `bson:"avg_iterations"`
 	}
 	if err := cursor.All(ctx, &rows); err != nil {
-		return nil, nil, fmt.Errorf("read experiment stats: %w", err)
+		return port.ExperimentStats{}, false, fmt.Errorf("read experiment stats: %w", err)
 	}
-	stats := make(map[string]port.ExperimentStats, len(rows))
-	order := make([]string, 0, len(rows))
-	for _, row := range rows {
-		key := ""
-		if row.ID != nil {
-			key = *row.ID
-		}
-		stats[key] = port.ExperimentStats{Count: row.Count, AvgRunTimeSec: row.AvgRunTimeSec, AvgIterations: row.AvgIterations}
-		order = append(order, key)
+	if len(rows) == 0 {
+		return port.ExperimentStats{}, false, nil
 	}
-	return stats, order, nil
+	return port.ExperimentStats{Count: rows[0].Count, AvgRunTimeSec: rows[0].AvgRunTimeSec, AvgIterations: rows[0].AvgIterations}, true, nil
 }
+
 func (r *ServerRepository) StatsOption(ctx context.Context, companyID string) (port.StatsOption, error) {
 	var doc struct {
 		Defaults struct {

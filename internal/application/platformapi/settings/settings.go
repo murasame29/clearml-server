@@ -19,16 +19,8 @@ type Settings struct {
 	FixedUsersEnabled bool
 	Guest             Guest
 
-	WorkersAutoRegister          bool
-	WorkersAutoUnregister        bool
-	WorkersDefaultTimeout        int
-	WorkersDefaultTimeoutSec     int
-	WorkersMinChartIntervalSec   int
-	WorkersMaxMetricsConcurrency int
-
-	StatisticsSupported        bool
-	StatisticsReportHours      int
-	AgentRelevantThresholdDays int
+	StatisticsSupported   bool
+	StatisticsReportHours int
 
 	Version        string
 	Build          string
@@ -79,16 +71,8 @@ func Load(api APIServer, getenv func(string) string) Settings {
 			Name:     e.str("Guest", "services", "auth", "fixed_users", "guest", "name"),
 		},
 
-		WorkersAutoRegister:          e.boolv(true, "apiserver", "workers", "auto_register"),
-		WorkersAutoUnregister:        e.boolv(true, "apiserver", "workers", "auto_unregister"),
-		WorkersDefaultTimeout:        e.intv(600, "apiserver", "workers", "default_timeout"),
-		WorkersDefaultTimeoutSec:     e.intv(600, "services", "workers", "default_worker_timeout_sec"),
-		WorkersMinChartIntervalSec:   e.intv(40, "services", "workers", "min_chart_interval_sec"),
-		WorkersMaxMetricsConcurrency: e.intv(4, "services", "events", "events_retrieval", "max_metrics_concurrency"),
-
-		StatisticsSupported:        e.boolv(true, "apiserver", "statistics", "supported"),
-		StatisticsReportHours:      e.intv(24, "apiserver", "statistics", "report_interval_hours"),
-		AgentRelevantThresholdDays: e.intv(30, "apiserver", "statistics", "agent_relevant_threshold_days"),
+		StatisticsSupported:   e.boolv(true, "apiserver", "statistics", "supported"),
+		StatisticsReportHours: e.intv(24, "apiserver", "statistics", "report_interval_hours"),
 
 		Version:        firstNonEmpty(getenv("CLEARML_SERVER_VERSION"), getenv("TRAINS_SERVER_VERSION"), defaultVersion),
 		Build:          firstNonEmpty(getenv("CLEARML_SERVER_BUILD"), getenv("TRAINS_SERVER_BUILD")),
@@ -127,21 +111,9 @@ func (s Settings) ConfigTree() map[string]any {
 				"default_expiration_sec":   s.DefaultExpirationSec,
 				"fixed_users":              map[string]any{"enabled": s.FixedUsersEnabled},
 			},
-			"workers": map[string]any{
-				"auto_register":   s.WorkersAutoRegister,
-				"auto_unregister": s.WorkersAutoUnregister,
-				"default_timeout": s.WorkersDefaultTimeout,
-			},
 			"statistics": map[string]any{
-				"supported":                     s.StatisticsSupported,
-				"report_interval_hours":         s.StatisticsReportHours,
-				"agent_relevant_threshold_days": s.AgentRelevantThresholdDays,
-			},
-		},
-		"services": map[string]any{
-			"workers": map[string]any{
-				"default_worker_timeout_sec": s.WorkersDefaultTimeoutSec,
-				"min_chart_interval_sec":     s.WorkersMinChartIntervalSec,
+				"supported":             s.StatisticsSupported,
+				"report_interval_hours": s.StatisticsReportHours,
 			},
 		},
 	}

@@ -174,8 +174,6 @@ scenario_concurrent() {
   done
   [ "$up" = 3 ]
   check "all three replicas are running without restarts" $?
-  [ "$(mongo_eval rep 'db.getSiblingDB("backend").queue.countDocuments({name:"default"})')" = 1 ]
-  check "exactly one default queue" $?
   [ "$populated" = 1 ]
   check "pre-populate runs on exactly one replica" $?
 }

@@ -10,7 +10,7 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
 ENV CGO_ENABLED=0 GOFLAGS=-trimpath
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    for c in apiserver fileserver async-delete healthprobe; do \
+    for c in apiserver fileserver async-delete launcher healthprobe; do \
       go build -ldflags="-s -w" -o /out/$c ./cmd/$c || exit 1; \
     done && \
     mkdir -p /out/rootfs/mnt/fileserver /out/rootfs/var/log/clearml /out/rootfs/opt/clearml/config
@@ -42,3 +42,7 @@ ENTRYPOINT ["/usr/local/bin/fileserver"]
 FROM base AS async-delete
 COPY --from=build /out/async-delete /usr/local/bin/async-delete
 ENTRYPOINT ["/usr/local/bin/async-delete"]
+
+FROM base AS launcher
+COPY --from=build /out/launcher /usr/local/bin/launcher
+ENTRYPOINT ["/usr/local/bin/launcher"]

@@ -28,18 +28,16 @@ type (
 	Artifact          = domain.Artifact
 	Task              = domain.Task
 	Update            = domain.Update
-	QueueEntry        = domain.QueueEntry
 	Queue             = domain.Queue
 	ModelRef          = domain.ModelRef
 	ProjectRef        = domain.ProjectRef
 	TaskRepository    = domain.TaskRepository
 	QueueRepository   = domain.QueueRepository
+	LaunchRequests    = domain.LaunchRequests
 	ModelRepository   = domain.ModelRepository
 	ProjectRepository = domain.ProjectRepository
 	EventService      = domain.EventService
-	WorkerService     = domain.WorkerService
 	URLScheduler      = domain.URLScheduler
-	QueueMetrics      = domain.QueueMetrics
 	Config            = domain.Config
 )
 

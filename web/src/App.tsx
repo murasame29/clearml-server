@@ -13,7 +13,6 @@ const SettingsPage = lazyNamed(async () => (await import('./pages/SettingsPage')
 const ProjectRoutes = lazyNamed(async () => (await import('./routes/ProjectRoutes')).ProjectRoutes);
 const PipelinesRoutes = lazyNamed(async () => (await import('./routes/PipelinesRoutes')).PipelinesRoutes);
 const ReportsRoutes = lazyNamed(async () => (await import('./routes/ReportsRoutes')).ReportsRoutes);
-const WorkersQueuesRoutes = lazyNamed(async () => (await import('./routes/WorkersQueuesRoutes')).WorkersQueuesRoutes);
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -40,7 +39,6 @@ export function App() {
       <Route path="/projects/*" element={<Protected><ProjectRoutes /></Protected>} />
       <Route path="/reports/*" element={<Protected><ReportsRoutes /></Protected>} />
       <Route path="/pipelines/*" element={<Protected><PipelinesRoutes /></Protected>} />
-      <Route path="/workers-and-queues/*" element={<Protected><WorkersQueuesRoutes /></Protected>} />
       <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
       <Route path="/settings/:section" element={<Protected><SettingsPage /></Protected>} />
       {/* Pre-official React URLs kept as redirects. */}
@@ -48,8 +46,6 @@ export function App() {
       <Route path="/experiments/:id" element={<LegacyRedirect to={(id) => routes.task(id)} />} />
       <Route path="/models" element={<Navigate to={`${routes.models()}${search}`} replace />} />
       <Route path="/models/:id" element={<LegacyRedirect to={(id) => routes.model(id)} />} />
-      <Route path="/queues" element={<Navigate to={routes.queues()} replace />} />
-      <Route path="/workers" element={<Navigate to={routes.workers()} replace />} />
       <Route path="*" element={<Protected><div className="empty-state"><h3>Page not found</h3><p>The requested ClearML page does not exist.</p></div></Protected>} />
     </Routes>
   );

@@ -13,7 +13,7 @@ internal/infrastructure → internal/application → internal/model
 
 - `internal/model`: ドメイン型、インターフェース、エラー。外部技術に依存しない。
 - `internal/application`: ユースケースと port。インフラ実装を import しない。
-- `internal/infrastructure`: MongoDB / Redis / Elasticsearch / 認証などの実装。
+- `internal/infrastructure`: MongoDB / Elasticsearch / 認証などの実装。
 - `internal/container`: 実装を生成し、application の port に注入する composition root。
 
 workload-knocker の `internal/workload/model` がインターフェースを定義し、
@@ -24,12 +24,12 @@ workload-knocker の `internal/workload/model` がインターフェースを定
 | 層 | import してよいもの | import してはいけないもの |
 | --- | --- | --- |
 | `internal/model` | 標準ライブラリと `internal/model` 配下 | 外部モジュール全般、`internal/config`、`internal/infrastructure`、`internal/container` |
-| `internal/application` | 標準ライブラリ、`internal/model`、`internal/application` | DB / キャッシュ / 検索 / クラウド SDK のドライバ（mongo-driver、go-redis、go-elasticsearch、aws / gcs / azure SDK など）、`internal/config`、`internal/infrastructure`、`internal/container` |
+| `internal/application` | 標準ライブラリ、`internal/model`、`internal/application` | DB / キャッシュ / 検索 / クラウド SDK のドライバ（mongo-driver、go-elasticsearch、aws / gcs / azure SDK など）、`internal/config`、`internal/infrastructure`、`internal/container` |
 | `internal/infrastructure` | 上記すべて、ドライバ、`internal/config` | `internal/container` |
 | `internal/container` | すべて | なし |
 
 - クライアントを保持する `Dependencies` は `internal/container` にある。
-- application は、使う側で interface（port）を定義する。Mongo / Redis / Elasticsearch / ローカルファイルの実装は infrastructure に置く。
+- application は、使う側で interface（port）を定義する。Mongo / Elasticsearch / ローカルファイルの実装は infrastructure に置く。
 - 設定ファイルや環境変数から application の設定値を作る処理は infrastructure か container に置く。
   application は `Settings` 型だけを持つ。
 - DB に保存するタイムスタンプ（`created`、`last_update`、`last_change` など）はリポジトリが `clock.NowFunc` で生成する。

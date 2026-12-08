@@ -61,12 +61,10 @@ python3 hack/api_inventory.py --check
 
 ### 時刻に依存するテストの不安定性
 
-`workers.test_get_count` と `test_subprojects.test_get_all_with_stats` は、
+`test_subprojects.test_get_all_with_stats` は、
 ホストの wall clock が NTP 調整で巻き戻ると失敗することがある。
 検証ホストでは約 30 秒ごとに wall clock が約 3 秒戻ることを実測した。
 
-- `test_get_count` は `sleep(5)` 後に `last_seen=4` で worker が消えることを期待するが、
-  sleep 中に時計が約 3 秒戻ると経過時間が約 2 秒になり、worker が残る。
 - `test_get_all_with_stats` は 1 秒間のタスク実行時間の合計を期待するが、
   同じ理由で `2` ではなく `1` になることがある。
 
@@ -81,8 +79,8 @@ Go 実装は `apiserver.pre_populate` に対応した。空の MongoDB に対し
 検証方法:
 
 - Python 参照実装と Go 実装を、それぞれ空の MongoDB / Elasticsearch / Redis で起動した。
-- 両者で pre-populate を実行し、`tasks.get_all`、`models.get_all`、`projects.get_all`、`queues.get_all` の内容を比較した。
-  ランダムな queue ID を除き、構造と値は一致した。
+- 両者で pre-populate を実行し、`tasks.get_all`、`models.get_all`、`projects.get_all` の内容を比較した。
+  構造と値は一致した。
 - この新規構築済みスタック同士で HTTP 差分検証を実行し、seed 18/18、認証付きシナリオ 11/11、
   全エンドポイント sweep 564/564 で差分がないことを確認した。
 - Go スタックを再起動し、pre-populate が再実行されないことを確認した。
@@ -96,7 +94,6 @@ Go 版も migration 後に同じインデックスを作成するようにした
 
 - task / model / project の検索・ソート用インデックスと text インデックス
 - project の `(name, company)` 一意制約
-- queue の `(name, company)` 一意制約
 - versions の `(created, num)` インデックス
 - auth user の `email` 一意・sparse インデックス
 
@@ -127,5 +124,5 @@ Python 公式 API テストは、最良の実行で 150 件中 failure 0、環�
 
 Go の実行経路から Python 実装と Python ランタイムは外れている。
 Web UI は `web/` の React + Vite + TypeScript 実装へ置き換え、nginx の別コンテナで配信する。
-Playwright によりログイン、dashboard、projects、experiments、models、queues、workers、reports、
+Playwright によりログイン、dashboard、projects、experiments、models、reports、
 pipelines、settings の画面 E2E を検証している。

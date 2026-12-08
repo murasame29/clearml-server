@@ -20,21 +20,17 @@ import (
 	infraauth "github.com/clearml/clearml-server/internal/infrastructure/auth"
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	eventmetricinfra "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventmetric"
-	queuemetrics "github.com/clearml/clearml-server/internal/infrastructure/elastic/queuemetrics"
-	eventadapter "github.com/clearml/clearml-server/internal/infrastructure/elastic/tasklifecycle"
 	authmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/auth"
 	eventmetricmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/eventmetric"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/launchstore"
 	modelfamilystore "github.com/clearml/clearml-server/internal/infrastructure/mongo/modelfamily"
 	mongoorg "github.com/clearml/clearml-server/internal/infrastructure/mongo/organization"
 	mongoproject "github.com/clearml/clearml-server/internal/infrastructure/mongo/project"
-	mongoqueue "github.com/clearml/clearml-server/internal/infrastructure/mongo/queue"
 	mongoreport "github.com/clearml/clearml-server/internal/infrastructure/mongo/report"
 	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
 	mongotaskedit "github.com/clearml/clearml-server/internal/infrastructure/mongo/taskedit"
 	mongotasklifecycle "github.com/clearml/clearml-server/internal/infrastructure/mongo/tasklifecycle"
 	mongotaskread "github.com/clearml/clearml-server/internal/infrastructure/mongo/taskread"
-	redisqueue "github.com/clearml/clearml-server/internal/infrastructure/redis/queue"
-	workeradapter "github.com/clearml/clearml-server/internal/infrastructure/redis/tasklifecycle"
 	"github.com/clearml/clearml-server/internal/model"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -131,7 +127,8 @@ func newTaskEditRegistration(deps Dependencies) model.Registration {
 		svc := &taskedit.Service{DisableAsyncURLsDelete: !deps.Config.AsyncDel.Enabled}
 		if repos := mongotaskedit.New(deps.Backend, deps.Cache, deps.Elastic, taskEditURLs(deps), clock.NowFunc(deps.Now)); repos != nil {
 			svc.Tasks, svc.Models, svc.Projects = repos.Tasks, repos.Models, repos.Projects
-			svc.Queues, svc.Tags, svc.Events = repos.Queues, repos.Tags, repos.Events
+			svc.Launches = repos.Launches
+			svc.Tags, svc.Events = repos.Tags, repos.Events
 		}
 		return taskedit.RegisterService(registry, svc)
 	}}
@@ -220,56 +217,33 @@ func registerProject(registry model.Registry, deps Dependencies, cleaner project
 	return project.NewService(repo, opts...).Register(registry)
 }
 
-func newQueueRegistration(deps Dependencies) model.Registration {
-	return model.Registration{Register: func(registry model.Registry) error {
-		svc := &queue.Service{Now: deps.Now, Logger: deps.Logger}
-		if deps.Mongo != nil {
-			svc.Queues = mongoqueue.NewQueueRepository(deps.Backend, clock.NowFunc(deps.Now))
-			svc.Tasks = mongoqueue.NewTaskRepository(deps.Backend, clock.NowFunc(deps.Now))
-		}
-		if deps.WorkersRedis != nil {
-			svc.Workers = redisqueue.NewWorkerRepository(deps.WorkersRedis)
-		}
-		if deps.WorkersRedis != nil {
-			svc.Scroll = redisqueue.NewScrollStore(deps.WorkersRedis)
-			if deps.WorkersElastic != nil {
-				svc.Metrics = queuemetrics.New(deps.WorkersElastic, redisqueue.NewMetricsCache(deps.WorkersRedis))
-			}
-		}
-		return svc.Register(registry)
-	}}
-}
-
 func newTaskLifecycleRegistration(deps Dependencies) model.Registration {
 	events := newEventAdapter(deps)
-	var workers tasklifecycle.WorkerService
-	if deps.WorkersRedis != nil {
-		workers = workeradapter.NewWorkerService(deps.WorkersRedis)
-	}
-	var metrics tasklifecycle.QueueMetrics
-	if deps.Mongo != nil && deps.WorkersElastic != nil && deps.WorkersRedis != nil {
-		metrics = eventadapter.NewQueueMetrics(
-			deps.Backend,
-			deps.WorkersElastic,
-			redisqueue.NewMetricsCache(deps.WorkersRedis),
-			deps.Now,
-		)
-	}
 	return model.Registration{Register: func(registry model.Registry) error {
 		cfg := tasklifecycle.DefaultConfig()
 		cfg.AsyncURLsDelete = deps.Config.AsyncDel.Enabled
 		d := tasklifecycle.Deps{
-			Config:  cfg,
-			Clock:   deps.Now,
-			Logger:  deps.Logger,
-			Events:  events,
-			Workers: workers,
-			Metrics: metrics,
+			Config: cfg,
+			Clock:  deps.Now,
+			Logger: deps.Logger,
+			Events: events,
 		}
 		if deps.Mongo != nil {
 			repos := mongotasklifecycle.NewRepositories(deps.Backend, deps.Config.AsyncDel.FileserverPrefixes(), clock.NowFunc(deps.Now))
-			d.Tasks, d.Queues, d.Models, d.Projects, d.URLs = repos.Tasks, repos.Queues, repos.Models, repos.Projects, repos.URLs
+			d.Tasks, d.Models, d.Projects, d.URLs = repos.Tasks, repos.Models, repos.Projects, repos.URLs
+			d.Queues, d.Launches = repos.Queues, repos.Launches
 		}
 		return tasklifecycle.RegisterWithDeps(registry, d)
+	}}
+}
+
+func newQueueRegistration(deps Dependencies) model.Registration {
+	return model.Registration{Register: func(registry model.Registry) error {
+		svc := &queue.Service{}
+		if deps.Mongo != nil {
+			store := launchstore.New(deps.Backend, clock.NowFunc(deps.Now))
+			svc.Catalog, svc.Counts = store, store
+		}
+		return svc.Register(registry)
 	}}
 }

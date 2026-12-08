@@ -284,24 +284,6 @@
  "projects.validate_delete": [
   "1.0"
  ],
- "queues.add_or_update_metadata": [
-  "2.13"
- ],
- "queues.add_task": [
-  "2.4"
- ],
- "queues.clear_queue": [
-  "1.0"
- ],
- "queues.create": [
-  "2.4"
- ],
- "queues.delete": [
-  "2.4"
- ],
- "queues.delete_metadata": [
-  "2.13"
- ],
  "queues.get_all": [
   "2.4"
  ],
@@ -314,38 +296,8 @@
  "queues.get_default": [
   "2.4"
  ],
- "queues.get_next_task": [
-  "1.0"
- ],
  "queues.get_num_entries": [
   "2.15"
- ],
- "queues.get_queue_metrics": [
-  "2.4"
- ],
- "queues.move_task_backward": [
-  "2.4"
- ],
- "queues.move_task_forward": [
-  "2.4"
- ],
- "queues.move_task_to_back": [
-  "2.4"
- ],
- "queues.move_task_to_front": [
-  "2.4"
- ],
- "queues.move_task_to_queue": [
-  "1.0"
- ],
- "queues.peek_task": [
-  "2.15"
- ],
- "queues.remove_task": [
-  "2.4"
- ],
- "queues.update": [
-  "2.4"
  ],
  "reports.archive": [
   "1.0"
@@ -568,29 +520,5 @@
  ],
  "users.update": [
   "1.0"
- ],
- "workers.get_activity_report": [
-  "2.4"
- ],
- "workers.get_all": [
-  "2.4"
- ],
- "workers.get_count": [
-  "1.0"
- ],
- "workers.get_metric_keys": [
-  "2.4"
- ],
- "workers.get_stats": [
-  "2.4"
- ],
- "workers.register": [
-  "2.4"
- ],
- "workers.status_report": [
-  "2.4"
- ],
- "workers.unregister": [
-  "2.4"
  ]
 }

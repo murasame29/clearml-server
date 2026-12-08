@@ -338,35 +338,11 @@ func (f *fakeProjects) FindOrCreate(_ context.Context, _, company, id, name stri
 	return newID, nil
 }
 
-type fakeQueues struct {
-	entries map[string][]string
-	removed []string
-}
+type fakeLaunches struct{ cancelled []string }
 
-func (f *fakeQueues) RemoveTask(_ context.Context, company, queueID, taskID string) (int, error) {
-	for i, t := range f.entries[queueID] {
-		if t == taskID {
-			f.entries[queueID] = append(f.entries[queueID][:i:i], f.entries[queueID][i+1:]...)
-			f.removed = append(f.removed, queueID)
-			return 1, nil
-		}
-	}
-	return 0, domain.InvalidQueueOrTaskNotQueued("", domain.A("task", taskID), domain.A("id", queueID), domain.A("company", company))
-}
-func (f *fakeQueues) RemoveTaskFromAll(_ context.Context, _, taskID, _ string) (int64, error) {
-	var n int64
-	for q, list := range f.entries {
-		var kept []string
-		for _, t := range list {
-			if t == taskID {
-				n++
-				continue
-			}
-			kept = append(kept, t)
-		}
-		f.entries[q] = kept
-	}
-	return n, nil
+func (f *fakeLaunches) Cancel(_ context.Context, taskID string) (bool, error) {
+	f.cancelled = append(f.cancelled, taskID)
+	return true, nil
 }
 
 type fakeTags struct{ updates, resets []string }
@@ -411,7 +387,7 @@ type env struct {
 	tasks    *fakeTasks
 	models   *fakeModels
 	projects *fakeProjects
-	queues   *fakeQueues
+	launches *fakeLaunches
 	tags     *fakeTags
 	events   *fakeEvents
 	now      time.Time
@@ -427,7 +403,7 @@ func newEnv(t *testing.T) *env {
 		tasks:    &fakeTasks{memColl: newMemColl()},
 		models:   &fakeModels{memColl: newMemColl()},
 		projects: &fakeProjects{memColl: newMemColl()},
-		queues:   &fakeQueues{entries: map[string][]string{}},
+		launches: &fakeLaunches{},
 		tags:     &fakeTags{},
 		events:   &fakeEvents{},
 		now:      time.Date(2024, 5, 1, 12, 0, 0, 0, time.UTC),
@@ -435,7 +411,7 @@ func newEnv(t *testing.T) *env {
 	e.tasks.now = func() time.Time { return e.now }
 	e.models.now = e.tasks.now
 	e.svc = &Service{
-		Tasks: e.tasks, Models: e.models, Projects: e.projects, Queues: e.queues, Tags: e.tags, Events: e.events,
+		Tasks: e.tasks, Models: e.models, Projects: e.projects, Launches: e.launches, Tags: e.tags, Events: e.events,
 		NewID: func() string {
 			e.seq++
 			return fmt.Sprintf("id%03d", e.seq)

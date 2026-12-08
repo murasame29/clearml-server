@@ -16,11 +16,6 @@ fileserver:
   persistence:
     existingClaim: clearml-files
 apiserver:
-  extraEnv:
-    - name: CLEARML_REDIS_SERVICE_HOST
-      value: valkey.example
-    - name: CLEARML_REDIS_IAM_AUTH
-      value: "true"
   extraVolumes:
     - name: docdb-ca
       configMap:

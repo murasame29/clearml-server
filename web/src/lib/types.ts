@@ -89,15 +89,6 @@ export type Queue = {
   metadata?: Record<string, unknown>;
 };
 
-export type Worker = {
-  id: string;
-  ip?: string;
-  queues?: EntityRef[];
-  last_activity_time?: string;
-  task?: EntityRef;
-  resources?: Record<string, unknown>;
-};
-
 export type ServerInfo = {
   version: string;
   build: string;

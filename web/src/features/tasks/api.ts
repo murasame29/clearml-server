@@ -215,18 +215,6 @@ export async function cloneTask(origin: TaskRow, data: CloneData) {
   });
 }
 
-/** Returns the worker that last ran a task. */
-export async function fetchWorkerOfTask(id: string): Promise<string | undefined> {
-  const data = await api<{ tasks: Array<{ last_worker?: string }> }>('tasks.get_by_id_ex', { id: [id], only_fields: ['last_worker'] });
-  return data.tasks?.[0]?.last_worker;
-}
-
-/** Returns the id of the queue a task is in. */
-export async function fetchQueueOfTask(id: string): Promise<string | undefined> {
-  const data = await api<{ tasks: Array<{ execution?: { queue?: { id?: string } } }> }>('tasks.get_all_ex', { id: [id], only_fields: ['execution.queue.id'] });
-  return data.tasks?.[0]?.execution?.queue?.id;
-}
-
 /** Returns the display name of the queue a task is in. */
 export async function fetchQueueNameForTask(id: string): Promise<string | undefined> {
   const data = await withFallback(api<{ queue?: { name?: string; display_name?: string } }>('queues.get_by_task_id', { task: id }), undefined);

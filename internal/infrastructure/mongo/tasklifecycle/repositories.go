@@ -13,12 +13,14 @@ import (
 
 	"github.com/clearml/clearml-server/internal/application/tasklifecycle/domain"
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/launchstore"
 )
 
 // Repositories groups the repository implementations backed by one client.
 type Repositories struct {
 	Tasks    *TaskRepository
 	Queues   *QueueRepository
+	Launches *launchstore.Store
 	Models   *ModelRepository
 	Projects *ProjectRepository
 	URLs     *URLScheduler
@@ -27,9 +29,11 @@ type Repositories struct {
 // NewRepositories builds the repositories on the backend database db.
 // fileserverPrefixes are the services.async_urls_delete.fileserver.url_prefixes; nil selects the defaults.
 func NewRepositories(db *mongo.Database, fileserverPrefixes []string, now clock.NowFunc) Repositories {
+	store := launchstore.New(db, now)
 	return Repositories{
 		Tasks:    &TaskRepository{coll: db.Collection("task"), now: now},
-		Queues:   &QueueRepository{coll: db.Collection("queue"), now: now},
+		Queues:   &QueueRepository{store: store},
+		Launches: store,
 		Models:   &ModelRepository{coll: db.Collection("model"), now: now},
 		Projects: &ProjectRepository{coll: db.Collection("project"), now: now},
 		URLs:     NewURLScheduler(db.Collection("url_to_delete"), fileserverPrefixes, now),

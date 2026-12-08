@@ -24,13 +24,6 @@ x-go-env: &go-env
   CLEARML_MONGODB_DOCUMENTDB_COMPAT: "true"
   CLEARML_MONGODB_BACKEND_URI: mongodb://docdbproxy:27017/backend?tls=true&tlsCAFile=/ca/docdb-ca.pem&authSource=%24external&authMechanism=MONGODB-AWS&retryWrites=false&directConnection=true
   CLEARML_MONGODB_AUTH_URI: mongodb://docdbproxy:27017/auth?tls=true&tlsCAFile=/ca/docdb-ca.pem&authSource=%24external&authMechanism=MONGODB-AWS&retryWrites=false&directConnection=true
-  CLEARML_REDIS_SERVICE_HOST: valkeyproxy
-  CLEARML_REDIS_SERVICE_PORT: 6379
-  CLEARML_REDIS_TLS_CA_FILE: /ca/valkey-ca.pem
-  CLEARML_REDIS_IAM_AUTH: "true"
-  CLEARML_REDIS_IAM_USER: clearml
-  CLEARML_REDIS_IAM_CACHE_NAME: clearml-cache
-  CLEARML_REDIS_WORKERS_DB: "0"
   CLEARML_ELASTIC_SERVICE_HOST: es-go
   CLEARML_ELASTIC_SERVICE_PORT: 9200
   CLEARML_SERVER_DEPLOYMENT_TYPE: linux
@@ -41,8 +34,6 @@ x-seed-env: &seed-env
   CLEARML__apiserver__pre_populate__enabled: "${PRE_POPULATE:-true}"
   CLEARML__apiserver__pre_populate__zip_files: /opt/clearml/db-pre-populate
   CLEARML__apiserver__pre_populate__artifacts_path: /mnt/fileserver
-  CLEARML__secure__credentials__services_agent__user_key: ""
-  CLEARML__secure__credentials__services_agent__user_secret: ""
   CLEARML__secure__credentials__webserver__user_key: EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP
   CLEARML__secure__credentials__webserver__user_secret: XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes
 
@@ -82,37 +73,6 @@ services:
       mongo: {condition: service_started}
       sts: {condition: service_started}
 
-  valkey:
-    image: valkey/valkey:8
-    networks: [mock]
-    ports: ["127.0.0.1:41031:6379"]
-
-  valkeyproxy:
-    <<: *mock
-    command: >
-      valkeyproxy -listen :6379 -backend valkey:6379 -moto-url http://moto:5000
-      -cache-names clearml-cache -user clearml -region ap-northeast-1 -ca-out /ca/valkey-ca.pem
-    volumes: [ca:/ca]
-    ports: ["127.0.0.1:41021:6379"]
-    depends_on:
-      init: {condition: service_completed_successfully}
-      valkey: {condition: service_started}
-      moto: {condition: service_started}
-
-  # Same proxy with the 12 hour disconnect shortened to 5 seconds.
-  valkeyproxy-short:
-    <<: *mock
-    command: >
-      valkeyproxy -listen :6379 -backend valkey:6379 -moto-url http://moto:5000
-      -cache-names clearml-cache -user clearml -region ap-northeast-1 -max-conn-age 5s -ca-out /ca/valkey-short-ca.pem
-      -tls-hosts localhost,127.0.0.1,valkeyproxy-short
-    volumes: [ca:/ca]
-    ports: ["127.0.0.1:41022:6379"]
-    depends_on:
-      init: {condition: service_completed_successfully}
-      valkey: {condition: service_started}
-      moto: {condition: service_started}
-
   # ---- profile e2e: Go apiserver through the mocks, Python 2.4.0 reference on plain backends ----
   es-go:
     profiles: [e2e]
@@ -144,7 +104,6 @@ services:
     depends_on:
       init: {condition: service_completed_successfully}
       docdbproxy: {condition: service_started}
-      valkeyproxy: {condition: service_started}
       es-go: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "/usr/local/bin/healthprobe", "http://127.0.0.1:8008/debug.ping"]
@@ -206,11 +165,6 @@ services:
     image: mongo:8.0.15
     networks: [mock]
 
-  redis-plain:
-    profiles: [baseline]
-    image: redis:8.2.3
-    networks: [mock]
-
   apiserver-plain:
     profiles: [baseline]
     image: awsiam/apiserver:dev
@@ -220,12 +174,11 @@ services:
       CLEARML_ELASTIC_SERVICE_HOST: es-go
       CLEARML_ELASTIC_SERVICE_PORT: 9200
       CLEARML_MONGODB_SERVICE_HOST: mongo-plain
-      CLEARML_REDIS_SERVICE_HOST: redis-plain
       CLEARML_SERVER_DEPLOYMENT_TYPE: linux
       CLEARML_SERVER_VERSION: 2.4.0
       CLEARML_SERVER_BUILD: "722"
     ports: ["127.0.0.1:41042:8008"]
-    depends_on: [mongo-plain, redis-plain]
+    depends_on: [mongo-plain]
 
   # ---- profile opensearch: Go apiserver on OpenSearch behind a SigV4 verifying proxy, IRSA credentials from moto ----
   # The proxy checks signature, service, region, body hash and the session token moto issued; es-sigv4-short also
@@ -277,11 +230,6 @@ services:
       timeout: 10s
       retries: 20
 
-  redis-os:
-    profiles: [opensearch]
-    image: redis:8.2.3
-    networks: [mock]
-
   apiserver-os:
     profiles: [opensearch]
     build:
@@ -294,12 +242,9 @@ services:
     environment:
       <<: [*irsa, *seed-env]
       CLEARML_ELASTIC_EVENTS_URL: ${ELASTIC_URL:-http://es-sigv4:5003}
-      CLEARML_ELASTIC_WORKERS_URL: ${ELASTIC_URL:-http://es-sigv4:5003}
       CLEARML_ELASTIC_AUTH_MODE: ${ELASTIC_AUTH_MODE:-sigv4}
       CLEARML_MONGODB_SERVICE_HOST: mongo-os
       CLEARML_MONGODB_SERVICE_PORT: 27017
-      CLEARML_REDIS_SERVICE_HOST: redis-os
-      CLEARML_REDIS_SERVICE_PORT: 6379
       CLEARML_SERVER_DEPLOYMENT_TYPE: linux
       CLEARML_SERVER_VERSION: 2.4.0
       CLEARML_SERVER_BUILD: "722"
@@ -311,7 +256,6 @@ services:
       sts: {condition: service_started}
       es-sigv4: {condition: service_started}
       mongo-os: {condition: service_healthy}
-      redis-os: {condition: service_started}
     healthcheck:
       test: ["CMD", "/usr/local/bin/healthprobe", "http://127.0.0.1:8008/debug.ping"]
       interval: 5s

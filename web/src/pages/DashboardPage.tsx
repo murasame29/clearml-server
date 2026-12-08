@@ -195,7 +195,6 @@ export function DashboardPage() {
         <section className="recent-tasks" style={{ width: rowWidth }}>
           <div className="recent-header">
             <div className="recent-title">RECENT TASKS</div>
-            <Button className="projects-new" variant="primary" icon={<span className="al-ico-queues" />} onClick={() => { navigate(routes.workers()); }}>MANAGE WORKERS AND QUEUES</Button>
           </div>
           <div className="table-container">
             <QueryBoundary loading={tasks.isLoading} error={tasks.error}>

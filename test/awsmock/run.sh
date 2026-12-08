@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs the awsmock end-to-end tests inside a Go container on the mock stack's network.
 # Start the stack first: docker compose -f test/awsmock/compose.yaml up -d --build
-# Extra arguments go to `go test`, for example: test/awsmock/run.sh -run TestValkey
+# Extra arguments go to `go test`, for example: test/awsmock/run.sh -run TestMongoIAMLogin
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 GIT_DIR=$(git -C "$ROOT" rev-parse --git-common-dir)

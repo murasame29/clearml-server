@@ -71,7 +71,7 @@ metadata:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
-  serviceAccountName: {{ include "clearml-server.serviceAccountName" .root }}
+  serviceAccountName: {{ default (include "clearml-server.serviceAccountName" .root) .serviceAccountName }}
   automountServiceAccountToken: {{ .root.Values.serviceAccount.automountServiceAccountToken }}
   {{- with .root.Values.global.imagePullSecrets }}
   imagePullSecrets:

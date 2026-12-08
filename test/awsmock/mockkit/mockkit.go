@@ -7,22 +7,16 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
-	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"math/big"
 	"net"
 	"net/http"
-	"net/url"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -56,76 +50,6 @@ func SelfSignedTLS(hosts ...string) (tls.Certificate, []byte, error) {
 	}
 	cert := tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
 	return cert, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), nil
-}
-
-// Presigned is a parsed ElastiCache IAM token (a SigV4 query-string presigned GET without the scheme).
-type Presigned struct {
-	Host          string
-	User          string
-	Serverless    bool
-	AccessKeyID   string
-	Region        string
-	Service       string
-	Date          time.Time
-	Expires       time.Duration
-	SignedHeaders string
-	SessionToken  string
-	Signature     string
-
-	canonicalQuery string
-	scopeDate      string
-}
-
-// ParsePresigned splits the token into its signed fields; it does not verify anything.
-func ParsePresigned(token string) (*Presigned, error) {
-	u, err := url.Parse("http://" + token)
-	if err != nil {
-		return nil, fmt.Errorf("parse token: %w", err)
-	}
-	q := u.Query()
-	p := &Presigned{
-		Host: u.Host, User: q.Get("User"), Serverless: q.Get("ResourceType") == "ServerlessCache",
-		SignedHeaders: q.Get("X-Amz-SignedHeaders"), SessionToken: q.Get("X-Amz-Security-Token"), Signature: q.Get("X-Amz-Signature"),
-	}
-	if u.Path != "/" || q.Get("Action") != "connect" || q.Get("X-Amz-Algorithm") != "AWS4-HMAC-SHA256" {
-		return nil, errors.New("token is not an ElastiCache connect request")
-	}
-	scope := strings.Split(q.Get("X-Amz-Credential"), "/")
-	if len(scope) != 5 || scope[4] != "aws4_request" {
-		return nil, errors.New("malformed credential scope")
-	}
-	p.AccessKeyID, p.scopeDate, p.Region, p.Service = scope[0], scope[1], scope[2], scope[3]
-	if p.Date, err = time.Parse("20060102T150405Z", q.Get("X-Amz-Date")); err != nil {
-		return nil, fmt.Errorf("bad X-Amz-Date: %w", err)
-	}
-	secs, err := strconv.Atoi(q.Get("X-Amz-Expires"))
-	if err != nil {
-		return nil, fmt.Errorf("bad X-Amz-Expires: %w", err)
-	}
-	p.Expires = time.Duration(secs) * time.Second
-	q.Del("X-Amz-Signature")
-	p.canonicalQuery = strings.ReplaceAll(q.Encode(), "+", "%20")
-	return p, nil
-}
-
-// SignatureFor recomputes the SigV4 signature of the token with secret.
-func (p *Presigned) SignatureFor(secret string) string {
-	canonical := strings.Join([]string{"GET", "/", p.canonicalQuery, "host:" + p.Host + "\n", "host",
-		"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}, "\n")
-	sum := sha256.Sum256([]byte(canonical))
-	scope := strings.Join([]string{p.scopeDate, p.Region, p.Service, "aws4_request"}, "/")
-	toSign := "AWS4-HMAC-SHA256\n" + p.Date.Format("20060102T150405Z") + "\n" + scope + "\n" + hex.EncodeToString(sum[:])
-	k := hmacSHA256([]byte("AWS4"+secret), p.scopeDate)
-	k = hmacSHA256(k, p.Region)
-	k = hmacSHA256(k, p.Service)
-	k = hmacSHA256(k, "aws4_request")
-	return hex.EncodeToString(hmacSHA256(k, toSign))
-}
-
-func hmacSHA256(key []byte, data string) []byte {
-	m := hmac.New(sha256.New, key)
-	m.Write([]byte(data))
-	return m.Sum(nil)
 }
 
 // SecretLookup returns the secret key of an access key issued by the STS mock.

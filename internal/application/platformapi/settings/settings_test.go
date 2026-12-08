@@ -7,12 +7,7 @@ import (
 func TestDefaultsMatchPythonConfig(t *testing.T) {
 	s := Defaults(APIServer{})
 	checks := map[string]bool{
-		"auto_register":        s.WorkersAutoRegister,
-		"auto_unregister":      s.WorkersAutoUnregister,
-		"timeout 600":          s.WorkersDefaultTimeout == 600 && s.WorkersDefaultTimeoutSec == 600,
-		"chart interval 40":    s.WorkersMinChartIntervalSec == 40,
-		"concurrency 4":        s.WorkersMaxMetricsConcurrency == 4,
-		"statistics":           s.StatisticsSupported && s.StatisticsReportHours == 24 && s.AgentRelevantThresholdDays == 30,
+		"statistics":           s.StatisticsSupported && s.StatisticsReportHours == 24,
 		"fixed users disabled": !s.FixedUsersEnabled && !s.Guest.Enabled,
 		"cookie name":          s.SessionCookieName == "clearml_token_basic",
 		"expiration":           s.DefaultExpirationSec == 2592000,
@@ -27,22 +22,12 @@ func TestDefaultsMatchPythonConfig(t *testing.T) {
 
 func TestEnvironmentOverrides(t *testing.T) {
 	env := map[string]string{
-		"CLEARML__apiserver__workers__auto_register":            "false",
-		"TRAINS__apiserver__workers__default_timeout":           "120",
-		"CLEARML__apiserver__workers__auto_unregister":          "no",
-		"CLEARML__services__workers__min_chart_interval_sec":    "not-a-number",
 		"CLEARML_SERVER_VERSION":                                "1.2.3",
 		"CLEARML__apiserver__auth__fixed_users__enabled":        "1",
 		"CLEARML__services__auth__fixed_users__guest__enabled":  "true",
 		"CLEARML__services__auth__fixed_users__guest__username": "visitor",
 	}
 	s := Load(APIServer{SessionCookieName: "custom"}, func(k string) string { return env[k] })
-	if s.WorkersAutoRegister || s.WorkersDefaultTimeout != 120 || s.WorkersAutoUnregister {
-		t.Fatalf("overrides not applied: %+v", s)
-	}
-	if s.WorkersMinChartIntervalSec != 40 {
-		t.Fatalf("invalid number must fall back to the default, got %d", s.WorkersMinChartIntervalSec)
-	}
 	if s.Version != "1.2.3" || s.SessionCookieName != "custom" || !s.FixedUsersEnabled || !s.Guest.Enabled || s.Guest.Username != "visitor" {
 		t.Fatalf("settings %+v", s)
 	}
@@ -53,8 +38,8 @@ func TestConfigTreeHasNoSecureSection(t *testing.T) {
 	if _, ok := tree["secure"]; ok {
 		t.Fatal("secure section must not be exposed")
 	}
-	workers := tree["apiserver"].(map[string]any)["workers"].(map[string]any)
-	if workers["default_timeout"] != 600 {
-		t.Fatalf("workers %v", workers)
+	statistics := tree["apiserver"].(map[string]any)["statistics"].(map[string]any)
+	if statistics["report_interval_hours"] != 24 {
+		t.Fatalf("statistics %v", statistics)
 	}
 }

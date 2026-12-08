@@ -2,6 +2,8 @@
 
 実際の DocumentDB と ElastiCache(Valkey)に、EKS の IRSA で接続して確かめた内容と結果。モックでの検証は [local-verification.md](local-verification.md) にある。モックでは見つからず、実機で初めて見つかった非互換が 2 件あり、どちらも修正した(下記「見つかった非互換」)。
 
+> Redis(Valkey)は #15 と queue/worker の廃止で使わなくなった。ここにある ElastiCache と Valkey の検証は廃止前の記録で、現在のコードには対応する設定が無い。
+
 検証日: 2026-12-07。
 
 ## 環境

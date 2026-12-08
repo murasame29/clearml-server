@@ -4,7 +4,6 @@ package server
 import (
 	"context"
 	"fmt"
-	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -25,7 +24,6 @@ type ResourceSampler interface {
 type Service struct {
 	Settings settings.Settings
 	Repo     port.ServerRepository
-	Agents   port.AgentStatsStore
 	Sampler  ResourceSampler
 	Now      func() time.Time
 
@@ -77,14 +75,10 @@ func (s *Service) getStats(ctx context.Context, req *model.Request) (any, error)
 	if err != nil {
 		return nil, err
 	}
-	if s.Repo == nil || s.Agents == nil {
+	if s.Repo == nil {
 		return nil, apierr.InternalError.New("statistics storage is not configured")
 	}
 	company := identity.CompanyID
-	queues, err := s.Repo.QueueCount(ctx, company)
-	if err != nil {
-		return nil, apierr.DataError.New(err.Error())
-	}
 	users, err := s.Repo.UserCount(ctx, company)
 	if err != nil {
 		return nil, apierr.DataError.New(err.Error())
@@ -93,17 +87,13 @@ func (s *Service) getStats(ctx context.Context, req *model.Request) (any, error)
 	if err != nil {
 		return nil, apierr.DataError.New(err.Error())
 	}
-	overall, order, err := s.Repo.ExperimentStats(ctx, company, nil)
+	stats, found, err := s.Repo.ExperimentStats(ctx, company)
 	if err != nil {
 		return nil, apierr.DataError.New(err.Error())
 	}
 	experiments := map[string]any{}
-	if len(order) > 0 {
-		experiments = experimentsDict(overall[order[0]])
-	}
-	agents, err := s.agents(ctx, company)
-	if err != nil {
-		return nil, err
+	if found {
+		experiments = experimentsDict(stats)
 	}
 	var serverUUID any
 	if uuid != "" {
@@ -116,12 +106,10 @@ func (s *Service) getStats(ctx context.Context, req *model.Request) (any, error)
 			"version":     s.Settings.Version,
 			"deployment":  s.Settings.DeploymentType,
 			"uuid":        serverUUID,
-			"queues":      map[string]any{"count": queues},
 			"users":       map[string]any{"count": users},
 			"resources":   s.sample(),
 			"experiments": experiments,
 		},
-		"agents": agents,
 	}, nil
 }
 
@@ -138,60 +126,6 @@ func experimentsDict(stats port.ExperimentStats) map[string]any {
 		"avg_run_time_sec": stats.AvgRunTimeSec,
 		"avg_iterations":   stats.AvgIterations,
 	}
-}
-
-// agents merges the resource statistics with the experiment statistics of the recently active workers.
-func (s *Service) agents(ctx context.Context, company string) ([]map[string]any, error) {
-	interval := s.Settings.ReportInterval().Seconds()
-	resources, err := s.Agents.ResourceStats(ctx, company, interval)
-	if err != nil {
-		return nil, apierr.DataError.New(err.Error())
-	}
-	byAgent := map[string]map[string]any{}
-	var order []string
-	for _, agent := range resources {
-		byAgent[agent.ID] = map[string]any{"resources": agent.Data}
-		order = append(order, agent.ID)
-	}
-
-	now := s.now().Unix()
-	threshold := int64(time.Duration(s.Settings.AgentRelevantThresholdDays) * 24 * time.Hour / time.Second)
-	active, err := s.Agents.ActiveWorkers(ctx, company, now-threshold, now)
-	if err != nil {
-		return nil, apierr.DataError.New(err.Error())
-	}
-	if len(active) > 0 {
-		ids := make([]string, len(active))
-		for i, worker := range active {
-			ids[i] = worker.ID
-		}
-		stats, _, err := s.Repo.ExperimentStats(ctx, company, ids)
-		if err != nil {
-			return nil, apierr.DataError.New(err.Error())
-		}
-		for _, worker := range active {
-			stat, ok := stats[worker.ID]
-			if !ok {
-				continue
-			}
-			experiments := map[string]any{}
-			maps.Copy(experiments, worker.Data)
-			maps.Copy(experiments, experimentsDict(stat))
-			if _, exists := byAgent[worker.ID]; !exists {
-				byAgent[worker.ID] = map[string]any{}
-				order = append(order, worker.ID)
-			}
-			byAgent[worker.ID]["experiments"] = experiments
-		}
-	}
-
-	result := make([]map[string]any, 0, len(order))
-	for _, id := range order {
-		entry := map[string]any{"uuid": id}
-		maps.Copy(entry, byAgent[id])
-		result = append(result, entry)
-	}
-	return result, nil
 }
 
 func (s *Service) getConfig(_ context.Context, req *model.Request) (any, error) {

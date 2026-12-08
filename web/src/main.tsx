@@ -2,7 +2,6 @@
 import './features/app/app-shell.css';
 import './features/projects/projects.css';
 import './features/pipelines/pipelines.css';
-import './features/orchestration/orchestration.css';
 import './features/graphs/graphs.css';
 import './features/task-detail/plots.css';
 import './features/task-detail/scalars.css';

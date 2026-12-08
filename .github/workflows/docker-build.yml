@@ -51,6 +51,11 @@ jobs:
             dockerfile: docker/Dockerfile.server
             target: async-delete
             platforms: linux/amd64,linux/arm64
+          - component: launcher
+            context: .
+            dockerfile: docker/Dockerfile.server
+            target: launcher
+            platforms: linux/amd64,linux/arm64
           - component: web
             context: ./web
             dockerfile: web/Dockerfile

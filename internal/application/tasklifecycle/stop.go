@@ -13,15 +13,14 @@ func (s *Service) isRunByWorker(t *Task) bool {
 
 func (s *Service) stopCore(ctx context.Context, a Actor, task *Task, reason string, force bool) (*statusResult, error) {
 	isQueued := task.Status == StatusQueued
-	setStopped := isQueued || contains(task.SystemTags, systemTagDevelopment) || !s.isRunByWorker(task)
+	cancelled, err := s.launches.Cancel(ctx, task.ID)
+	if err != nil {
+		return nil, err
+	}
+	setStopped := isQueued || cancelled || contains(task.SystemTags, systemTagDevelopment) || !s.isRunByWorker(task)
 
 	var newStatus, message string
 	if setStopped {
-		if isQueued {
-			if _, err := s.dequeueFromQueue(ctx, a.Company, task, true); err != nil && !isAPIError(err) {
-				return nil, err
-			}
-		}
 		newStatus = StatusStopped
 		message = "Stopped by " + a.UserName
 	} else {

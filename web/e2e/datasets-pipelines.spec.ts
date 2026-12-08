@@ -7,11 +7,12 @@ const PASSWORD = process.env.E2E_PASSWORD ?? 'demo1234';
 
 const suffix = `${Date.now() % 1_000_000}`;
 const plRoot = `e2e-dp-pl-${suffix}`;
-const queueName = `e2e-dp-queue-${suffix}`;
+// A pipeline run needs a Kueue LocalQueue, which only the launcher creates in a cluster; name an existing queue here.
+const queueName = process.env.E2E_QUEUE_NAME ?? '';
 const pipelineName = 'e2e-flow';
 const renamedPipeline = 'e2e-flow-renamed';
 
-const created: { queue?: string; roots: Set<string> } = { roots: new Set() };
+const created: { roots: Set<string> } = { roots: new Set() };
 const ids = { runC: '' };
 
 const project = async (name: string, systemTags: string[]) =>
@@ -70,14 +71,12 @@ async function openRowMenu(page: Page, name: string): Promise<void> {
 
 test.beforeAll(async () => {
   await seedPipeline();
-  created.queue = (await api<{ id: string }>('queues.create', { name: queueName })).id;
 });
 
 test.afterAll(async () => {
   for (const id of created.roots) {
     await api('projects.delete', { project: id, force: true, delete_contents: true });
   }
-  if (created.queue) await api('queues.delete', { queue: created.queue, force: true });
 });
 
 test('new pipeline dialog shows the SDK snippet', async ({ page }) => {
@@ -92,6 +91,7 @@ test('new pipeline dialog shows the SDK snippet', async ({ page }) => {
 });
 
 test('pipeline runs: run, abort, archive, restore and delete', async ({ page }) => {
+  test.skip(!queueName, 'E2E_QUEUE_NAME is not set');
   await signIn(page);
   await page.goto('/pipelines');
   await card(page, pipelineName).click();
@@ -112,8 +112,6 @@ test('pipeline runs: run, abort, archive, restore and delete', async ({ page }) 
   const started = page.waitForResponse((response) => response.url().includes('pipelines.start_pipeline'));
   await dialog.getByRole('button', { name: 'RUN' }).click();
   expect((await started).status()).toBe(200);
-  await expect(page.getByRole('dialog').getByText('NO WORKERS ON QUEUE')).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
   await page.goBack();
   await page.locator('.dp-table').waitFor();
 
@@ -155,6 +153,7 @@ test('pipeline run detail: DAG, step info and console', async ({ page }) => {
 });
 
 test('pipeline card menu: rename, tag, clone into a new run', async ({ page }) => {
+  test.skip(!queueName, 'E2E_QUEUE_NAME is not set');
   await signIn(page);
   await page.goto('/pipelines');
   const target = card(page, pipelineName);

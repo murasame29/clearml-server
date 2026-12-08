@@ -26,39 +26,28 @@ func TestEnqueue(t *testing.T) {
 		if len(stored.SystemTags) != 1 || stored.SystemTags[0] != "x" {
 			t.Fatalf("development tag not removed: %v", stored.SystemTags)
 		}
-		if !e.queues.has("q1", "t1") {
-			t.Fatal("task not in queue")
+		if e.launches.seq["t1"] != 1 || e.launches.company["t1"] != "acme" {
+			t.Fatalf("launch request = seq %d company %q", e.launches.seq["t1"], e.launches.company["t1"])
+		}
+		if !e.launches.queued("q1", "t1") {
+			t.Fatal("task has no launch request")
 		}
 	})
 
-	t.Run("removed from other queues", func(t *testing.T) {
-		e := newEnv(t, &Task{ID: "t1", Status: StatusStopped})
-		e.queues.queues["q2"].Entries = []QueueEntry{{Task: "t1"}}
-		okBody(t, e.call(t, "tasks.enqueue", map[string]any{"task": "t1", "queue": "q1"}))
-		if e.queues.has("q2", "t1") || !e.queues.has("q1", "t1") {
-			t.Fatal("task must be only in q1")
-		}
-	})
-
-	t.Run("queue name creates the queue", func(t *testing.T) {
+	t.Run("unknown queue name is rejected, queues are not created on demand", func(t *testing.T) {
 		e := newEnv(t, &Task{ID: "t1", Status: StatusCreated})
-		body := okBody(t, e.call(t, "tasks.enqueue", map[string]any{"task": "t1", "queue_name": "brand-new"}))
-		if fieldsOf(t, body)["execution.queue"] != "created-brand-new" {
-			t.Fatalf("fields = %v", body["fields"])
+		wantError(t, e.call(t, "tasks.enqueue", map[string]any{"task": "t1", "queue_name": "brand-new"}), 400, 701)
+		if got := e.tasks.tasks["t1"].Status; got != StatusCreated {
+			t.Fatalf("status = %s", got)
 		}
 	})
 
 	t.Run("existing queue name", func(t *testing.T) {
 		e := newEnv(t, &Task{ID: "t1", Status: StatusCreated})
 		okBody(t, e.call(t, "tasks.enqueue", map[string]any{"task": "t1", "queue_name": "other"}))
-		if !e.queues.has("q2", "t1") {
+		if !e.launches.queued("q2", "t1") {
 			t.Fatal("task not in q2")
 		}
-	})
-
-	t.Run("short new queue name is rejected", func(t *testing.T) {
-		e := newEnv(t, &Task{ID: "t1", Status: StatusCreated})
-		wantError(t, e.call(t, "tasks.enqueue", map[string]any{"task": "t1", "queue_name": "ab"}), 400, 800)
 	})
 
 	t.Run("queue and queue_name together", func(t *testing.T) {
@@ -73,7 +62,7 @@ func TestEnqueue(t *testing.T) {
 		wantError(t, e.call(t, "tasks.enqueue", map[string]any{"task": "t1"}), 400, 708)
 		e.queues.defaults = []Queue{{ID: "q2"}}
 		okBody(t, e.call(t, "tasks.enqueue", map[string]any{"task": "t1"}))
-		if !e.queues.has("q2", "t1") {
+		if !e.launches.queued("q2", "t1") {
 			t.Fatal("task not in default queue")
 		}
 	})
@@ -88,7 +77,7 @@ func TestEnqueue(t *testing.T) {
 
 	t.Run("already queued in the target queue", func(t *testing.T) {
 		e := newEnv(t, &Task{ID: "t1", Status: StatusQueued, Queue: "q1", EnqueueStatus: StatusStopped})
-		e.queues.queues["q1"].Entries = []QueueEntry{{Task: "t1"}}
+		e.launches.active["t1"], e.launches.queue["t1"] = true, "q1"
 		wantError(t, e.call(t, "tasks.enqueue", map[string]any{"task": "t1", "queue": "q1"}), 400, 706)
 		if got := e.tasks.tasks["t1"].Status; got != StatusQueued {
 			t.Fatalf("status = %s", got)
@@ -97,13 +86,13 @@ func TestEnqueue(t *testing.T) {
 
 	t.Run("requeue keeps the original enqueue status", func(t *testing.T) {
 		e := newEnv(t, &Task{ID: "t1", Status: StatusQueued, Queue: "q1", EnqueueStatus: StatusStopped})
-		e.queues.queues["q1"].Entries = []QueueEntry{{Task: "t1"}}
+		e.launches.active["t1"], e.launches.queue["t1"], e.launches.seq["t1"] = true, "q1", 1
 		body := okBody(t, e.call(t, "tasks.enqueue", map[string]any{"task": "t1", "queue": "q2"}))
 		if fieldsOf(t, body)["enqueue_status"] != StatusStopped {
 			t.Fatalf("fields = %v", body["fields"])
 		}
-		if e.queues.has("q1", "t1") || !e.queues.has("q2", "t1") {
-			t.Fatal("task must move to q2")
+		if e.launches.queued("q1", "t1") || !e.launches.queued("q2", "t1") || e.launches.seq["t1"] != 2 {
+			t.Fatal("the request must move to q2 with a new sequence number")
 		}
 	})
 
@@ -139,7 +128,7 @@ func TestEnqueue(t *testing.T) {
 
 	t.Run("push failure reverts status", func(t *testing.T) {
 		e := newEnv(t, &Task{ID: "t1", Status: StatusStopped})
-		e.queues.addErr = errBoom
+		e.launches.err = errBoom
 		resp := e.call(t, "tasks.enqueue", map[string]any{"task": "t1", "queue": "q1"})
 		if resp.Code != 500 {
 			t.Fatalf("code = %d", resp.Code)
@@ -217,7 +206,7 @@ func TestValidateTask(t *testing.T) {
 func TestDequeue(t *testing.T) {
 	t.Run("queued task goes back to its enqueue status", func(t *testing.T) {
 		e := newEnv(t, &Task{ID: "t1", Status: StatusQueued, Queue: "q1", EnqueueStatus: StatusStopped})
-		e.queues.queues["q1"].Entries = []QueueEntry{{Task: "t1"}}
+		e.launches.active["t1"], e.launches.queue["t1"] = true, "q1"
 		body := okBody(t, e.call(t, "tasks.dequeue", map[string]any{"task": "t1", "status_reason": "r"}))
 		fields := fieldsOf(t, body)
 		if body["dequeued"] != float64(1) || body["updated"] != float64(1) || fields["status"] != StatusStopped {
@@ -226,14 +215,14 @@ func TestDequeue(t *testing.T) {
 		if v, has := fields["enqueue_status"]; !has || v != nil {
 			t.Fatalf("enqueue_status = %v (present %v)", v, has)
 		}
-		if e.queues.has("q1", "t1") {
+		if e.launches.queued("q1", "t1") {
 			t.Fatal("task still queued")
 		}
 	})
 
 	t.Run("defaults to created", func(t *testing.T) {
 		e := newEnv(t, &Task{ID: "t1", Status: StatusQueued, Queue: "q1"})
-		e.queues.queues["q1"].Entries = []QueueEntry{{Task: "t1"}}
+		e.launches.active["t1"], e.launches.queue["t1"] = true, "q1"
 		body := okBody(t, e.call(t, "tasks.dequeue", map[string]any{"task": "t1"}))
 		if fieldsOf(t, body)["status"] != StatusCreated {
 			t.Fatalf("body = %v", body)
@@ -242,7 +231,7 @@ func TestDequeue(t *testing.T) {
 
 	t.Run("explicit new status", func(t *testing.T) {
 		e := newEnv(t, &Task{ID: "t1", Status: StatusQueued, Queue: "q1"})
-		e.queues.queues["q1"].Entries = []QueueEntry{{Task: "t1"}}
+		e.launches.active["t1"], e.launches.queue["t1"] = true, "q1"
 		body := okBody(t, e.call(t, "tasks.dequeue", map[string]any{"task": "t1", "new_status": "stopped"}))
 		if fieldsOf(t, body)["status"] != StatusStopped {
 			t.Fatalf("body = %v", body)
@@ -263,10 +252,10 @@ func TestDequeue(t *testing.T) {
 
 	t.Run("remove from all queues", func(t *testing.T) {
 		e := newEnv(t, &Task{ID: "t1", Status: StatusQueued, Queue: "q1"})
-		e.queues.queues["q1"].Entries = []QueueEntry{{Task: "t1"}}
-		e.queues.queues["q2"].Entries = []QueueEntry{{Task: "t1"}}
+		e.launches.active["t1"], e.launches.queue["t1"] = true, "q1"
+		e.launches.active["t1"], e.launches.queue["t1"] = true, "q2"
 		okBody(t, e.call(t, "tasks.dequeue", map[string]any{"task": "t1", "remove_from_all_queues": true}))
-		if e.queues.has("q1", "t1") || e.queues.has("q2", "t1") {
+		if e.launches.queued("q1", "t1") || e.launches.queued("q2", "t1") {
 			t.Fatal("task still queued")
 		}
 	})
@@ -281,12 +270,12 @@ func TestDequeue(t *testing.T) {
 
 	t.Run("unknown task is removed from all queues", func(t *testing.T) {
 		e := newEnv(t)
-		e.queues.queues["q1"].Entries = []QueueEntry{{Task: "ghost"}}
+		e.launches.active["ghost"], e.launches.queue["ghost"] = true, "q1"
 		body := okBody(t, e.call(t, "tasks.dequeue", map[string]any{"task": "ghost"}))
 		if body["dequeued"] != float64(1) || body["updated"] != float64(0) {
 			t.Fatalf("body = %v", body)
 		}
-		if e.queues.has("q1", "ghost") {
+		if e.launches.queued("q1", "ghost") {
 			t.Fatal("ghost still queued")
 		}
 	})
@@ -306,7 +295,7 @@ func TestDequeueMany(t *testing.T) {
 		&Task{ID: "b", Status: StatusCreated},
 		&Task{ID: "pub", Status: StatusCreated, Company: "public"},
 	)
-	e.queues.queues["q1"].Entries = []QueueEntry{{Task: "a"}}
+	e.launches.active["a"], e.launches.queue["a"] = true, "q1"
 	body := okBody(t, e.call(t, "tasks.dequeue_many", map[string]any{"ids": []any{"a", "b", "pub"}}))
 	succeeded := body["succeeded"].([]any)
 	if len(succeeded) != 2 {
@@ -323,27 +312,15 @@ func TestDequeueMany(t *testing.T) {
 	}
 }
 
-func TestRemoveTaskFromQueueErrors(t *testing.T) {
-	e := newEnv(t)
-	_, err := e.svc.removeTaskFromQueue(t.Context(), "acme", "q1", "t1")
-	var apiErr *APIError
-	if !asAPIError(err, &apiErr) || apiErr.Subcode != 703 {
-		t.Fatalf("expected invalid_queue_or_task_not_queued, got %v", err)
-	}
-	if apiErr.Msg != "invalid queue id or task not in queue: task=t1, id=q1, company=acme" {
-		t.Fatalf("message = %q", apiErr.Msg)
-	}
-}
-
 func TestDequeueFromQueueNonSilent(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
 	var apiErr *APIError
-	_, err := e.svc.dequeueFromQueue(ctx, "acme", &Task{ID: "t", Status: StatusCreated}, false)
+	_, err := e.svc.dequeueFromQueue(ctx, &Task{ID: "t", Status: StatusCreated}, false)
 	if !asAPIError(err, &apiErr) || apiErr.Subcode != 101 {
 		t.Fatalf("expected invalid task id, got %v", err)
 	}
-	_, err = e.svc.dequeueFromQueue(ctx, "acme", &Task{ID: "t", Status: StatusQueued}, false)
+	_, err = e.svc.dequeueFromQueue(ctx, &Task{ID: "t", Status: StatusQueued}, false)
 	if !asAPIError(err, &apiErr) || apiErr.Subcode != 11 {
 		t.Fatalf("expected missing required fields, got %v", err)
 	}
@@ -369,5 +346,51 @@ func TestIsRunByWorker(t *testing.T) {
 				t.Fatalf("got %v want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestFailActive(t *testing.T) {
+	actor := Actor{Company: "acme", UserID: "__launcher__"}
+	for _, status := range []string{StatusQueued, StatusInProgress} {
+		e := newEnv(t, &Task{ID: "t1", Company: "acme", Status: status})
+		changed, err := e.svc.FailActive(t.Context(), actor, "t1", "job failed", "boom")
+		if err != nil || !changed {
+			t.Fatalf("%s: changed=%v err=%v", status, changed, err)
+		}
+		if got := e.tasks.tasks["t1"]; got.Status != StatusFailed {
+			t.Fatalf("%s: status = %s", status, got.Status)
+		}
+	}
+	for _, status := range []string{StatusCompleted, StatusStopped, StatusFailed} {
+		e := newEnv(t, &Task{ID: "t1", Company: "acme", Status: status})
+		changed, err := e.svc.FailActive(t.Context(), actor, "t1", "job ended", "x")
+		if err != nil || changed || e.tasks.tasks["t1"].Status != status {
+			t.Fatalf("%s must be left alone: changed=%v err=%v status=%s", status, changed, err, e.tasks.tasks["t1"].Status)
+		}
+	}
+	e := newEnv(t)
+	if changed, err := e.svc.FailActive(t.Context(), actor, "ghost", "r", "m"); err != nil || changed {
+		t.Fatalf("unknown task: changed=%v err=%v", changed, err)
+	}
+}
+
+func TestDequeueCancelsTheLaunchRequest(t *testing.T) {
+	e := newEnv(t, &Task{ID: "t1", Status: StatusQueued, Queue: "q1"})
+	e.launches.active["t1"], e.launches.queue["t1"] = true, "q1"
+	body := okBody(t, e.call(t, "tasks.dequeue", map[string]any{"task": "t1"}))
+	if body["dequeued"] != float64(1) || e.launches.queued("q1", "t1") {
+		t.Fatalf("body = %v active = %v", body, e.launches.active)
+	}
+}
+
+func TestAgentStartDequeueKeepsTheJob(t *testing.T) {
+	e := newEnv(t, &Task{ID: "t1", Status: StatusQueued, Queue: "q1", EnqueueStatus: StatusCreated})
+	e.launches.active["t1"], e.launches.queue["t1"] = true, "q1"
+	body := okBody(t, e.call(t, "tasks.dequeue", map[string]any{"task": "t1", "new_status": "in_progress"}))
+	if fieldsOf(t, body)["status"] != StatusInProgress || body["updated"] != float64(1) {
+		t.Fatalf("body = %v", body)
+	}
+	if !e.launches.queued("q1", "t1") {
+		t.Fatal("the agent's own dequeue removed the Job it runs in")
 	}
 }

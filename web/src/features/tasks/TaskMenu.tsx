@@ -195,9 +195,6 @@ export function TaskMenu({ task, tasks, projectId, anchor, onClose, onDone, tabl
             <MenuItem icon={ICONS.chart} label="View Full Screen" testId="View Full Screen Option" onClick={run(() => actions.fullScreen(row))} />
           )}
           <hr />
-          <MenuItem icon={ICONS.queued} label="Manage Queue" testId="Manage Queue Option" disabled={data.queue.disable} onClick={run(() => actions.manageQueue(row))} />
-          <MenuItem icon={ICONS.worker} label="View Worker" testId="View Worker Option" disabled={data.viewWorker.disable} onClick={run(() => actions.viewWorker(row))} />
-          <hr />
           {archived ? <MenuItem icon={ICONS.remove} label={text(data.delete.available, 'Delete')} testId="Delete Option" disabled={data.delete.disable} onClick={run(() => actions.remove(selection))} /> : null}
           <MenuItem
             icon={archived ? ICONS.restore : ICONS.archive}

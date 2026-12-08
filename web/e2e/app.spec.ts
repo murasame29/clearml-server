@@ -113,14 +113,6 @@ test('models list and detail', async ({ page }) => {
   await expect(page.getByText('file:///tmp/e2e-model.bin').first()).toBeVisible();
 });
 
-test('workers and queues pages render seeded queue', async ({ page }) => {
-  await signIn(page);
-  await navigate(page, 'Workers & Queues');
-  await expect(page).toHaveURL(/\/workers-and-queues\/workers$/);
-  await page.goto('/workers-and-queues/queues');
-  await expect(page.getByText('E2E Queue').first()).toBeVisible();
-});
-
 test('reports list and markdown detail', async ({ page }) => {
   await signIn(page);
   await page.getByRole('link', { name: 'VIEW ALL' }).nth(1).click();

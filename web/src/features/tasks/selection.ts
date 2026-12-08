@@ -35,25 +35,11 @@ export const forRetry = (tasks: TaskRow[]) => pick(tasks, canRetry);
 /** Tasks that can be dequeued. */
 export const forDequeue = (tasks: TaskRow[]) => pick(tasks, canDequeue);
 
-/** Whether the queue of the selection can be opened. */
-export const forQueue = (tasks: TaskRow[]): Availability => {
-  if (tasks.length > 1) return { selected: [], available: 0, disable: true };
-  return pick(tasks, (task) => task.status === 'queued');
-};
-
-/** Whether the worker of the selection can be opened. */
-export const forViewWorker = (tasks: TaskRow[]): Availability => {
-  if (tasks.length > 1) return { selected: [], available: 0, disable: true };
-  return pick(tasks, (task) => task.status === 'in_progress');
-};
-
 export type Availabilities = ReturnType<typeof computeAvailabilities>;
 
 /** Availability of every menu action for the selected tasks. */
 export function computeAvailabilities(tasks: TaskRow[]) {
   return {
-    queue: forQueue(tasks),
-    viewWorker: forViewWorker(tasks),
     delete: forDelete(tasks),
     archive: forArchive(tasks),
     enqueue: forEnqueue(tasks),

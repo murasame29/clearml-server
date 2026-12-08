@@ -186,16 +186,8 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, erro
 	}
 	deps.Backend = deps.Mongo.Database(database.BackendName(cfg.Mongo.BackendURI))
 	deps.Auth = deps.AuthMongo.Database(database.AuthName(cfg.Mongo.AuthURI))
-	if deps.WorkersRedis, err = database.ConnectRedis(ctx, cfg.Redis, cfg.Redis.WorkersDB); err != nil {
-		_ = deps.Mongo.Disconnect(ctx)
-		_ = deps.AuthMongo.Disconnect(ctx)
-		return Dependencies{}, err
-	}
 	if deps.Elastic, err = database.NewElastic(elasticAuth(cfg), cfg.Elastic.EventsURL); err != nil {
 		return Dependencies{}, fmt.Errorf("create events elasticsearch client: %w", err)
-	}
-	if deps.WorkersElastic, err = database.NewElastic(elasticAuth(cfg), cfg.Elastic.WorkersURL); err != nil {
-		return Dependencies{}, fmt.Errorf("create workers elasticsearch client: %w", err)
 	}
 	if err := bootstrapDatabase(ctx, deps, logger); err != nil {
 		return Dependencies{}, err
@@ -214,11 +206,11 @@ func bootstrapDatabase(ctx context.Context, deps Dependencies, logger *slog.Logg
 
 	var empty bool
 	err := sharedstate.WithLock(ctx, deps.Backend, lockName, ttl, 0, deps.Now, func(ctx context.Context) error {
-		httpClient, err := database.NewElasticHTTPClient(ctx, elasticAuth(cfg), cfg.Elastic.EventsURL, cfg.Elastic.WorkersURL)
+		httpClient, err := database.NewElasticHTTPClient(ctx, elasticAuth(cfg), cfg.Elastic.EventsURL)
 		if err != nil {
 			return fmt.Errorf("create elasticsearch http client: %w", err)
 		}
-		if err := esbootstrap.Apply(ctx, httpClient, cfg.Elastic.EventsURL, cfg.Elastic.WorkersURL); err != nil {
+		if err := esbootstrap.Apply(ctx, httpClient, cfg.Elastic.EventsURL); err != nil {
 			return fmt.Errorf("initialize elasticsearch: %w", err)
 		}
 		empty, err = initDatabase(ctx, deps, logger)

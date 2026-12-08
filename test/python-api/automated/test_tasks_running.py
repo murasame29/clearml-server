@@ -1,5 +1,3 @@
-import time
-
 from apiserver.tests.automated import TestService
 
 
@@ -13,17 +11,6 @@ class TestTasksRunning(TestService):
         task_id = self._create_running_task()
         data = self.api.tasks.stop(task=task_id).fields
         assert data.status == self.STATUS_STOPPED
-
-    def test_stop_regular_task_with_active_worker(self):
-        task_id = self._create_running_task()
-        worker_id = "worker1"
-        self.api.workers.register(worker=worker_id)
-        self.api.workers.status_report(
-            worker=worker_id, task=task_id, timestamp=int(time.time())
-        )
-        data = self.api.tasks.stop(task=task_id).fields
-        assert data.status == self.STATUS_RUNNING
-        assert data.status_message == "stopping"
 
     def test_stop_development_task(self):
         task_id = self._create_running_task(is_development=True)

@@ -18,8 +18,6 @@ type manifest struct {
 	Tasks       []string `json:"tasks"`
 	ScalarTasks []string `json:"scalar_tasks"`
 	LogTasks    []string `json:"log_tasks"`
-	Queues      []string `json:"queues"`
-	Workers     []string `json:"workers"`
 	IngestTask  string   `json:"ingest_task"`
 }
 
@@ -28,7 +26,7 @@ type seedOptions struct {
 	creds                              credentials
 	tasks, projects, heavyTasks        int
 	heavyIters, lightTasks, lightIters int
-	logTasks, logLines, workers, conc  int
+	logTasks, logLines, conc           int
 }
 
 const (
@@ -51,7 +49,6 @@ func runSeed(ctx context.Context, args []string) error {
 	fs.IntVar(&o.lightIters, "light-iters", 50, "iterations per light task (x10 series)")
 	fs.IntVar(&o.logTasks, "log-tasks", 5, "tasks with console logs")
 	fs.IntVar(&o.logLines, "log-lines", 20000, "log lines per log task")
-	fs.IntVar(&o.workers, "workers", 50, "registered workers")
 	fs.IntVar(&o.conc, "concurrency", 16, "parallel requests")
 	if err := fs.Parse(args); err != nil {
 		return fmt.Errorf("parse flags: %w", err)
@@ -173,38 +170,7 @@ func seedEntities(ctx context.Context, c *client, o *seedOptions, m *manifest) e
 	if err != nil {
 		return err
 	}
-	return seedQueuesAndWorkers(ctx, c, o, m)
-}
-
-func seedQueuesAndWorkers(ctx context.Context, c *client, o *seedOptions, m *manifest) error {
-	const queues, perQueue = 5, 20
-	m.Queues = make([]string, queues)
-	idx := 1000
-	for i := range queues {
-		data, err := c.callJSON(ctx, "queues.create", map[string]any{"name": fmt.Sprintf("perf-queue-%d", i)})
-		if err != nil {
-			return err
-		}
-		if m.Queues[i], err = idOf(data); err != nil {
-			return err
-		}
-		for range perQueue {
-			// Tasks that neither complete (i%3==0) nor start (i%11==0) are still in the created state.
-			for idx%3 == 0 || idx%11 == 0 {
-				idx++
-			}
-			if _, err := c.callJSON(ctx, "queues.add_task", map[string]any{"queue": m.Queues[i], "task": m.Tasks[idx]}); err != nil {
-				return err
-			}
-			idx++
-		}
-	}
-	m.Workers = make([]string, o.workers)
-	return parallel(ctx, o.workers, o.conc, func(ctx context.Context, i int) error {
-		m.Workers[i] = fmt.Sprintf("perf-worker-%03d", i)
-		_, err := c.callJSON(ctx, "workers.register", map[string]any{"worker": m.Workers[i], "timeout": 600})
-		return err
-	})
+	return nil
 }
 
 func seedEvents(ctx context.Context, c *client, o *seedOptions, m *manifest) error {

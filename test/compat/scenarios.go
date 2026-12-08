@@ -120,34 +120,6 @@ func scenarioCases() []Case {
 			},
 		},
 		{
-			Name: "queue lifecycle",
-			Path: "/queues.create",
-			Body: map[string]any{"name": "compat-queue-{{run}}", "display_name": "Compat"},
-			Capture: map[string]string{
-				"qid": "data.id",
-			},
-			After: []Case{
-				{Name: "queue get by id", Path: "/queues.get_by_id", Body: map[string]any{"queue": "{{qid}}"}},
-				{Name: "queue update", Path: "/queues.update", Body: map[string]any{
-					"queue": "{{qid}}", "display_name": "Compat2",
-				}},
-				{Name: "queue task create", Path: "/tasks.create", Body: map[string]any{
-					"name": "compat-queue-task-{{run}}", "type": "training",
-				}, Capture: map[string]string{"qtid": "data.id"}},
-				{Name: "queue add task", Path: "/queues.add_task", Body: map[string]any{
-					"queue": "{{qid}}", "task": "{{qtid}}",
-				}},
-				{Name: "queue num entries", Path: "/queues.get_num_entries", Body: map[string]any{"queue": "{{qid}}"}},
-				{Name: "queue peek", Path: "/queues.peek_task", Body: map[string]any{"queue": "{{qid}}"}},
-				{Name: "queue remove task", Path: "/queues.remove_task", Body: map[string]any{
-					"queue": "{{qid}}", "task": "{{qtid}}",
-				}},
-				{Name: "queue clear", Path: "/queues.clear_queue", Body: map[string]any{"queue": "{{qid}}"}},
-				{Name: "queue task delete", Path: "/tasks.delete", Body: map[string]any{"task": "{{qtid}}", "force": true}},
-				{Name: "queue delete", Path: "/queues.delete", Body: map[string]any{"queue": "{{qid}}"}},
-			},
-		},
-		{
 			Name: "events lifecycle",
 			Path: "/projects.create",
 			Body: map[string]any{"name": "compat-events-project-{{run}}", "description": ""},
@@ -182,20 +154,6 @@ func scenarioCases() []Case {
 				{Name: "events project delete", Path: "/projects.delete", Body: map[string]any{
 					"project": "{{event_pid}}", "force": true, "delete_contents": true,
 				}},
-			},
-		},
-		{
-			Name: "worker lifecycle",
-			Path: "/workers.register",
-			Body: map[string]any{"worker": "compat-worker-{{run}}", "timeout": 60, "tags": []any{"compat-{{run}}"}},
-			After: []Case{
-				{Name: "worker get all", Path: "/workers.get_all", Body: map[string]any{
-					"last_seen": 60, "tags": []any{"compat-{{run}}"},
-				}, IgnorePaths: []string{"data.workers[0].ip"}},
-				{Name: "worker status report", Path: "/workers.status_report", Body: map[string]any{
-					"worker": "compat-worker-{{run}}", "timestamp": 1700000000000,
-				}},
-				{Name: "worker unregister", Path: "/workers.unregister", Body: map[string]any{"worker": "compat-worker-{{run}}"}},
 			},
 		},
 		{

@@ -22,7 +22,7 @@ Go 実装を DocumentDB に接続するための調査結果、互換モード�
 |---|---|---|---|---|
 | `MONGODB-AWS` 認証 | 接続 | 可 | 記載なし(8.0.3 の実機で可) | URI で指定する。SDK の認証情報チェーンを使う |
 | 集計パイプライン形式の更新(`update` に配列) | eventingest のタスクとモデルの統計更新 | 不可 | 不可(8.0.3 の実機で確認) | 同じ `$set` の式を `aggregate` で評価し、通常の `$set`/`$unset` で書き戻す。`last_update` の一致で競合を検出してやり直す |
-| collation(`en_US` + `numericOrdering`) | queue、project、modelfamily、organization、taskread の find/aggregate、`company_1_project_1` インデックス | 不可 | 可(planner v3 のみ) | そのまま使う。5.0 は非対応 |
+| collation(`en_US` + `numericOrdering`) | project、modelfamily、organization、taskread の find/aggregate、`company_1_project_1` インデックス | 不可 | 可(planner v3 のみ) | そのまま使う。5.0 は非対応 |
 | `$merge`(`whenMatched: replace`、`whenNotMatched: insert`) | `taskedit` のゴミ箱コピー | 不可 | 可 | そのまま使う。コピーの失敗はログに残して削除を続ける(Python と同じ) |
 | `$facet` | `organization/workloads.go` | 不可 | 8.0.2 以降 | そのまま使う |
 | `$$REMOVE` | `organization/workloads.go` | 不可 | 不可 | 除外の `$project` ステージに置き換える |

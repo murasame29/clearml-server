@@ -20,7 +20,5 @@ export const routes = {
   report: (reportId: string, projectId?: string | null) => `/reports/${scope(projectId)}/${reportId}`,
   pipelines: () => '/pipelines',
   pipeline: (projectId: string) => `/pipelines/${scope(projectId)}/tasks`,
-  workers: () => '/workers-and-queues/workers',
-  queues: () => '/workers-and-queues/queues',
   settings: (section = 'profile') => `/settings/${section}`,
 };

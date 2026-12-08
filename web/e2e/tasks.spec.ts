@@ -33,7 +33,6 @@ test('create, tag, clone, move, archive, restore and delete a task', async ({ pa
 
   // Right click: menu entries for a draft task.
   await row(page, taskName).click({ button: 'right' });
-  await expect(page.getByRole('menuitem', { name: 'Enqueue' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Reset' })).toBeDisabled();
   await expect(page.getByRole('menuitem', { name: 'Abort', exact: true })).toBeDisabled();
 
@@ -110,46 +109,14 @@ test('multi selection shows the footer and compares', async ({ page }) => {
   }
 });
 
-test('enqueue, dequeue, reset, publish through menu and footer; sort and filter', async ({ page }) => {
+test('reset, publish through the menu; sort and filter', async ({ page }) => {
   await signIn(page);
-  const queueName = `tk-e2e-queue-${stamp}`;
   const names = [`tk-e2e-a-${stamp}`, `tk-e2e-b-${stamp}`];
-  const queue = await api<{ id: string }>('queues.create', { name: queueName });
   // Created one after another so the creation order, which the sort checks rely on, is fixed.
   const ids = await names.reduce<Promise<string[]>>(async (previous, name) => [...(await previous), (await api<{ id: string }>('tasks.create', { name, project: seed().projectId, type: 'training' })).id], Promise.resolve([]));
   try {
     await page.goto(`/projects/${seed().projectId}/tasks`);
     await expect(row(page, names[0])).toBeVisible();
-
-    // Enqueue one task via the menu.
-    await row(page, names[0]).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Enqueue' }).click();
-    await page.locator('[data-id="Select Queue"]').fill(queueName);
-    await page.getByRole('button', { name: queueName }).click();
-    await page.locator('[data-id="EnqueueButton"]').click();
-    await page.getByRole('dialog', { name: 'NO WORKERS IN QUEUE' }).locator('[data-id="ConfirmButton"]').click();
-    await expect(row(page, names[0]).getByText('Pending')).toBeVisible({ timeout: 20_000 });
-
-    // Dequeue it again.
-    await row(page, names[0]).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Dequeue' }).click();
-    await page.locator('[data-id="ConfirmButton"]').click();
-    await expect(row(page, names[0]).getByText('Draft')).toBeVisible({ timeout: 20_000 });
-
-    // Select both and enqueue through the footer.
-    await row(page, names[0]).locator('[role="checkbox"]').click();
-    await row(page, names[1]).locator('[role="checkbox"]').click();
-    await expect(page.locator('[data-id="footer-enqueue"]')).toBeEnabled();
-    await page.locator('[data-id="footer-enqueue"]').click();
-    await page.locator('[data-id="Select Queue"]').fill(queueName);
-    await page.getByRole('button', { name: queueName }).click();
-    await page.locator('[data-id="EnqueueButton"]').click();
-    await page.getByRole('dialog', { name: 'NO WORKERS IN QUEUE' }).locator('[data-id="ConfirmButton"]').click();
-    await expect(row(page, names[1]).getByText('Pending')).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('[data-id="footer-dequeue"]')).toBeEnabled();
-    await page.locator('[data-id="footer-dequeue"]').click();
-    await page.locator('[data-id="ConfirmButton"]').click();
-    await expect(row(page, names[1]).getByText('Draft')).toBeVisible({ timeout: 20_000 });
 
     // Status filter + sort.
     await page.locator('th', { hasText: 'STATUS' }).locator('[data-id="OpenMenu"]').click();
@@ -181,7 +148,6 @@ test('enqueue, dequeue, reset, publish through menu and footer; sort and filter'
     await expect(row(page, names[1]).getByText('Draft')).toBeVisible({ timeout: 20_000 });
   } finally {
     for (const id of ids) await api('tasks.delete', { task: id, force: true });
-    await api('queues.delete', { queue: queue.id, force: true });
   }
 });
 

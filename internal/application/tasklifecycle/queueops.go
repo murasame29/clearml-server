@@ -4,91 +4,8 @@ import (
 	"context"
 )
 
-func (s *Service) logQueueMetrics(ctx context.Context, company, queueID string) {
-	if s.metrics == nil {
-		return
-	}
-	if err := s.metrics.LogQueueMetrics(ctx, company, queueID); err != nil {
-		s.log.Warn("log queue metrics", "queue", queueID, "error", err)
-	}
-}
-
-// removeTaskFromQueue mirrors QueueBLL.remove_task.
-func (s *Service) removeTaskFromQueue(ctx context.Context, company, queueID, taskID string) (int, error) {
-	queue, err := s.queues.GetWithTask(ctx, company, queueID, taskID)
-	if err != nil {
-		return 0, err
-	}
-	if queue == nil {
-		return 0, errInvalidQueueOrTaskNotQueued("task", taskID, "id", queueID, "company", company)
-	}
-	count := 0
-	for _, e := range queue.Entries {
-		if e.Task == taskID {
-			count++
-		}
-	}
-	matched, err := s.queues.PullEntries(ctx, company, queueID, taskID)
-	if err != nil {
-		return 0, err
-	}
-	s.logQueueMetrics(ctx, company, queueID)
-	if matched == 0 {
-		return 0, nil
-	}
-	return count, nil
-}
-
-// addTaskToQueue mirrors QueueBLL.add_task.
-func (s *Service) addTaskToQueue(ctx context.Context, company, queueID, taskID string) error {
-	queue, err := s.queues.GetByID(ctx, company, queueID)
-	if err != nil {
-		return err
-	}
-	if queue == nil {
-		return errInvalidQueueID("id", queueID, "company", company)
-	}
-	for _, e := range queue.Entries {
-		if e.Task == taskID {
-			return errTaskAlreadyQueued("task", taskID)
-		}
-	}
-	matched, err := s.queues.PushEntry(ctx, company, queueID, taskID)
-	if err != nil {
-		return err
-	}
-	s.logQueueMetrics(ctx, company, queueID)
-	if matched == 0 {
-		return errInvalidQueueOrTaskNotQueued("task", taskID, "id", queueID, "company", company)
-	}
-	return nil
-}
-
-func (s *Service) defaultQueue(ctx context.Context, company string) (*Queue, error) {
-	queues, err := s.queues.FindDefaults(ctx, company)
-	if err != nil {
-		return nil, err
-	}
-	switch len(queues) {
-	case 0:
-		return nil, errNoDefaultQueue()
-	case 1:
-		return &queues[0], nil
-	}
-	ids := make([]string, len(queues))
-	for i, q := range queues {
-		ids[i] = q.ID
-	}
-	return nil, errMultipleDefaultQueues(ids)
-}
-
-func (s *Service) removeTaskFromAllQueues(ctx context.Context, company, taskID, exclude string) error {
-	_, err := s.queues.PullFromAll(ctx, company, taskID, exclude)
-	return err
-}
-
-// dequeueFromQueue mirrors TaskBLL.dequeue. A nil result with a nil error means a silent no-op.
-func (s *Service) dequeueFromQueue(ctx context.Context, company string, task *Task, silent bool) (*int, error) {
+// dequeueFromQueue withdraws the launch request of a queued task. A nil result with a nil error means a silent no-op.
+func (s *Service) dequeueFromQueue(ctx context.Context, task *Task, silent bool) (*int, error) {
 	if task.Status != StatusQueued {
 		if silent {
 			return nil, nil
@@ -101,21 +18,29 @@ func (s *Service) dequeueFromQueue(ctx context.Context, company string, task *Ta
 		}
 		return nil, errMissingRequiredFields("task has no queue value", "field", "execution.queue")
 	}
-	removed, err := s.removeTaskFromQueue(ctx, company, task.Queue, task.ID)
+	removed := 0
+	cancelled, err := s.launches.Cancel(ctx, task.ID)
 	if err != nil {
 		return nil, err
+	}
+	if cancelled {
+		removed = 1
 	}
 	return &removed, nil
 }
 
 // dequeueAndChangeStatus mirrors TaskBLL.dequeue_and_change_status.
 func (s *Service) dequeueAndChangeStatus(ctx context.Context, a Actor, task *Task, message, reason string, removeFromAll bool, newStatus, newStatusForAborted string) (*statusResult, error) {
-	if _, err := s.dequeueFromQueue(ctx, a.Company, task, true); err != nil && !isAPIError(err) {
-		return nil, err
-	}
-	if removeFromAll {
-		if err := s.removeTaskFromAllQueues(ctx, a.Company, task.ID, ""); err != nil {
+	// clearml-agent dequeues its own task with new_status=in_progress right after it starts inside the Job,
+	// so that call must not remove the Job it runs in.
+	if newStatus != StatusInProgress {
+		if _, err := s.dequeueFromQueue(ctx, task, true); err != nil && !isAPIError(err) {
 			return nil, err
+		}
+		if removeFromAll || task.Status == StatusInProgress {
+			if _, err := s.launches.Cancel(ctx, task.ID); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if task.Status != StatusQueued && task.Status != StatusInProgress {
@@ -152,7 +77,7 @@ func (s *Service) dequeueTask(ctx context.Context, a Actor, taskID, message, rea
 		return nil, err
 	}
 	if !exists {
-		if err := s.removeTaskFromAllQueues(ctx, a.Company, taskID, ""); err != nil {
+		if _, err := s.launches.Cancel(ctx, taskID); err != nil {
 			return nil, err
 		}
 		return &DequeueResult{Dequeued: 1, Res: statusResult{Fields: map[string]any{}}}, nil
@@ -199,29 +124,12 @@ func (s *Service) enqueueTask(ctx context.Context, a Actor, taskID string, p enq
 		}
 	}
 
-	queueID := p.QueueID
-	if p.QueueName != "" {
-		queue, err := s.queues.GetByName(ctx, a.Company, p.QueueName)
-		if err != nil {
-			return nil, err
-		}
-		if queue == nil {
-			if len(p.QueueName) < 3 {
-				return nil, errDataValidation("name: String value is too short")
-			}
-			queue, err = s.queues.Create(ctx, a.Company, p.QueueName)
-			if err != nil {
-				return nil, err
-			}
-		}
-		queueID = queue.ID
+	queueID, err := s.resolveQueue(ctx, p)
+	if err != nil {
+		return nil, err
 	}
-	if queueID == "" {
-		queue, err := s.defaultQueue(ctx, a.Company)
-		if err != nil {
-			return nil, err
-		}
-		queueID = queue.ID
+	if task.Status == StatusQueued && task.Queue == queueID {
+		return nil, errTaskAlreadyQueued("task", task.ID)
 	}
 
 	if p.Validate {
@@ -242,7 +150,7 @@ func (s *Service) enqueueTask(ctx context.Context, a Actor, taskID string, p enq
 		return nil, err
 	}
 
-	if err := s.addTaskToQueue(ctx, a.Company, queueID, task.ID); err != nil {
+	if err := s.launches.Request(ctx, a.Company, task.ID, queueID); err != nil {
 		_, revertErr := s.changeStatus(ctx, statusChange{
 			task: task, currentOverride: StatusQueued, newStatus: task.Status, force: true,
 			reason: "failed enqueueing", userID: a.UserID,
@@ -260,9 +168,6 @@ func (s *Service) enqueueTask(ctx context.Context, a Actor, taskID string, p enq
 		res.Fields["execution.queue"] = queueID
 	}
 
-	if err := s.removeTaskFromAllQueues(ctx, a.Company, task.ID, queueID); err != nil {
-		return nil, err
-	}
 	return &EnqueueResult{Queued: 1, Res: *res}, nil
 }
 
@@ -317,4 +222,61 @@ const deletedPrefix = "__DELETED__"
 
 func hasDeletedPrefix(id string) bool {
 	return len(id) >= len(deletedPrefix) && id[:len(deletedPrefix)] == deletedPrefix
+}
+
+// resolveQueue picks the target queue by id, by name or the default one. Queues map to LocalQueues, so none is created on demand.
+func (s *Service) resolveQueue(ctx context.Context, p enqueueParams) (string, error) {
+	switch {
+	case p.QueueID != "":
+		q, err := s.queues.GetByID(ctx, p.QueueID)
+		if err != nil {
+			return "", err
+		}
+		if q == nil {
+			return "", errInvalidQueueID("id", p.QueueID)
+		}
+		return q.ID, nil
+	case p.QueueName != "":
+		q, err := s.queues.GetByName(ctx, p.QueueName)
+		if err != nil {
+			return "", err
+		}
+		if q == nil {
+			return "", errInvalidQueueID("name", p.QueueName)
+		}
+		return q.ID, nil
+	}
+	queues, err := s.queues.FindDefaults(ctx)
+	if err != nil {
+		return "", err
+	}
+	switch len(queues) {
+	case 0:
+		return "", errNoDefaultQueue()
+	case 1:
+		return queues[0].ID, nil
+	}
+	ids := make([]string, len(queues))
+	for i, q := range queues {
+		ids[i] = q.ID
+	}
+	return "", errMultipleDefaultQueues(ids)
+}
+
+// FailActive marks a queued or running task as failed; it reports false when the task already left those states.
+func (s *Service) FailActive(ctx context.Context, a Actor, taskID, reason, message string) (bool, error) {
+	task, err := s.tasks.GetByID(ctx, taskID)
+	if err != nil {
+		return false, err
+	}
+	if task == nil || (task.Status != StatusQueued && task.Status != StatusInProgress) {
+		return false, nil
+	}
+	_, err = s.changeStatus(ctx, statusChange{
+		task: task, newStatus: StatusFailed, reason: reason, message: message, force: true, userID: a.UserID,
+	}, extras{Now: []string{"completed"}})
+	if isAPIError(err) {
+		return false, nil
+	}
+	return err == nil, err
 }

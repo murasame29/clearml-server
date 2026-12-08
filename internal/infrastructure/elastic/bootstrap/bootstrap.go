@@ -16,17 +16,14 @@ import (
 	"time"
 )
 
-// Apply installs component and index templates for the events and workers clusters.
-func Apply(ctx context.Context, client *http.Client, eventsURL, workersURL string) error {
+// Apply installs component and index templates for the events cluster.
+func Apply(ctx context.Context, client *http.Client, eventsURL string) error {
 	root := templateRoot()
 	if root == "" {
 		return nil
 	}
 	if err := applyCluster(ctx, client, eventsURL, filepath.Join(root, "events")); err != nil {
 		return fmt.Errorf("apply events templates: %w", err)
-	}
-	if err := applyCluster(ctx, client, workersURL, filepath.Join(root, "workers")); err != nil {
-		return fmt.Errorf("apply workers templates: %w", err)
 	}
 	return nil
 }

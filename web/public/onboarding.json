@@ -35,27 +35,6 @@
       "feature" : "experiments"
     },
     {
-      "content": "Use queues to schedule task execution and utilize your training machines.<br/><br/>You can create any number of queues to match your queuing policy, then use them to enqueue tasks for execution by workers.",
-      "context": "",
-      "image": "/tips-images/v3.12/scr-experiment-queues.png",
-      "title": "Task queues",
-      "feature" : "queues"
-    },
-    {
-      "content": "Setup workers by deploying the clearml-agent to pull tasks off of the execution queues.<br/><br/>Implement any resource budget by assigning workers to designated queues.<br/><br/><a href='https://clear.ml/docs/latest/docs/webapp/webapp_workers_queues' target='_blank'>Learn more</a>",
-      "context": "",
-      "image": "/tips-images/v3.12/scr-automatic-experiment-execution.png",
-      "title": "Automatic task execution",
-      "feature" : "queues"
-    },
-    {
-      "content": "Enqueue draft tasks for execution by a worker using right-click or the task context menu.",
-      "context": "",
-      "image": "/tips-images/v3.12/scr-executing-experiments-remotely.png",
-      "title": "Executing tasks remotely",
-      "feature" : "queues"
-    },
-    {
       "content": "You can reset any non-published task, setting it back to ‘draft’ status.<br/><br/>Use this to modify erroneous configurations and rerun failed tasks",
       "context": "",
       "image": "/tips-images/v3.12/scr-reset-experiments.png",

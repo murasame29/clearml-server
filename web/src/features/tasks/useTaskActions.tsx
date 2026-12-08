@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Modal } from '../../components/ui';
 import { routes } from '../../lib/routes';
 import {
-  archiveMany, cloneTask, deleteMany, dequeueMany, enqueueMany, exportTask, fetchQueueNameForTask, fetchQueueOfTask, fetchRunningChildren, fetchWorkerOfTask,
+  archiveMany, cloneTask, deleteMany, dequeueMany, enqueueMany, exportTask, fetchQueueNameForTask, fetchRunningChildren,
   moveTasks, publishMany, resetMany, stopMany, unarchiveMany, updateTags, type BatchResult, type CloneData, type QueueRef,
 } from './api';
 import {
@@ -307,23 +307,13 @@ export function useTaskActions({ projectId, onDone }: { projectId?: string | nul
     }
   }, [addTag, fail, finish]);
 
-  const manageQueue = useCallback(async (task: TaskRow) => {
-    const queue = await fetchQueueOfTask(task.id);
-    navigate(`${routes.queues()}?id=${queue ?? ''}`);
-  }, [navigate]);
-
-  const viewWorker = useCallback(async (task: TaskRow) => {
-    const worker = await fetchWorkerOfTask(task.id);
-    navigate(`${routes.workers()}?id=${encodeURIComponent(worker ?? '')}`);
-  }, [navigate]);
-
   const compare = useCallback((tasks: TaskRow[]) => { navigate(routes.compareTasks(projectId, tasks.map((task) => task.id))); }, [navigate, projectId]);
   const details = useCallback((task: TaskRow) => { navigate(routes.task(task.id, projectId ?? task.project?.id)); }, [navigate, projectId]);
   const fullScreen = useCallback((task: TaskRow) => { navigate(routes.task(task.id, projectId ?? task.project?.id, 'output')); }, [navigate, projectId]);
 
   return {
     dialog,
-    actions: { archive, enqueue, dequeue, abort, abortAllChildren, publish, reset, remove, move, clone, addTag, removeTag, manageQueue, viewWorker, compare, details, fullScreen, exportTask },
+    actions: { archive, enqueue, dequeue, abort, abortAllChildren, publish, reset, remove, move, clone, addTag, removeTag, compare, details, fullScreen, exportTask },
   };
 }
 

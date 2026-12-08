@@ -35,7 +35,7 @@ type Settings struct {
 	GuestName            string `env:"CLEARML__services__auth__fixed_users__guest__name" envDefault:"Guest"`
 	GuestCompany         string `env:"CLEARML__services__auth__fixed_users__guest__default_company" envDefault:"025315a9321f49f8be07f5ac48fbcf92"`
 	GuestAllowEndpoints  string `env:"CLEARML__services__auth__fixed_users__guest__allow_endpoints" envDefault:"auth.login"`
-	ProtectedCredentials string `env:"CLEARML__secure__credentials_names" envDefault:"apiserver,fileserver,webserver,services_agent,tests"`
+	ProtectedCredentials string `env:"CLEARML__secure__credentials_names" envDefault:"apiserver,fileserver,webserver,tests"`
 }
 
 // FixedUser is a login user defined in configuration.

@@ -157,19 +157,13 @@ func (s *Service) pingHandler(ctx context.Context, a Actor, data map[string]any)
 	return map[string]any{}, nil
 }
 
-func (s *Service) queueWatched(ctx context.Context, company string, fields map[string]any) (*bool, error) {
-	queueID, _ := fields["execution.queue"].(string)
-	if queueID == "" {
-		return nil, nil
+// queueWatched is true for any known queue: Kueue admits the work, so no worker has to watch it.
+func (s *Service) queueWatched(fields map[string]any) *bool {
+	if queueID, _ := fields["execution.queue"].(string); queueID == "" {
+		return nil
 	}
-	if s.workers == nil {
-		return nil, errNotConfigured("workers service")
-	}
-	watched, err := s.workers.QueueHasWorkers(ctx, company, queueID)
-	if err != nil {
-		return nil, err
-	}
-	return &watched, nil
+	watched := true
+	return &watched
 }
 
 func (s *Service) enqueueHandler(ctx context.Context, a Actor, data map[string]any) (any, error) {
@@ -190,11 +184,7 @@ func (s *Service) enqueueHandler(ctx context.Context, a Actor, data map[string]a
 	body := updateBody(&res.Res)
 	body["queued"] = res.Queued
 	if req.VerifyWatchedQueue {
-		watched, err := s.queueWatched(ctx, a.Company, res.Res.Fields)
-		if err != nil {
-			return nil, err
-		}
-		if watched != nil {
+		if watched := s.queueWatched(res.Res.Fields); watched != nil {
 			body["queue_watched"] = *watched
 		}
 	}
@@ -217,11 +207,7 @@ func (s *Service) enqueueManyHandler(ctx context.Context, a Actor, data map[stri
 	}
 	body := map[string]any{"failed": failures}
 	if req.VerifyWatchedQueue && len(results) > 0 {
-		watched, err := s.queueWatched(ctx, a.Company, results[0].val.Res.Fields)
-		if err != nil {
-			return nil, err
-		}
-		if watched != nil {
+		if watched := s.queueWatched(results[0].val.Res.Fields); watched != nil {
 			body["queue_watched"] = *watched
 		}
 	}

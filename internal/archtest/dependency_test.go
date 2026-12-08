@@ -15,7 +15,6 @@ const module = "github.com/clearml/clearml-server"
 // driverPrefixes are the external technologies that only infrastructure may import.
 var driverPrefixes = []string{
 	"go.mongodb.org/",
-	"github.com/redis/",
 	"github.com/elastic/",
 	"github.com/aws/",
 	"github.com/Azure/",

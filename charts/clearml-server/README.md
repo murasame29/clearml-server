@@ -1,7 +1,7 @@
 # clearml-server Helm chart
 
 Go 版 ClearML サーバーの apiserver(8008)、fileserver(8081)、webserver(8080)、async-delete を Kubernetes にデプロイする。
-MongoDB(DocumentDB)、Redis(Valkey。apiserver だけが使う)、Elasticsearch(OpenSearch)はこの chart に含めないので、別途用意して環境変数で接続先を渡す。
+MongoDB(DocumentDB)、Elasticsearch(OpenSearch)はこの chart に含めないので、別途用意して環境変数で接続先を渡す。
 
 ## インストール
 
@@ -32,6 +32,10 @@ helm install clearml oci://ghcr.io/murasame29/charts/clearml-server \
 | `fileserver.persistence.existingClaim` | `""` | 既存 PVC を `/mnt/fileserver` にマウントする。最優先 |
 | `fileserver.persistence.enabled` / `size` / `storageClass` / `accessModes` | `false` / `10Gi` / `""` / `[ReadWriteOnce]` | `existingClaim` が空で `enabled` なら PVC を作る。どちらも無ければ emptyDir(Pod と一緒に消える) |
 | `asyncDelete.fileserverHost` | `""` | 空なら chart の fileserver Service |
+| `launcher.enabled` | `false` | Kueue 連携の launcher を有効にする。詳細は [docs/kueue.md](../../docs/kueue.md) |
+| `launcher.namespaces` / `defaultQueue` / `kueueApiVersion` | リリースの namespace / `""` / `v1beta2` | LocalQueue を読む namespace、default queue、LocalQueue の API バージョン |
+| `launcher.jobTemplate.image` / `credentialsSecret` / `resources` | 空 | 生成される `default.yaml` の agent イメージ、認証情報の Secret、resources |
+| `launcher.jobTemplates` | `{}` | `<LocalQueue 名>.yaml` や `default.yaml` を完全な Job マニフェストで渡す |
 
 `<component>` は `apiserver`、`fileserver`、`webserver`、`asyncDelete`。
 ルートファイルシステムを読み取り専用にするため、全 Pod の `/tmp` に emptyDir をマウントする。
@@ -55,17 +59,10 @@ global:
     CLEARML_MONGODB_BACKEND_URI: "mongodb://...:27017/backend?tls=true&tlsCAFile=/etc/ssl/docdb/global-bundle.pem&authSource=%24external&authMechanism=MONGODB-AWS"
     CLEARML_MONGODB_AUTH_URI: "mongodb://...:27017/auth?tls=true&tlsCAFile=/etc/ssl/docdb/global-bundle.pem&authSource=%24external&authMechanism=MONGODB-AWS"
     CLEARML_ELASTIC_SERVICE_HOST: search-clearml-xxxx.ap-northeast-1.es.amazonaws.com
-apiserver:
-  extraEnv:
-    - name: CLEARML_REDIS_SERVICE_HOST
-      value: master.clearml-cache.xxxx.apne1.cache.amazonaws.com
-    - name: CLEARML_REDIS_IAM_AUTH
-      value: "true"
 fileserver:
   persistence:
     existingClaim: clearml-files
 ```
 
-Redis(Valkey)に接続するのは apiserver だけで、queue、worker、serving の状態を置く。fileserver と async-delete は Redis に接続しないので、`global.env` には書かない。
 DocumentDB の CA バンドルは `apiserver.extraVolumes` / `extraVolumeMounts`(async-delete も同様)でマウントする。
 完全な例は [ci/test-values.yaml](ci/test-values.yaml)。
