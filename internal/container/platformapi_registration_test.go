@@ -14,9 +14,8 @@ func TestRegisterAddsEveryEndpointWithoutDatabases(t *testing.T) {
 	want := map[string][]string{
 		"login.supported_modes": {"1.0"}, "login.logout": {"2.13"},
 		"server.get_stats": {"1.0"}, "server.config": {"1.0"}, "server.endpoints": {"1.0"},
-		"server.info":                {"1.0", "2.8", "2.12"},
-		"server.report_stats_option": {"2.4"},
-		"pipelines.delete_runs":      {"1.0"}, "pipelines.start_pipeline": {"1.0"},
+		"server.info":           {"1.0", "2.8", "2.12"},
+		"pipelines.delete_runs": {"1.0"}, "pipelines.start_pipeline": {"1.0"},
 	}
 	got := map[string][]string{}
 	for _, endpoint := range reg.List() {

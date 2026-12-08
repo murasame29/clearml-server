@@ -1,17 +1,6 @@
 package port
 
-import (
-	"context"
-	"time"
-)
-
-// StatsOption is the per-company statistics reporting choice.
-type StatsOption struct {
-	Enabled        bool
-	EnabledTime    *time.Time
-	EnabledVersion string
-	EnabledUser    string
-}
+import "context"
 
 // ExperimentStats is the aggregate of started experiments.
 type ExperimentStats struct {
@@ -26,9 +15,6 @@ type ServerRepository interface {
 	UserCount(ctx context.Context, companyID string) (int64, error)
 	// ExperimentStats reports found=false when no experiment has started.
 	ExperimentStats(ctx context.Context, companyID string) (stats ExperimentStats, found bool, err error)
-	StatsOption(ctx context.Context, companyID string) (StatsOption, error)
-	// SetStatsOption stores the option, stamps EnabledTime and returns the stored option.
-	SetStatsOption(ctx context.Context, companyID string, option StatsOption) (StatsOption, error)
 }
 
 // TokenRevoker revokes auth token sessions (keyed by session id).
