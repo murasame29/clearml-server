@@ -13,7 +13,6 @@ export function InfoTab({ task }: { task: TaskFull }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const mutation = useTaskMutation(task.id, (comment: string) => tasksEdit(task.id, { comment }));
-  const queue = task.execution?.queue;
   const runtime = Object.entries(task.runtime ?? {}).filter(([, value]) => typeof value !== 'object');
 
   return (
@@ -49,12 +48,6 @@ export function InfoTab({ task }: { task: TaskFull }) {
         <LabeledRow label="LAST UPDATED AT:"><NA>{formatTime(task.last_update)}</NA></LabeledRow>
         <LabeledRow label="COMPLETED AT:"><NA>{formatTime(task.completed)}</NA></LabeledRow>
         <LabeledRow label="RUN TIME:"><NA>{formatRunTime(task.active_duration)}</NA></LabeledRow>
-        <LabeledRow label="QUEUE:">
-          {queue?.name ? <Link to={`${routes.queues()}?id=${queue.id}`}>{queue.display_name || queue.name}</Link> : <NA />}
-        </LabeledRow>
-        <LabeledRow label="WORKER:">
-          {task.last_worker ? <Link to={`${routes.workers()}?id=${encodeURIComponent(task.last_worker)}`}>{task.last_worker}</Link> : <NA />}
-        </LabeledRow>
         <LabeledRow label="CREATED BY:"><NA>{task.user?.name}</NA></LabeledRow>
         <LabeledRow label="PARENT TASK:">
           {task.parent?.id ? (

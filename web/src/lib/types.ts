@@ -78,26 +78,6 @@ export type Model = {
   labels?: Record<string, unknown>;
 };
 
-export type Queue = {
-  id: string;
-  name: string;
-  display_name?: string;
-  entries?: { task: string; added?: string }[];
-  created?: string;
-  last_update?: string;
-  tags?: string[];
-  metadata?: Record<string, unknown>;
-};
-
-export type Worker = {
-  id: string;
-  ip?: string;
-  queues?: EntityRef[];
-  last_activity_time?: string;
-  task?: EntityRef;
-  resources?: Record<string, unknown>;
-};
-
 export type ServerInfo = {
   version: string;
   build: string;

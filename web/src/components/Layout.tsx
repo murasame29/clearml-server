@@ -14,7 +14,6 @@ const SLACK_LINK = 'https://joinslack.clear.ml';
 const ENTERPRISE_LINK = 'https://clear.ml/pricing';
 
 const sideItems = [
-  { to: '/workers-and-queues', label: 'Workers & Queues', iconClass: 'al-ico-queues', matches: ['/workers-and-queues', '/workers', '/queues'] },
   { to: '/endpoints/active', label: 'Model Endpoints', iconClass: 'al-ico-model-endpoints', matches: ['/endpoints', '/serving'] },
   { to: '/datasets', label: 'Datasets', iconClass: 'al-ico-datasets', matches: ['/datasets'] },
   { to: '/dashboard', label: 'Projects', iconClass: 'al-ico-projects', matches: ['/dashboard', '/projects', '/reports', '/experiments', '/models'] },
@@ -56,8 +55,6 @@ function breadcrumbs(pathname: string): { name: string; last?: boolean }[] {
     ['/endpoints', 'MODEL ENDPOINTS'],
     ['/serving', 'MODEL ENDPOINTS'],
     ['/datasets', 'DATASETS'],
-    ['/workers', 'WORKERS & QUEUES'],
-    ['/queues', 'WORKERS & QUEUES'],
   ];
   const match = titles.find(([prefix]) => pathname.startsWith(prefix));
   return [{ name: match?.[1] ?? 'CLEARML', last: true }];

@@ -81,15 +81,6 @@ export function TasksFooter({ tasks, projectId, visible, showAllActive, onToggle
               <FooterButton icon={ICONS.remove} testId="delete" description={data.delete.disable ? 'Delete' : text(data.delete.available, 'Delete')} disabled={data.delete.disable} onClick={() => void actions.remove(tasks)} />
             ) : null}
             <div className="tk-footer__divider" />
-            {!archived ? (
-              <FooterButton icon={ICONS.enqueue} testId="enqueue" description={data.enqueue.disable ? disabledText("You can only enqueue tasks with ‘Draft’/'Aborted' status", 'Enqueue') : text(data.enqueue.available, 'Enqueue')} disabled={data.enqueue.disable} onClick={() => void actions.enqueue(tasks)} />
-            ) : null}
-            {!archived ? (
-              <FooterButton icon={ICONS.retry} testId="retry" description={data.retry.disable ? disabledText("You can only retry tasks with ‘Failed' status", 'Retry') : text(data.retry.available, 'Retry')} disabled={data.retry.disable} onClick={() => void actions.enqueue(tasks, true)} />
-            ) : null}
-            {!data.dequeue.disable ? (
-              <FooterButton icon={ICONS.dequeue} testId="dequeue" description={text(data.dequeue.available, 'Dequeue')} onClick={() => void actions.dequeue(tasks)} />
-            ) : null}
             <FooterButton icon={ICONS.reset} testId="reset" description={data.reset.disable ? disabledText('You can only reset non-draft, non-published tasks', 'Reset') : text(data.reset.available, 'Reset')} disabled={data.reset.disable} onClick={() => void actions.reset(tasks)} />
             <FooterButton icon={ICONS.abort} testId="abort" description={data.abort.disable ? disabledText('You can only abort tasks with ‘Running’ status', 'Abort') : text(data.abort.available, 'Abort')} disabled={data.abort.disable} onClick={() => void actions.abort(tasks)} />
             <FooterButton icon={ICONS.abortAll} testId="abortAllChildren" description={data.abortAllChildren.disable ? disabledText('You can only abort all children of tasks with Type Controller or Optimizer ', 'Abort all children') : `Abort all children for (${data.abortAllChildren.available} items)`} disabled={data.abortAllChildren.disable} onClick={() => void actions.abortAllChildren(tasks)} />

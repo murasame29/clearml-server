@@ -58,7 +58,6 @@ export type TaskFull = {
   };
   execution?: {
     artifacts?: Artifact[];
-    queue?: { id?: string; name?: string; display_name?: string };
     docker_cmd?: string;
   };
   container?: { image?: string; arguments?: string; setup_shell_script?: string };
@@ -75,7 +74,7 @@ export const isEditable = (task?: TaskFull) => task?.status === 'created' && !is
 export const TASK_INFO_FIELDS = [
   'id', 'name', 'user.name', 'company', 'type', 'status', 'status_changed', 'status_message', 'status_reason', 'comment', 'created',
   'last_update', 'last_change', 'completed', 'started', 'parent.name', 'parent.project.name', 'project.name', 'output', 'hyperparams',
-  'execution.queue', 'execution.artifacts', 'script', 'system_tags', 'published', 'last_iteration',
+  'execution.artifacts', 'script', 'system_tags', 'published', 'last_iteration',
   'last_worker', 'tags', 'active_duration', 'container', 'runtime', 'models', 'configuration', 'last_metrics',
 ];
 

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from './lib/api';
-import type { Model, Project, Queue, ServerInfo, Task, Worker } from './lib/types';
+import type { Model, Project, ServerInfo, Task } from './lib/types';
 
 function matches(value: string | undefined, search: string): boolean {
   return !search || (value ?? '').toLowerCase().includes(search.toLowerCase());
@@ -103,30 +103,6 @@ export function useModel(id?: string) {
       const data = await api<{ models: Model[] }>('models.get_by_id_ex', { id });
       return data.models?.[0];
     },
-  });
-}
-
-/** Lists all queues. */
-export function useQueues() {
-  return useQuery({
-    queryKey: ['queues'],
-    queryFn: async () => {
-      const data = await api<{ queues: Queue[] }>('queues.get_all', {});
-      return data.queues ?? [];
-    },
-    refetchInterval: 15_000,
-  });
-}
-
-/** Lists all workers. */
-export function useWorkers() {
-  return useQuery({
-    queryKey: ['workers'],
-    queryFn: async () => {
-      const data = await api<{ workers: Worker[] }>('workers.get_all', {});
-      return data.workers ?? [];
-    },
-    refetchInterval: 15_000,
   });
 }
 

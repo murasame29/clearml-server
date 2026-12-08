@@ -7,10 +7,6 @@ const pick = (tasks: TaskRow[], predicate: (task: TaskRow) => boolean): Availabi
   return { selected, available: selected.length, disable: selected.length === 0 };
 };
 
-const manual = (task: TaskRow) => task.type === 'manual_annotation';
-const canEnqueue = (task: TaskRow) => (task.status === 'created' || task.status === 'stopped') && !manual(task);
-const canRetry = (task: TaskRow) => task.status === 'failed' && !manual(task);
-const canDequeue = (task: TaskRow) => task.status === 'queued';
 
 /** Tasks that can be aborted. */
 export const forAbort = (tasks: TaskRow[]) => pick(tasks, (task) => ['queued', 'in_progress'].includes(task.status ?? ''));
@@ -28,37 +24,13 @@ export const forMoveTo = (tasks: TaskRow[]) => pick(tasks, () => true);
 export const forArchive = (tasks: TaskRow[]) => pick(tasks, () => true);
 /** Tasks whose tags can be edited. */
 export const forTags = (tasks: TaskRow[]) => pick(tasks, () => true);
-/** Tasks that can be enqueued. */
-export const forEnqueue = (tasks: TaskRow[]) => pick(tasks, canEnqueue);
-/** Tasks that can be retried. */
-export const forRetry = (tasks: TaskRow[]) => pick(tasks, canRetry);
-/** Tasks that can be dequeued. */
-export const forDequeue = (tasks: TaskRow[]) => pick(tasks, canDequeue);
-
-/** Whether the queue of the selection can be opened. */
-export const forQueue = (tasks: TaskRow[]): Availability => {
-  if (tasks.length > 1) return { selected: [], available: 0, disable: true };
-  return pick(tasks, (task) => task.status === 'queued');
-};
-
-/** Whether the worker of the selection can be opened. */
-export const forViewWorker = (tasks: TaskRow[]): Availability => {
-  if (tasks.length > 1) return { selected: [], available: 0, disable: true };
-  return pick(tasks, (task) => task.status === 'in_progress');
-};
-
 export type Availabilities = ReturnType<typeof computeAvailabilities>;
 
 /** Availability of every menu action for the selected tasks. */
 export function computeAvailabilities(tasks: TaskRow[]) {
   return {
-    queue: forQueue(tasks),
-    viewWorker: forViewWorker(tasks),
     delete: forDelete(tasks),
     archive: forArchive(tasks),
-    enqueue: forEnqueue(tasks),
-    retry: forRetry(tasks),
-    dequeue: forDequeue(tasks),
     reset: forReset(tasks),
     abort: forAbort(tasks),
     abortAllChildren: forAbortAllChildren(tasks),

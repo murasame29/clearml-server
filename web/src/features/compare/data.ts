@@ -12,8 +12,8 @@ const DETAILS_FIELDS = [
   'models.input.model.name', 'models.input.model.uri', 'models.input.model.framework', 'models.input.model.labels',
   'models.input.model.design', 'execution.artifacts', 'container', 'script', 'tags', 'system_tags', 'published',
   'last_iteration', 'configuration', 'last_change', 'completed', 'created', 'user.name', 'parent.name',
-  'execution.queue.name', 'execution.queue.display_name', 'active_duration', 'started', 'status_message', 'status_reason',
-  'last_worker', 'runtime',
+  'active_duration', 'started', 'status_message', 'status_reason',
+  'runtime',
 ];
 
 const PARAMS_FIELDS = ['id', 'name', 'type', 'status', 'last_iteration', 'last_update', 'project.name', 'completed', 'tags', 'hyperparams'];

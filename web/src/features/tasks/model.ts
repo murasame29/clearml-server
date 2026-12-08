@@ -3,7 +3,7 @@ import type { Task } from '../../lib/types';
 export type TaskRow = Task & {
   parent?: { id?: string; name?: string; project?: { id?: string; name?: string } };
   runtime?: { progress?: number } & Record<string, unknown>;
-  execution?: { queue?: { id?: string; name?: string; display_name?: string } } & Record<string, unknown>;
+  execution?: Record<string, unknown>;
   script?: { diff?: string; repository?: string; entry_point?: string; requirements?: { pip?: string | string[]; org_pip?: string | string[]; conda?: string | string[]; org_conda?: string | string[] } } & Record<string, unknown>;
   last_worker?: string;
 };
@@ -106,14 +106,9 @@ export const STATUS_FILTER_OPTIONS = ['created', 'queued', 'in_progress', 'stopp
 export const ICONS = {
   details: 'al-ico-experiment-view',
   chart: 'al-ico-info-max',
-  queued: 'al-ico-manage-queue',
-  worker: 'al-ico-workers',
   remove: 'al-ico-trash',
   restore: 'al-ico-restore',
   archive: 'al-ico-archive',
-  enqueue: 'al-ico-enqueue',
-  retry: 'al-ico-retry',
-  dequeue: 'al-ico-dequeue',
   reset: 'al-ico-reset',
   abort: 'al-ico-abort',
   abortAll: 'al-ico-abort-all',

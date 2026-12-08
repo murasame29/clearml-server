@@ -1,12 +1,11 @@
-import { Fragment, Suspense, useEffect, useMemo, useState } from 'react';
+import { Fragment, Suspense, useEffect, useState } from 'react';
 import { lazyNamed } from '../../lib/lazy';
 import { Loading, Modal } from '../../components/ui';
 import { useRowKeys } from '../../lib/uid';
-import { fetchQueues, type CreateTaskData, type QueueRef } from './api';
+import type { CreateTaskData } from './api';
 import type { ReactNode } from 'react';
-import { Autocomplete, DialogButtons, FlatButton, StrokedButton } from './dialogs';
+import { DialogButtons, FlatButton, StrokedButton } from './dialogs';
 import { TASK_TYPES, TYPE_LABELS } from './model';
-import { fireAndForget } from '../../lib/async';
 import { optionOf } from '../../lib/json';
 
 const AceEditor = lazyNamed(async () => (await import('./AceEditor')).AceEditor);
@@ -22,11 +21,11 @@ function OutlineField({ label, children, error }: { label: string; children: Rea
 }
 
 type KeyValue = { key: string; value: string };
-type Action = 'save' | 'run';
+type Action = 'save';
 
 const GIT_TYPES = ['branch', 'commit', 'tag'] as const;
 const SCRIPT_TYPES = ['script', 'module', 'custom_code'] as const;
-const STEPS = ['Code', 'Arguments', 'Environment', 'Container', 'Run'] as const;
+const STEPS = ['Code', 'Arguments', 'Environment', 'Container', 'Output'] as const;
 const SHELL_BINARY = /(^|\/)(ba|z|k|da|a|c|tc|fi)?sh$/;
 
 const createDiff = (script: string, file: string) => {
@@ -86,25 +85,19 @@ export function NewTaskDialog({ onResult }: { onResult: (result: { action: Actio
   const [image, setImage] = useState('');
   const [dockerArgs, setDockerArgs] = useState('');
   const [dockerScript, setDockerScript] = useState('');
-  const [queues, setQueues] = useState<QueueRef[]>([]);
-  const [queueText, setQueueText] = useState('');
-  const [queue, setQueue] = useState<QueueRef | null>(null);
   const [output, setOutput] = useState('');
   const [typeOpen, setTypeOpen] = useState(false);
   const shell = binaryType === 'shell';
 
-  useEffect(() => { fireAndForget(async () => { setQueues(await fetchQueues()); }, () => setQueues([])); }, []);
   useEffect(() => { setBinary(shell ? '/bin/bash' : 'python3'); if (shell && scriptType === 'module') setScriptType('script'); }, [shell, scriptType]);
 
-  const filteredQueues = useMemo(() => queues.filter((item) => !queueText || item.name.toLowerCase().includes(queueText.toLowerCase()) || item.display_name?.toLowerCase().includes(queueText.toLowerCase())), [queues, queueText]);
   const nameError = name.length === 0 ? 'Name is required' : name.trim().length < 3 ? 'Name should be at least 3 characters long' : null;
   const binaryError = shell && !SHELL_BINARY.test(binary) ? 'Please specify a valid shell binary' : null;
   const gitValid = !repo || (gitType === 'branch' ? Boolean(branch) : gitType === 'commit' ? Boolean(commit) : Boolean(tag));
   const codeValid = !nameError && Boolean(directory) && Boolean(binary) && !binaryError && Boolean(script) && gitValid;
   const dockerValid = true;
-  const queueValid = Boolean(queue);
 
-  const result = (action: Action): CreateTaskData => ({
+  const result = (): CreateTaskData => ({
     name: name.trim(),
     taskType,
     repo,
@@ -124,10 +117,9 @@ export function NewTaskDialog({ onResult }: { onResult: (result: { action: Actio
     vars,
     docker: { image, args: dockerArgs, script: dockerScript },
     output,
-    queue: action === 'run' ? queue : null,
   });
 
-  const submit = (action: Action) => onResult({ action, data: result(action) });
+  const submit = () => onResult({ action: 'save', data: result() });
   const loadFile = (file?: File | null) => {
     if (!file) return;
     const reader = new FileReader();
@@ -149,7 +141,7 @@ export function NewTaskDialog({ onResult }: { onResult: (result: { action: Actio
     );
   }
 
-  const saveButton = <FlatButton onClick={() => submit('save')} disabled={!codeValid || !dockerValid} testId="SaveAsDraft">SAVE AS DRAFT</FlatButton>;
+  const saveButton = <FlatButton onClick={submit} disabled={!codeValid || !dockerValid} testId="SaveAsDraft">SAVE AS DRAFT</FlatButton>;
   const next = <StrokedButton onClick={() => setStep(step + 1)} testId="Next">NEXT</StrokedButton>;
   const back = <StrokedButton onClick={() => setStep(step - 1)} testId="Back">BACK</StrokedButton>;
 
@@ -289,18 +281,6 @@ export function NewTaskDialog({ onResult }: { onResult: (result: { action: Actio
           ) : null}
           {step === 4 ? (
             <form className="tk-new__form" onSubmit={(event) => event.preventDefault()}>
-              <h5>Enqueue task to</h5>
-              <section className="tk-new__section">
-                <Autocomplete
-                  label="Queue"
-                  value={queueText}
-                  options={filteredQueues}
-                  display={(item) => item.caption ?? item.name}
-                  onChange={(value) => { setQueueText(value); setQueue(null); }}
-                  onSelect={(item) => { setQueue(item); setQueueText(item.caption ?? item.name); }}
-                  error={queueText && !queue ? 'Please select a queue from the list' : null}
-                />
-              </section>
               <h5>Output</h5>
               <section className="tk-new__section">
                 <OutlineField label="Destination"><input className="tk-outline__input" placeholder="s3://my_bucket/my_folder" value={output} onChange={(event) => setOutput(event.target.value)} /></OutlineField>
@@ -312,10 +292,6 @@ export function NewTaskDialog({ onResult }: { onResult: (result: { action: Actio
           {step > 0 ? back : null}
           {step < STEPS.length - 1 ? next : null}
           {saveButton}
-          {step === 0 || step === STEPS.length - 1 ? (
-            <button type="button" className="btn btn--flat tk-btn-flat tk-btn-tertiary" disabled={!codeValid || !dockerValid || (step === STEPS.length - 1 && !queueValid) || (step === 0 && false)} data-id="RunButton"
-              onClick={() => (step === STEPS.length - 1 ? submit('run') : setStep(STEPS.length - 1))}>RUN</button>
-          ) : null}
         </DialogButtons>
       </div>
     </Modal>

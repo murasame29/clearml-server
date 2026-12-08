@@ -10,8 +10,6 @@ export type Seed = {
   taskName: string;
   modelId: string;
   modelName: string;
-  queueId: string;
-  queueName: string;
   reportId: string;
   reportName: string;
   pipelineId: string;
@@ -19,7 +17,7 @@ export type Seed = {
   endpointName: string;
 };
 
-/** Seeds the project, task, model, queue, report, pipeline and endpoint the specs use. */
+/** Seeds the project, task, model, report, pipeline and endpoint the specs use. */
 export default async function globalSetup(): Promise<void> {
   const modes = await apiChecked<{ basic: { enabled: boolean } }>('login.supported_modes', {});
   const loginMode: Seed['loginMode'] = modes.basic.enabled ? 'password' : 'simple';
@@ -30,7 +28,6 @@ export default async function globalSetup(): Promise<void> {
   const projectName = `e2e-ui-project-${suffix}`;
   const taskName = `e2e-ui-experiment-${suffix}`;
   const modelName = `e2e-ui-model-${suffix}`;
-  const queueName = `e2e-ui-queue-${suffix}`;
   const reportName = `e2e-ui-report-${suffix}`;
   const pipelineName = `e2e-ui-pipeline-${suffix}`;
   const endpointName = `e2e-ui-endpoint-${suffix}`;
@@ -112,11 +109,6 @@ export default async function globalSetup(): Promise<void> {
     ready: true,
     tags: ['e2e'],
   }, token);
-  const queue = await call<{ id: string }>('queues.create', {
-    name: queueName,
-    display_name: 'E2E Queue',
-    tags: ['e2e'],
-  }, token);
   const report = await call<{ id: string }>('reports.create', {
     name: reportName,
     project: project.id,
@@ -164,8 +156,6 @@ export default async function globalSetup(): Promise<void> {
     taskName,
     modelId: model.id,
     modelName,
-    queueId: queue.id,
-    queueName,
     reportId: report.id,
     reportName,
     pipelineId: pipeline.id,

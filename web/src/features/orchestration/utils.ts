@@ -1,4 +1,3 @@
-import { formatDistance } from 'date-fns';
 import { durationText } from '../../lib/format';
 import { fieldOf } from '../../lib/json';
 
@@ -44,70 +43,25 @@ export function sortRows<T>(rows: T[], fields: SortField[]): T[] {
   });
 }
 
-// Port of TimeAgoPipe (moment-style fromNow).
-/** "x minutes ago" text like the official TimeAgoPipe. */
-export function timeAgo(value?: string | number | null): string | null {
-  if (value === undefined || value === null || value === '') return null;
-  if (typeof value === 'string' && !(Date.parse(value) > 0)) return value;
-  const date = typeof value === 'number' ? new Date(value) : new Date(/(\+00:00|Z)$/.test(value) ? value : `${value}+00:00`);
-  const seconds = Math.round((Date.now() - date.getTime()) / 1000);
-  const minutes = Math.round(seconds / 60);
-  const hours = Math.round(minutes / 60);
-  const days = Math.round(hours / 24);
-  const months = Math.round(days / 30.4);
-  const years = Math.round(days / 365);
-  if (seconds < 45) return 'a few seconds ago';
-  if (seconds < 90) return 'a minute ago';
-  if (minutes < 45) return `${minutes} minutes ago`;
-  if (minutes < 90) return 'an hour ago';
-  if (hours < 22) return `${hours} hours ago`;
-  if (hours < 36) return 'a day ago';
-  if (days < 26) return `${days} days ago`;
-  if (days < 46) return 'a month ago';
-  if (days < 320) return `${months} months ago`;
-  if (days < 548) return 'a year ago';
-  return `${years} years ago`;
-}
-
-// Port of DurationFormaterPipe 'ms' + 'ddhhmmss'.
-/** Formats milliseconds as "01d 02h 03m 04s". */
-export function formatRunTime(ms?: number | null): string {
-  if (!ms) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const seconds = Math.floor((ms / 1000) % 60);
-  const minutes = Math.floor((ms / 60000) % 60);
-  const hours = Math.floor((ms / 3600000) % 24);
-  const days = Math.floor(ms / 86400000);
-  return [
-    days ? `${pad(days)}d` : '',
-    days || hours ? `${pad(hours)}h` : '',
-    days || hours || minutes ? `${pad(minutes)}m` : '',
-    `${pad(seconds)}s`,
-  ].filter(Boolean).join(' ');
-}
-
 /** Port of DurationPipe (webapp-common/shared/pipes/duration.pipe.ts). */
 export const formatDuration = durationText;
 
 /** Formats a number with thousands separators. */
 export const formatNumber = (value?: number | null) => (value === undefined || value === null ? '' : value.toLocaleString('en-US'));
 
-/** Human wait time, such as "5 minutes". */
-export const waitTimeFormatter = (value: number) => formatDistance(0, value * 1000, { includeSeconds: true });
-
 const HOUR = 3600;
-export const TIME_INTERVALS = { HOUR, DAY: HOUR * 24, WEEK: HOUR * 24 * 7, MONTH: HOUR * 24 * 30 };
+const DAY = HOUR * 24;
 
 export const timeFrameOptions = [
   { label: '3 Hours', value: String(3 * HOUR) },
   { label: '6 Hours', value: String(6 * HOUR) },
   { label: '12 Hours', value: String(12 * HOUR) },
-  { label: '1 Day', value: String(TIME_INTERVALS.DAY) },
-  { label: '1 Week', value: String(TIME_INTERVALS.WEEK) },
-  { label: '1 Month', value: String(TIME_INTERVALS.MONTH) },
+  { label: '1 Day', value: String(DAY) },
+  { label: '1 Week', value: String(DAY * 7) },
+  { label: '1 Month', value: String(DAY * 30) },
 ];
 
-// Port of humanizeUsage for byte-like units used by the worker charts.
+// Port of humanizeUsage for byte-like units used by the charts.
 /** Formats a value with byte or K/M/B units. */
 export function humanizeValue(unit: string | undefined, value: number): string {
   if (unit === 'Byte' || unit === 'B/s') {
@@ -125,9 +79,3 @@ export function humanizeValue(unit: string | undefined, value: number): string {
   return `${Number(value.toFixed(3))}`;
 }
 
-/** Project id of a task reference, or "*". */
-export const projectIdOf = (task?: { project?: { id?: string } | string } | null): string => {
-  const project = task?.project;
-  if (!project) return '*';
-  return typeof project === 'string' ? project : project.id || '*';
-};

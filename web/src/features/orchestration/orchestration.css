@@ -10,49 +10,6 @@
   overflow: hidden;
 }
 
-.orch-page {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-}
-
-.orch-workers {
-  gap: 24px;
-}
-
-.orch-workers__graph {
-  margin: 0 48px;
-}
-
-.orch-queues {
-  gap: 12px;
-}
-
-.orch-queues__stats {
-  margin: 0 24px;
-}
-
-.orch-queue-stats {
-  display: flex;
-}
-
-.orch-queue-stats > .orch-stats {
-  width: 50%;
-}
-
-.orch-queue-stats > .orch-stats.right {
-  margin-left: 20px;
-}
-
-.queues-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 8px 24px 0;
-}
-
 /* ---------- Charts ---------- */
 .orch-stats {
   display: block;
@@ -75,12 +32,10 @@
   white-space: nowrap;
 }
 
-.orch-queue-stats .orch-stats__header,
 .serving-stats .orch-stats__header {
   padding: 0;
 }
 
-.orch-stats__left,
 .orch-stats__title {
   display: flex;
   align-items: center;
@@ -95,11 +50,6 @@
 .orch-stats__chart {
   height: calc(100% - 48px);
   position: relative;
-}
-
-.orch-warning {
-  margin-left: 10px;
-  color: var(--color-warning);
 }
 
 .orch-chart {
@@ -121,17 +71,9 @@
   background: color-mix(in srgb, var(--color-surface-container-lowest) 60%, transparent);
 }
 
-.workers-stats .orch-stats__header .param-selector {
-  width: 210px;
-}
-
 .orch-stats .time-selector {
   width: 180px;
   flex-shrink: 0;
-}
-
-.orch-queue-stats .time-selector {
-  width: 150px;
 }
 
 /* ---------- Select ---------- */
@@ -233,30 +175,6 @@
   color: var(--color-primary);
   font-size: 16px;
   text-align: center;
-}
-
-.orch-new-queue {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 20px 0 16px;
-  color: var(--color-on-primary);
-  font-size: 12.25px;
-  font-weight: 500;
-  letter-spacing: 0.084px;
-  background: var(--color-primary);
-  border: 0;
-  border-radius: 18px;
-  cursor: pointer;
-}
-
-.orch-new-queue:hover {
-  background: color-mix(in srgb, var(--color-primary) 88%, var(--color-on-primary));
-}
-
-.orch-new-queue .al-icon {
-  font-size: 16px;
 }
 
 /* ---------- Table ---------- */
@@ -413,30 +331,6 @@
   cursor: pointer;
 }
 
-.id-cell {
-  display: flex;
-  align-items: center;
-}
-
-.id-cell .queue-name {
-  min-width: 0;
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.id-cell .copy-btn {
-  min-width: 30px;
-  margin-left: auto;
-  visibility: hidden;
-}
-
-.id-cell:hover .copy-btn,
-.orch-simple-table__row:hover .copy-btn {
-  visibility: visible;
-}
-
 .orch-icon-btn {
   display: inline-grid;
   place-items: center;
@@ -452,10 +346,6 @@
 
 .orch-icon-btn:hover {
   background: color-mix(in srgb, var(--color-primary) 8%, transparent);
-}
-
-.orch-empty-text {
-  color: var(--color-outline);
 }
 
 /* ---------- Side info panel ---------- */
@@ -534,13 +424,6 @@
   text-align: center;
 }
 
-.worker-info-container {
-  display: grid;
-  grid-template-columns: minmax(100px, 2fr) minmax(100px, 1fr);
-  gap: 12px;
-  padding: 12px 24px;
-}
-
 .orch-labeled-row {
   min-width: 0;
   padding: 6px 0;
@@ -559,83 +442,6 @@
   line-height: 24px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.orch-simple-table {
-  flex: 1;
-  overflow: auto;
-}
-
-.orch-simple-table__head,
-.orch-simple-table__row {
-  display: grid;
-  align-items: center;
-  height: 40px;
-  padding: 0 12px;
-  gap: 12px;
-  border-bottom: 1px solid var(--color-surface-container-high);
-}
-
-.orch-simple-table__head {
-  height: 39px;
-  font-size: 12px;
-  font-weight: 500;
-  border-bottom-color: var(--color-outline-variant);
-}
-
-.worker-queues .orch-simple-table__head,
-.worker-queues .orch-simple-table__row {
-  grid-template-columns: 30% 50% 15%;
-}
-
-.queue-workers .orch-simple-table__head,
-.queue-workers .orch-simple-table__row {
-  grid-template-columns: repeat(3, minmax(150px, 1fr));
-  padding: 0 18px;
-}
-
-.experiments-table .orch-simple-table__row {
-  grid-template-columns: 30px minmax(30px, auto) minmax(150px, 1fr) 36px;
-  padding: 0 18px;
-  cursor: grab;
-}
-
-.experiments-table .orch-simple-table__row:hover {
-  background: color-mix(in srgb, var(--color-primary) 6%, transparent);
-}
-
-.experiments-table .orch-simple-table__row.drop-before {
-  box-shadow: inset 0 2px 0 var(--color-primary);
-}
-
-.experiments-table .orch-simple-table__row.drop-after {
-  box-shadow: inset 0 -2px 0 var(--color-primary);
-}
-
-.experiments-table .menu {
-  color: var(--color-outline);
-  visibility: hidden;
-}
-
-.experiments-table .orch-simple-table__row:hover .menu {
-  visibility: visible;
-}
-
-.orch-simple-table .ellipsis {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.orch-simple-table .id-cell .link {
-  flex: 1;
-  min-width: 0;
-}
-
-.orch-simple-table .id-cell .copy-btn {
-  min-width: 30px;
-  margin-left: 5px;
 }
 
 /* ---------- Context menu ---------- */
@@ -680,16 +486,6 @@
 }
 
 /* ---------- Dialogs ---------- */
-.orch-dialog-buttons {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-}
-
-.orch-dialog-buttons .btn--flat.orch-danger {
-  background: var(--color-error);
-  color: var(--color-on-primary);
-}
 
 .orch-dialog-body {
   max-width: 460px;
@@ -704,103 +500,6 @@
 
 .modal__icon.al-ico-alert {
   color: var(--color-warning);
-}
-
-.orch-form {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  min-width: 330px;
-  padding-top: 0;
-  text-align: left;
-}
-
-.orch-form p {
-  margin: 0;
-  text-align: center;
-}
-
-.orch-field,
-.orch-field-wrap {
-  position: relative;
-  display: block;
-}
-
-.orch-field > span {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--color-on-surface-variant);
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.4px;
-}
-
-.orch-field:focus-within > span {
-  color: var(--color-primary);
-}
-
-.orch-field > input {
-  width: 100%;
-  height: 36px;
-  padding: 0 12px;
-  color: var(--color-on-surface);
-  font-size: 14px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-outline-variant);
-  border-radius: 4px;
-}
-
-.orch-field > input:focus {
-  border-color: var(--color-primary);
-  outline: 1px solid var(--color-primary);
-}
-
-.orch-field.invalid > input {
-  border-color: var(--color-error);
-  outline-color: var(--color-error);
-}
-
-.orch-field.invalid > span {
-  color: var(--color-error);
-}
-
-.orch-field__error {
-  display: block;
-  margin: 4px 16px 0;
-  color: var(--color-error);
-  font-size: 12px;
-  font-style: normal;
-}
-
-.orch-autocomplete {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  z-index: 10;
-  max-height: 240px;
-  margin: 4px 0 0;
-  padding: 8px 0;
-  overflow: auto;
-  list-style: none;
-  background: var(--color-surface-container-lowest);
-  border-radius: 4px;
-  box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.2), 0 8px 10px 1px rgba(0, 0, 0, 0.14), 0 3px 14px 2px rgba(0, 0, 0, 0.12);
-}
-
-.orch-autocomplete li {
-  height: 48px;
-  padding: 0 16px;
-  overflow: hidden;
-  line-height: 48px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.orch-autocomplete li:hover,
-.orch-autocomplete li[aria-selected='true'] {
-  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
 }
 
 /* ---------- Toasts ---------- */
