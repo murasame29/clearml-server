@@ -5,14 +5,13 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/taskread/contract"
-	"github.com/redis/go-redis/v9"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
 )
 
-// scrollKeyPrefix is str(GetManyScrollState) of the Python server, so both servers share states.
+// scrollKeyPrefix is str(GetManyScrollState) of the Python server, which keeps the keys recognizable.
 const scrollKeyPrefix = "<class 'apiserver.database.model.base.GetMixin.GetManyScrollState'>/"
 
 type scrollState struct {
@@ -26,12 +25,12 @@ type scrollJSON struct {
 }
 
 type scrollStore struct {
-	rdb *redis.Client
-	ttl time.Duration
+	store *sharedstate.Store
+	ttl   time.Duration
 }
 
-func newScrollStore(rdb *redis.Client, ttl time.Duration) *scrollStore {
-	return &scrollStore{rdb: rdb, ttl: ttl}
+func newScrollStore(store *sharedstate.Store, ttl time.Duration) *scrollStore {
+	return &scrollStore{store: store, ttl: ttl}
 }
 
 func newScrollID() string {
@@ -43,22 +42,22 @@ func newScrollID() string {
 }
 
 func (s *scrollStore) getOrCreate(ctx context.Context, id string) (*scrollState, error) {
-	if s == nil || s.rdb == nil {
+	if s == nil || s.store == nil {
 		return nil, contract.InternalError("scroll state storage is not available")
 	}
 	if id != "" {
-		raw, err := s.rdb.Get(ctx, scrollKeyPrefix+id).Bytes()
-		switch {
-		case err == nil:
+		raw, found, err := s.store.Get(ctx, scrollKeyPrefix+id)
+		if err != nil {
+			return nil, toAPIError(err)
+		}
+		if found {
 			var st scrollJSON
-			if jerr := json.Unmarshal(raw, &st); jerr == nil {
+			if jerr := json.Unmarshal([]byte(raw), &st); jerr == nil {
 				if st.ID == "" {
 					st.ID = id
 				}
 				return &scrollState{ID: st.ID, Position: st.Position}, nil
 			}
-		case !errors.Is(err, redis.Nil):
-			return nil, toAPIError(err)
 		}
 	}
 	return &scrollState{ID: newScrollID()}, nil
@@ -69,7 +68,7 @@ func (s *scrollStore) set(ctx context.Context, st *scrollState) error {
 	if err != nil {
 		return toAPIError(err)
 	}
-	if err := s.rdb.Set(ctx, scrollKeyPrefix+st.ID, payload, s.ttl).Err(); err != nil {
+	if err := s.store.Set(ctx, scrollKeyPrefix+st.ID, string(payload), s.ttl); err != nil {
 		return toAPIError(err)
 	}
 	return nil

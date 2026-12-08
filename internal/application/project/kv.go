@@ -5,7 +5,13 @@ import (
 	"time"
 )
 
-// KV is the small Redis-like cache used for scroll state, tags and parameter values.
+// StateStore keeps the scroll states, which every replica must see.
+type StateStore interface {
+	Get(ctx context.Context, key string) (string, bool, error)
+	Set(ctx context.Context, key, value string, ttl time.Duration) error
+}
+
+// KV is the per-process cache of tags and parameter values.
 type KV interface {
 	Get(ctx context.Context, key string) (string, bool, error)
 	SetEx(ctx context.Context, key, value string, ttl time.Duration) error
@@ -14,7 +20,7 @@ type KV interface {
 	DeleteByPattern(ctx context.Context, pattern string) error
 }
 
-// noKV is used when Redis is not configured; every read misses.
+// noKV is used when no cache is configured; every read misses.
 type noKV struct{}
 
 func (noKV) Get(context.Context, string) (string, bool, error)              { return "", false, nil }
@@ -22,3 +28,9 @@ func (noKV) SetEx(context.Context, string, string, time.Duration) error     { re
 func (noKV) ListGet(context.Context, string) ([]string, error)              { return nil, nil }
 func (noKV) ListSet(context.Context, string, []string, time.Duration) error { return nil }
 func (noKV) DeleteByPattern(context.Context, string) error                  { return nil }
+
+// noState is used when no state store is configured; scrolling restarts from the beginning.
+type noState struct{}
+
+func (noState) Get(context.Context, string) (string, bool, error)        { return "", false, nil }
+func (noState) Set(context.Context, string, string, time.Duration) error { return nil }

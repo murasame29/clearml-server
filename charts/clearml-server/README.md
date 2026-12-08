@@ -1,7 +1,7 @@
 # clearml-server Helm chart
 
 Go 版 ClearML サーバーの apiserver(8008)、fileserver(8081)、webserver(8080)、async-delete を Kubernetes にデプロイする。
-MongoDB(DocumentDB)、Redis(Valkey)、Elasticsearch(OpenSearch)はこの chart に含めないので、別途用意して環境変数で接続先を渡す。
+MongoDB(DocumentDB)、Redis(Valkey。apiserver だけが使う)、Elasticsearch(OpenSearch)はこの chart に含めないので、別途用意して環境変数で接続先を渡す。
 
 ## インストール
 
@@ -54,13 +54,18 @@ global:
     CLEARML_MONGODB_DOCUMENTDB_COMPAT: "true"
     CLEARML_MONGODB_BACKEND_URI: "mongodb://...:27017/backend?tls=true&tlsCAFile=/etc/ssl/docdb/global-bundle.pem&authSource=%24external&authMechanism=MONGODB-AWS"
     CLEARML_MONGODB_AUTH_URI: "mongodb://...:27017/auth?tls=true&tlsCAFile=/etc/ssl/docdb/global-bundle.pem&authSource=%24external&authMechanism=MONGODB-AWS"
-    CLEARML_REDIS_SERVICE_HOST: master.clearml-cache.xxxx.apne1.cache.amazonaws.com
-    CLEARML_REDIS_IAM_AUTH: "true"
     CLEARML_ELASTIC_SERVICE_HOST: search-clearml-xxxx.ap-northeast-1.es.amazonaws.com
+apiserver:
+  extraEnv:
+    - name: CLEARML_REDIS_SERVICE_HOST
+      value: master.clearml-cache.xxxx.apne1.cache.amazonaws.com
+    - name: CLEARML_REDIS_IAM_AUTH
+      value: "true"
 fileserver:
   persistence:
     existingClaim: clearml-files
 ```
 
+Redis(Valkey)に接続するのは apiserver だけで、queue、worker、serving の状態を置く。fileserver と async-delete は Redis に接続しないので、`global.env` には書かない。
 DocumentDB の CA バンドルは `apiserver.extraVolumes` / `extraVolumeMounts`(async-delete も同様)でマウントする。
 完全な例は [ci/test-values.yaml](ci/test-values.yaml)。

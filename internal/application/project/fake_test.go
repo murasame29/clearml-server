@@ -234,7 +234,7 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	e := &env{t: t, repo: newFake(), kv: newMemKV()}
 	base := time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)
-	e.svc = NewService(e.repo, WithKV(e.kv), WithCleaner(&fakeCleaner{}),
+	e.svc = NewService(e.repo, WithKV(e.kv), WithStateStore(e.kv), WithCleaner(&fakeCleaner{}),
 		WithClock(func() time.Time { return base }),
 		WithIDGenerator(func() string { e.seq++; return fmt.Sprintf("id%d", e.seq) }))
 	return e
@@ -352,6 +352,10 @@ func (m *memKV) SetEx(_ context.Context, key, value string, _ time.Duration) err
 	defer m.mu.Unlock()
 	m.vals[key] = value
 	return nil
+}
+
+func (m *memKV) Set(ctx context.Context, key, value string, ttl time.Duration) error {
+	return m.SetEx(ctx, key, value, ttl)
 }
 
 func (m *memKV) ListGet(_ context.Context, key string) ([]string, error) {

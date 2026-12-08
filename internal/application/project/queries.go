@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	tagsCacheTTL   = time.Hour
+	// tagsCacheTTL is short because only this process drops its tags when they change.
+	tagsCacheTTL   = time.Minute
 	valuesCacheTTL = 24 * time.Hour
 	dummyTag       = "__dummy__"
 )
@@ -178,7 +179,7 @@ func pyBool(b bool) string {
 }
 
 // distinctValues returns cached or freshly computed distinct values of an entity key.
-func (s *Service) distinctValues(ctx context.Context, kind domain.Kind, scope domain.Scope, keyPath, redisKey, pattern string,
+func (s *Service) distinctValues(ctx context.Context, kind domain.Kind, scope domain.Scope, keyPath, cacheKey, pattern string,
 	page, size int, allowedDelta time.Duration) (int64, []any, error) {
 	last, found, err := s.repo.LastUpdate(ctx, kind, scope, keyPath)
 	if err != nil {
@@ -190,7 +191,7 @@ func (s *Service) distinctValues(ctx context.Context, kind domain.Kind, scope do
 	if last.IsZero() {
 		last = s.now()
 	}
-	if raw, ok, err := s.kv.Get(ctx, redisKey); err == nil && ok {
+	if raw, ok, err := s.kv.Get(ctx, cacheKey); err == nil && ok {
 		var c cachedValues
 		if json.Unmarshal([]byte(raw), &c) == nil {
 			cachedAt := time.Unix(0, int64(c.LastUpdate*1e9))
@@ -207,7 +208,7 @@ func (s *Service) distinctValues(ctx context.Context, kind domain.Kind, scope do
 		values = []any{}
 	}
 	raw, _ := json.Marshal(cachedValues{LastUpdate: float64(last.UnixNano()) / 1e9, Total: total, Values: values})
-	_ = s.kv.SetEx(ctx, redisKey, string(raw), valuesCacheTTL)
+	_ = s.kv.SetEx(ctx, cacheKey, string(raw), valuesCacheTTL)
 	return total, values, nil
 }
 
@@ -277,7 +278,7 @@ func (s *Service) getModelMetadataValues(ctx context.Context, req *model.Request
 	return map[string]any{"total": total, "values": values}, nil
 }
 
-// tagsKey builds the Redis key of the cached tags (_TagsCache._get_tags_cache_key).
+// tagsKey builds the key of the cached tags (_TagsCache._get_tags_cache_key).
 func tagsKey(company, field, project, entity string, filter map[string][]string) string {
 	var parts []string
 	parts = append(parts, field, company)

@@ -60,7 +60,7 @@ var (
 	}
 )
 
-// ScrollStore keeps get_many scroll positions (Redis in production).
+// ScrollStore keeps get_many scroll positions (shared between replicas in production).
 type ScrollStore interface {
 	GetScroll(ctx context.Context, id string) (position int, found bool, err error)
 	SetScroll(ctx context.Context, id string, position int) error

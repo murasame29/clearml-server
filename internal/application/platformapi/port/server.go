@@ -44,7 +44,7 @@ type AgentStatsStore interface {
 	ActiveWorkers(ctx context.Context, companyID string, from, to int64) ([]AgentStats, error)
 }
 
-// TokenRevoker revokes auth token sessions (Redis zset keyed by session id).
+// TokenRevoker revokes auth token sessions (keyed by session id).
 type TokenRevoker interface {
 	Revoke(ctx context.Context, sessionID string, expiration int64, now int64) error
 }

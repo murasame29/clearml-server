@@ -14,7 +14,7 @@
 | IAM 認証の接続は 12 時間で切れる。`AUTH`/`HELLO` で延長できる | `ConnMaxLifetime` を 11 時間(既定)にして、12 時間に達する前に接続を作り直す。12 時間以上は設定できない |
 | `MULTI`/`EXEC` と Lua の中では再認証できない | 再認証はアプリが行わず、接続の作り直し時だけ認証する。`MULTI` の中で `AUTH` が起きることはない |
 
-`MULTI`/`EXEC` は `internal/infrastructure/redis/project/kv.go` の `TxPipeline`、Lua は `internal/infrastructure/database/lock.go` の分散ロック解放が使う。どちらも IAM 認証した接続でそのまま動く(モックの結合テストで確認)。
+Go 版が Redis に置くのは queue、worker、serving の状態だけで、`MULTI`/`EXEC` と Lua は使わない。スクロール状態、イベント表示の状態、失効トークン、起動時の分散ロックは MongoDB(DocumentDB)の `goserver_state` と `goserver_lock` に置く。
 
 ## 設定
 
@@ -53,10 +53,10 @@ serverless の場合、キャッシュの Resource は `arn:aws:elasticache:<リ
 
 ## 形ごとの注意
 
-- **レプリケーショングループ(クラスターモード無効)** を第一の対象にする。このコードは単一ノード向けの `redis.Client` を使い、`CLEARML_REDIS_APISERVER_DB`(既定 0)と `CLEARML_REDIS_WORKERS_DB`(既定 4)の 2 つのデータベースを使う。
+- **レプリケーショングループ(クラスターモード無効)** を第一の対象にする。このコードは単一ノード向けの `redis.Client` を使い、`CLEARML_REDIS_WORKERS_DB`(既定 4)のデータベースを 1 つだけ使う。
 - **serverless** はクラスターモード有効でのみ提供される。次の点を実機で確かめてから使う(未確認)。
   - データベース番号の切り替え。クラスターモードでは `SELECT` が使えない構成がある。Valkey 9.0 以降は serverless で複数のデータベースを持てるとドキュメントにある。9.0 より前は `CLEARML_REDIS_WORKERS_DB=0` にして、キー名の衝突が無いかを確認する。
-  - 複数キーの `MULTI`/`EXEC` はクラスターモードで同じスロットのキーに限られる(`CROSSSLOT`)。`kv.go` の `TxPipeline` が同じスロットのキーだけを扱うかは未確認。
+  - 複数キーを一度に扱う操作はクラスターモードで同じスロットのキーに限られる(`CROSSSLOT`)。queue、worker、serving のストアがそれを満たすかは未確認。
   - go-redis の `redis.Client` を serverless のエンドポイントに向けて動くか。
 
 ## 未確認(実 AWS で確かめる)

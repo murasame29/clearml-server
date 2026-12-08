@@ -20,6 +20,7 @@ type Service struct {
 	cleaner   domain.ContentCleaner
 	scheduler domain.URLScheduler
 	kv        KV
+	state     StateStore
 	nowFn     func() time.Time
 	newID     func() string
 	maxDepth  int
@@ -34,8 +35,11 @@ func WithClock(now func() time.Time) Option { return func(s *Service) { s.nowFn 
 // WithIDGenerator overrides the project id generator.
 func WithIDGenerator(f func() string) Option { return func(s *Service) { s.newID = f } }
 
-// WithKV sets the cache used for scroll state, tags and parameter values.
+// WithKV sets the cache used for tags and parameter values.
 func WithKV(kv KV) Option { return func(s *Service) { s.kv = kv } }
+
+// WithStateStore sets the store of the scroll states.
+func WithStateStore(st StateStore) Option { return func(s *Service) { s.state = st } }
 
 // WithCleaner sets the cleaner of event data removed with project contents.
 func WithCleaner(c domain.ContentCleaner) Option { return func(s *Service) { s.cleaner = c } }
@@ -53,6 +57,7 @@ func NewService(repo domain.Repository, opts ...Option) *Service {
 	s := &Service{
 		repo:     repo,
 		kv:       noKV{},
+		state:    noState{},
 		nowFn:    time.Now,
 		maxDepth: defaultMaxDepth,
 		newID: func() string {
