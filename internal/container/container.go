@@ -70,7 +70,6 @@ func registrationProviders() []any {
 		newTaskReadRegistration,
 		newTaskLifecycleRegistration,
 		newTaskEditRegistration,
-		newQueueRegistration,
 		newEventMetricRegistration,
 		newProjectRegistration,
 		newModelRegistration,

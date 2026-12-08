@@ -16,21 +16,17 @@ import (
 
 // Options configures the store; zero values fall back to the ClearML defaults.
 type Options struct {
-	WorkersMinChartIntervalSec int
 	ServingMinChartIntervalSec int
 	Now                        func() time.Time
 }
 
-// Store implements the worker, serving and agent statistics ports on Elasticsearch.
+// Store implements the serving statistics port on Elasticsearch.
 type Store struct {
 	client *elasticsearch.Client
 	opts   Options
 }
 
 func New(client *elasticsearch.Client, opts Options) *Store {
-	if opts.WorkersMinChartIntervalSec <= 0 {
-		opts.WorkersMinChartIntervalSec = 40
-	}
 	if opts.ServingMinChartIntervalSec <= 0 {
 		opts.ServingMinChartIntervalSec = 40
 	}
@@ -40,16 +36,10 @@ func New(client *elasticsearch.Client, opts Options) *Store {
 	return &Store{client: client, opts: opts}
 }
 
-// WorkerStats, ServingStats and AgentStats expose the Store through the corresponding ports.
-type (
-	WorkerStats  struct{ *Store }
-	ServingStats struct{ *Store }
-	AgentStats   struct{ *Store }
-)
+// ServingStats exposes the Store through the serving port.
+type ServingStats struct{ *Store }
 
-func (s *Store) Workers() WorkerStats  { return WorkerStats{s} }
 func (s *Store) Serving() ServingStats { return ServingStats{s} }
-func (s *Store) Agents() AgentStats    { return AgentStats{s} }
 
 func (s *Store) search(ctx context.Context, index string, body map[string]any, filterPath ...string) (map[string]any, error) {
 	if s.client == nil {

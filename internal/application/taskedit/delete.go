@@ -335,7 +335,7 @@ func (s *Service) deleteTaskCore(ctx context.Context, c *call, id string, opts d
 	}
 
 	core := func(t domain.Doc, force bool) (cleanupResult, error) {
-		_, err := s.dequeueAndChangeStatus(ctx, c.company, c.user, t, opts.message, opts.reason, true, "", "")
+		_, err := s.leaveActiveStatus(ctx, c.user, t, opts.message, opts.reason, "", "")
 		if err != nil && !isAPIError(err) {
 			return cleanupResult{}, err
 		}

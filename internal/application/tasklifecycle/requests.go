@@ -17,20 +17,6 @@ type stopRequest struct {
 	IncludePipelineSteps bool
 }
 
-type enqueueRequest struct {
-	updateRequest
-	Queue                string
-	QueueName            string
-	VerifyWatchedQueue   bool
-	UpdateExecutionQueue bool
-}
-
-type dequeueRequest struct {
-	updateRequest
-	RemoveFromAllQueues bool
-	NewStatus           string
-}
-
 type resetRequest struct {
 	updateRequest
 	ClearAll                bool
@@ -54,20 +40,6 @@ type stopManyRequest struct {
 	batchBase
 	Force                bool
 	IncludePipelineSteps bool
-}
-
-type enqueueManyRequest struct {
-	batchBase
-	Queue              string
-	QueueName          string
-	ValidateTasks      bool
-	VerifyWatchedQueue bool
-}
-
-type dequeueManyRequest struct {
-	batchBase
-	RemoveFromAllQueues bool
-	NewStatus           string
 }
 
 type resetManyRequest struct {
@@ -192,28 +164,6 @@ func parseStop(data map[string]any) (stopRequest, error) {
 	return r, a.err
 }
 
-func parseEnqueue(data map[string]any) (enqueueRequest, error) {
-	a := &args{data: data}
-	r := enqueueRequest{
-		updateRequest:        a.update(),
-		Queue:                a.str("queue", false),
-		QueueName:            a.str("queue_name", false),
-		VerifyWatchedQueue:   a.boolean("verify_watched_queue", false),
-		UpdateExecutionQueue: a.boolean("update_execution_queue", true),
-	}
-	return r, a.err
-}
-
-func parseDequeue(data map[string]any) (dequeueRequest, error) {
-	a := &args{data: data}
-	r := dequeueRequest{
-		updateRequest:       a.update(),
-		RemoveFromAllQueues: a.boolean("remove_from_all_queues", false),
-		NewStatus:           a.str("new_status", false),
-	}
-	return r, a.err
-}
-
 func parseReset(data map[string]any) (resetRequest, error) {
 	a := &args{data: data}
 	r := resetRequest{
@@ -244,28 +194,6 @@ func parseStopMany(data map[string]any) (stopManyRequest, error) {
 		batchBase:            a.batch(),
 		Force:                a.boolean("force", false),
 		IncludePipelineSteps: a.boolean("include_pipeline_steps", false),
-	}
-	return r, a.err
-}
-
-func parseEnqueueMany(data map[string]any) (enqueueManyRequest, error) {
-	a := &args{data: data}
-	r := enqueueManyRequest{
-		batchBase:          a.batch(),
-		Queue:              a.str("queue", false),
-		QueueName:          a.str("queue_name", false),
-		ValidateTasks:      a.boolean("validate_tasks", false),
-		VerifyWatchedQueue: a.boolean("verify_watched_queue", false),
-	}
-	return r, a.err
-}
-
-func parseDequeueMany(data map[string]any) (dequeueManyRequest, error) {
-	a := &args{data: data}
-	r := dequeueManyRequest{
-		batchBase:           a.batch(),
-		RemoveFromAllQueues: a.boolean("remove_from_all_queues", false),
-		NewStatus:           a.str("new_status", false),
 	}
 	return r, a.err
 }

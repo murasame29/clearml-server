@@ -16,28 +16,15 @@ var fixedNow = time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
 
 type fakeRepo struct {
 	uuid        string
-	experiments map[string]port.ExperimentStats
-	requested   [][]string
+	experiments port.ExperimentStats
+	found       bool
 }
 
-func (f *fakeRepo) ServerUUID(context.Context) (string, error)        { return f.uuid, nil }
-func (f *fakeRepo) QueueCount(context.Context, string) (int64, error) { return 3, nil }
-func (f *fakeRepo) UserCount(context.Context, string) (int64, error)  { return 5, nil }
+func (f *fakeRepo) ServerUUID(context.Context) (string, error)       { return f.uuid, nil }
+func (f *fakeRepo) UserCount(context.Context, string) (int64, error) { return 5, nil }
 
-func (f *fakeRepo) ExperimentStats(_ context.Context, _ string, workers []string) (map[string]port.ExperimentStats, []string, error) {
-	f.requested = append(f.requested, workers)
-	if len(workers) == 0 {
-		return map[string]port.ExperimentStats{"": f.experiments[""]}, []string{""}, nil
-	}
-	out := map[string]port.ExperimentStats{}
-	var order []string
-	for _, w := range workers {
-		if stat, ok := f.experiments[w]; ok {
-			out[w] = stat
-			order = append(order, w)
-		}
-	}
-	return out, order, nil
+func (f *fakeRepo) ExperimentStats(context.Context, string) (port.ExperimentStats, bool, error) {
+	return f.experiments, f.found, nil
 }
 
 func (f *fakeRepo) StatsOption(context.Context, string) (port.StatsOption, error) {
@@ -50,34 +37,18 @@ func (f *fakeRepo) SetStatsOption(_ context.Context, _ string, option port.Stats
 	return option, nil
 }
 
-type fakeAgents struct {
-	resources []port.AgentStats
-	active    []port.AgentStats
-	from, to  int64
-}
-
-func (f *fakeAgents) ResourceStats(context.Context, string, float64) ([]port.AgentStats, error) {
-	return f.resources, nil
-}
-
-func (f *fakeAgents) ActiveWorkers(_ context.Context, _ string, from, to int64) ([]port.AgentStats, error) {
-	f.from, f.to = from, to
-	return f.active, nil
-}
-
 type fakeSampler struct{}
 
 func (fakeSampler) Stats() map[string]any { return map[string]any{"num_cores": 4} }
 
-func newHarness(t *testing.T) (*Service, model.Registry, *fakeRepo, *fakeAgents) {
+func newHarness(t *testing.T) (*Service, model.Registry, *fakeRepo) {
 	t.Helper()
-	repo := &fakeRepo{uuid: "uuid-1", experiments: map[string]port.ExperimentStats{}}
-	agents := &fakeAgents{}
+	repo := &fakeRepo{uuid: "uuid-1"}
 	cfg := settings.Load(settings.APIServer{}, func(k string) string {
 		return map[string]string{"CLEARML_SERVER_VERSION": "9.9.9-test", "CLEARML_SERVER_BUILD": "b1", "CLEARML_SERVER_COMMIT": "c1"}[k]
 	})
-	svc := &Service{Settings: cfg, Repo: repo, Agents: agents, Sampler: fakeSampler{}, Now: func() time.Time { return fixedNow }}
-	return svc, testutil.NewRegistry(t, svc.Register), repo, agents
+	svc := &Service{Settings: cfg, Repo: repo, Sampler: fakeSampler{}, Now: func() time.Time { return fixedNow }}
+	return svc, testutil.NewRegistry(t, svc.Register), repo
 }
 
 func call(t *testing.T, reg model.Registry, name string, version model.Version, data map[string]any) *model.Response {
@@ -86,7 +57,7 @@ func call(t *testing.T, reg model.Registry, name string, version model.Version, 
 }
 
 func TestInfoVersions(t *testing.T) {
-	_, reg, _, _ := newHarness(t)
+	_, reg, _ := newHarness(t)
 	tests := []struct {
 		version model.Version
 		keys    []string
@@ -121,7 +92,7 @@ func TestInfoVersions(t *testing.T) {
 }
 
 func TestInfoUIDIsNullWithoutServerUUID(t *testing.T) {
-	_, reg, repo, _ := newHarness(t)
+	_, reg, repo := newHarness(t)
 	repo.uuid = ""
 	data := testutil.Data(t, call(t, reg, "server.info", model.Version{Major: 2, Minor: 8}, nil))
 	if v, ok := data["uid"]; !ok || v != nil {
@@ -130,7 +101,7 @@ func TestInfoUIDIsNullWithoutServerUUID(t *testing.T) {
 }
 
 func TestEndpointsSummaryListsVersionsDescending(t *testing.T) {
-	_, reg, _, _ := newHarness(t)
+	_, reg, _ := newHarness(t)
 	data := testutil.Data(t, call(t, reg, "server.endpoints", model.Version{Major: 2, Minor: 1}, nil))
 	if len(data["models"].(map[string]any)) != 0 {
 		t.Fatalf("models %v", data["models"])
@@ -150,19 +121,19 @@ func TestEndpointsSummaryListsVersionsDescending(t *testing.T) {
 }
 
 func TestConfig(t *testing.T) {
-	_, reg, _, _ := newHarness(t)
+	_, reg, _ := newHarness(t)
 	all := testutil.Data(t, call(t, reg, "server.config", model.Version{Major: 2, Minor: 1}, nil))
 	if _, ok := all["secure"]; ok {
 		t.Fatal("secure section must not be exposed")
 	}
-	section := testutil.Data(t, call(t, reg, "server.config", model.Version{Major: 2, Minor: 1}, map[string]any{"path": "apiserver.workers"}))
-	if section["auto_register"] != true || section["default_timeout"] != float64(600) {
+	section := testutil.Data(t, call(t, reg, "server.config", model.Version{Major: 2, Minor: 1}, map[string]any{"path": "apiserver.statistics"}))
+	if section["supported"] != true || section["report_interval_hours"] != float64(24) {
 		t.Fatalf("section %v", section)
 	}
 	tests := []struct {
 		name string
 		path string
-	}{{"missing", "apiserver.nothing"}, {"not a dictionary", "apiserver.workers.auto_register"}}
+	}{{"missing", "apiserver.nothing"}, {"not a dictionary", "apiserver.statistics.supported"}}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			resp := call(t, reg, "server.config", model.Version{Major: 2, Minor: 1}, map[string]any{"path": tt.path})
@@ -174,15 +145,10 @@ func TestConfig(t *testing.T) {
 }
 
 func TestGetStats(t *testing.T) {
-	_, reg, repo, agents := newHarness(t)
+	_, reg, repo := newHarness(t)
 	avgRun, avgIter := 120.0, 30.0
-	repo.experiments = map[string]port.ExperimentStats{
-		"":   {Count: 10, AvgRunTimeSec: &avgRun, AvgIterations: &avgIter},
-		"w1": {Count: 4, AvgRunTimeSec: &avgRun},
-		"w2": {Count: 1},
-	}
-	agents.resources = []port.AgentStats{{ID: "w1", Data: map[string]any{"num_cores": 8}}, {ID: "w3", Data: map[string]any{"num_cores": 2}}}
-	agents.active = []port.AgentStats{{ID: "w1", Data: map[string]any{"last_activity_time": 1700000000}}, {ID: "w2", Data: map[string]any{"last_activity_time": 1}}}
+	repo.experiments = port.ExperimentStats{Count: 10, AvgRunTimeSec: &avgRun, AvgIterations: &avgIter}
+	repo.found = true
 
 	resp := call(t, reg, "server.get_stats", model.Version{Major: 2, Minor: 1}, nil)
 	if resp.Code != 200 {
@@ -194,39 +160,16 @@ func TestGetStats(t *testing.T) {
 	if data["company_id"] != "company-1" || data["time"] != "2024-05-06T07:08:09+00:00" || srv["version"] != "9.9.9-test" || srv["uuid"] != "uuid-1" {
 		t.Fatalf("data %v", data)
 	}
-	if srv["queues"].(map[string]any)["count"] != float64(3) || srv["users"].(map[string]any)["count"] != float64(5) || srv["resources"].(map[string]any)["num_cores"] != float64(4) {
+	if srv["users"].(map[string]any)["count"] != float64(5) || srv["resources"].(map[string]any)["num_cores"] != float64(4) {
 		t.Fatalf("server %v", srv)
 	}
 	if experiments["count"] != float64(10) || experiments["avg_run_time_sec"] != 120.0 || experiments["avg_iterations"] != 30.0 {
 		t.Fatalf("experiments %v", experiments)
 	}
-
-	list := data["agents"].([]any)
-	byID := map[string]map[string]any{}
-	var order []string
-	for _, a := range list {
-		agent := a.(map[string]any)
-		id := agent["uuid"].(string)
-		byID[id] = agent
-		order = append(order, id)
-	}
-	if len(order) != 3 || order[0] != "w1" || order[1] != "w3" || order[2] != "w2" {
-		t.Fatalf("agent order %v", order)
-	}
-	w1 := byID["w1"]["experiments"].(map[string]any)
-	if byID["w1"]["resources"] == nil || w1["count"] != float64(4) || w1["last_activity_time"] != float64(1700000000) {
-		t.Fatalf("w1 %v", byID["w1"])
-	}
-	if byID["w3"]["experiments"] != nil || byID["w2"]["resources"] != nil || byID["w2"]["experiments"] == nil {
-		t.Fatalf("w2/w3 %v %v", byID["w2"], byID["w3"])
-	}
-	if want := int64(30 * 24 * 3600); agents.to-agents.from != want || agents.to != fixedNow.Unix() {
-		t.Fatalf("active worker window %d..%d", agents.from, agents.to)
-	}
 }
 
 func TestEndpointsAreInternalWithRoles(t *testing.T) {
-	_, reg, _, _ := newHarness(t)
+	_, reg, _ := newHarness(t)
 	for _, name := range []string{"server.get_stats", "server.config", "server.endpoints"} {
 		endpoint, ok := reg.Resolve(name, testutil.Latest)
 		if !ok || !endpoint.Internal || !endpoint.Authorize || len(endpoint.AllowedRoles) != 2 {

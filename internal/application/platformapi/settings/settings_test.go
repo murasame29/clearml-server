@@ -7,13 +7,9 @@ import (
 func TestDefaultsMatchPythonConfig(t *testing.T) {
 	s := Defaults(APIServer{})
 	checks := map[string]bool{
-		"auto_register":        s.WorkersAutoRegister,
-		"auto_unregister":      s.WorkersAutoUnregister,
-		"timeout 600":          s.WorkersDefaultTimeout == 600 && s.WorkersDefaultTimeoutSec == 600,
-		"chart interval 40":    s.WorkersMinChartIntervalSec == 40 && s.ServingMinChartInterval == 40,
-		"concurrency 4":        s.WorkersMaxMetricsConcurrency == 4,
+		"chart interval 40":    s.ServingMinChartInterval == 40,
 		"serving defaults":     s.ServingDefaultTimeoutSec == 600 && s.ServingAutoRegister && s.ServingAutoUnregister,
-		"statistics":           s.StatisticsSupported && s.StatisticsReportHours == 24 && s.AgentRelevantThresholdDays == 30,
+		"statistics":           s.StatisticsSupported && s.StatisticsReportHours == 24,
 		"fixed users disabled": !s.FixedUsersEnabled && !s.Guest.Enabled,
 		"cookie name":          s.SessionCookieName == "clearml_token_basic",
 		"expiration":           s.DefaultExpirationSec == 2592000,
@@ -28,11 +24,10 @@ func TestDefaultsMatchPythonConfig(t *testing.T) {
 
 func TestEnvironmentOverrides(t *testing.T) {
 	env := map[string]string{
-		"CLEARML__apiserver__workers__auto_register":            "false",
-		"TRAINS__apiserver__workers__default_timeout":           "120",
-		"CLEARML__services__serving__container_auto_unregister": "no",
-		"CLEARML__services__workers__min_chart_interval_sec":    "not-a-number",
-		"CLEARML__services__storage_credentials__aws__s3__key":  "from-config",
+		"TRAINS__services__serving__default_container_timeout_sec": "120",
+		"CLEARML__services__serving__container_auto_unregister":    "no",
+		"CLEARML__services__serving__min_chart_interval_sec":       "not-a-number",
+		"CLEARML__services__storage_credentials__aws__s3__key":     "from-config",
 		"AWS_ACCESS_KEY_ID":                                                "from-env",
 		"CLEARML_SERVER_VERSION":                                           "1.2.3",
 		"CLEARML__apiserver__auth__fixed_users__enabled":                   "1",
@@ -41,11 +36,11 @@ func TestEnvironmentOverrides(t *testing.T) {
 		"CLEARML__services__storage_credentials__google__storage__project": "gp",
 	}
 	s := Load(APIServer{SessionCookieName: "custom"}, func(k string) string { return env[k] })
-	if s.WorkersAutoRegister || s.WorkersDefaultTimeout != 120 || s.ServingAutoUnregister {
+	if s.ServingDefaultTimeoutSec != 120 || s.ServingAutoUnregister {
 		t.Fatalf("overrides not applied: %+v", s)
 	}
-	if s.WorkersMinChartIntervalSec != 40 {
-		t.Fatalf("invalid number must fall back to the default, got %d", s.WorkersMinChartIntervalSec)
+	if s.ServingMinChartInterval != 40 {
+		t.Fatalf("invalid number must fall back to the default, got %d", s.ServingMinChartInterval)
 	}
 	if s.Storage.AWSKey != "from-config" || s.Storage.GoogleProject != "gp" {
 		t.Fatalf("storage %+v", s.Storage)
@@ -60,8 +55,8 @@ func TestConfigTreeHasNoSecureSection(t *testing.T) {
 	if _, ok := tree["secure"]; ok {
 		t.Fatal("secure section must not be exposed")
 	}
-	workers := tree["apiserver"].(map[string]any)["workers"].(map[string]any)
-	if workers["default_timeout"] != 600 {
-		t.Fatalf("workers %v", workers)
+	statistics := tree["apiserver"].(map[string]any)["statistics"].(map[string]any)
+	if statistics["report_interval_hours"] != 24 {
+		t.Fatalf("statistics %v", statistics)
 	}
 }

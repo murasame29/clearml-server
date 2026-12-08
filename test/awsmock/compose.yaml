@@ -41,8 +41,6 @@ x-seed-env: &seed-env
   CLEARML__apiserver__pre_populate__enabled: "${PRE_POPULATE:-true}"
   CLEARML__apiserver__pre_populate__zip_files: /opt/clearml/db-pre-populate
   CLEARML__apiserver__pre_populate__artifacts_path: /mnt/fileserver
-  CLEARML__secure__credentials__services_agent__user_key: ""
-  CLEARML__secure__credentials__services_agent__user_secret: ""
   CLEARML__secure__credentials__webserver__user_key: EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP
   CLEARML__secure__credentials__webserver__user_secret: XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes
 

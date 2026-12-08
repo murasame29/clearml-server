@@ -4,14 +4,8 @@ from apiserver.tests.api_client import APIClient
 from apiserver.tests.automated import TestService
 
 
-class TestQueueAndModelMetadata(TestService):
+class TestModelMetadata(TestService):
     meta1 = {"test_key": {"key": "test_key", "type": "str", "value": "test_value"}}
-
-    def test_queue_metas(self):
-        queue_id = self._temp_queue("TestMetadata", metadata=self.meta1)
-        self._test_meta_operations(
-            service=self.api.queues, entity="queue", _id=queue_id
-        )
 
     def test_models_metas(self):
         service = self.api.models
@@ -92,9 +86,6 @@ class TestQueueAndModelMetadata(TestService):
     ):
         res = service.get_all_ex(id=[_id])[f"{entity}s"][0]
         self.assertEqual(res.metadata, meta)
-
-    def _temp_queue(self, name, **kwargs):
-        return self.create_temp("queues", name=name, **kwargs)
 
     def _temp_model(self, name: str, **kwargs):
         return self.create_temp(

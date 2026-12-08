@@ -19,10 +19,6 @@ var endpointVersions = []struct {
 	{"tasks.started", []string{"2.1"}},
 	{"tasks.failed", []string{"2.1"}},
 	{"tasks.close", []string{"2.1"}},
-	{"tasks.enqueue", []string{"1.5", "2.19", "2.22", "2.31"}},
-	{"tasks.enqueue_many", []string{"2.13", "2.19", "2.22"}},
-	{"tasks.dequeue", []string{"1.5", "2.25", "2.26"}},
-	{"tasks.dequeue_many", []string{"2.13", "2.25", "2.26"}},
 	{"tasks.reset", []string{"2.1", "2.13", "2.21"}},
 	{"tasks.reset_many", []string{"2.13", "2.21"}},
 	{"tasks.completed", []string{"2.2", "2.20"}},
@@ -36,20 +32,16 @@ func RegisterWithDeps(registry model.Registry, d Deps) error {
 
 func (s *Service) register(registry model.Registry) error {
 	handlers := map[string]endpointFunc{
-		"tasks.stop":         s.stopHandler,
-		"tasks.stop_many":    s.stopManyHandler,
-		"tasks.stopped":      s.simpleHandler(s.Stopped),
-		"tasks.started":      s.startedHandler,
-		"tasks.failed":       s.simpleHandler(s.Failed),
-		"tasks.close":        s.simpleHandler(s.Close),
-		"tasks.enqueue":      s.enqueueHandler,
-		"tasks.enqueue_many": s.enqueueManyHandler,
-		"tasks.dequeue":      s.dequeueHandler,
-		"tasks.dequeue_many": s.dequeueManyHandler,
-		"tasks.reset":        s.resetHandler,
-		"tasks.reset_many":   s.resetManyHandler,
-		"tasks.completed":    s.completedHandler,
-		"tasks.ping":         s.pingHandler,
+		"tasks.stop":       s.stopHandler,
+		"tasks.stop_many":  s.stopManyHandler,
+		"tasks.stopped":    s.simpleHandler(s.Stopped),
+		"tasks.started":    s.startedHandler,
+		"tasks.failed":     s.simpleHandler(s.Failed),
+		"tasks.close":      s.simpleHandler(s.Close),
+		"tasks.reset":      s.resetHandler,
+		"tasks.reset_many": s.resetManyHandler,
+		"tasks.completed":  s.completedHandler,
+		"tasks.ping":       s.pingHandler,
 	}
 	for _, ep := range endpointVersions {
 		for _, v := range ep.versions {

@@ -18,7 +18,6 @@ type Service struct {
 	Tasks    domain.TaskRepository
 	Models   domain.ModelRepository
 	Projects domain.ProjectRepository
-	Queues   domain.QueueRepository
 	Tags     domain.TagsCache
 	Events   domain.EventStore
 	NewID    func() string
@@ -87,7 +86,7 @@ func (s *Service) handler(def endpointDef) model.Handler {
 		if req.Identity == nil {
 			return model.Error(http.StatusUnauthorized, 0, "missing identity", nil)
 		}
-		if s.Tasks == nil || s.Models == nil || s.Projects == nil || s.Queues == nil || s.Tags == nil {
+		if s.Tasks == nil || s.Models == nil || s.Projects == nil || s.Tags == nil {
 			return errorResponse(domain.InternalError("task storage is not configured"))
 		}
 		c := &call{

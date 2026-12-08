@@ -14,23 +14,16 @@ func TestReset(t *testing.T) {
 		okBody(t, e.call(t, "tasks.reset", map[string]any{"task": "t1", "force": true}))
 	})
 
-	t.Run("queued task is dequeued and reset", func(t *testing.T) {
-		e := newEnv(t, &Task{ID: "t1", Status: StatusQueued, Queue: "q1"})
-		e.queues.queues["q1"].Entries = []QueueEntry{{Task: "t1"}}
+	t.Run("legacy queued task is reset", func(t *testing.T) {
+		e := newEnv(t, &Task{ID: "t1", Status: StatusQueued})
 		body := okBody(t, e.call(t, "tasks.reset", map[string]any{"task": "t1"}))
 		fields := fieldsOf(t, body)
 		if fields["status"] != StatusCreated || fields["status_reason"] != "reset" || fields["status_message"] != "reset" {
 			t.Fatalf("fields = %v", fields)
 		}
-		if body["dequeued"].(map[string]any)["removed"] != float64(1) {
-			t.Fatalf("dequeued = %v", body["dequeued"])
-		}
 		// Python returns an empty urls object unless return_file_urls is set.
 		if urls, ok := body["urls"].(map[string]any); !ok || len(urls) != 0 {
 			t.Fatalf("urls = %#v, want empty object", body["urls"])
-		}
-		if e.queues.has("q1", "t1") {
-			t.Fatal("task still queued")
 		}
 		upd := e.tasks.updates[len(e.tasks.updates)-1]
 		for _, f := range []string{"started", "completed", "published", "enqueue_status", "execution.queue", "output.result"} {
@@ -134,22 +127,18 @@ func TestReset(t *testing.T) {
 
 func TestResetMany(t *testing.T) {
 	e := newEnv(t,
-		&Task{ID: "a", Status: StatusQueued, Queue: "q1"},
+		&Task{ID: "a", Status: StatusQueued},
 		&Task{ID: "b", Status: StatusPublished},
 		&Task{ID: "c", Status: StatusStopped},
 	)
-	e.queues.queues["q1"].Entries = []QueueEntry{{Task: "a"}}
 	body := okBody(t, e.call(t, "tasks.reset_many", map[string]any{"ids": []any{"a", "b", "c"}, "return_file_urls": true}))
 	succeeded := body["succeeded"].([]any)
 	if len(succeeded) != 2 {
 		t.Fatalf("succeeded = %v", succeeded)
 	}
 	first := succeeded[0].(map[string]any)
-	if first["id"] != "a" || first["dequeued"] != true || first["urls"] == nil || first["deleted_models"] != float64(0) {
+	if first["id"] != "a" || first["urls"] == nil || first["deleted_models"] != float64(0) {
 		t.Fatalf("first = %v", first)
-	}
-	if succeeded[1].(map[string]any)["dequeued"] != false {
-		t.Fatalf("second = %v", succeeded[1])
 	}
 	failed := body["failed"].([]any)
 	if len(failed) != 1 || failed[0].(map[string]any)["id"] != "b" {
@@ -181,8 +170,7 @@ func TestRegister(t *testing.T) {
 	}
 	want := map[string]int{
 		"tasks.stop": 2, "tasks.stop_many": 2, "tasks.stopped": 1, "tasks.started": 1, "tasks.failed": 1,
-		"tasks.close": 1, "tasks.enqueue": 4, "tasks.enqueue_many": 3, "tasks.dequeue": 3,
-		"tasks.dequeue_many": 3, "tasks.reset": 3, "tasks.reset_many": 2, "tasks.completed": 2, "tasks.ping": 1,
+		"tasks.close": 1, "tasks.reset": 3, "tasks.reset_many": 2, "tasks.completed": 2, "tasks.ping": 1,
 	}
 	if len(count) != len(want) {
 		t.Fatalf("registered %v", count)
@@ -195,8 +183,10 @@ func TestRegister(t *testing.T) {
 	if _, ok := reg.Resolve("tasks.completed", model.Version{Major: 2, Minor: 1}); ok {
 		t.Fatal("tasks.completed must require 2.2")
 	}
-	if ep, ok := reg.Resolve("tasks.enqueue", model.Version{Major: 2, Minor: 20}); !ok || ep.MinVersion != (model.Version{Major: 2, Minor: 19}) {
-		t.Fatalf("resolved %+v", ep)
+	for _, name := range []string{"tasks.enqueue", "tasks.enqueue_many", "tasks.dequeue", "tasks.dequeue_many"} {
+		if _, ok := reg.Resolve(name, model.Version{Major: 2, Minor: 35}); ok {
+			t.Fatalf("%s must not be registered", name)
+		}
 	}
 
 	handler, _ := reg.Resolve("tasks.stop", model.Version{Major: 2, Minor: 35})

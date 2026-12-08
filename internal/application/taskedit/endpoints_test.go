@@ -326,7 +326,6 @@ func TestArtifactsRuntimeAndModels(t *testing.T) {
 func TestArchiveAndUnarchive(t *testing.T) {
 	e := newEnv(t)
 	e.addTask("q1", map[string]any{"status": "queued", "enqueue_status": "created", "execution": map[string]any{"queue": "queue1"}})
-	e.queues.entries["queue1"] = []string{"q1"}
 	e.addTask("c1", map[string]any{"type": "controller"})
 	e.addTask("step1", map[string]any{"parent": "c1", "status": "in_progress"})
 	e.addTask("pub", map[string]any{"company": ""})
@@ -334,10 +333,9 @@ func TestArchiveAndUnarchive(t *testing.T) {
 	data := e.ok("tasks.archive", `{"tasks":["q1","c1"],"include_pipeline_steps":true,"status_reason":"r"}`)
 	assertEqual(t, "archived counts the listed tasks only", data["archived"], 2)
 	doc := e.tasks.get("q1")
-	assertEqual(t, "dequeued status", doc["status"], "created")
+	assertEqual(t, "legacy queued status", doc["status"], "created")
 	assertEqual(t, "archived tag", doc["system_tags"], "[archived]")
 	assertEqual(t, "reason", doc["status_reason"], "r")
-	assertEqual(t, "queue emptied", len(e.queues.entries["queue1"]), 0)
 	step := e.tasks.get("step1")
 	assertEqual(t, "step stopped", step["status"], "stopped")
 	assertEqual(t, "step archived", step["system_tags"], "[archived]")

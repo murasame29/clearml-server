@@ -16,13 +16,6 @@ class TestBatchOperations(TestService):
         missing_id = db_id()
         ids = [*tasks, missing_id]
 
-        # enqueue
-        res = self.api.tasks.enqueue_many(ids=ids, queue_name="test batch")
-        self._assert_succeeded(res, tasks)
-        self._assert_failed(res, [missing_id])
-        data = self.api.tasks.get_all_ex(id=ids).tasks
-        self.assertEqual({t.status for t in data}, {"queued"})
-
         # stop
         for t in tasks:
             self.api.tasks.started(task=t)

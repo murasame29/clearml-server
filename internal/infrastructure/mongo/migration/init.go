@@ -120,7 +120,7 @@ func newID() string {
 	return hex.EncodeToString(b)
 }
 
-// EnsureData creates the server uuid, default company, queue and internal/fixed users. It is idempotent.
+// EnsureData creates the server uuid, default company and internal/fixed users. It is idempotent.
 func EnsureData(ctx context.Context, backend, auth Database, o InitOptions) error {
 	log := o.Logger
 	if log == nil {
@@ -134,9 +134,6 @@ func EnsureData(ctx context.Context, backend, auth Database, o InitOptions) erro
 		return fmt.Errorf("ensure server uuid: %w", err)
 	}
 	if err := ensureCompany(ctx, backend, o.DefaultCompany, "clearml", log); err != nil {
-		return err
-	}
-	if err := ensureDefaultQueue(ctx, backend, o.DefaultCompany, o.now()); err != nil {
 		return err
 	}
 
@@ -206,25 +203,6 @@ func ensureCompany(ctx context.Context, backend Database, id, name string, log *
 	_, err = c.InsertOne(ctx, bson.M{"_id": id, "name": name, "defaults": bson.M{"stats_option": bson.M{"enabled": false}}})
 	if err != nil && !mongo.IsDuplicateKeyError(err) {
 		return fmt.Errorf("create company: %w", err)
-	}
-	return nil
-}
-
-func ensureDefaultQueue(ctx context.Context, backend Database, company string, now time.Time) error {
-	c := backend.Collection("queue")
-	n, err := c.CountDocuments(ctx, bson.M{"company": company}, options.Count().SetLimit(1))
-	if err != nil {
-		return fmt.Errorf("find queue: %w", err)
-	}
-	if n > 0 {
-		return nil
-	}
-	_, err = c.InsertOne(ctx, bson.M{
-		"_id": newID(), "company": company, "created": now, "name": "default", "tags": bson.A{},
-		"system_tags": bson.A{"default"}, "entries": bson.A{}, "last_update": now, "metadata": bson.M{},
-	})
-	if err != nil {
-		return fmt.Errorf("create default queue: %w", err)
 	}
 	return nil
 }

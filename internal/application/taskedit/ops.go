@@ -56,7 +56,7 @@ type archiveOptions struct {
 
 func (s *Service) archiveTaskDoc(ctx context.Context, c *call, task domain.Doc, opts archiveOptions) (int64, error) {
 	core := func(t domain.Doc) (int64, error) {
-		_, err := s.dequeueAndChangeStatus(ctx, c.company, c.user, t, opts.message, opts.reason, true, "", statusStopped)
+		_, err := s.leaveActiveStatus(ctx, c.user, t, opts.message, opts.reason, "", statusStopped)
 		if err != nil && !isAPIError(err) {
 			return 0, err
 		}

@@ -20,7 +20,6 @@ type Repositories struct {
 	Tasks    domain.TaskRepository
 	Models   domain.ModelRepository
 	Projects domain.ProjectRepository
-	Queues   domain.QueueRepository
 	Tags     domain.TagsCache
 	Events   domain.EventStore
 }
@@ -40,7 +39,6 @@ func New(db *mongo.Database, rds *redis.Client, es *elasticsearch.Client, urls U
 		Tasks:    &tasks{coll: db.Collection("task"), trash: "task__trash", now: now},
 		Models:   &models{coll: db.Collection("model"), now: now},
 		Projects: &projects{coll: db.Collection("project"), now: now},
-		Queues:   &queues{coll: db.Collection("queue"), now: now},
 		Tags:     noopTags{},
 	}
 	if rds != nil {

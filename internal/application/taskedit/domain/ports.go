@@ -100,13 +100,6 @@ type ProjectRepository interface {
 	FindOrCreate(ctx context.Context, user, company, projectID, name string) (string, error)
 }
 
-// QueueRepository changes queue entries.
-type QueueRepository interface {
-	// RemoveTask removes the task from the queue; fails with InvalidQueueOrTaskNotQueued.
-	RemoveTask(ctx context.Context, company, queueID, taskID string) (int, error)
-	RemoveTaskFromAll(ctx context.Context, company, taskID, exclude string) (int64, error)
-}
-
 // TagsCache invalidates the cached tags of projects.
 type TagsCache interface {
 	UpdateTags(ctx context.Context, company string, projects []string, tags, systemTags bool) error

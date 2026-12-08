@@ -59,7 +59,7 @@ func TestTaskDocToDomain(t *testing.T) {
 		t.Fatal(err)
 	}
 	task := doc.toDomain()
-	if task.ID != "t1" || task.Queue != "q1" || len(task.OutputModels) != 1 || task.OutputModels[0] != "m1" || task.InputModels[0] != "m0" {
+	if task.ID != "t1" || len(task.OutputModels) != 1 || task.OutputModels[0] != "m1" || task.InputModels[0] != "m0" {
 		t.Fatalf("task = %+v", task)
 	}
 	if task.Artifacts["a"].Mode != "input" || task.Artifacts["b"].Mode != "output" || task.Artifacts["b"].URI != "s3://y" {

@@ -17,11 +17,6 @@ func (s *Service) stopCore(ctx context.Context, a Actor, task *Task, reason stri
 
 	var newStatus, message string
 	if setStopped {
-		if isQueued {
-			if _, err := s.dequeueFromQueue(ctx, a.Company, task, true); err != nil && !isAPIError(err) {
-				return nil, err
-			}
-		}
 		newStatus = StatusStopped
 		message = "Stopped by " + a.UserName
 	} else {

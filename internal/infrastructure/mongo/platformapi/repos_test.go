@@ -131,9 +131,6 @@ func TestServerRepository(t *testing.T) {
 	if uuid, err := repo.ServerUUID(t.Context()); err != nil || uuid != "uuid-1" {
 		t.Fatalf("uuid %q, %v", uuid, err)
 	}
-	if n, err := repo.QueueCount(t.Context(), "c1"); err != nil || n != 7 {
-		t.Fatalf("queues %d, %v", n, err)
-	}
 	if n, err := repo.UserCount(t.Context(), "c1"); err != nil || n != 7 {
 		t.Fatalf("users %d, %v", n, err)
 	}
@@ -154,153 +151,21 @@ func TestServerRepositoryServerUUIDMissing(t *testing.T) {
 func TestServerRepositoryExperimentStats(t *testing.T) {
 	fake, client := newFakeMongo(t)
 	fake.on("aggregate", func(bson.M) bson.M {
-		return batch("backend.task",
-			bson.M{"_id": "w1", "count": int32(4), "avg_run_time_sec": 120.0, "avg_iterations": nil},
-			bson.M{"_id": "w2", "count": int32(1), "avg_run_time_sec": 5.0, "avg_iterations": 3.0},
-		)
+		return batch("backend.task", bson.M{"_id": nil, "count": int32(9), "avg_run_time_sec": 1.0, "avg_iterations": nil})
 	})
 	repo := NewServerRepository(db(client, "backend"), db(client, "auth"), nil)
-	stats, order, err := repo.ExperimentStats(t.Context(), "c1", []string{"w1", "w2"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(order) != 2 || order[0] != "w1" || stats["w1"].Count != 4 || *stats["w1"].AvgRunTimeSec != 120 || stats["w1"].AvgIterations != nil || *stats["w2"].AvgIterations != 3 {
-		t.Fatalf("stats %+v order %v", stats, order)
+	stats, found, err := repo.ExperimentStats(t.Context(), "c1")
+	if err != nil || !found || stats.Count != 9 || *stats.AvgRunTimeSec != 1 || stats.AvgIterations != nil {
+		t.Fatalf("stats %+v %v %v", stats, found, err)
 	}
 	pipeline := asJSON(t, fake.last(t, "aggregate"))["pipeline"].([]any)
-	match := pipeline[0].(map[string]any)["$match"].(map[string]any)
-	if match["company"] != "c1" || match["last_worker"] == nil {
+	if match := pipeline[0].(map[string]any)["$match"].(map[string]any); match["company"] != "c1" {
 		t.Fatalf("match %v", match)
 	}
-	if group := pipeline[2].(map[string]any)["$group"].(map[string]any); group["_id"] != "$last_worker" {
-		t.Fatalf("group %v", group)
-	}
 
-	fake.on("aggregate", func(bson.M) bson.M {
-		return batch("backend.task", bson.M{"_id": nil, "count": int32(9), "avg_run_time_sec": 1.0, "avg_iterations": 2.0})
-	})
-	overall, order, err := repo.ExperimentStats(t.Context(), "c1", nil)
-	if err != nil || len(order) != 1 || order[0] != "" || overall[""].Count != 9 {
-		t.Fatalf("overall %+v %v %v", overall, order, err)
-	}
-}
-
-func TestWorkerDirectory(t *testing.T) {
-	fake, client := newFakeMongo(t)
-	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"), nil)
-
-	fake.on("find", func(cmd bson.M) bson.M {
-		switch cmd["find"] {
-		case "user":
-			return batch("auth.user", bson.M{"_id": "u1", "name": "User"})
-		case "queue":
-			return batch("backend.queue", bson.M{"_id": "q1"}, bson.M{"_id": "q2"})
-		case "task":
-			return batch("backend.task",
-				bson.M{"_id": "t1", "name": "train", "active_duration": int32(12), "last_iteration": int64(7)},
-				bson.M{"_id": "t2", "name": "idle"})
-		}
-		return batch("backend.company", bson.M{"_id": "c1", "name": "Company"})
-	})
-	user, err := dir.User(t.Context(), "c1", "u1")
-	if err != nil || user == nil || user.Name != "User" {
-		t.Fatalf("user %v, %v", user, err)
-	}
-	if cmd := fake.last(t, "find"); cmd["$db"] != "auth" || asJSON(t, cmd)["filter"].(map[string]any)["company"] != "c1" {
-		t.Fatalf("user query %v", cmd)
-	}
-	if company, err := dir.Company(t.Context(), "c1"); err != nil || company == nil || company.Name != "Company" {
-		t.Fatalf("company %v, %v", company, err)
-	}
-	if ids, err := dir.ExistingQueueIDs(t.Context(), "c1", []string{"q1", "q2", "q3"}); err != nil || len(ids) != 2 {
-		t.Fatalf("queues %v, %v", ids, err)
-	}
-	if ids, err := dir.ExistingQueueIDs(t.Context(), "c1", nil); err != nil || ids != nil {
-		t.Fatalf("empty ids %v, %v", ids, err)
-	}
-	tasks, err := dir.Tasks(t.Context(), []string{"t1", "t2"})
-	if err != nil || tasks["t1"].ActiveDuration != 12 || tasks["t1"].LastIteration != 7 || tasks["t2"].Name != "idle" {
-		t.Fatalf("tasks %+v, %v", tasks, err)
-	}
-}
-
-func TestWorkerDirectoryMissingDocuments(t *testing.T) {
-	_, client := newFakeMongo(t)
-	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"), nil)
-	if user, err := dir.User(t.Context(), "c1", "nope"); err != nil || user != nil {
-		t.Fatalf("user %v, %v", user, err)
-	}
-	if project, err := dir.ProjectName(t.Context(), "nope"); err != nil || project != nil {
-		t.Fatalf("project %v, %v", project, err)
-	}
-	if tasks, err := dir.Tasks(t.Context(), nil); err != nil || len(tasks) != 0 {
-		t.Fatalf("tasks %v, %v", tasks, err)
-	}
-}
-
-func TestWorkerDirectoryTouchTask(t *testing.T) {
-	fake, client := newFakeMongo(t)
-	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"), nil)
-	fake.on("findAndModify", func(bson.M) bson.M {
-		return bson.M{"ok": 1.0, "value": bson.M{"_id": "t1", "name": "train", "project": "p1", "active_duration": int32(3)}}
-	})
-	brief, err := dir.TouchTask(t.Context(), "c1", "t1", "w1", "u1")
-	if err != nil || brief == nil || brief.Project != "p1" || brief.Name != "train" || brief.ActiveDuration != 3 {
-		t.Fatalf("brief %+v, %v", brief, err)
-	}
-	cmd := asJSON(t, fake.last(t, "findAndModify"))
-	set := cmd["update"].(map[string]any)["$set"].(map[string]any)
-	query := cmd["query"].(map[string]any)
-	if query["_id"] != "t1" || query["company"] != "c1" || set["last_worker"] != "w1" || set["last_changed_by"] != "u1" || cmd["new"] != true {
-		t.Fatalf("command %v", cmd)
-	}
-	for _, field := range []string{"last_worker_report", "last_update", "last_change"} {
-		if set[field] == nil {
-			t.Errorf("%s not updated", field)
-		}
-	}
-
-	fake.on("findAndModify", func(bson.M) bson.M { return bson.M{"ok": 1.0, "value": nil} })
-	if brief, err := dir.TouchTask(t.Context(), "c1", "gone", "w1", "u1"); err != nil || brief != nil {
-		t.Fatalf("missing task: %v, %v", brief, err)
-	}
-}
-
-func TestWorkerDirectorySetQueueResources(t *testing.T) {
-	fake, client := newFakeMongo(t)
-	fake.on("update", func(bson.M) bson.M { return bson.M{"ok": 1.0, "n": int32(2), "nModified": int32(2)} })
-	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"), nil)
-	cpu := 2.5
-	if err := dir.SetQueueResources(t.Context(), "c1", []string{"q1"}, port.WorkerResources{CPUUsage: &cpu}); err != nil {
-		t.Fatal(err)
-	}
-	update := asJSON(t, fake.last(t, "update"))["updates"].([]any)[0].(map[string]any)
-	resources := update["u"].(map[string]any)["$set"].(map[string]any)["resources"].(map[string]any)
-	if resources["cpu_usage"] != 2.5 || len(resources) != 1 || update["multi"] != true {
-		t.Fatalf("update %v", update)
-	}
-}
-
-func TestWorkerDirectoryQueues(t *testing.T) {
-	fake, client := newFakeMongo(t)
-	fake.on("aggregate", func(bson.M) bson.M {
-		return batch("backend.queue",
-			bson.M{"_id": "q1", "name": "default", "display_name": "Default", "num_entries": int32(2), "next_entry": bson.M{"task": "t9"}},
-			bson.M{"_id": "q2", "name": "empty", "num_entries": int32(0)})
-	})
-	dir := NewWorkerDirectory(db(client, "backend"), db(client, "auth"), nil)
-	queues, err := dir.Queues(t.Context(), []string{"q1", "q2"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if q := queues["q1"]; q.Name != "default" || q.DisplayName != "Default" || q.NumTasks != 2 || q.NextTaskID != "t9" {
-		t.Fatalf("q1 %+v", q)
-	}
-	if q := queues["q2"]; q.NextTaskID != "" || q.NumTasks != 0 {
-		t.Fatalf("q2 %+v", q)
-	}
-	if empty, err := dir.Queues(t.Context(), nil); err != nil || len(empty) != 0 {
-		t.Fatalf("empty %v, %v", empty, err)
+	fake.on("aggregate", func(bson.M) bson.M { return batch("backend.task") })
+	if _, found, err := repo.ExperimentStats(t.Context(), "c1"); err != nil || found {
+		t.Fatalf("empty stats found=%v err=%v", found, err)
 	}
 }
 

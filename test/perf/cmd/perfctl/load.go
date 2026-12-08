@@ -107,12 +107,6 @@ func scenarios(m *manifest) []scenario {
 		{name: "projects.get_all_ex (include_stats)", endpoint: "projects.get_all_ex", contentType: jsonCT, check: listLen("projects", len(m.Projects), 100), build: func(*rand.Rand) []byte {
 			return jsonBody(map[string]any{"include_stats": true, "page": 0, "page_size": 100, "order_by": []string{"name"}})
 		}},
-		{name: "queues.get_all_ex", endpoint: "queues.get_all_ex", contentType: jsonCT, check: listLen("queues", len(m.Queues), 100), build: func(*rand.Rand) []byte {
-			return jsonBody(map[string]any{"order_by": []string{"name"}, "max_task_entries": 20})
-		}},
-		{name: "workers.status_report", endpoint: "workers.status_report", contentType: jsonCT, build: func(r *rand.Rand) []byte {
-			return jsonBody(map[string]any{"worker": pick(r, m.Workers), "timestamp": time.Now().UnixMilli()})
-		}},
 		{name: "events.add_batch (100 scalars)", endpoint: "events.add_batch", contentType: "application/json-lines", build: func(*rand.Rand) []byte {
 			from := int(ingestIter.Add(10)) - 10
 			return scalarBatchForLoad(m.IngestTask, from, from+10)

@@ -101,26 +101,6 @@ you can [use](https://github.com/clearml/clearml) **ClearML** in your experiment
 for example http://localhost:8080.  
 For more information about the ClearML client, see [**ClearML**](https://github.com/clearml/clearml).
 
-## ClearML-Agent Services  <a name="services"></a> 
-
-As of version 0.15 of **ClearML Server**, dockerized deployment includes a **ClearML-Agent Services** container running as 
-part of the docker container collection.
-
-ClearML-Agent Services is an extension of ClearML-Agent that provides the ability to launch long-lasting jobs 
-that previously had to be executed on local / dedicated machines. It allows a single agent to 
-launch multiple dockers (Tasks) for different use cases. To name a few use cases, auto-scaler service (spinning instances 
-when the need arises and the budget allows), Controllers (Implementing pipelines and more sophisticated DevOps logic),
-Optimizer (such as Hyper-parameter Optimization or sweeping), and Application (such as interactive Bokeh apps for 
-increased data transparency)
-
-ClearML-Agent Services container will spin **any** task enqueued into the dedicated `services` queue. 
-Every task launched by ClearML-Agent Services  will be registered as a new node in the system, 
-providing tracking and transparency capabilities.  
-You can also run the ClearML-Agent Services manually, see details in [ClearML-agent services mode](https://github.com/clearml/clearml-agent#clearml-agent-services-mode-)
-
-**Note**: It is the user's responsibility to make sure the proper tasks are pushed into the `services` queue. 
-Do not enqueue training / inference tasks into the `services` queue, as it will put unnecessary load on the server.
-
 ## Advanced Functionality
 
 The **ClearML Server** provides a few additional useful features, which can be manually enabled:

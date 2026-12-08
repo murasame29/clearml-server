@@ -16,7 +16,7 @@ Local verification (what was run, and what it cannot show) is in [local-verifica
 
 With `sigv4`, credentials come from `config.LoadDefaultConfig` of aws-sdk-go-v2. On EKS with IRSA the pod needs `AWS_ROLE_ARN` and `AWS_WEB_IDENTITY_TOKEN_FILE` (injected by the service account annotation) and a region (`AWS_REGION` or the setting above). The credential cache refreshes before expiry, so no restart is needed.
 
-The IAM role needs `es:ESHttpGet`, `es:ESHttpPost`, `es:ESHttpPut`, `es:ESHttpHead` and `es:ESHttpDelete` on `arn:aws:es:<region>:<account>:domain/<name>/*`. If fine-grained access control is on, the role also has to be mapped to a backend role that may manage index templates and the `events-*`, `queue_metrics_*`, `worker_stats_*` and `serving_stats_*` indices. Neither the IAM evaluation nor the domain access policy was exercised locally.
+The IAM role needs `es:ESHttpGet`, `es:ESHttpPost`, `es:ESHttpPut`, `es:ESHttpHead` and `es:ESHttpDelete` on `arn:aws:es:<region>:<account>:domain/<name>/*`. If fine-grained access control is on, the role also has to be mapped to a backend role that may manage index templates and the `events-*` and `serving_stats_*` indices. Neither the IAM evaluation nor the domain access policy was exercised locally.
 
 ## Client decision
 
@@ -40,7 +40,7 @@ APIs used by the Go implementation, taken from the code, and where each was chec
 | `_search` with `terms`, `date_histogram`, `avg`/`min`/`max`, `cardinality`, `top_hits`, `composite`, `exists`, `range`, `missing`, `_source` filtering, `sort` | event and metric queries | Supported | compat sweep and scenarios, Web E2E on both versions |
 | `search_after` pagination | event listing | Supported | same |
 | Scroll (`scroll` parameter and `_search/scroll`) | plot and debug-image reads | Supported on domains ([scroll API](https://docs.opensearch.org/latest/api-reference/search-apis/scroll/)); the AWS operation table for 2.17 and earlier lists `_search/scroll` | Web E2E (graphs) |
-| `_bulk` with `refresh` | event ingest, worker stats, queue metrics | Supported | pre-population imports about 9,600 events; compat |
+| `_bulk` with `refresh` | event ingest, serving stats | Supported | pre-population imports about 9,600 events; compat |
 | `_delete_by_query` with `conflicts=proceed` | task deletion and reset | Supported on domains ([delete by query](https://docs.opensearch.org/3.10/api-reference/document-apis/delete-by-query/)); listed in the AWS table for 2.17 and earlier | compat deletion scenarios |
 | `_count`, index `HEAD` | existence checks | Supported | compat |
 | Mapping types `keyword`, `float`, `integer`, `long`, `date`, `boolean`, `text`, `binary` | templates | Supported | templates install and ingest works |

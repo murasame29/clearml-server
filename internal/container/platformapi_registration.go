@@ -10,7 +10,6 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/serving"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
 	"github.com/clearml/clearml-server/internal/application/platformapi/storage"
-	"github.com/clearml/clearml-server/internal/application/platformapi/workers"
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/clearml/clearml-server/internal/infrastructure/elastic/elasticstats"
@@ -34,7 +33,6 @@ func registerPlatformAPIs(registry model.Registry, deps Dependencies, tasks port
 		registerServer,
 		registerStorage,
 		registerServing,
-		registerWorkers,
 	}
 	for _, fn := range register {
 		if err := fn(registry, deps); err != nil {
@@ -57,9 +55,6 @@ func registerServer(registry model.Registry, deps Dependencies) error {
 	if deps.Mongo != nil {
 		backend, auth := deps.Backend, deps.Auth
 		svc.Repo = mongostore.NewServerRepository(backend, auth, clock.NowFunc(deps.Now))
-	}
-	if deps.WorkersElastic != nil {
-		svc.Agents = elasticstats.New(deps.WorkersElastic, elasticstats.Options{Now: deps.Now}).Agents()
 	}
 	return svc.Register(registry)
 }
@@ -86,31 +81,11 @@ func registerServing(registry model.Registry, deps Dependencies) error {
 	return svc.Register(registry)
 }
 
-func registerWorkers(registry model.Registry, deps Dependencies) error {
-	svc := &workers.Service{Settings: platformSettings(deps.Config), Logger: deps.Logger, Now: deps.Now}
-	if deps.WorkersRedis != nil {
-		svc.Store = redisstore.NewWorkerStore(deps.WorkersRedis, deps.Now)
-	}
-	if deps.Mongo != nil {
-		backend, auth := deps.Backend, deps.Auth
-		svc.Dir = mongostore.NewWorkerDirectory(backend, auth, clock.NowFunc(deps.Now))
-	}
-	if deps.WorkersElastic != nil {
-		svc.Stats = elasticstats.New(deps.WorkersElastic, elasticstats.Options{
-			WorkersMinChartIntervalSec: svc.Settings.WorkersMinChartIntervalSec, Now: deps.Now,
-		}).Workers()
-	}
-	return svc.Register(registry)
-}
-
 func registerPipelines(registry model.Registry, deps Dependencies, tasks port.TaskOperations) error {
 	svc := &pipelines.Service{Tasks: tasks}
 	if deps.Mongo != nil {
 		db := deps.Backend
 		svc.Repo = mongostore.NewPipelineRepository(db)
-	}
-	if deps.WorkersRedis != nil {
-		svc.Workers = redisstore.NewWorkerStore(deps.WorkersRedis, deps.Now)
 	}
 	return svc.Register(registry)
 }

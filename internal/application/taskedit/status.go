@@ -92,42 +92,8 @@ func copyFields(m map[string]any) map[string]any {
 	return out
 }
 
-// dequeue removes a queued task from its queue; silent mode returns nil when nothing applies.
-func (s *Service) dequeue(ctx context.Context, company, user string, task domain.Doc, silent bool) (map[string]any, error) {
-	status := docString(task, "status")
-	if status != statusQueued {
-		if silent {
-			return nil, nil
-		}
-		return nil, domain.InvalidTaskID("", domain.A("status", status), domain.A("expected", statusQueued))
-	}
-	queue := ""
-	if q, ok := nestedGet(task, "execution", "queue"); ok {
-		queue, _ = q.(string)
-	}
-	if queue == "" {
-		if silent {
-			return nil, nil
-		}
-		return nil, domain.MissingRequiredFields("task has no queue value", domain.A("field", "execution.queue"))
-	}
-	removed, err := s.Queues.RemoveTask(ctx, company, queue, docString(task, "_id"))
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"removed": removed}, nil
-}
-
-// dequeueAndChangeStatus dequeues the task and moves a queued or running task out of that state.
-func (s *Service) dequeueAndChangeStatus(ctx context.Context, company, user string, task domain.Doc, message, reason string, removeFromAll bool, newStatus, newStatusForAborted string) (map[string]any, error) {
-	if _, err := s.dequeue(ctx, company, user, task, true); err != nil && !isAPIError(err) {
-		return nil, err
-	}
-	if removeFromAll {
-		if _, err := s.Queues.RemoveTaskFromAll(ctx, company, docString(task, "_id"), ""); err != nil {
-			return nil, err
-		}
-	}
+// leaveActiveStatus moves a queued (legacy) or running task out of that state.
+func (s *Service) leaveActiveStatus(ctx context.Context, user string, task domain.Doc, message, reason string, newStatus, newStatusForAborted string) (map[string]any, error) {
 	status := docString(task, "status")
 	if status != statusQueued && status != statusInProgress {
 		return map[string]any{"updated": int64(0)}, nil
