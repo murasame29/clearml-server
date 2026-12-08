@@ -40,7 +40,7 @@ export type PlotViewerSpec = Common & {
   /** Dot color for single series charts, shown before the header title. */
   titleColor?: (chart: ViewerChart) => string | null;
 };
-export type StaticViewerSpec = Common & { kind: 'static'; data: Data[]; layout: Partial<Layout> };
+export type StaticViewerSpec = Common & { kind: 'static'; data: Data[]; layout: Partial<Layout>; basic?: boolean };
 export type ViewerSpec = ScalarViewerSpec | PlotViewerSpec | StaticViewerSpec;
 
 /** Header title of the official GraphViewerComponent outside compare. */
@@ -211,7 +211,7 @@ function ScalarViewer({ spec, onClose }: { spec: ScalarViewerSpec; onClose: () =
       controls={<ScalarSettingsControls spec={spec} settings={settings} disabled={loading} onChange={(patch) => setSettings((current) => ({ ...current, ...patch }))} />}
     >
       <div className="gr-graph-container">
-        {size.width > 0 ? <GraphChart data={built.data} layout={layout} height={size.height} scalar exportName={spec.exportName ?? spec.title} onEmbed={spec.onEmbed} hoverMode="x" /> : null}
+        {size.width > 0 ? <GraphChart basic data={built.data} layout={layout} height={size.height} scalar exportName={spec.exportName ?? spec.title} onEmbed={spec.onEmbed} hoverMode="x" /> : null}
       </div>
     </Frame>
   );
@@ -350,7 +350,7 @@ function StaticViewer({ spec, onClose }: { spec: StaticViewerSpec; onClose: () =
   return (
     <Frame title={spec.title} onClose={onClose} containerRef={containerRef}>
       <div className="gr-graph-container">
-        {size.width > 0 ? <GraphChart data={spec.data} layout={layout} height={size.height} exportName={spec.exportName ?? spec.title} onEmbed={spec.onEmbed} hoverMode="x unified" /> : null}
+        {size.width > 0 ? <GraphChart basic={spec.basic} data={spec.data} layout={layout} height={size.height} exportName={spec.exportName ?? spec.title} onEmbed={spec.onEmbed} hoverMode="x unified" /> : null}
       </div>
     </Frame>
   );

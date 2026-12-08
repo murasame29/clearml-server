@@ -158,7 +158,7 @@ export default function ScalarGraphs() {
       layout: baseLayout(plot.title, X_LABEL[settings.xAxisType]),
     }),
   });
-  const openSummaryViewer = (plot: { title: string; data: Data[] }) => setViewer({ kind: 'static', title: plot.title, data: plot.data, layout: { ...baseLayout(plot.title, ''), barmode: 'group' }, onEmbed: embedSingle });
+  const openSummaryViewer = (plot: { title: string; data: Data[] }) => setViewer({ kind: 'static', basic: true, title: plot.title, data: plot.data, layout: { ...baseLayout(plot.title, ''), barmode: 'group' }, onEmbed: embedSingle });
 
   const empty = ids.length > 0 && metricsQuery.isSuccess && metrics.length === 0;
   const noneSelected = metrics.length > 0 && plots.length === 0 && summaryPlots.length === 0 && !histogram.isFetching;
@@ -187,6 +187,7 @@ export default function ScalarGraphs() {
                   layout={chartData[plot.id].layout}
                   highlighted={highlighted}
                   scalar
+                  basic
                   exportName={plot.title}
                   onEmbed={() => embedPlot(plot)}
                   onMaximize={() => openViewer(plot)}
@@ -199,7 +200,7 @@ export default function ScalarGraphs() {
           <GraphGroup title=" Summary" counter={` (${summaryPlots.length} of ${summaryPlots.length} plots)`} onEmbed={embedSingle}>
             {summaryPlots.map((plot) => (
               <div key={plot.id} className="single-graph-container" data-graph-id={plot.id}>
-                <GraphChart data={plot.data} layout={summaryLayout(plot.title)} highlighted={highlighted} exportName={plot.title} onEmbed={embedSingle} onMaximize={() => openSummaryViewer(plot)} />
+                <GraphChart basic data={plot.data} layout={summaryLayout(plot.title)} highlighted={highlighted} exportName={plot.title} onEmbed={embedSingle} onMaximize={() => openSummaryViewer(plot)} />
               </div>
             ))}
           </GraphGroup>

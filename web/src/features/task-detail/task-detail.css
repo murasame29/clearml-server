@@ -240,12 +240,13 @@ div.td-group__header { cursor: default; }
 .td-console__header { display: flex; align-items: center; gap: 24px; padding: 12px 24px 8px; flex: none; }
 .td-console__header > div { flex: 1; min-width: 0; }
 .td-console__filter { width: 240px; border: 0; border-bottom: 1px solid #73777f; border-radius: 0; background: var(--td-surface-low); height: 40px; }
-.td-console__viewport { flex: 1; min-height: 0; overflow: auto; font-family: var(--font-family-monospace); font-size: 12px; border-top: 1px solid var(--td-surface-high); position: relative; }
-.td-log-line { display: flex; min-height: 25px; line-height: 25px; }
+.td-console__viewport { flex: 1; min-height: 0; overflow: auto; overflow-anchor: none; font-family: var(--font-family-monospace); font-size: 12px; border-top: 1px solid var(--td-surface-high); position: relative; }
+.td-console__space { position: relative; min-height: 100%; }
+.td-log-line { position: absolute; inset-inline: 0; display: flex; min-height: 25px; line-height: 25px; }
 .td-log-line__ts { flex: 0 0 170px; padding: 0 20px; background: var(--td-surface-low); color: var(--td-text); white-space: nowrap; }
 .td-log-line--separator { border-top: 1px solid var(--td-surface-high); }
 .td-log-line__entry { flex: 1; padding: 0 20px; white-space: pre; min-width: 0; }
-.td-console__spinner { position: sticky; top: 4px; text-align: center; opacity: 0.6; }
+.td-console__spinner { position: sticky; top: 4px; z-index: 1; text-align: center; pointer-events: none; }
 .td-console__jump { position: absolute; right: 32px; bottom: 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
 
 /* Scalars / plots */

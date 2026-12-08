@@ -14,6 +14,7 @@ import (
 	"math"
 	"math/big"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -609,6 +610,8 @@ type TaskLogEventsRequest struct {
 	FromTimestamp    any
 	MetricVariants   map[string][]string
 	MetricVariantsOK bool
+	OnlyFields       []string
+	SkipTotal        bool
 }
 
 func metricVariantsCondition(mv map[string][]string) map[string]any {
@@ -648,6 +651,16 @@ func (s *Service) GetTaskLogEvents(ctx context.Context, r TaskLogEventsRequest) 
 		dir = "desc"
 	}
 	body := map[string]any{"size": r.BatchSize, "query": query, "sort": map[string]any{"timestamp": dir}}
+	if r.SkipTotal {
+		body["track_total_hits"] = false
+	}
+	fields := r.OnlyFields
+	if len(fields) > 0 {
+		if !slices.Contains(fields, "timestamp") {
+			fields = append(slices.Clone(fields), "timestamp")
+		}
+		body["_source"] = fields
+	}
 	if truthy(r.FromTimestamp) {
 		body["search_after"] = []any{r.FromTimestamp}
 	}
@@ -665,10 +678,14 @@ func (s *Service) GetTaskLogEvents(ctx context.Context, r TaskLogEventsRequest) 
 	// Fetch the remaining events sharing the last timestamp so pages do not drop them.
 	last := events[len(events)-1]["timestamp"]
 	body2 := map[string]any{
-		"size": maxScrollSize,
+		"size":             maxScrollSize,
+		"track_total_hits": false,
 		"query": map[string]any{"bool": map[string]any{
 			"must": append(append([]any{}, must...), map[string]any{"term": map[string]any{"timestamp": last}}),
 		}},
+	}
+	if len(fields) > 0 {
+		body2["_source"] = fields
 	}
 	res2, err := s.Store.Search(ctx, index, body2, "")
 	if err != nil {

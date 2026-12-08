@@ -12,7 +12,7 @@ const rules: [RegExp, () => Promise<unknown>][] = [
   [/\/tasks\/[^/]+\/(output\/)?plots/, () => import('../features/task-detail/PlotsTab')],
   [/\/compare-(tasks|experiments)/, () => import('../features/compare/ComparePage')],
   [/\/compare-(tasks|experiments)[^/]*\/scalars\/graph/, () => import('../features/compare/ScalarGraphs')],
-  // Screens that draw plotly charts on first paint.
+  [/\/tasks\/[^/]+\/(output\/)?scalars|\/compare-(tasks|experiments)[^/]*\/scalars\/graph/, () => import('plotly.js-basic-dist-min')],
 ];
 
 /** Begins loading the code for `path` without waiting for it. */

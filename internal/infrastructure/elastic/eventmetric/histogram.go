@@ -26,6 +26,7 @@ func (s *Store) SearchHistogram(ctx context.Context, index string, body map[stri
 		s.client.Search.WithContext(ctx),
 		s.client.Search.WithIndex(strings.Split(index, ",")...),
 		s.client.Search.WithBody(bytes.NewReader(payload)),
+		s.client.Search.WithTrackTotalHits(false),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("search %s: %w", index, err)

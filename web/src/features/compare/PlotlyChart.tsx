@@ -56,7 +56,7 @@ export function PlotlyChart({ data, layout, config, className = '', height = 450
       if (!highlighted) return opacity;
       return traceMeta(trace) === highlighted ? opacity : opacity * 0.2;
     });
-    fireAndForget(() => restyleOpacity(element, opacities));
+    fireAndForget(() => restyleOpacity(Plotly, element, opacities));
   }, [highlighted, data]);
 
   return <div ref={ref} className={`cmp-plot ${className}`} style={{ height }} />;

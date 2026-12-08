@@ -93,15 +93,21 @@ func toAnySlice(in []string) bson.A {
 
 func (r *Repository) FindTasksByID(ctx context.Context, company string, ids []string, allowPublic bool, only []string) ([]contract.Document, error) {
 	unique := uniqueStrings(ids)
+	if len(unique) == 0 {
+		return []contract.Document{}, nil
+	}
 	filter := combine(opAnd, bson.M{"_id": bson.M{"$in": unique}}, permFilter(taskClass, company, allowPublic))
 	coll := r.db.Collection(taskClass.collection)
 
-	count, err := coll.CountDocuments(ctx, filter)
-	if err != nil {
-		return nil, toAPIError(err)
-	}
-	if int(count) != len(unique) {
-		return nil, contract.InvalidTaskID(ids)
+	// A limited find can validate the entire request unless there are more IDs than the page can hold.
+	if len(unique) > r.maxPageSize {
+		count, err := coll.CountDocuments(ctx, filter)
+		if err != nil {
+			return nil, toAPIError(err)
+		}
+		if count != int64(len(unique)) {
+			return nil, contract.InvalidTaskID(ids)
+		}
 	}
 
 	find := options.Find().SetLimit(int64(r.maxPageSize))
@@ -117,6 +123,9 @@ func (r *Repository) FindTasksByID(ctx context.Context, company string, ids []st
 	raws, err := decodeAll(ctx, cur)
 	if err != nil {
 		return nil, toAPIError(err)
+	}
+	if len(unique) <= r.maxPageSize && len(raws) != len(unique) {
+		return nil, contract.InvalidTaskID(ids)
 	}
 	docs := make([]contract.Document, 0, len(raws))
 	for _, raw := range raws {

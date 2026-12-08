@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -414,6 +415,30 @@ func TestGetTaskLogV29SameTimestampLeftovers(t *testing.T) {
 	}
 	if _, ok := store.searches[0]["query"].(map[string]any)["bool"]; !ok {
 		t.Errorf("metric filter missing: %v", store.searches[0]["query"])
+	}
+}
+
+func TestGetTaskLogCompactPage(t *testing.T) {
+	svc, store, _ := newTestService()
+	store.indices["events-log-acme"] = true
+	store.searchFn = func(string, map[string]any, string) *SearchResult {
+		return &SearchResult{Hits: logHits(1, 2)}
+	}
+	resp := call(t, svc, "events.get_task_log", latest(), &model.Request{Data: map[string]any{
+		"task": "t1", "only_fields": []any{"msg"}, "include_total": false,
+	}})
+	if resp.Code != 200 || len(store.searches) != 2 {
+		t.Fatalf("response = %+v, searches = %v", resp, store.searches)
+	}
+	for _, search := range store.searches {
+		fields, ok := search["_source"].([]string)
+		if !ok || !slices.Equal(fields, []string{"msg", "timestamp"}) || search["track_total_hits"] != false {
+			t.Errorf("unexpected Elasticsearch projection or hit settings: %v", search)
+		}
+	}
+	data := resp.Data.(map[string]any)
+	if _, hasTotal := data["total"]; hasTotal || data["returned"] != 2 {
+		t.Fatalf("unexpected log response: %v", data)
 	}
 }
 

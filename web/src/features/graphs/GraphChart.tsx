@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Plotly from 'plotly.js-dist-min';
+import type Plotly from 'plotly.js-dist-min';
 import type { Config, Data, Layout, ModeBarButton } from 'plotly.js-dist-min';
 import { ICON_PATHS } from './icons';
 import './graphs.css';
@@ -20,6 +20,8 @@ export type GraphChartProps = {
   hoverMode?: HoverMode;
   /** Adds the log-scale button (scalar charts). */
   scalar?: boolean;
+  /** Uses the smaller Plotly bundle for charts built from scatter and bar traces. */
+  basic?: boolean;
   exportName?: string;
   onEmbed?: () => void;
   onMaximize?: () => void;
@@ -39,6 +41,11 @@ const HOVER_TITLE: Record<HoverMode, string> = { x: 'Hover: X', closest: 'Hover:
 const HOVER_PATH: Record<HoverMode, string> = { x: ICON_PATHS.hx, 'x unified': ICON_PATHS.hxu, closest: ICON_PATHS.hc };
 const NEXT_HOVER: Record<HoverMode, HoverMode> = { closest: 'x', x: 'x unified', 'x unified': 'closest' };
 
+function opacityForTask(trace: Data, highlighted?: string | null): number {
+  const opacity = traceOpacity(trace);
+  return highlighted && traceMeta(trace) !== highlighted ? opacity * 0.2 : opacity;
+}
+
 function download(content: string, name: string) {
   const anchor = document.createElement('a');
   anchor.href = content;
@@ -47,8 +54,11 @@ function download(content: string, name: string) {
 }
 
 /** Plotly chart with the official modebar extras: hover mode, log scale, legend, JSON, embed code and maximize. */
-export function GraphChart({ data, layout, config, height = 450, className = '', highlighted, hoverMode = 'x', scalar, exportName = 'graph', onEmbed, onMaximize, title, titleColor, onTitleColor, onHiddenChange, onLegendColor, onReady }: GraphChartProps) {
+export function GraphChart({ data, layout, config, height = 450, className = '', highlighted, hoverMode = 'x', scalar, basic, exportName = 'graph', onEmbed, onMaximize, title, titleColor, onTitleColor, onHiddenChange, onLegendColor, onReady }: GraphChartProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const plotlyRef = useRef<typeof Plotly>(undefined);
+  const highlightedRef = useRef(highlighted);
+  highlightedRef.current = highlighted;
   const [hover, setHover] = useState<HoverMode>(hoverMode);
   const [log, setLog] = useState(false);
   const [legend, setLegend] = useState<boolean | null>(null);
@@ -134,29 +144,38 @@ export function GraphChart({ data, layout, config, height = 450, className = '',
   useEffect(() => {
     const element = ref.current;
     if (!element) return undefined;
-    const scope = { disposed: false };
+    const scope = { disposed: false, width: 0 };
     if (!seen) return undefined;
     const draw = () => {
       if (scope.disposed || !element.isConnected) return;
       const width = element.clientWidth;
-      if (width === 0) return;
+      if (width === 0 || width === scope.width) return;
+      scope.width = width;
       const yaxis = scalar && log ? { ...(layout.yaxis ?? {}), type: 'log' as const } : layout.yaxis;
       // A chart that cannot be drawn (for example without WebGL) must not unmount the page.
       fireAndForget(async () => {
-      const plotted = await Plotly.react(
-        element,
-        data,
-        {
-          font: PLOT_FONT, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', autosize: false, width, height, uirevision: 'static', hoverlabel: { namelength: -1 },
-          margin: { l: 70, r: 50, t: 80, b: 90, pad: 0 },
-          ...layout,
-          legend: { traceorder: 'normal', xanchor: 'left', yanchor: 'top', orientation: 'h', y: -0.2, borderwidth: 2, valign: 'top', bgcolor: 'transparent', bordercolor: 'transparent', font: { size: 12, family: 'sans-serif', color: PLOT_FONT.color }, ...(layout.legend ?? {}) },
-          ...(title !== undefined ? { title: { text: '' } } : {}),
-          hovermode: hover, showlegend: showLegend, ...(yaxis ? { yaxis } : {}),
-        },
-        { displaylogo: false, displayModeBar: 'hover', responsive: false, modeBarButtonsToRemove: ['toggleHover', 'sendDataToCloud', 'hoverClosestCartesian', 'hoverCompareCartesian'], modeBarButtonsToAdd, toImageButtonOptions: { filename: exportName, scale: 3 }, ...config },
-      );
-        if (scope.disposed) return;
+        const { default: plotly } = await (basic ? import('plotly.js-basic-dist-min') : import('plotly.js-dist-min'));
+        if (scope.disposed || !element.isConnected || width !== scope.width) return;
+        if (plotlyRef.current !== plotly) {
+          plotlyRef.current?.purge(element);
+          plotlyRef.current = plotly;
+        }
+        const activeTask = highlightedRef.current;
+        const traces = activeTask ? data.map((trace) => ({ ...trace, opacity: opacityForTask(trace, activeTask) })) : data;
+        const plotted = await plotly.react(
+          element,
+          traces,
+          {
+            font: PLOT_FONT, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', autosize: false, width, height, uirevision: 'static', hoverlabel: { namelength: -1 },
+            margin: { l: 70, r: 50, t: 80, b: 90, pad: 0 },
+            ...layout,
+            legend: { traceorder: 'normal', xanchor: 'left', yanchor: 'top', orientation: 'h', y: -0.2, borderwidth: 2, valign: 'top', bgcolor: 'transparent', bordercolor: 'transparent', font: { size: 12, family: 'sans-serif', color: PLOT_FONT.color }, ...(layout.legend ?? {}) },
+            ...(title !== undefined ? { title: { text: '' } } : {}),
+            hovermode: hover, showlegend: showLegend, ...(yaxis ? { yaxis } : {}),
+          },
+          { displaylogo: false, displayModeBar: 'hover', responsive: false, modeBarButtonsToRemove: ['toggleHover', 'sendDataToCloud', 'hoverClosestCartesian', 'hoverCompareCartesian'], modeBarButtonsToAdd, toImageButtonOptions: { filename: exportName, scale: 3 }, ...config },
+        );
+        if (scope.disposed || width !== scope.width) return;
         plotted.removeAllListeners('plotly_restyle');
         plotted.on('plotly_restyle', ([change]) => {
           if (!('visible' in change) || !hiddenRef.current) return;
@@ -186,21 +205,22 @@ export function GraphChart({ data, layout, config, height = 450, className = '',
       scope.disposed = true;
       observer.disconnect();
     };
-  }, [seen, data, layout, config, height, hover, log, showLegend, scalar, modeBarButtonsToAdd, exportName, onReady, title]);
+  }, [seen, data, layout, config, height, hover, log, showLegend, scalar, basic, modeBarButtonsToAdd, exportName, onReady, title]);
 
-  useEffect(() => () => {
-    if (ref.current) Plotly.purge(ref.current);
+  useEffect(() => {
+    const element = ref.current;
+    return () => {
+      if (element) plotlyRef.current?.purge(element);
+      plotlyRef.current = undefined;
+    };
   }, []);
 
   useEffect(() => {
     const element = ref.current;
-    if (!element || data.length === 0 || !('data' in element)) return;
-    const opacities = data.map((trace) => {
-      const opacity = traceOpacity(trace);
-      if (!highlighted) return opacity;
-      return traceMeta(trace) === highlighted ? opacity : opacity * 0.2;
-    });
-    fireAndForget(() => restyleOpacity(element, opacities));
+    const plotly = plotlyRef.current;
+    if (!element || !plotly || data.length === 0 || !('data' in element)) return;
+    const opacities = data.map((trace) => opacityForTask(trace, highlighted));
+    fireAndForget(() => restyleOpacity(plotly, element, opacities));
   }, [highlighted, data]);
 
   return (

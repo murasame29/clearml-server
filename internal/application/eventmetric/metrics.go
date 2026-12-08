@@ -246,8 +246,9 @@ func (s *Service) taskMetricIntervals(ctx context.Context, company string, event
 	}
 	maxVariants /= 2
 	body := obj{
-		"size":  0,
-		"query": query,
+		"size":             0,
+		"track_total_hits": false,
+		"query":            query,
 		"aggs": obj{"metrics": obj{
 			"terms": termsAgg("metric", maxMetrics, keyAsc()),
 			"aggs": obj{"variants": obj{
