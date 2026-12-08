@@ -10,7 +10,6 @@ import { LoginPage } from './pages/LoginPage';
 // Route modules load on first visit so the initial bundle only holds the shell.
 const DashboardPage = lazyNamed(async () => (await import('./pages/DashboardPage')).DashboardPage);
 const SettingsPage = lazyNamed(async () => (await import('./pages/SettingsPage')).SettingsPage);
-const DatasetsRoutes = lazyNamed(async () => (await import('./routes/DatasetsRoutes')).DatasetsRoutes);
 const ProjectRoutes = lazyNamed(async () => (await import('./routes/ProjectRoutes')).ProjectRoutes);
 const PipelinesRoutes = lazyNamed(async () => (await import('./routes/PipelinesRoutes')).PipelinesRoutes);
 const ReportsRoutes = lazyNamed(async () => (await import('./routes/ReportsRoutes')).ReportsRoutes);
@@ -40,7 +39,6 @@ export function App() {
       <Route path="/dashboard" element={<Protected><DashboardPage /></Protected>} />
       <Route path="/projects/*" element={<Protected><ProjectRoutes /></Protected>} />
       <Route path="/reports/*" element={<Protected><ReportsRoutes /></Protected>} />
-      <Route path="/datasets/*" element={<Protected><DatasetsRoutes /></Protected>} />
       <Route path="/pipelines/*" element={<Protected><PipelinesRoutes /></Protected>} />
       <Route path="/workers-and-queues/*" element={<Protected><WorkersQueuesRoutes /></Protected>} />
       <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />

@@ -15,7 +15,6 @@ const ENTERPRISE_LINK = 'https://clear.ml/pricing';
 
 const sideItems = [
   { to: '/workers-and-queues', label: 'Workers & Queues', iconClass: 'al-ico-queues', matches: ['/workers-and-queues', '/workers', '/queues'] },
-  { to: '/datasets', label: 'Datasets', iconClass: 'al-ico-datasets', matches: ['/datasets'] },
   { to: '/dashboard', label: 'Projects', iconClass: 'al-ico-projects', matches: ['/dashboard', '/projects', '/reports', '/experiments', '/models'] },
   { to: '/pipelines', label: 'Pipelines', iconClass: 'al-ico-pipelines', matches: ['/pipelines'] },
 ];
@@ -52,7 +51,6 @@ function breadcrumbs(pathname: string): { name: string; last?: boolean }[] {
     ['/projects', 'PROJECTS'],
     ['/reports', 'REPORTS'],
     ['/pipelines', 'PIPELINES'],
-    ['/datasets', 'DATASETS'],
     ['/workers', 'WORKERS & QUEUES'],
     ['/queues', 'WORKERS & QUEUES'],
   ];

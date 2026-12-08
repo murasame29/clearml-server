@@ -79,35 +79,33 @@ func (s *Service) getAll(ctx context.Context, req *model.Request) (any, error) {
 }
 
 type getAllExRequest struct {
-	includeDatasetStats bool
-	includeStats        bool
-	includeStatsFilter  map[string]any
-	statsWithChildren   bool
-	activeUsers         []string
-	checkOwnContents    bool
-	shallowSearch       bool
-	searchHidden        bool
-	allowPublic         bool
-	childrenType        string
-	childrenTags        []string
-	childrenTagsFilter  map[string]any
+	includeStats       bool
+	includeStatsFilter map[string]any
+	statsWithChildren  bool
+	activeUsers        []string
+	checkOwnContents   bool
+	shallowSearch      bool
+	searchHidden       bool
+	allowPublic        bool
+	childrenType       string
+	childrenTags       []string
+	childrenTagsFilter map[string]any
 }
 
 func parseGetAllEx(data map[string]any) (*getAllExRequest, *apiError) {
 	r := newReader(data)
 	q := &getAllExRequest{
-		includeDatasetStats: r.boolean("include_dataset_stats", false),
-		includeStats:        r.boolean("include_stats", false),
-		includeStatsFilter:  r.dict("include_stats_filter"),
-		statsWithChildren:   r.boolean("stats_with_children", true),
-		activeUsers:         r.strings("active_users"),
-		checkOwnContents:    r.boolean("check_own_contents", false),
-		shallowSearch:       r.boolean("shallow_search", false),
-		searchHidden:        r.boolean("search_hidden", false),
-		allowPublic:         r.boolean("allow_public", true),
-		childrenType:        r.enum("children_type", []string{"pipeline", "report", "dataset"}, ""),
-		childrenTags:        r.strings("children_tags"),
-		childrenTagsFilter:  r.dict("children_tags_filter"),
+		includeStats:       r.boolean("include_stats", false),
+		includeStatsFilter: r.dict("include_stats_filter"),
+		statsWithChildren:  r.boolean("stats_with_children", true),
+		activeUsers:        r.strings("active_users"),
+		checkOwnContents:   r.boolean("check_own_contents", false),
+		shallowSearch:      r.boolean("shallow_search", false),
+		searchHidden:       r.boolean("search_hidden", false),
+		allowPublic:        r.boolean("allow_public", true),
+		childrenType:       r.enum("children_type", []string{"pipeline", "report"}, ""),
+		childrenTags:       r.strings("children_tags"),
+		childrenTagsFilter: r.dict("children_tags_filter"),
 	}
 	r.enum("stats_for_state", []string{"active", "archived", "hidden"}, "active")
 	r.boolean("non_public", false)
@@ -191,12 +189,7 @@ func (s *Service) getAllEx(ctx context.Context, req *model.Request) (any, error)
 
 	filter, statsHidden := statsFilter(q.includeStatsFilter, q.childrenType, q.childrenTags, q.childrenTagsFilter, q.searchHidden)
 	if q.checkOwnContents {
-		var contents map[string]map[string]any
-		if q.childrenType == "dataset" {
-			contents, err = s.calcOwnDatasets(ctx, company, ids, filter, q.activeUsers)
-		} else {
-			contents, err = s.calcOwnContents(ctx, company, ids, filter, q.activeUsers)
-		}
+		contents, err := s.calcOwnContents(ctx, company, ids, filter, q.activeUsers)
 		if err != nil {
 			return nil, err
 		}
@@ -205,27 +198,13 @@ func (s *Service) getAllEx(ctx context.Context, req *model.Request) (any, error)
 		}
 	}
 	if q.includeStats {
-		var stats, children map[string]any
-		if q.childrenType == "dataset" {
-			stats, children, err = s.projectDatasetStats(ctx, company, ids, q.statsWithChildren, filter, q.activeUsers, selected)
-		} else {
-			stats, children, err = s.projectStats(ctx, company, ids, q.statsWithChildren, statsHidden, filter, q.activeUsers, selected)
-		}
+		stats, children, err := s.projectStats(ctx, company, ids, q.statsWithChildren, statsHidden, filter, q.activeUsers, selected)
 		if err != nil {
 			return nil, err
 		}
 		for _, p := range projects {
 			p["stats"] = stats[str(p, "id")]
 			p["sub_projects"] = children[str(p, "id")]
-		}
-	}
-	if q.includeDatasetStats {
-		ds, err := s.datasetRuntimeStats(ctx, company, ids, q.activeUsers)
-		if err != nil {
-			return nil, err
-		}
-		for _, p := range projects {
-			p["dataset_stats"] = ds[str(p, "id")]
 		}
 	}
 	return jsonSafe(out), nil

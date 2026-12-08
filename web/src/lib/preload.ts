@@ -6,7 +6,6 @@ const rules: [RegExp, () => Promise<unknown>][] = [
   [/^\/dashboard/, () => import('../pages/DashboardPage')],
   [/^\/projects\//, () => import('../routes/ProjectRoutes')],
   [/^\/reports/, () => import('../routes/ReportsRoutes')],
-  [/^\/datasets/, () => import('../routes/DatasetsRoutes')],
   [/^\/pipelines/, () => import('../routes/PipelinesRoutes')],
   [/^\/workers-and-queues/, () => import('../routes/WorkersQueuesRoutes')],
   [/^\/settings/, () => import('../pages/SettingsPage')],

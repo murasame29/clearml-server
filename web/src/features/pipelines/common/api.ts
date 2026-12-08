@@ -22,9 +22,7 @@ export type FeatureProject = {
       last_task_run?: string;
       status_count?: Record<string, number>;
     };
-    datasets?: { count?: number; tags?: string[] };
   };
-  dataset_stats?: { file_count?: number; total_size?: number };
   isRoot?: boolean;
 };
 
@@ -72,7 +70,6 @@ function featureRequest(kind: Kind, nested: boolean, name: string | undefined, i
     name: name ? `^${name}/${info.hiddenFolder}/` : `/\\${info.hiddenFolder}/`,
     system_tags: [info.systemTag],
     include_stats_filter: { system_tags: [info.systemTag], type: [info.taskType] },
-    ...(kind === 'datasets' ? { include_dataset_stats: true } : {}),
     stats_with_children: false,
   };
 }
@@ -86,7 +83,7 @@ export async function fetchProjectName(id: string): Promise<{ id: string; name: 
   return res.projects?.[0];
 }
 
-/** Lists dataset or pipeline projects, with the selected project's own entry when nested. */
+/** Lists pipeline projects, with the selected project's own entry when nested. */
 export async function fetchFeatureProjects(params: ListParams): Promise<{ projects: FeatureProject[]; hasMore: boolean }> {
   const { kind, nested, projectId, projectName, orderBy, desc, search, tags, tagsAnd, users, size } = params;
   const info = KINDS[kind];
@@ -127,7 +124,7 @@ export async function fetchFeatureProjects(params: ListParams): Promise<{ projec
   return { projects, hasMore: (res.projects?.length ?? 0) >= size && size >= PAGE_SIZE };
 }
 
-/** Lists the tags of dataset or pipeline projects. */
+/** Lists the tags of pipeline projects. */
 export async function fetchProjectTags(kind: Kind, projectId?: string): Promise<string[]> {
   const res = await api<{ tags: string[] }>('projects.get_project_tags', {
     filter: { system_tags: [KINDS[kind].entity] },
@@ -154,7 +151,6 @@ export type DeleteStats = {
   reports: number;
   non_archived_reports: number;
   pipelines: number;
-  datasets: number;
 };
 
 /** Counts what deleting a project would remove. */

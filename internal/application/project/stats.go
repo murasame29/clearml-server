@@ -13,13 +13,11 @@ import (
 )
 
 const (
-	pipelineTag         = "pipeline"
-	reportsTag          = "reports"
-	datasetTag          = "dataset"
-	datasetsProjectName = ".datasets"
-	pipelinesProject    = ".pipelines"
-	archivedTag         = "archived"
-	hiddenTag           = "hidden"
+	pipelineTag      = "pipeline"
+	reportsTag       = "reports"
+	pipelinesProject = ".pipelines"
+	archivedTag      = "archived"
+	hiddenTag        = "hidden"
 )
 
 var taskStatuses = []string{
@@ -221,97 +219,6 @@ func (s *Service) projectStats(ctx context.Context, company string, ids []string
 	return stats, childrenOutput(ids, children), nil
 }
 
-func withDatasetTag(filter map[string]any) map[string]any {
-	out := copyMap(filter)
-	tags, _ := asAnySlice(out["system_tags"])
-	for _, t := range tags {
-		if t == datasetTag {
-			return out
-		}
-	}
-	out["system_tags"] = append(append([]any(nil), tags...), datasetTag)
-	return out
-}
-
-// projectDatasetStats ports ProjectBLL.get_project_dataset_stats.
-func (s *Service) projectDatasetStats(ctx context.Context, company string, ids []string, withChildren bool,
-	filter map[string]any, users, selected []string) (map[string]any, map[string]any, error) {
-	if len(ids) == 0 {
-		return map[string]any{}, map[string]any{}, nil
-	}
-	children := map[string][]domain.Doc{}
-	all := append([]string(nil), ids...)
-	if withChildren {
-		var childIDs []string
-		var err error
-		if children, childIDs, err = s.projectChildren(ctx, ids, true, selected); err != nil {
-			return nil, nil, err
-		}
-		all = uniqueStrings(append(all, childIDs...))
-	}
-	match, aerr := matchConditions(company, all, withDatasetTag(filter), users, "parent")
-	if aerr != nil {
-		return nil, nil, aerr
-	}
-	perProject, err := s.repo.ChildProjectStats(ctx, match, "parent")
-	if err != nil {
-		return nil, nil, err
-	}
-	stats := map[string]any{}
-	for _, pid := range ids {
-		rel := relevant(pid, children)
-		var count int64
-		var tags []string
-		for id, cs := range perProject {
-			if rel[id] {
-				count += cs.Count
-				tags = append(tags, cs.Tags...)
-			}
-		}
-		stats[pid] = map[string]any{"datasets": map[string]any{"count": count, "tags": toAny(sortedUnique(tags))}}
-	}
-	return stats, childrenOutput(ids, children), nil
-}
-
-func (s *Service) datasetRuntimeStats(ctx context.Context, company string, ids, users []string) (map[string]any, error) {
-	if len(ids) == 0 {
-		return map[string]any{}, nil
-	}
-	filter := map[string]any{"system_tags": []any{"-" + archivedTag}}
-	match, aerr := matchConditions(company, ids, filter, users, "project")
-	if aerr != nil {
-		return nil, aerr
-	}
-	res, err := s.repo.DatasetRuntimeByProject(ctx, match)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]any{}
-	for id, r := range res {
-		out[id] = map[string]any{"file_count": r.FileCount, "total_size": r.TotalSize}
-	}
-	return out, nil
-}
-
-func (s *Service) calcOwnDatasets(ctx context.Context, company string, ids []string, filter map[string]any, users []string) (map[string]map[string]any, error) {
-	out := map[string]map[string]any{}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	match, aerr := matchConditions(company, ids, withDatasetTag(filter), users, "parent")
-	if aerr != nil {
-		return nil, aerr
-	}
-	counts, err := s.repo.CountByField(ctx, domain.KindProject, match, "parent")
-	if err != nil {
-		return nil, err
-	}
-	for _, id := range ids {
-		out[id] = map[string]any{"own_datasets": counts[id]}
-	}
-	return out, nil
-}
-
 func (s *Service) calcOwnContents(ctx context.Context, company string, ids []string, filter map[string]any, users []string) (map[string]map[string]any, error) {
 	out := map[string]map[string]any{}
 	if len(ids) == 0 {
@@ -381,9 +288,6 @@ func (s *Service) projectsWithSelectedChildren(ctx context.Context, company stri
 	}
 	var targets []target
 	switch childrenType {
-	case "dataset":
-		targets = []target{{domain.KindProject, domain.AndOf(childQuery, inCond("system_tags", []string{datasetTag}),
-			domain.Field{Name: "basename", Op: domain.OpNe, Value: datasetsProjectName}), "id"}}
 	case "pipeline":
 		targets = []target{{domain.KindProject, domain.AndOf(childQuery, inCond("system_tags", []string{pipelineTag}),
 			domain.Field{Name: "basename", Op: domain.OpNe, Value: pipelinesProject}), "id"}}

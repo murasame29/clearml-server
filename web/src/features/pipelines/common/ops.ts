@@ -14,7 +14,7 @@ export const unarchiveMany = (ids: string[]) => api<ManyResult>('tasks.unarchive
 export const stopMany = (ids: string[], includeSteps: boolean) =>
   api<ManyResult>('tasks.stop_many', { ids, include_pipeline_steps: includeSteps });
 
-/** Publishes versions. */
+/** Publishes runs. */
 export const publishMany = (ids: string[]) => api<ManyResult>('tasks.publish_many', { ids });
 
 /** Enqueues runs. */
@@ -35,18 +35,6 @@ export async function runningChildren(parents: string[]): Promise<{ id: string; 
 /** Deletes pipeline runs. */
 export async function deleteRuns(ids: string[], project: string): Promise<{ failed: { name: string; message: string }[] }> {
   const res = await api<ManyResult>('pipelines.delete_runs', { ids, project, include_pipeline_steps: true });
-  return { failed: (res.failed ?? []).map((item) => ({ name: item.id, message: item.error?.msg ?? 'Failed' })) };
-}
-
-/** Deletes dataset versions. */
-export async function deleteVersions(ids: string[], deleteArtifacts: boolean): Promise<{ failed: { name: string; message: string }[] }> {
-  const res = await api<ManyResult>('tasks.delete_many', {
-    ids,
-    delete_external_artifacts: deleteArtifacts,
-    delete_output_models: deleteArtifacts,
-    return_file_urls: true,
-    force: true,
-  });
   return { failed: (res.failed ?? []).map((item) => ({ name: item.id, message: item.error?.msg ?? 'Failed' })) };
 }
 

@@ -60,7 +60,7 @@ export function useProjectsPage(query: ProjectsQuery) {
     enabled,
     initialPageParam: FIRST_PAGE,
     queryFn: async ({ pageParam }) => {
-      const statsFilter = showHidden ? undefined : { system_tags: ['-pipeline', '-dataset', '-Annotation', '-report'] };
+      const statsFilter = showHidden ? undefined : { system_tags: ['-pipeline', '-Annotation', '-report'] };
       const filterTags = tags.length > 0;
       const data = await api<{ projects: ProjectRow[]; scroll_id?: string }>('projects.get_all_ex', {
         ...(filterTags ? { filters: { tags: tagFilters(tags, tagsAll) } } : {}),
@@ -96,7 +96,7 @@ export function useProjectDetail(id?: string, ownOnly = false, enabled = true) {
         stats_for_state: 'active',
         check_own_contents: true,
         ...(ownOnly ? { stats_with_children: false } : {}),
-        include_stats_filter: { system_tags: ['-pipeline', '-dataset', '-Annotation', '-report'] },
+        include_stats_filter: { system_tags: ['-pipeline', '-Annotation', '-report'] },
       });
       return data.projects?.[0];
     },
@@ -160,14 +160,13 @@ export type DeleteStats = {
   models: { total: number; archived: number; unarchived: number };
   reports: { total: number; archived: number; unarchived: number };
   pipelines: { total: number; archived?: number; unarchived: number };
-  datasets: { total: number; archived?: number; unarchived: number };
 };
 
 type ValidateDeleteResponse = {
   tasks: number; non_archived_tasks: number;
   models: number; non_archived_models: number;
   reports: number; non_archived_reports: number;
-  pipelines: number; datasets: number;
+  pipelines: number;
 };
 
 /** Counts what deleting a project would remove. */
@@ -178,7 +177,6 @@ export async function validateProjectDelete(project: string): Promise<DeleteStat
     models: { total: res.models, archived: res.models - res.non_archived_models, unarchived: res.non_archived_models },
     reports: { total: res.reports, archived: res.reports - res.non_archived_reports, unarchived: res.non_archived_reports },
     pipelines: { total: res.pipelines, unarchived: res.pipelines },
-    datasets: { total: res.datasets, unarchived: res.datasets },
   };
 }
 
@@ -191,7 +189,6 @@ export function deleteStatsBreakdown(stats: DeleteStats, subset: 'archived' | 'u
     stats.experiments[subset] > 0 ? `${stats.experiments[subset]} ${experimentCaption}${stats.experiments[subset] > 1 ? 's' : ''} ` : null,
     stats.models[subset] > 0 ? `${stats.models[subset]} models ` : null,
     (stats.pipelines[subset] ?? 0) > 0 ? `${stats.pipelines[subset]} pipelines ` : null,
-    (stats.datasets[subset] ?? 0) > 0 ? `${stats.datasets[subset]} datasets ` : null,
     stats.reports[subset] > 0 ? `${stats.reports[subset]} reports` : null,
   ].filter((entry): entry is string => entry !== null);
   const first = errors.slice(0, -2);
