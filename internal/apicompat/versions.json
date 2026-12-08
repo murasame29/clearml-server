@@ -415,15 +415,6 @@
  "serving.unregister_container": [
   "1.0"
  ],
- "storage.get_settings": [
-  "1.0"
- ],
- "storage.reset_settings": [
-  "1.0"
- ],
- "storage.set_settings": [
-  "1.0"
- ],
  "tasks.add_or_update_artifacts": [
   "2.10"
  ],

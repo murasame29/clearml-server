@@ -65,12 +65,6 @@ services:
     ports: ["127.0.0.1:41011:5001"]
     depends_on: [moto]
 
-  s3:
-    <<: *mock
-    command: sigv4proxy -listen :5002 -service s3 -upstream http://moto:5000
-    ports: ["127.0.0.1:41012:5002"]
-    depends_on: [moto]
-
   mongo:
     image: mongo:8.0.15
     networks: [mock]

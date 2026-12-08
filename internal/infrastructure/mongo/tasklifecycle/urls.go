@@ -31,7 +31,7 @@ func NewURLScheduler(coll *mongo.Collection, fileserverPrefixes []string, now cl
 	if fileserverPrefixes == nil {
 		fileserverPrefixes = defaultFileserverPrefixes
 	}
-	rules := []storageRule{{"s3://", "s3"}, {"azure://", "azure"}, {"gs://", "gs"}}
+	var rules []storageRule
 	for _, p := range fileserverPrefixes {
 		rules = append(rules, storageRule{p, "fileserver"})
 	}

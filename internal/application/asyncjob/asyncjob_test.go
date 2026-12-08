@@ -261,7 +261,7 @@ func TestRunnerSkipsRecentFailuresAndStopsOnCancel(t *testing.T) {
 	repo := newMemRepo(
 		URL{ID: "a", Company: "c", StorageType: StorageFileserver, URL: srv.URL + "/a"},
 		URL{ID: "recent", Company: "c", StorageType: StorageFileserver, URL: srv.URL + "/r", LastFailureTime: &recent},
-		URL{ID: "s3", Company: "c", StorageType: StorageS3, URL: "s3://b/k"},
+		URL{ID: "s3", Company: "c", StorageType: "s3", URL: "s3://b/k"},
 	)
 	r := &Runner{
 		Repo: repo, Logger: discardLogger(), MaxRetries: 3, RetryTimeout: time.Hour, IdleSleep: time.Millisecond,
