@@ -10,9 +10,8 @@ func TestDefaultsMatchPythonConfig(t *testing.T) {
 		"auto_register":        s.WorkersAutoRegister,
 		"auto_unregister":      s.WorkersAutoUnregister,
 		"timeout 600":          s.WorkersDefaultTimeout == 600 && s.WorkersDefaultTimeoutSec == 600,
-		"chart interval 40":    s.WorkersMinChartIntervalSec == 40 && s.ServingMinChartInterval == 40,
+		"chart interval 40":    s.WorkersMinChartIntervalSec == 40,
 		"concurrency 4":        s.WorkersMaxMetricsConcurrency == 4,
-		"serving defaults":     s.ServingDefaultTimeoutSec == 600 && s.ServingAutoRegister && s.ServingAutoUnregister,
 		"statistics":           s.StatisticsSupported && s.StatisticsReportHours == 24 && s.AgentRelevantThresholdDays == 30,
 		"fixed users disabled": !s.FixedUsersEnabled && !s.Guest.Enabled,
 		"cookie name":          s.SessionCookieName == "clearml_token_basic",
@@ -30,7 +29,7 @@ func TestEnvironmentOverrides(t *testing.T) {
 	env := map[string]string{
 		"CLEARML__apiserver__workers__auto_register":            "false",
 		"TRAINS__apiserver__workers__default_timeout":           "120",
-		"CLEARML__services__serving__container_auto_unregister": "no",
+		"CLEARML__apiserver__workers__auto_unregister":          "no",
 		"CLEARML__services__workers__min_chart_interval_sec":    "not-a-number",
 		"CLEARML_SERVER_VERSION":                                "1.2.3",
 		"CLEARML__apiserver__auth__fixed_users__enabled":        "1",
@@ -38,7 +37,7 @@ func TestEnvironmentOverrides(t *testing.T) {
 		"CLEARML__services__auth__fixed_users__guest__username": "visitor",
 	}
 	s := Load(APIServer{SessionCookieName: "custom"}, func(k string) string { return env[k] })
-	if s.WorkersAutoRegister || s.WorkersDefaultTimeout != 120 || s.ServingAutoUnregister {
+	if s.WorkersAutoRegister || s.WorkersDefaultTimeout != 120 || s.WorkersAutoUnregister {
 		t.Fatalf("overrides not applied: %+v", s)
 	}
 	if s.WorkersMinChartIntervalSec != 40 {

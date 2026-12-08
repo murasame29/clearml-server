@@ -26,11 +26,6 @@ type Settings struct {
 	WorkersMinChartIntervalSec   int
 	WorkersMaxMetricsConcurrency int
 
-	ServingDefaultTimeoutSec int
-	ServingAutoRegister      bool
-	ServingAutoUnregister    bool
-	ServingMinChartInterval  int
-
 	StatisticsSupported        bool
 	StatisticsReportHours      int
 	AgentRelevantThresholdDays int
@@ -91,11 +86,6 @@ func Load(api APIServer, getenv func(string) string) Settings {
 		WorkersMinChartIntervalSec:   e.intv(40, "services", "workers", "min_chart_interval_sec"),
 		WorkersMaxMetricsConcurrency: e.intv(4, "services", "events", "events_retrieval", "max_metrics_concurrency"),
 
-		ServingDefaultTimeoutSec: e.intv(600, "services", "serving", "default_container_timeout_sec"),
-		ServingAutoRegister:      e.boolv(true, "services", "serving", "container_auto_register"),
-		ServingAutoUnregister:    e.boolv(true, "services", "serving", "container_auto_unregister"),
-		ServingMinChartInterval:  e.intv(40, "services", "serving", "min_chart_interval_sec"),
-
 		StatisticsSupported:        e.boolv(true, "apiserver", "statistics", "supported"),
 		StatisticsReportHours:      e.intv(24, "apiserver", "statistics", "report_interval_hours"),
 		AgentRelevantThresholdDays: e.intv(30, "apiserver", "statistics", "agent_relevant_threshold_days"),
@@ -152,12 +142,6 @@ func (s Settings) ConfigTree() map[string]any {
 			"workers": map[string]any{
 				"default_worker_timeout_sec": s.WorkersDefaultTimeoutSec,
 				"min_chart_interval_sec":     s.WorkersMinChartIntervalSec,
-			},
-			"serving": map[string]any{
-				"default_container_timeout_sec": s.ServingDefaultTimeoutSec,
-				"container_auto_register":       s.ServingAutoRegister,
-				"container_auto_unregister":     s.ServingAutoUnregister,
-				"min_chart_interval_sec":        s.ServingMinChartInterval,
 			},
 		},
 	}

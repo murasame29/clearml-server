@@ -24,7 +24,5 @@ export const routes = {
   pipeline: (projectId: string) => `/pipelines/${scope(projectId)}/tasks`,
   workers: () => '/workers-and-queues/workers',
   queues: () => '/workers-and-queues/queues',
-  endpoints: () => '/endpoints/active',
-  endpoint: (endpointId: string) => `/endpoints/active/${encodeURIComponent(endpointId)}`,
   settings: (section = 'profile') => `/settings/${section}`,
 };

@@ -1,4 +1,4 @@
-// Package platformapi implements the Redis stores of the platform API (workers, serving, token revocation).
+// Package platformapi implements the Redis stores of the platform API (workers, token revocation).
 package platformapi
 
 import (
