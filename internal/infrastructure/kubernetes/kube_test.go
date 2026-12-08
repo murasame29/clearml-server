@@ -118,7 +118,7 @@ func TestQueueSpecificTemplateWins(t *testing.T) {
 func TestListJobsPhasesAndDeleteJobs(t *testing.T) {
 	k, cs := newKube(t)
 	mk := func(name, task, seq string, cond ...batchv1.JobCondition) {
-		j := &batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "ml", Labels: map[string]string{LabelManagedBy: ManagedByValue, LabelTask: task, LabelSeq: seq}}}
+		j := &batchv1.Job{Name: name, Namespace: "ml", Labels: map[string]string{LabelManagedBy: ManagedByValue, LabelTask: task, LabelSeq: seq}}
 		j.Status.Conditions = cond
 		if _, err := cs.BatchV1().Jobs("ml").Create(t.Context(), j, metav1.CreateOptions{}); err != nil {
 			t.Fatal(err)
@@ -127,7 +127,7 @@ func TestListJobsPhasesAndDeleteJobs(t *testing.T) {
 	mk("a", "t1", "1")
 	mk("b", "t1", "2", batchv1.JobCondition{Type: batchv1.JobFailed, Status: corev1.ConditionTrue, Reason: "DeadlineExceeded", Message: "too slow"})
 	mk("c", "t2", "1", batchv1.JobCondition{Type: batchv1.JobComplete, Status: corev1.ConditionTrue})
-	if _, err := cs.BatchV1().Jobs("ml").Create(t.Context(), &batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: "foreign", Namespace: "ml"}}, metav1.CreateOptions{}); err != nil {
+	if _, err := cs.BatchV1().Jobs("ml").Create(t.Context(), &batchv1.Job{Name: "foreign", Namespace: "ml"}, metav1.CreateOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	jobs, err := k.ListJobs(t.Context())

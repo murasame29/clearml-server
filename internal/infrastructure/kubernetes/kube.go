@@ -20,7 +20,6 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
-	"k8s.io/utils/ptr"
 
 	"github.com/clearml/clearml-server/internal/application/launcher/domain"
 )
@@ -150,9 +149,9 @@ func BuildJob(tmpl *batchv1.Job, spec domain.JobSpec, cfg Config) (*batchv1.Job,
 	job.Labels[LabelKueue] = spec.LocalQueue
 	job.Annotations[AnnotationTask] = spec.TaskID
 	// Kueue unsuspends the Job once the workload is admitted.
-	job.Spec.Suspend = ptr.To(true)
+	job.Spec.Suspend = new(true)
 	if job.Spec.BackoffLimit == nil {
-		job.Spec.BackoffLimit = ptr.To(int32(0))
+		job.Spec.BackoffLimit = new(int32(0))
 	}
 	pod := &job.Spec.Template
 	if pod.Labels == nil {
