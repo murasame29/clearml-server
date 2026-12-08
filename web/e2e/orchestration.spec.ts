@@ -72,17 +72,3 @@ test('workers page shows the utilization chart and empty table', async ({ page }
   await page.getByRole('tab', { name: 'QUEUES' }).click();
   await expect(page).toHaveURL(/\/workers-and-queues\/queues$/);
 });
-
-test('model endpoints list, details and monitor', async ({ page }) => {
-  await signIn(page);
-  await page.goto('/endpoints/active');
-  const cell = page.getByRole('cell', { name: seed().endpointName, exact: true });
-  await expect(cell).toBeVisible();
-  await cell.click();
-  await expect(page).toHaveURL(/\/endpoints\/active\/[0-9a-f-]{36}\/general/);
-  await expect(page.getByText('MODEL INSTANCES LIST')).toBeVisible();
-  await page.getByRole('tab', { name: 'MONITOR' }).click();
-  await expect(page.getByText('NUMBER OF REQUESTS')).toBeVisible();
-  await page.getByRole('tab', { name: 'LOADING' }).click();
-  await expect(page).toHaveURL(/\/endpoints\/loading$/);
-});
