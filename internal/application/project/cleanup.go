@@ -12,21 +12,14 @@ import (
 
 const deletedModelTombstone = "__DELETED__"
 
-// childProjectIDs returns the project tree ids and the pipeline and dataset projects among them.
-func (s *Service) childProjectIDs(ctx context.Context, projectID string) (all, pipelines, datasets []string, err error) {
+// childProjectIDs returns the project tree ids and the pipeline projects among them.
+func (s *Service) childProjectIDs(ctx context.Context, projectID string) (all, pipelines []string, err error) {
 	if all, err = s.idsWithChildren(ctx, []string{projectID}); err != nil {
 		return
 	}
-	pick := func(tag, basename string) ([]string, error) {
-		vals, err := s.repo.Distinct(ctx, domain.KindProject, domain.AndOf(inCond("id", all), inCond("system_tags", []string{tag}),
-			domain.Field{Name: "basename", Op: domain.OpNe, Value: basename}), "id")
-		return anyStrings(vals), err
-	}
-	if pipelines, err = pick(pipelineTag, pipelinesProject); err != nil {
-		return
-	}
-	datasets, err = pick(datasetTag, datasetsProjectName)
-	return
+	vals, err := s.repo.Distinct(ctx, domain.KindProject, domain.AndOf(inCond("id", all), inCond("system_tags", []string{pipelineTag}),
+		domain.Field{Name: "basename", Op: domain.OpNe, Value: pipelinesProject}), "id")
+	return all, anyStrings(vals), err
 }
 
 func subtract(items []string, remove ...[]string) []string {
@@ -64,11 +57,11 @@ func (s *Service) validateDelete(ctx context.Context, req *model.Request) (any, 
 	if project == nil {
 		return nil, errInvalidProjectID(id)
 	}
-	all, pipelines, datasets, err := s.childProjectIDs(ctx, id)
+	all, pipelines, err := s.childProjectIDs(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	ret := map[string]any{"pipelines": 0, "datasets": 0}
+	ret := map[string]any{"pipelines": 0}
 	if len(pipelines) > 0 {
 		vals, err := s.repo.Distinct(ctx, domain.KindTask, s.activeControllers(pipelines), "project")
 		if err != nil {
@@ -76,14 +69,7 @@ func (s *Service) validateDelete(ctx context.Context, req *model.Request) (any, 
 		}
 		ret["pipelines"] = len(vals)
 	}
-	if len(datasets) > 0 {
-		vals, err := s.repo.Distinct(ctx, domain.KindTask, domain.AndOf(inCond("project", datasets), ninCond("system_tags", archivedTag)), "project")
-		if err != nil {
-			return nil, err
-		}
-		ret["datasets"] = len(vals)
-	}
-	regular := subtract(all, pipelines, datasets)
+	regular := subtract(all, pipelines)
 	counts := map[string]any{"tasks": 0, "non_archived_tasks": 0, "models": 0, "non_archived_models": 0, "reports": 0, "non_archived_reports": 0}
 	if len(regular) > 0 {
 		in := inCond("project", regular)
@@ -134,12 +120,12 @@ func (s *Service) deleteProject(ctx context.Context, req *model.Request) (any, e
 	if project == nil {
 		return nil, errInvalidProjectID(id)
 	}
-	all, pipelines, datasets, err := s.childProjectIDs(ctx, id)
+	all, pipelines, err := s.childProjectIDs(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	if !force {
-		if err := s.checkDeletable(ctx, id, all, pipelines, datasets); err != nil {
+		if err := s.checkDeletable(ctx, id, all, pipelines); err != nil {
 			return nil, err
 		}
 	}
@@ -192,7 +178,7 @@ func (s *Service) deleteProject(ctx context.Context, req *model.Request) (any, e
 	return res, nil
 }
 
-func (s *Service) checkDeletable(ctx context.Context, id string, all, pipelines, datasets []string) error {
+func (s *Service) checkDeletable(ctx context.Context, id string, all, pipelines []string) error {
 	if len(pipelines) > 0 {
 		n, err := s.repo.Count(ctx, domain.KindTask, s.activeControllers(pipelines))
 		if err != nil {
@@ -203,17 +189,7 @@ func (s *Service) checkDeletable(ctx context.Context, id string, all, pipelines,
 				withExtra("please archive all the controllers or use force=true")
 		}
 	}
-	if len(datasets) > 0 {
-		n, err := s.repo.Count(ctx, domain.KindTask, domain.AndOf(inCond("project", datasets), ninCond("system_tags", archivedTag)))
-		if err != nil {
-			return err
-		}
-		if n > 0 {
-			return newErr(bad, 406, "project has associated non-empty datasets", "id", id).
-				withExtra("please delete all the dataset versions or use force=true")
-		}
-	}
-	regular := subtract(all, pipelines, datasets)
+	regular := subtract(all, pipelines)
 	if len(regular) == 0 {
 		return nil
 	}

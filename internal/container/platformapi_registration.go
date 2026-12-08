@@ -1,15 +1,11 @@
 package container
 
 import (
-	"os"
-
 	"github.com/clearml/clearml-server/internal/application/platformapi/login"
 	"github.com/clearml/clearml-server/internal/application/platformapi/pipelines"
 	"github.com/clearml/clearml-server/internal/application/platformapi/port"
 	"github.com/clearml/clearml-server/internal/application/platformapi/server"
-	"github.com/clearml/clearml-server/internal/application/platformapi/serving"
 	"github.com/clearml/clearml-server/internal/application/platformapi/settings"
-	"github.com/clearml/clearml-server/internal/application/platformapi/storage"
 	"github.com/clearml/clearml-server/internal/application/platformapi/workers"
 	"github.com/clearml/clearml-server/internal/config"
 	infraauth "github.com/clearml/clearml-server/internal/infrastructure/auth"
@@ -34,8 +30,6 @@ func registerPlatformAPIs(registry model.Registry, deps Dependencies, tasks port
 	register := []func(model.Registry, Dependencies) error{
 		registerLogin,
 		registerServer,
-		registerStorage,
-		registerServing,
 		registerWorkers,
 	}
 	for _, fn := range register {
@@ -60,28 +54,6 @@ func registerServer(registry model.Registry, deps Dependencies) error {
 	}
 	if deps.WorkersElastic != nil {
 		svc.Agents = elasticstats.New(deps.WorkersElastic, elasticstats.Options{Now: deps.Now}).Agents()
-	}
-	return svc.Register(registry)
-}
-
-func registerStorage(registry model.Registry, deps Dependencies) error {
-	svc := &storage.Service{Settings: platformSettings(deps.Config), Getenv: os.Getenv}
-	if deps.Mongo != nil {
-		db := deps.Backend
-		svc.Repo = mongostore.NewStorageRepository(db, deps.Now)
-	}
-	return svc.Register(registry)
-}
-
-func registerServing(registry model.Registry, deps Dependencies) error {
-	svc := &serving.Service{Settings: platformSettings(deps.Config), Now: deps.Now}
-	if deps.WorkersRedis != nil {
-		svc.Store = redisstore.NewServingStore(deps.WorkersRedis, deps.Now, deps.Logger)
-	}
-	if deps.WorkersElastic != nil {
-		svc.Stats = elasticstats.New(deps.WorkersElastic, elasticstats.Options{
-			ServingMinChartIntervalSec: svc.Settings.ServingMinChartInterval, Now: deps.Now,
-		}).Serving()
 	}
 	return svc.Register(registry)
 }

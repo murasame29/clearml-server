@@ -16,10 +16,9 @@ export type Seed = {
   reportName: string;
   pipelineId: string;
   pipelineName: string;
-  endpointName: string;
 };
 
-/** Seeds the project, task, model, queue, report, pipeline and endpoint the specs use. */
+/** Seeds the project, task, model, queue, report and pipeline the specs use. */
 export default async function globalSetup(): Promise<void> {
   const modes = await apiChecked<{ basic: { enabled: boolean } }>('login.supported_modes', {});
   const loginMode: Seed['loginMode'] = modes.basic.enabled ? 'password' : 'simple';
@@ -33,7 +32,6 @@ export default async function globalSetup(): Promise<void> {
   const queueName = `e2e-ui-queue-${suffix}`;
   const reportName = `e2e-ui-report-${suffix}`;
   const pipelineName = `e2e-ui-pipeline-${suffix}`;
-  const endpointName = `e2e-ui-endpoint-${suffix}`;
 
   const project = await call<{ id: string }>('projects.create', {
     name: projectName,
@@ -147,14 +145,6 @@ export default async function globalSetup(): Promise<void> {
       Pipeline: { name: 'Pipeline', type: 'dictionary', value: 'stage_train {\n  base_task_id = "' + task.id + '"\n}' },
     },
   }, token);
-  await call('serving.register_container', {
-    container_id: `e2e-container-${suffix}`,
-    endpoint_name: endpointName,
-    endpoint_url: `http://127.0.0.1:9999/${endpointName}`,
-    model_name: modelName,
-    model_version: '1',
-    timeout: 3600,
-  }, token);
 
   const seed: Seed = {
     loginMode,
@@ -170,7 +160,6 @@ export default async function globalSetup(): Promise<void> {
     reportName,
     pipelineId: pipeline.id,
     pipelineName,
-    endpointName,
   };
   const outputDir = path.join(process.cwd(), 'test-results');
   await mkdir(outputDir, { recursive: true });

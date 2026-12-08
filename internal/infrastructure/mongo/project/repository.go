@@ -311,27 +311,6 @@ func docFields(v any) map[string]any {
 // notRecentlyCompleted are the statuses excluded from completed_tasks_24h.
 var notRecentlyCompleted = map[string]bool{"queued": true, "in_progress": true, "failed": true}
 
-func (r *Repository) DatasetRuntimeByProject(ctx context.Context, match map[string]any) (map[string]domain.DatasetRuntime, error) {
-	filter := rawMatch(match)
-	filter = append(filter, bson.E{Key: "runtime", Value: bson.D{{Key: "$exists", Value: true}, {Key: "$gt", Value: bson.D{}}}})
-	pipeline := mongo.Pipeline{
-		{{Key: "$match", Value: filter}},
-		{{Key: "$project", Value: bson.D{{Key: "project", Value: 1}, {Key: "runtime", Value: 1}, {Key: "last_update", Value: 1}}}},
-		{{Key: "$sort", Value: bson.D{{Key: "project", Value: 1}, {Key: "last_update", Value: 1}}}},
-		{{Key: "$group", Value: bson.D{{Key: "_id", Value: "$project"}, {Key: "runtime", Value: bson.D{{Key: "$last", Value: "$runtime"}}}}}},
-	}
-	rows, err := r.aggregate(ctx, domain.KindTask, pipeline)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]domain.DatasetRuntime{}
-	for _, row := range rows {
-		rt, _ := normalize(row["runtime"]).(map[string]any)
-		out[idString(row["_id"])] = domain.DatasetRuntime{FileCount: num(rt["ds_file_count"]), TotalSize: num(rt["ds_total_size"])}
-	}
-	return out, nil
-}
-
 func (r *Repository) CountByField(ctx context.Context, kind domain.Kind, match map[string]any, field string) (map[string]int64, error) {
 	pipeline := mongo.Pipeline{
 		{{Key: "$match", Value: rawMatch(match)}},

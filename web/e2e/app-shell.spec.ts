@@ -74,7 +74,7 @@ test.describe('first login', () => {
     await expect(page.getByRole('button', { name: 'Help' })).toBeVisible();
     await expect(page.getByRole('dialog', { name: 'Welcome to ClearML' })).toHaveCount(0);
     // Tips appear about a second after a route change, with the opt-out checkbox of the automatic variant.
-    await page.getByRole('link', { name: 'Datasets' }).click();
+    await page.getByRole('link', { name: 'Projects' }).click();
     await expect(page.getByText('1 / ')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByLabel("Don't show again")).toBeVisible();
     await page.getByRole('button', { name: 'Close dialog' }).click();
@@ -99,7 +99,7 @@ test.describe('pro tips preference', () => {
       await page.getByRole('button', { name: 'Close dialog' }).click();
       await expect.poll(async () => (await reactPrefs(page)).hideProTips).toBe(true);
       await page.evaluate(() => localStorage.removeItem('nextTimeToShowTips'));
-      await page.getByRole('link', { name: 'Datasets' }).click();
+      await page.getByRole('link', { name: 'Projects' }).click();
       await page.waitForTimeout(2000);
       await expect(page.getByText('1 / ')).toHaveCount(0);
     } finally {
@@ -125,15 +125,15 @@ test('leaving the report editor with unsaved changes asks for confirmation', asy
     const setValue: unknown = typeof editor === 'object' && editor !== null ? Reflect.get(editor, 'setValue') : undefined;
     if (typeof setValue === 'function') Reflect.apply(setValue, editor, ['# unsaved edit', -1]);
   });
-    await page.getByRole('link', { name: 'Datasets' }).click();
+    await page.getByRole('link', { name: 'Projects' }).click();
     const dialog = page.getByRole('dialog', { name: 'Attention' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('You have unsaved changes. Do you want to stay on this page or leave without saving?')).toBeVisible();
     await dialog.getByRole('button', { name: 'Stay' }).click();
     await expect(page).toHaveURL(new RegExp(`/reports/.*${reportId}`));
-    await page.getByRole('link', { name: 'Datasets' }).click();
+    await page.getByRole('link', { name: 'Projects' }).click();
     await page.getByRole('dialog', { name: 'Attention' }).getByRole('button', { name: 'Leave' }).click();
-    await expect(page).toHaveURL(/\/datasets/);
+    await expect(page).toHaveURL(/\/dashboard/);
   } finally {
     await api('reports.delete', { task: reportId, force: true });
   }

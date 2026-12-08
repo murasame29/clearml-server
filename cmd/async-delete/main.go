@@ -16,8 +16,6 @@ import (
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/infrastructure/database"
 	mongoasync "github.com/clearml/clearml-server/internal/infrastructure/mongo/asyncjob"
-	platformmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/platformapi"
-	cloudstorage "github.com/clearml/clearml-server/internal/infrastructure/storage/asyncjob"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
@@ -78,7 +76,6 @@ func run(args []string) error {
 	}
 
 	repo := mongoasync.NewRepository(backend)
-	settingsRepo := platformmongo.NewStorageRepository(backend, time.Now)
 	runner := &asyncjob.Runner{
 		Repo:         repo,
 		Logger:       logger,
@@ -96,27 +93,6 @@ func run(args []string) error {
 					Env:           os.Getenv("CLEARML_ENV"),
 				}
 				return asyncjob.NewFileserverStorage(fsConfig, tokens), nil
-			},
-			asyncjob.StorageS3: func(company string) (asyncjob.Storage, error) {
-				settings, err := cloudstorage.LoadCompanySettings(ctx, settingsRepo, company)
-				if err != nil {
-					return nil, err
-				}
-				return cloudstorage.NewS3Storage(settings.AWS), nil
-			},
-			asyncjob.StorageAzure: func(company string) (asyncjob.Storage, error) {
-				settings, err := cloudstorage.LoadCompanySettings(ctx, settingsRepo, company)
-				if err != nil {
-					return nil, err
-				}
-				return cloudstorage.NewAzureStorage(settings.Azure), nil
-			},
-			asyncjob.StorageGS: func(company string) (asyncjob.Storage, error) {
-				settings, err := cloudstorage.LoadCompanySettings(ctx, settingsRepo, company)
-				if err != nil {
-					return nil, err
-				}
-				return cloudstorage.NewGoogleStorage(settings.Google), nil
 			},
 		},
 	}

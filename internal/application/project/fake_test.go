@@ -179,10 +179,6 @@ func (f *fakeRepo) TaskStatsByProject(context.Context, map[string]any, time.Time
 	return f.taskStats, nil
 }
 
-func (f *fakeRepo) DatasetRuntimeByProject(context.Context, map[string]any) (map[string]domain.DatasetRuntime, error) {
-	return map[string]domain.DatasetRuntime{"p1": {FileCount: 3, TotalSize: 10}}, nil
-}
-
 func (f *fakeRepo) CountByField(context.Context, domain.Kind, map[string]any, string) (map[string]int64, error) {
 	return f.ownCounts, nil
 }

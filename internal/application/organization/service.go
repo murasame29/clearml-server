@@ -185,7 +185,7 @@ type countJob struct {
 // entityCountClasses keeps the Python dictionary order.
 var entityCountClasses = []struct{ field, entity string }{
 	{"projects", "project"}, {"tasks", "task"}, {"models", "model"}, {"pipelines", "project"},
-	{"pipeline_runs", "task"}, {"datasets", "project"}, {"dataset_versions", "task"}, {"reports", "task"},
+	{"pipeline_runs", "task"}, {"reports", "task"},
 }
 
 // GetEntitiesCount implements organization.get_entities_count.
@@ -228,8 +228,6 @@ func (s *Service) GetEntitiesCount(ctx context.Context, req *model.Request, comp
 			data["type"] = "report"
 		case "pipeline_runs":
 			data["type"] = "controller"
-		case "dataset_versions":
-			data["type"] = "data_processing"
 		}
 		if len(activeUsers) > 0 {
 			if j.entity == "project" {

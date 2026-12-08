@@ -26,7 +26,6 @@ func EnsureIndexes(ctx context.Context, backend, auth Database) error {
 		{collection: "model", indexes: modelIndexes()},
 		{collection: "project", indexes: projectIndexes()},
 		{collection: "queue", indexes: []mongo.IndexModel{uniqueIndex("name_1_company_1", "name", "company")}},
-		{collection: "storage_settings", indexes: []mongo.IndexModel{uniqueIndex("company_1", "company")}},
 		{collection: "url_to_delete", indexes: urlToDeleteIndexes()},
 		{collection: "versions", indexes: []mongo.IndexModel{index("created_-1_num_-1", bson.D{{Key: "created", Value: -1}, {Key: "num", Value: -1}})}},
 		{collection: sharedstate.Collection, indexes: []mongo.IndexModel{expiryIndex()}},

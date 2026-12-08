@@ -144,9 +144,9 @@ scenario_switchover() {
   local py_idx go_idx
   py_idx=$(index_names py)
   go_idx=$(index_names go)
-  # Python creates the url_to_delete and storage_settings indexes lazily, so Go may hold more.
+  # Python creates the url_to_delete indexes lazily, so Go may hold more. Go no longer manages storage_settings.
   local missing
-  missing=$(comm -23 <(echo "$py_idx") <(echo "$go_idx"))
+  missing=$(comm -23 <(echo "$py_idx") <(echo "$go_idx") | grep -v '^backend\.storage_settings\.' || true)
   [ -z "$missing" ]
   check "no Python index is missing after the Go start${missing:+: $missing}" $?
 }

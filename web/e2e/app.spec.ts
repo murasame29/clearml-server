@@ -132,15 +132,10 @@ test('reports list and markdown detail', async ({ page }) => {
   await expect(page.getByRole('cell', { name: 'accuracy' })).toBeVisible();
 });
 
-test('pipelines, endpoints and datasets pages render', async ({ page }) => {
+test('pipelines page renders', async ({ page }) => {
   await signIn(page);
   await navigate(page, 'Pipelines');
   await expect(page.getByText(seed().pipelineName).first()).toBeVisible();
-  await navigate(page, 'Model Endpoints');
-  await expect(page).toHaveURL(/\/endpoints\/active$/);
-  await expect(page.getByText(seed().endpointName).first()).toBeVisible();
-  await navigate(page, 'Datasets');
-  await expect(page).toHaveURL(/\/datasets$/);
 });
 
 test('settings sections render and navigate', async ({ page }) => {
@@ -161,16 +156,6 @@ test('settings sections render and navigate', async ({ page }) => {
   if (seed().loginMode === 'simple') {
     await expect(page.getByText(ACCESS_KEY)).toBeVisible();
   }
-
-  await page.getByRole('link', { name: 'Storage Cleanup', exact: true }).click();
-  await expect(page).toHaveURL(/\/settings\/storage-credentials$/);
-  await page.getByRole('button', { name: /AWS S3 Storage/ }).click();
-  await expect(page.getByText('AWS STORAGE CREDENTIALS')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'SAVE' })).toBeDisabled();
-  await page.getByLabel('Default Region').fill('us-east-1');
-  await expect(page.getByRole('button', { name: 'SAVE' })).toBeEnabled();
-  await page.getByRole('button', { name: 'RESET CHANGES' }).click();
-  await expect(page.getByLabel('Default Region')).toHaveValue('');
 });
 
 test('appearance and help dialogs open from the header', async ({ page }) => {

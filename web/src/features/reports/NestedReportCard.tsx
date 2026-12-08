@@ -22,7 +22,7 @@ export function NestedReportCard({ project, to, onOpen, onOpenSub }: {
   const [tab, setTab] = useState<1 | 2>(1);
   const subs = (project.sub_projects ?? [])
     .map((sub) => (typeof sub === 'string' ? { id: sub, name: sub } : { id: sub.id, name: sub.name ?? sub.id }))
-    .filter((sub) => !sub.name.includes('.reports') && !sub.name.includes('.pipelines') && !sub.name.includes('.datasets'));
+    .filter((sub) => !sub.name.includes('.reports') && !sub.name.includes('.pipelines'));
   const stats = project.stats?.active;
   const published = stats?.status_count?.published ?? 0;
   const example = !project.company?.id;

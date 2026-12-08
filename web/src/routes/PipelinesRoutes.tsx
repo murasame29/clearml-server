@@ -20,7 +20,7 @@ export function PipelinesRoutes() {
       <Route path=":projectId/experiments/*" element={<ToTasks />} />
       <Route path=":projectId/tasks" element={<TasksPage kind="pipelines" />} />
       <Route path=":projectId/tasks/:taskId" element={<TasksPage kind="pipelines" />} />
-      <Route path=":projectId/:segment/*" element={<ComparePage kind="pipelines" />} />
+      <Route path=":projectId/:segment/*" element={<ComparePage />} />
       <Route path="*" element={<Navigate to="/pipelines" replace />} />
     </Routes>
   );

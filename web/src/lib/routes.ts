@@ -18,13 +18,9 @@ export const routes = {
   reports: () => '/reports',
   reportsInProject: (projectId: string) => `/reports/${scope(projectId)}/reports`,
   report: (reportId: string, projectId?: string | null) => `/reports/${scope(projectId)}/${reportId}`,
-  datasets: () => '/datasets',
-  dataset: (projectId: string) => `/datasets/simple/${scope(projectId)}/tasks`,
   pipelines: () => '/pipelines',
   pipeline: (projectId: string) => `/pipelines/${scope(projectId)}/tasks`,
   workers: () => '/workers-and-queues/workers',
   queues: () => '/workers-and-queues/queues',
-  endpoints: () => '/endpoints/active',
-  endpoint: (endpointId: string) => `/endpoints/active/${encodeURIComponent(endpointId)}`,
   settings: (section = 'profile') => `/settings/${section}`,
 };
