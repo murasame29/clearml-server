@@ -7,42 +7,50 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
 	"github.com/clearml/clearml-server/internal/model/apierr"
 	"maps"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 const (
-	scrollKeyPrefix    = "<class 'apiserver.database.model.base.GetMixin.GetManyScrollState'>/"
-	scrollTTL          = 600 * time.Second
-	defaultTagsTTL     = 3600 * time.Second
+	scrollKeyPrefix = "<class 'apiserver.database.model.base.GetMixin.GetManyScrollState'>/"
+	scrollTTL       = 600 * time.Second
+	// defaultTagsTTL is short because only this process drops its tags when they change.
+	defaultTagsTTL     = time.Minute
 	tagsDummy          = "__dummy__"
 	hiddenSystemTag    = "hidden"
 	tagsCacheNameTask  = "Task"
 	tagsCacheNameModel = "Model"
 )
 
-// Repository is the Mongo/Redis implementation of the organization application repository.
+// TagsCache is the process-local cache of the distinct tags.
+type TagsCache interface {
+	ListGet(ctx context.Context, key string) ([]string, error)
+	ListSet(ctx context.Context, key string, values []string, ttl time.Duration) error
+}
+
+// Repository is the Mongo implementation of the organization application repository.
 type Repository struct {
 	db        *mongo.Database
-	redis     *redis.Client
+	state     *sharedstate.Store
+	tags      TagsCache
 	workloads WorkloadsConfig
 	now       func() time.Time
 }
 
-// NewRepository builds a repository; redis may be nil when only Mongo backed calls are needed.
-func NewRepository(db *mongo.Database, rc *redis.Client, now func() time.Time) *Repository {
+// NewRepository builds a repository; tags may be nil, in which case tags are not cached.
+func NewRepository(db *mongo.Database, tags TagsCache, now func() time.Time) *Repository {
 	if now == nil {
 		now = time.Now
 	}
-	return &Repository{db: db, redis: rc, workloads: DefaultWorkloadsConfig(), now: now}
+	return &Repository{db: db, state: sharedstate.New(db, now), tags: tags, workloads: DefaultWorkloadsConfig(), now: now}
 }
 
 // DB exposes the backend database for sibling repositories.
@@ -77,33 +85,18 @@ func distinctIDs(ctx context.Context, db *mongo.Database, coll string, filter bs
 	return ids, nil
 }
 
-func (r *Repository) needRedis() error {
-	if r.redis == nil {
-		return apierr.DataError.New("redis is not available")
-	}
-	return nil
-}
-
-// --- Redis helpers ---
-
 // SetEx stores a value with a TTL.
 func (r *Repository) SetEx(ctx context.Context, key string, ttl time.Duration, value []byte) error {
-	if err := r.needRedis(); err != nil {
-		return err
-	}
-	return wrapErr(r.redis.Set(ctx, key, value, ttl).Err())
+	return wrapErr(r.state.Set(ctx, key, string(value), ttl))
 }
 
 // Get reads a value; found is false when the key is missing.
 func (r *Repository) Get(ctx context.Context, key string) ([]byte, bool, error) {
-	if err := r.needRedis(); err != nil {
-		return nil, false, err
+	v, found, err := r.state.Get(ctx, key)
+	if err != nil || !found {
+		return nil, false, wrapErr(err)
 	}
-	v, err := r.redis.Get(ctx, key).Bytes()
-	if errors.Is(err, redis.Nil) {
-		return nil, false, nil
-	}
-	return v, err == nil, wrapErr(err)
+	return []byte(v), true, nil
 }
 
 // GetScroll implements ScrollStore.
@@ -184,8 +177,8 @@ func (r *Repository) Tags(ctx context.Context, company, entity string, includeSy
 	ret := map[string][]string{}
 	for _, field := range fields {
 		key := tagsCacheKey(company, field, className, ordered)
-		if r.redis != nil {
-			cached, err := r.redis.LRange(ctx, key, 0, -1).Result()
+		if r.tags != nil {
+			cached, err := r.tags.ListGet(ctx, key)
 			if err != nil {
 				return nil, wrapErr(err)
 			}
@@ -202,16 +195,8 @@ func (r *Repository) Tags(ctx context.Context, company, entity string, includeSy
 		if err := res.Decode(&tags); err != nil {
 			return nil, wrapErr(err)
 		}
-		if r.redis != nil {
-			vals := make([]any, 0, len(tags)+1)
-			vals = append(vals, tagsDummy)
-			for _, t := range tags {
-				vals = append(vals, t)
-			}
-			if err := r.redis.RPush(ctx, key, vals...).Err(); err != nil {
-				return nil, wrapErr(err)
-			}
-			if err := r.redis.Expire(ctx, key, defaultTagsTTL).Err(); err != nil {
+		if r.tags != nil {
+			if err := r.tags.ListSet(ctx, key, append([]string{tagsDummy}, tags...), defaultTagsTTL); err != nil {
 				return nil, wrapErr(err)
 			}
 		}

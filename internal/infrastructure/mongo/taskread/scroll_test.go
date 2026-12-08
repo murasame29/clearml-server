@@ -17,7 +17,7 @@ func TestNewScrollID(t *testing.T) {
 	}
 }
 
-func TestScrollStoreWithoutRedis(t *testing.T) {
+func TestScrollStoreWithoutStorage(t *testing.T) {
 	_, err := newScrollStore(nil, time.Minute).getOrCreate(context.Background(), "x")
 	if e := apiErr(t, err); e.Code != 500 || e.Subcode != 1 {
 		t.Fatalf("got %d/%d", e.Code, e.Subcode)
@@ -35,7 +35,7 @@ func TestListTasksScrollValidation(t *testing.T) {
 
 	_, err = r.ListTasks(ctx, contract.ListRequest{Params: map[string]any{"scroll_id": "s", "size": 5.0}})
 	if e := apiErr(t, err); e.Code != 500 {
-		t.Errorf("scroll without redis: %d %q", e.Code, e.Msg)
+		t.Errorf("scroll without storage: %d %q", e.Code, e.Msg)
 	}
 }
 

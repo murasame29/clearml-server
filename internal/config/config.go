@@ -105,10 +105,9 @@ type Mongo struct {
 }
 
 type Redis struct {
-	Host        string `env:"CLEARML_REDIS_SERVICE_HOST" envDefault:"127.0.0.1"`
-	Port        int    `env:"CLEARML_REDIS_SERVICE_PORT" envDefault:"6379"`
-	APIServerDB int    `env:"CLEARML_REDIS_APISERVER_DB" envDefault:"0"`
-	WorkersDB   int    `env:"CLEARML_REDIS_WORKERS_DB" envDefault:"4"`
+	Host      string `env:"CLEARML_REDIS_SERVICE_HOST" envDefault:"127.0.0.1"`
+	Port      int    `env:"CLEARML_REDIS_SERVICE_PORT" envDefault:"6379"`
+	WorkersDB int    `env:"CLEARML_REDIS_WORKERS_DB" envDefault:"4"`
 
 	// TLS enables TLS to Redis; TLSCAFile adds a CA bundle and TLSServerName overrides the verified host name.
 	TLS           bool   `env:"CLEARML_REDIS_TLS" envDefault:"false"`

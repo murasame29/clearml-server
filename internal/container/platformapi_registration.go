@@ -12,9 +12,11 @@ import (
 	"github.com/clearml/clearml-server/internal/application/platformapi/storage"
 	"github.com/clearml/clearml-server/internal/application/platformapi/workers"
 	"github.com/clearml/clearml-server/internal/config"
+	infraauth "github.com/clearml/clearml-server/internal/infrastructure/auth"
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	"github.com/clearml/clearml-server/internal/infrastructure/elastic/elasticstats"
 	mongostore "github.com/clearml/clearml-server/internal/infrastructure/mongo/platformapi"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
 	redisstore "github.com/clearml/clearml-server/internal/infrastructure/redis/platformapi"
 	"github.com/clearml/clearml-server/internal/model"
 )
@@ -46,9 +48,7 @@ func registerPlatformAPIs(registry model.Registry, deps Dependencies, tasks port
 
 func registerLogin(registry model.Registry, deps Dependencies) error {
 	svc := &login.Service{Settings: platformSettings(deps.Config), Auth: deps.Authenticator, Now: deps.Now}
-	if deps.Redis != nil {
-		svc.Revoker = redisstore.NewTokenRevoker(deps.Redis)
-	}
+	svc.Revoker = infraauth.TokenRevoker{Revocations: infraauth.Revocations{Store: sharedstate.New(deps.Backend, deps.Now)}}
 	return svc.Register(registry)
 }
 

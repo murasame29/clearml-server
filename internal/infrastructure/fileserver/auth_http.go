@@ -4,14 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
-	"github.com/redis/go-redis/v9"
-
 	app "github.com/clearml/clearml-server/internal/application/fileserver"
+	"github.com/clearml/clearml-server/internal/infrastructure/memcache"
 )
 
 // APIValidator validates tokens through the API server auth.validate_token endpoint.
@@ -68,25 +66,14 @@ func (v *APIValidator) ValidateToken(ctx context.Context, token string) (app.Tok
 	return info, nil
 }
 
-// RedisCache stores validated tokens in Redis.
-type RedisCache struct {
-	Client *redis.Client
+// tokenCache keeps validated tokens in process memory; the tokens are re-validated against the API server
+// after the TTL, so replicas need not share them.
+type tokenCache struct{ cache *memcache.Cache }
+
+func (c tokenCache) Get(ctx context.Context, key string) (string, bool, error) {
+	return c.cache.Get(ctx, key)
 }
 
-func (c RedisCache) Get(ctx context.Context, key string) (string, bool, error) {
-	v, err := c.Client.Get(ctx, key).Result()
-	if errors.Is(err, redis.Nil) {
-		return "", false, nil
-	}
-	if err != nil {
-		return "", false, fmt.Errorf("get: result: %w", err)
-	}
-	return v, true, nil
-}
-
-func (c RedisCache) Set(ctx context.Context, key, value string, ttl time.Duration) error {
-	if err := c.Client.Set(ctx, key, value, ttl).Err(); err != nil {
-		return fmt.Errorf("set: redis set: %w", err)
-	}
-	return nil
+func (c tokenCache) Set(ctx context.Context, key, value string, ttl time.Duration) error {
+	return c.cache.SetEx(ctx, key, value, ttl)
 }

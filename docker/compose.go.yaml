@@ -124,8 +124,6 @@ services:
     depends_on:
       apiserver:
         condition: service_healthy
-      redis:
-        condition: service_started
       mongo:
         condition: service_healthy
       elasticsearch:

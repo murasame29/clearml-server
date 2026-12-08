@@ -88,7 +88,7 @@ test/awsmock/opensearch.sh down
 | IRSA | `TestIRSAThroughStandardChain` | `AWS_ROLE_ARN`、`AWS_WEB_IDENTITY_TOKEN_FILE`、`AWS_REGION` と `AWS_ENDPOINT_URL_STS` だけで、SDK の既定チェーンが moto から一時認証情報を得る。その認証情報で署名した `GetCallerIdentity` が通り、秘密鍵を変えた署名と無署名は拒否される |
 | DocumentDB | `TestMongoIAMLogin` | `database.ConnectMongo` が `MONGODB-AWS` で TLS 接続し、insert と find ができる |
 | | `TestMongoRejects…` | 認証しないクライアント、許可リストに無いロール、秘密鍵が違う署名、サーバー時計が 20 分進み/遅れの署名を拒否する |
-| Valkey | `TestValkeyIAMCommandsTransactionsAndLock` | IAM トークンで接続し、`MULTI`/`EXEC` と、Lua による分散ロックの解放が動く |
+| Valkey | `TestValkeyIAMCommandsAndTransactions` | IAM トークンで接続し、`MULTI`/`EXEC` が動く |
 | | `TestValkeyGeneratesFreshTokenForEveryConnection` | 接続を作り直すたびに新しいトークンが作られ、使い回されない |
 | | `TestValkeyReconnectsAfterServerSideCutoff` | サーバー側が接続を切った後、go-redis が新しいトークンで再接続する。既定の `ConnMaxLifetime` は 11 時間 |
 | | `TestValkeyReauthExtendsTheConnection` | 3 秒ごとの `AUTH` で、5 秒の切断を超えて接続が続く。再認証を止めると切れる |

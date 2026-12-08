@@ -23,9 +23,11 @@ import (
 	esevent "github.com/clearml/clearml-server/internal/infrastructure/elastic/eventingest"
 	eventadapter "github.com/clearml/clearml-server/internal/infrastructure/elastic/tasklifecycle"
 	httpapi "github.com/clearml/clearml-server/internal/infrastructure/http"
+	"github.com/clearml/clearml-server/internal/infrastructure/memcache"
 	eventmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/eventingest"
 	"github.com/clearml/clearml-server/internal/infrastructure/mongo/migration"
 	"github.com/clearml/clearml-server/internal/infrastructure/mongo/prepopulate"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
 	tasklifecyclemongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/tasklifecycle"
 	"github.com/clearml/clearml-server/internal/model"
 	"go.uber.org/dig"
@@ -160,6 +162,9 @@ func newServerOptions(deps Dependencies) httpapi.Options {
 	return httpapi.Options{Config: deps.Config, Logger: deps.Logger, Authenticator: deps.Authenticator}
 }
 
+// cacheMaxEntries bounds the per-process cache; the oldest data is dropped beyond it.
+const cacheMaxEntries = 10000
+
 func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -168,6 +173,7 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, erro
 		Config: cfg,
 		Logger: logger,
 		Now:    time.Now,
+		Cache:  memcache.New(cacheMaxEntries),
 	}
 	var err error
 	database.ConfigureMongo(cfg.Mongo)
@@ -180,23 +186,9 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, erro
 	}
 	deps.Backend = deps.Mongo.Database(database.BackendName(cfg.Mongo.BackendURI))
 	deps.Auth = deps.AuthMongo.Database(database.AuthName(cfg.Mongo.AuthURI))
-	redisOpts, err := database.RedisOptions(ctx, cfg.Redis, cfg.Redis.APIServerDB)
-	if err != nil {
+	if deps.WorkersRedis, err = database.ConnectRedis(ctx, cfg.Redis, cfg.Redis.WorkersDB); err != nil {
 		_ = deps.Mongo.Disconnect(ctx)
 		_ = deps.AuthMongo.Disconnect(ctx)
-		return Dependencies{}, err
-	}
-	if deps.Redis, err = database.ConnectRedisOptions(ctx, redisOpts); err != nil {
-		_ = deps.Mongo.Disconnect(ctx)
-		_ = deps.AuthMongo.Disconnect(ctx)
-		return Dependencies{}, err
-	}
-	workersOpts := *redisOpts
-	workersOpts.DB = cfg.Redis.WorkersDB
-	if deps.WorkersRedis, err = database.ConnectRedisOptions(ctx, &workersOpts); err != nil {
-		_ = deps.Mongo.Disconnect(ctx)
-		_ = deps.AuthMongo.Disconnect(ctx)
-		_ = deps.Redis.Close()
 		return Dependencies{}, err
 	}
 	if deps.Elastic, err = database.NewElastic(elasticAuth(cfg), cfg.Elastic.EventsURL); err != nil {
@@ -214,14 +206,14 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, erro
 	return deps, nil
 }
 
-// bootstrapDatabase initializes Elasticsearch and MongoDB under a Redis lock so that replicas starting together run once.
+// bootstrapDatabase initializes Elasticsearch and MongoDB under a MongoDB lock so that replicas starting together run once.
 func bootstrapDatabase(ctx context.Context, deps Dependencies, logger *slog.Logger) error {
 	cfg := deps.Config
 	lockName := dbInitLockName(cfg.Mongo.BackendURI, cfg.Mongo.AuthURI)
 	ttl := time.Duration(cfg.APIServer.DBInitTimeoutSec) * time.Second
 
 	var empty bool
-	err := database.WithDistributedLock(ctx, deps.Redis, lockName, ttl, 0, func(ctx context.Context) error {
+	err := sharedstate.WithLock(ctx, deps.Backend, lockName, ttl, 0, deps.Now, func(ctx context.Context) error {
 		httpClient, err := database.NewElasticHTTPClient(ctx, elasticAuth(cfg), cfg.Elastic.EventsURL, cfg.Elastic.WorkersURL)
 		if err != nil {
 			return fmt.Errorf("create elasticsearch http client: %w", err)

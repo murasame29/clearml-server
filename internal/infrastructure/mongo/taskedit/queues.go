@@ -8,7 +8,6 @@ import (
 
 	"github.com/clearml/clearml-server/internal/application/taskedit/domain"
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
-	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -66,8 +65,8 @@ type noopTags struct{}
 func (noopTags) UpdateTags(context.Context, string, []string, bool, bool) error { return nil }
 func (noopTags) ResetTags(context.Context, string, []string) error              { return nil }
 
-// tagsCache invalidates the Redis keys of the legacy tags cache.
-type tagsCache struct{ redis *redis.Client }
+// tagsCache invalidates the cached tags of tasks.
+type tagsCache struct{ cache TagsCache }
 
 func (c *tagsCache) UpdateTags(ctx context.Context, company string, projects []string, tags, systemTags bool) error {
 	var fields []string
@@ -99,14 +98,8 @@ func (c *tagsCache) deleteKeys(ctx context.Context, company string, projects []s
 				continue
 			}
 			seen[pattern] = true
-			keys, err := c.redis.Keys(ctx, escapeGlob(pattern)).Result()
-			if err != nil {
-				return fmt.Errorf("delete keys: result: %w", err)
-			}
-			if len(keys) > 0 {
-				if err := c.redis.Del(ctx, keys...).Err(); err != nil {
-					return fmt.Errorf("delete keys: err: %w", err)
-				}
+			if err := c.cache.DeleteByPattern(ctx, escapeGlob(pattern)); err != nil {
+				return fmt.Errorf("delete keys: %w", err)
 			}
 		}
 	}

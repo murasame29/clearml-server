@@ -23,5 +23,4 @@ type AuthSettings struct {
 	APIServer      string
 	UserKey        string
 	UserSecret     string
-	RedisDB        int
 }

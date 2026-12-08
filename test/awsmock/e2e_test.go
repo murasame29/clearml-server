@@ -237,7 +237,7 @@ func redisConfig(addr, caFile string) config.Redis {
 	}
 }
 
-func TestValkeyIAMCommandsTransactionsAndLock(t *testing.T) {
+func TestValkeyIAMCommandsAndTransactions(t *testing.T) {
 	useIRSA(t, roleARN)
 	client, err := database.ConnectRedis(t.Context(), redisConfig(valkeyAddr, filepath.Join(caDir, "valkey-ca.pem")), 0)
 	if err != nil {
@@ -253,13 +253,6 @@ func TestValkeyIAMCommandsTransactionsAndLock(t *testing.T) {
 	pipe.Expire(t.Context(), key+":n", time.Minute)
 	if _, err := pipe.Exec(t.Context()); err != nil || incr.Val() != 1 {
 		t.Fatalf("MULTI/EXEC on an IAM connection: %v %d", err, incr.Val())
-	}
-	ran := false
-	if err := database.WithDistributedLock(t.Context(), client, key, 10*time.Second, 0, func(context.Context) error { ran = true; return nil }); err != nil || !ran {
-		t.Fatalf("lock with Lua release: %v ran=%v", err, ran)
-	}
-	if client.Exists(t.Context(), "dist_lock_"+key).Val() != 0 {
-		t.Fatal("the Lua release script did not delete the lock")
 	}
 }
 

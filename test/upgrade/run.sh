@@ -180,24 +180,6 @@ scenario_concurrent() {
   check "pre-populate runs on exactly one replica" $?
 }
 
-# The lock key must match the Python server so that mixed replicas exclude each other.
-scenario_lock_key() {
-  log "scenario: init lock key"
-  new_db lock
-  start_python lockpy lock "$PY_PORT"
-  wait_for "python apiserver" 400 ping_ok "$PY_PORT" || return 0
-  local want
-  want="dist_lock_$(docker exec -w /opt/clearml "$P-lockpy" python3 -c 'from apiserver.database import db; from apiserver.server_init.app_sequence import AppSequence as A; db.initialize(); print(A._get_db_instance_key())' 2>/dev/null | tail -1)"
-  docker stop -t 2 "$P-lockpy" > /dev/null
-  docker exec "$P-redis-lock" redis-cli set "$want" held-by-test EX 300 > /dev/null
-  start_go lockgo lock none
-  sleep 15
-  ! docker logs "$P-lockgo" 2>&1 | grep -q "starting API server"
-  check "go waits while the python lock key is held" $?
-  docker exec "$P-redis-lock" redis-cli del "$want" > /dev/null
-  wait_for "go starts after the lock is released" 120 sh -c "docker logs $P-lockgo 2>&1 | grep -q 'starting API server'"
-}
-
 # A MongoDB outage must surface as a server error, not as invalid credentials.
 scenario_mongo_down() {
   log "scenario: MongoDB paused"
@@ -219,7 +201,7 @@ scenario_mongo_down() {
 
 main() {
   local scenarios=("$@")
-  if [ ${#scenarios[@]} -eq 0 ]; then scenarios=(switchover concurrent lock_key mongo_down); fi
+  if [ ${#scenarios[@]} -eq 0 ]; then scenarios=(switchover concurrent mongo_down); fi
   start_infra
   for s in "${scenarios[@]}"; do
     "scenario_$s"
