@@ -7,7 +7,7 @@ import { formatRelative } from '../lib/format';
 import { routes } from '../lib/routes';
 
 // Port of the official dashboard-search dialog (dashboard-search.effects.ts).
-type TabId = 'projects' | 'datasets' | 'tasks' | 'models' | 'pipelines' | 'reports' | 'endpoints';
+type TabId = 'projects' | 'tasks' | 'models' | 'pipelines' | 'reports';
 
 type Result = { id: string; name: string; path?: string; updated?: string; user?: string; link: string; icon: string };
 
@@ -16,12 +16,10 @@ type Entity = { id: string; name?: string; basename?: string; last_update?: stri
 const PAGE_SIZE = 10;
 const tabs: { id: TabId; label: string }[] = [
   { id: 'projects', label: 'PROJECTS' },
-  { id: 'datasets', label: 'DATASETS' },
   { id: 'tasks', label: 'TASKS' },
   { id: 'models', label: 'MODELS' },
   { id: 'pipelines', label: 'PIPELINES' },
   { id: 'reports', label: 'REPORTS' },
-  { id: 'endpoints', label: 'ENDPOINTS' },
 ];
 
 function escapeRegex(value: string): string {
@@ -43,23 +41,22 @@ async function search(tab: TabId, query: string, regExp: boolean, users: string[
   });
   switch (tab) {
     case 'projects':
-    case 'datasets':
     case 'pipelines': {
-      const systemTags = tab === 'projects' ? ['-pipeline', '-dataset'] : [tab === 'datasets' ? 'dataset' : 'pipeline'];
+      const systemTags = tab === 'projects' ? ['-pipeline'] : ['pipeline'];
       const data = await api<{ projects: Entity[] }>('projects.get_all_ex', {
         ...common, ...anyFilter(query, regExp, ['basename', 'id']), ...(users.length ? { active_users: users } : {}),
         system_tags: systemTags, search_hidden: tab !== 'projects', order_by: ['-last_update'],
         only_fields: ['name', 'basename', 'company', 'user.name', 'created', 'last_update'],
       });
-      const link = tab === 'projects' ? '/projects/' : tab === 'datasets' ? '/datasets/simple/' : '/pipelines/';
-      const icon = tab === 'projects' ? 'al-ico-project-path' : tab === 'datasets' ? 'al-ico-datasets' : 'al-ico-pipelines';
+      const link = tab === 'projects' ? '/projects/' : '/pipelines/';
+      const icon = tab === 'projects' ? 'al-ico-project-path' : 'al-ico-pipelines';
       return (data.projects ?? []).map((item) => fromProject(item, `${link}${item.id}`, icon));
     }
     case 'tasks': {
       const data = await api<{ tasks: Entity[] }>('tasks.get_all_ex', {
         ...common, ...anyFilter(query, regExp, ['name', 'id']), ...userFilter, order_by: ['-last_update'],
         type: ['__$not', 'annotation_manual', '__$not', 'annotation', '__$not', 'dataset_import'],
-        system_tags: ['-archived', '-pipeline', '-dataset'],
+        system_tags: ['-archived', '-pipeline'],
         only_fields: ['name', 'type', 'status', 'last_update', 'user.name', 'project.name'],
       });
       return (data.tasks ?? []).map((item) => fromTask(item, routes.task(item.id), 'al-ico-type-training'));
@@ -80,33 +77,15 @@ async function search(tab: TabId, query: string, regExp: boolean, users: string[
       });
       return (data.tasks ?? []).map((item) => fromTask(item, routes.report(item.id), 'al-ico-reports'));
     }
-    case 'endpoints': {
-      const data = await api<{ endpoints?: { id?: string; endpoint?: string; url?: string; model?: string; last_update?: string }[] }>('serving.get_endpoints', {});
-      const pattern = query ? safeRegExp(regExp ? query : escapeRegex(query)) : null;
-      return (data.endpoints ?? [])
-        .filter((item) => !pattern || pattern.test(item.endpoint ?? '') || pattern.test(item.model ?? ''))
-        .slice(0, PAGE_SIZE)
-        .map((item) => ({ id: item.id ?? item.endpoint ?? '', name: item.endpoint ?? '', path: item.model, updated: item.last_update, link: '/endpoints/active', icon: 'al-ico-model-endpoints' }));
-    }
-  }
-}
-
-function safeRegExp(source: string): RegExp | null {
-  try {
-    return new RegExp(source, 'i');
-  } catch {
-    return null;
   }
 }
 
 const viewAll: Record<TabId, (query: string) => string> = {
   projects: () => '/projects',
-  datasets: () => '/datasets',
   tasks: (query) => `${routes.tasks()}${query ? `?search=${encodeURIComponent(query)}` : ''}`,
   models: () => routes.models(),
   pipelines: () => '/pipelines',
   reports: () => '/reports',
-  endpoints: () => '/endpoints/active',
 };
 
 type User = { id: string; name: string };

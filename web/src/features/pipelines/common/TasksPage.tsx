@@ -9,7 +9,7 @@ import { InfoPane } from './InfoPane';
 import { KINDS, kindRoutes, type Kind } from './kinds';
 import { RunPipelineDialog, type RunResult } from './RunDialog';
 import {
-  archiveMany, deleteRuns, deleteVersions, downloadCsv, enqueueMany, publishMany, runningChildren, startPipeline, stopMany, unarchiveMany, updateTags,
+  archiveMany, deleteRuns, downloadCsv, enqueueMany, publishMany, runningChildren, startPipeline, stopMany, unarchiveMany, updateTags,
 } from './ops';
 import { Checkbox, ContextMenu, MenuButton, ToggleGroup, tagColors, timeAgo, type MenuItem } from './ui';
 import { TagPicker } from './CardsPage';
@@ -34,7 +34,7 @@ function loadHidden(kind: Kind): Record<string, boolean> {
 
 type Toast = { message: string; action?: { label: string; run: () => void } };
 
-/** Pipeline runs or dataset versions list with the detail pane. */
+/** Pipeline runs list with the detail pane. */
 export function TasksPage({ kind }: { kind: Kind }) {
   const info = KINDS[kind];
   const { projectId, taskId } = useParams<{ projectId: string; taskId?: string }>();
@@ -84,15 +84,15 @@ export function TasksPage({ kind }: { kind: Kind }) {
 
   const tasksQuery = useQuery({
     queryKey: ['dp-tasks', kind, projectId, archived, debouncedSearch, sort, filters, size],
-    queryFn: () => fetchTasks({ kind, projectId, archived, search: debouncedSearch, orderBy: sort.field, desc: sort.desc, filters, size }),
+    queryFn: () => fetchTasks({ projectId, archived, search: debouncedSearch, orderBy: sort.field, desc: sort.desc, filters, size }),
     placeholderData: (previous) => previous,
     refetchInterval: autoRefresh ? 15_000 : false,
   });
-  const allTags = useQuery({ queryKey: ['dp-task-tags', kind, projectId], queryFn: () => fetchProjectTags(kind === 'datasets' ? 'datasets' : 'pipelines', projectId) });
+  const allTags = useQuery({ queryKey: ['dp-task-tags', kind, projectId], queryFn: () => fetchProjectTags(kind, projectId) });
   const users = useQuery({ queryKey: ['dp-users'], queryFn: fetchUsers });
 
   const tasks = useMemo(() => (tasksQuery.data?.tasks ?? []).filter((task) => matchesClient(task, clientFilters)), [tasksQuery.data, clientFilters]);
-  const columns = useMemo(() => columnsFor(kind).map((col) => ({ ...col, hidden: hidden[col.id] ?? col.hidden })), [kind, hidden]);
+  const columns = useMemo(() => columnsFor().map((col) => ({ ...col, hidden: hidden[col.id] ?? col.hidden })), [hidden]);
   const visibleColumns = columns.filter((col) => !col.hidden);
   const minimized = Boolean(taskId);
 
@@ -105,14 +105,6 @@ export function TasksPage({ kind }: { kind: Kind }) {
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 6000);
   }, []);
-
-  // Datasets auto-select the first version, like the official page.
-  const tableChosen = useRef(false);
-  useEffect(() => {
-    if (kind === 'datasets' && !taskId && !tableChosen.current && tasks.length > 0 && !archived && tasksQuery.isSuccess) {
-      navigate(kindRoutes.tasks(kind, projectId, tasks[0].id), { replace: true });
-    }
-  }, [kind, taskId, tasks, archived, tasksQuery.isSuccess, projectId, navigate]);
 
   const wrap = async (action: () => Promise<void>) => {
     setError(null);
@@ -133,7 +125,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
     const ok = list.length - (res.failed?.length ?? 0);
     refresh();
     setChecked(new Set());
-    if (taskId && list.some((item) => item.id === taskId)) navigate(kindRoutes.tasks(kind, projectId));
+    if (taskId && list.some((item) => item.id === taskId)) navigate(kindRoutes.tasks(projectId));
     showToast(`${ok} ${info.itemName}${ok > 1 ? 's' : ''} archived`, {
       label: 'Undo',
       run: () => { fireAndForget(async () => { await unarchiveMany(list.map((item) => item.id)); refresh(); }); },
@@ -210,19 +202,9 @@ export function TasksPage({ kind }: { kind: Kind }) {
       onClick: () => setRemove(deleteAvailable),
     }] : [];
     const details: MenuItem[] = tableMode ? [
-      { label: 'Details', icon: 'al-ico-experiment-view', testId: 'detailsButton', onClick: () => { navigate(kindRoutes.tasks(kind, projectId, task.id)); } },
+      { label: 'Details', icon: 'al-ico-experiment-view', testId: 'detailsButton', onClick: () => { navigate(kindRoutes.tasks(projectId, task.id)); } },
       { divider: true },
     ] : [];
-    if (kind === 'datasets') {
-      const publishable = selectedFiltered(items, (item) => ['stopped', 'closed', 'completed', 'failed'].includes(item.status ?? ''));
-      return [
-        ...details,
-        tagItems,
-        ...(tableMode ? [{ label: countLabel('Publish', publishable.length, multiple), icon: 'al-ico-publish', disabled: publishable.length === 0, testId: 'Publish Option', onClick: () => setPublish(publishable) }] : []),
-        archiveItem,
-        ...deleteItem,
-      ];
-    }
     const abortable = selectedFiltered(items, (item) => ['queued', 'in_progress'].includes(item.status ?? ''));
     const continuable = selectedFiltered(items, (item) => ['created', 'stopped'].includes(item.status ?? '') && Boolean(item.execution?.queue));
     return [
@@ -245,13 +227,12 @@ export function TasksPage({ kind }: { kind: Kind }) {
   const checkedTasks = tasks.filter((task) => checked.has(task.id));
   const toggleMode = (mode: 'table' | 'info' | 'compare') => {
     if (mode === 'table') {
-      tableChosen.current = true;
-      navigate(kindRoutes.tasks(kind, projectId));
+      navigate(kindRoutes.tasks(projectId));
     }
-    else if (mode === 'info') navigate(kindRoutes.tasks(kind, projectId, taskId ?? checkedTasks[0]?.id ?? tasks[0]?.id));
+    else if (mode === 'info') navigate(kindRoutes.tasks(projectId, taskId ?? checkedTasks[0]?.id ?? tasks[0]?.id));
     else {
       const ids = checkedTasks.length ? checkedTasks.map((task) => task.id) : taskId ? [taskId] : tasks.slice(0, 2).map((task) => task.id);
-      navigate(kindRoutes.compare(kind, projectId, ids));
+      navigate(kindRoutes.compare(projectId, ids));
     }
   };
 
@@ -273,7 +254,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
         default: return '';
       }
     }))];
-    downloadCsv(`ClearML ${selectedProject.data?.basename?.substring(0, 60) ?? 'All'} ${kind === 'datasets' ? 'Datasets' : 'Pipelines'}.csv`, rows);
+    downloadCsv(`ClearML ${selectedProject.data?.basename?.substring(0, 60) ?? 'All'} Pipelines.csv`, rows);
   };
 
   const gutterDown = (event: React.MouseEvent) => {
@@ -297,7 +278,6 @@ export function TasksPage({ kind }: { kind: Kind }) {
 
   const tableView = (
     <TasksTable
-      kind={kind}
       tasks={tasks}
       columns={visibleColumns}
       widths={widths}
@@ -313,7 +293,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
       checked={checked}
       setChecked={setChecked}
       selectedId={taskId}
-      onRowClick={(task) => { navigate(kindRoutes.tasks(kind, projectId, task.id)); }}
+      onRowClick={(task) => { navigate(kindRoutes.tasks(projectId, task.id)); }}
       onContext={(task, x, y) => setContext({ task, x, y })}
       rowMenu={(task) => menuFor(task, true)}
       hasMore={Boolean(tasksQuery.data?.hasMore)}
@@ -336,7 +316,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
           testId="selectAll"
         />
         <MenuButton className="dp-th-arrow al-icon al-ico-dropdown-arrow" items={selectAllMenu} title="Selection options" />
-        <span className="dp-cards__title" data-id="tableHeader">{kind === 'datasets' ? 'VERSIONS LIST' : 'RUNS LIST'}</span>
+        <span className="dp-cards__title" data-id="tableHeader">RUNS LIST</span>
         <span className={`dp-cards__collapse al-icon al-ico-compact-view${cardsCollapsed ? ' active' : ''}`} data-id="collapseButton" onClick={() => setCardsCollapsed((value) => !value)} />
         <div className="dp-cards__actions">
           <MenuButton
@@ -378,7 +358,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
               key={task.id}
               className={`dp-task-card${taskId === task.id ? ' selected' : ''}${checked.has(task.id) && taskId !== task.id ? ' checked' : ''}${cardsCollapsed ? ' collapsed' : ''}`}
               data-id="cardPanel"
-              onClick={() => { navigate(kindRoutes.tasks(kind, projectId, task.id)); }}
+              onClick={() => { navigate(kindRoutes.tasks(projectId, task.id)); }}
               onContextMenu={(event) => { event.preventDefault(); if (!checked.has(task.id)) setChecked(new Set([task.id])); setContext({ task, x: event.clientX, y: event.clientY }); }}
             >
               <div className="dp-task-card__inner">
@@ -401,7 +381,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
                         {tags.length > 10 ? <span>+{tags.length - 10}</span> : null}
                       </div>
                     ) : null}
-                    <StatusLabel status={task.status} kind={kind} card hideLabel={cardsCollapsed} />
+                    <StatusLabel status={task.status} card hideLabel={cardsCollapsed} />
                   </div>
                 </div>
                 {!cardsCollapsed ? <div className="dp-task-card__tags"><TaskTags task={task} /></div> : null}
@@ -514,9 +494,9 @@ export function TasksPage({ kind }: { kind: Kind }) {
         {minimized ? (
           <>
             <div className="dp-body__left" style={{ width: `${100 - splitSize}%` }}>{cardsView}</div>
-            <div className="dp-gutter" onMouseDown={gutterDown} onDoubleClick={() => { navigate(kindRoutes.tasks(kind, projectId)); }} role="separator" aria-orientation="vertical" />
+            <div className="dp-gutter" onMouseDown={gutterDown} onDoubleClick={() => { navigate(kindRoutes.tasks(projectId)); }} role="separator" aria-orientation="vertical" />
             <div className="dp-body__right" style={{ width: `${splitSize}%` }}>
-              {taskId ? <InfoPane kind={kind} taskId={taskId} onRefresh={refresh} /> : null}
+              {taskId ? <InfoPane kind={kind} taskId={taskId} /> : null}
             </div>
           </>
         ) : (
@@ -561,7 +541,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
             refresh();
             if (res.queue_watched === false) setQueueWarning(true);
             const target = result.createNewPipeline && !result.existingPipeline && res.new_project?.id ? res.new_project.id : projectId;
-            navigate(kindRoutes.tasks('pipelines', target, res.pipeline));
+            navigate(kindRoutes.tasks(target, res.pipeline));
           }}
         />
       ) : null}
@@ -585,7 +565,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
       ) : null}
       {publish ? (
         <ConfirmDialog
-          title="PUBLISH DATASET VERSION"
+          title="PUBLISH PIPELINE RUN"
           iconClass="al-ico-publish"
           yes="Publish"
           no="Cancel"
@@ -600,24 +580,24 @@ export function TasksPage({ kind }: { kind: Kind }) {
           }}
         >
           <div className="dp-publish">
-            {publish.length === 1 ? <span className="ellipsis inline" title={publish[0].name}><b>{publish[0].name}</b></span> : <b>{publish.length} dataset versions</b>}{' '}
+            {publish.length === 1 ? <span className="ellipsis inline" title={publish[0].name}><b>{publish[0].name}</b></span> : <b>{publish.length} pipeline runs</b>}{' '}
             <span>status will be set to Published.</span>
           </div>
         </ConfirmDialog>
       ) : null}
       {remove ? (
         <DeleteDialog
-          header={`Delete ${kind === 'pipelines' ? 'pipeline run' : 'version'}${remove.length > 1 ? 's' : ''}`}
+          header={`Delete pipeline run${remove.length > 1 ? 's' : ''}`}
           name={remove[0]?.name ?? ''}
           numSelected={remove.length}
-          message={kind === 'pipelines' ? 'This will also remove all captured logs, results, artifacts and debug samples.' : undefined}
-          onDelete={(artifacts) => (kind === 'pipelines' ? deleteRuns(remove.map((item) => item.id), remove[0]?.project?.id ?? projectId ?? '') : deleteVersions(remove.map((item) => item.id), artifacts))}
+          message="This will also remove all captured logs, results, artifacts and debug samples."
+          onDelete={() => deleteRuns(remove.map((item) => item.id), remove[0]?.project?.id ?? projectId ?? '')}
           onClose={(deleted) => {
             setRemove(null);
             if (deleted) {
               refresh();
               setChecked(new Set());
-              if (taskId && remove.some((item) => item.id === taskId)) navigate(kindRoutes.tasks(kind, projectId));
+              if (taskId && remove.some((item) => item.id === taskId)) navigate(kindRoutes.tasks(projectId));
             }
           }}
         />

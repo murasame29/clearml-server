@@ -250,7 +250,7 @@ export function DeleteProjectFlow({ project, onClose }: { project: ProjectRow; o
         onClose={() => onClose(false)}
         body={(
           <>
-            <p>You cannot delete project &quot;<b>{name}</b>&quot; with un-archived tasks, pipelines or datasets.</p>
+            <p>You cannot delete project &quot;<b>{name}</b>&quot; with un-archived tasks or pipelines.</p>
             <p>You have {deleteStatsBreakdown(stats, 'unarchived', 'un-archived task')} in this project.</p>
             <p>If you wish to delete this project, you must first archive, delete, or move these items to another project.</p>
           </>

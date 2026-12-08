@@ -9,9 +9,6 @@ import (
 // Storage types and deletion statuses as stored in the url_to_delete collection.
 const (
 	StorageFileserver = "fileserver"
-	StorageS3         = "s3"
-	StorageAzure      = "azure"
-	StorageGS         = "gs"
 
 	StatusCreated  = "created"
 	StatusRetrying = "retrying"

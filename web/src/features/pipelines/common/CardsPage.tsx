@@ -20,24 +20,17 @@ import { ConfirmDialog, DeleteDialog, EmptyStateContent, NewEntityDialog } from 
 import { KINDS, PAGE_SIZE, getDefaultNested, kindRoutes, setDefaultNested, type Kind } from './kinds';
 import { RunPipelineDialog, type RunResult } from './RunDialog';
 import { startPipeline } from './ops';
-import { EmptyTags, MenuButton, Tag, ToggleGroup, timeAgo, type MenuItem } from './ui';
+import { MenuButton, Tag, ToggleGroup, timeAgo, type MenuItem } from './ui';
 import { errorMessage } from '../../../lib/json';
-import { scaleBytes } from '../../../lib/format';
 
 const cleanPath = (name: string, showLast = true) => {
-  const clean = name.replace('.datasets/', '').replace('.pipelines/', '').replace('/.reports', '').replace('.reports', 'Root project');
+  const clean = name.replace('.pipelines/', '').replace('/.reports', '').replace('.reports', 'Root project');
   return showLast ? clean : clean.substring(0, clean.lastIndexOf('/'));
 };
 const shortName = (name: string) => {
   const short = name.substring(name.lastIndexOf('/') + 1);
   return (name.startsWith('[') && !short.startsWith('[') ? '[' : '') + short;
 };
-
-function formatSize(bytes?: number | null): string {
-  if (bytes == null || Number.isNaN(bytes)) return 'N/A';
-  const { value, unit } = scaleBytes(bytes);
-  return `${Number(value.toFixed(1))}${unit}`;
-}
 
 type CounterType = 'empty' | 'running' | 'pending' | 'completed' | 'failed' | 'total';
 
@@ -51,22 +44,6 @@ function Counter({ value, label, type = 'empty', underLabel }: { value?: number 
       </div>
       <div className="dp-counter__label">{label}</div>
       {underLabel ? <div className="dp-counter__label leave-space">{underLabel}</div> : null}
-    </div>
-  );
-}
-
-function MultiCounter({ label, items }: { label: string; items: { value: string; label: string }[] }) {
-  return (
-    <div className="dp-counter">
-      <div className="dp-counter__circle multi" data-id="cardStats">
-        {items.map((item) => (
-          <div key={item.label}>
-            <div className={`dp-counter__sub${item.value === 'N/A' ? ' no-value' : ''}`}>{item.value}</div>
-            <div className="dp-counter__sublabel">{item.label}</div>
-          </div>
-        ))}
-      </div>
-      <div className="dp-counter__label">{label}</div>
     </div>
   );
 }
@@ -131,13 +108,13 @@ function CardMenu({ kind, project, allTags, onRename, onClone, onDelete, onAddTa
     { label: 'Delete', icon: 'al-ico-trash', onClick: onDelete, testId: 'deleteButton' },
   ];
   return (
-    <MenuButton className="dp-card__menu al-icon al-ico-bars-menu" items={items} title="Card menu" testId={kind === 'datasets' ? 'datasetCardMenu' : 'pipelineCardMenu'} align="end">
+    <MenuButton className="dp-card__menu al-icon al-ico-bars-menu" items={items} title="Card menu" testId="pipelineCardMenu" align="end">
       {null}
     </MenuButton>
   );
 }
 
-/** Tag picker for dataset and pipeline cards. */
+/** Tag picker for pipeline cards. */
 export function TagPicker({ allTags, current, onPick }: { allTags: string[]; current: string[]; onPick: (tag: string) => void }) {
   const [text, setText] = useState('');
   const options = allTags.filter((tag) => !current.includes(tag) && tag.toLowerCase().includes(text.toLowerCase()));
@@ -178,7 +155,7 @@ function FeatureCard({
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<1 | 2>(1);
   const info = KINDS[kind];
-  const subProjects = (project.sub_projects ?? []).filter((sub) => !sub.name.includes('.pipelines') && !sub.name.includes('.datasets') && !sub.name.includes('.reports'));
+  const subProjects = (project.sub_projects ?? []).filter((sub) => !sub.name.includes('.pipelines') && !sub.name.includes('.reports'));
   const status = project.stats?.active?.status_count ?? {};
   const example = !project.isRoot && isExample(project);
   const base = project.basename ?? shortName(project.name);
@@ -192,19 +169,7 @@ function FeatureCard({
           <Counter value={project.stats?.active?.completed_tasks_24h ?? 0} label="COMPLETED" underLabel="(24 hrs)" type={project.stats?.active?.completed_tasks_24h === 0 ? 'empty' : 'completed'} />
           <Counter value={status.failed} label="FAILED" type={status.failed ? 'failed' : 'empty'} />
         </>
-      ) : (
-        <>
-          <Counter value={project.stats?.datasets?.count ?? 0} label="DATASETS" type={project.stats?.datasets?.count === 0 ? 'empty' : 'pending'} />
-          <div className="dp-counter">
-            <div className="dp-counter__circle multi tags">
-              <div className="dp-counter__tags">
-                {(project.stats?.datasets?.tags?.length ?? 0) > 0 ? <TagList tags={project.stats?.datasets?.tags} /> : <EmptyTags />}
-              </div>
-            </div>
-            <div className="dp-counter__label">TAGS IN USE</div>
-          </div>
-        </>
-      )
+      ) : null
     : kind === 'pipelines' ? (
         <>
           <Counter value={status.in_progress} label="RUNNING" type={status.in_progress ? 'running' : 'empty'} />
@@ -212,18 +177,7 @@ function FeatureCard({
           <Counter value={status.completed} label="COMPLETED" type={status.completed ? 'completed' : 'empty'} />
           <Counter value={status.failed} label="FAILED" type={status.failed ? 'failed' : 'empty'} />
         </>
-      ) : (
-        <>
-          <Counter value={project.stats?.active?.total_tasks} label="VERSIONS" />
-          <MultiCounter
-            label="LATEST VERSION"
-            items={[
-              { value: project.dataset_stats?.file_count != null ? String(project.dataset_stats.file_count) : 'N/A', label: 'FILES' },
-              { value: formatSize(project.dataset_stats?.total_size), label: 'SIZE' },
-            ]}
-          />
-        </>
-      );
+      ) : null;
 
   return (
     <div
@@ -272,7 +226,7 @@ function FeatureCard({
                   }}
                 >
                   <span className="dp-card__title">
-                    <span className="dp-card__project-name" data-id="dataSetName" title={nested ? base : cleanPath(project.name)}>{title}</span>
+                    <span className="dp-card__project-name" data-id="pipelineName" title={nested ? base : cleanPath(project.name)}>{title}</span>
                     {!nested && !hidePathIcon && path ? <i className="al-icon al-ico-project-path sm dp-card__path" title={path} /> : null}
                   </span>
                 </InlineName>
@@ -319,7 +273,7 @@ function FeatureCard({
   );
 }
 
-/** Dataset or pipeline project cards, flat or nested. */
+/** Pipeline project cards, flat or nested. */
 export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nested' | 'index' }) {
   const info = KINDS[kind];
   const { projectId } = useParams<{ projectId?: string }>();
@@ -385,12 +339,12 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
 
   useEffect(() => {
     if (nested && selected && selectedProject.isSuccess && list.isSuccess && projects.length === 0 && !debouncedSearch) {
-      navigate(kindRoutes.list(kind, selected), { replace: true });
+      navigate(kindRoutes.list(selected), { replace: true });
     }
   }, [nested, selected, selectedProject.isSuccess, list.isSuccess, projects.length, debouncedSearch, kind, navigate]);
 
   if (scoped === 'index' && getDefaultNested(kind)) {
-    return <Navigate to={kindRoutes.nested(kind, '*')} replace />;
+    return <Navigate to={kindRoutes.nested('*')} replace />;
   }
 
   const sortTitle = orderBy.includes('name') ? 'NAME' : 'RECENT';
@@ -406,14 +360,14 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
     if (nested) {
       const own = (project.sub_projects ?? []).filter((sub) => !sub.name.slice(project.name.length).startsWith(`/${info.hiddenFolder}`) && !sub.name.includes(info.hiddenFolder));
       const hasSub = own.length > 0 && !project.isRoot;
-      navigate(hasSub ? kindRoutes.nested(kind, project.id) : kindRoutes.list(kind, project.id));
+      navigate(hasSub ? kindRoutes.nested(project.id) : kindRoutes.list(project.id));
     } else {
-      navigate(kindRoutes.tasks(kind, project.id));
+      navigate(kindRoutes.tasks(project.id));
     }
   };
   const onSubProject = (project: FeatureProject, sub: { id: string; name: string }) => {
     const hasSub = (project.sub_projects ?? []).some((other) => other.name.startsWith(`${sub.name}/`) && !other.name.slice(sub.name.length).startsWith(`/${info.hiddenFolder}`));
-    navigate(hasSub ? kindRoutes.nested(kind, sub.id) : kindRoutes.list(kind, sub.id));
+    navigate(hasSub ? kindRoutes.nested(sub.id) : kindRoutes.list(sub.id));
   };
 
   const wrap = async (action: () => Promise<unknown>) => {
@@ -438,7 +392,7 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
 
   const toggleNested = (value: boolean) => {
     setDefaultNested(kind, value);
-    navigate(value ? kindRoutes.nested(kind, '*') : info.root);
+    navigate(value ? kindRoutes.nested('*') : info.root);
   };
 
   const hasProjects = projects.length > 0 || Boolean(debouncedSearch) || tags.length > 0 || users.length > 0 || myWork;
@@ -527,7 +481,7 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
             </div>
           </div>
           <div className="dp-list__right">
-            <button type="button" className="btn btn--primary dp-new" data-id={kind === 'datasets' ? 'New Dataset' : 'New Pipeline'} onClick={() => setCreating(true)}>
+            <button type="button" className="btn btn--primary dp-new" data-id="New Pipeline" onClick={() => setCreating(true)}>
               <span className="al-icon al-ico-add" />{info.newLabel}
             </button>
           </div>
@@ -581,9 +535,8 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
       ) : null}
       {deleting ? (
         <DeleteDialog
-          header={`Delete ${kind === 'datasets' ? 'dataset' : 'pipeline'}`}
+          header="Delete pipeline"
           name={deleting.project.name}
-          message={kind === 'datasets' && deleting.stats.tasks > 0 ? `${deleting.stats.tasks} version${deleting.stats.tasks > 1 ? 's' : ''} will be deleted and ${deleting.stats.tasks === 1 ? 'its' : 'their'} data. This may take a few minutes.` : undefined}
           onDelete={async (artifacts) => {
             await deleteProject(deleting.project.id, artifacts);
             return { failed: [] };
@@ -606,8 +559,8 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
             const res = await startPipeline(result);
             setRunning(null);
             if (res.queue_watched === false) setWarning(result.queue);
-            if (result.createNewPipeline && !result.existingPipeline && res.new_project?.id) navigate(kindRoutes.tasks('pipelines', res.new_project.id, res.pipeline));
-            else navigate(kindRoutes.tasks('pipelines', running.id, res.pipeline));
+            if (result.createNewPipeline && !result.existingPipeline && res.new_project?.id) navigate(kindRoutes.tasks(res.new_project.id, res.pipeline));
+            else navigate(kindRoutes.tasks(running.id, res.pipeline));
           }}
         />
       ) : null}

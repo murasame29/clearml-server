@@ -50,21 +50,6 @@ class TestProjectsDelete(TestService):
         self.assertEqual(res.non_archived_models, 0)
         self.api.projects.delete(project=project)
 
-    def test_delete_dataset(self):
-        name = "Test datasets delete"
-        project = self.new_project(name=name)
-        dataset = self.new_project(f"{name}/.datasets/test dataset", system_tags=["dataset"])
-        task = self.new_task(project=dataset, system_tags=["dataset"])
-        res = self.api.projects.validate_delete(project=project)
-        self.assertEqual(res.datasets, 1)
-        with self.api.raises(errors.bad_request.ProjectHasDatasets):
-            self.api.projects.delete(project=project)
-
-        self.api.tasks.delete(task=task)
-        res = self.api.projects.validate_delete(project=project)
-        self.assertEqual(res.datasets, 0)
-        self.api.projects.delete(project=project)
-
     def test_delete_pipeline(self):
         name = "Test pipelines delete"
         project = self.new_project(name=name)

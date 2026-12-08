@@ -6,11 +6,10 @@ import { routes } from '../lib/routes';
 import { containsTarget } from '../lib/dom';
 
 // Official sm-breadcrumbs + sm-header-navbar-tabs for project-scoped pages.
-type Scope = { section: 'projects' | 'datasets' | 'pipelines' | 'reports'; projectId: string; page: string };
+type Scope = { section: 'projects' | 'pipelines' | 'reports'; projectId: string; page: string };
 
 const sectionRoot: Record<Scope['section'], { label: string; to: string }> = {
   projects: { label: 'PROJECTS', to: '/projects' },
-  datasets: { label: 'DATASETS', to: '/datasets' },
   pipelines: { label: 'PIPELINES', to: '/pipelines' },
   reports: { label: 'REPORTS', to: '/reports' },
 };
@@ -19,7 +18,6 @@ const sectionRoot: Record<Scope['section'], { label: string; to: string }> = {
 export function parseScope(pathname: string): Scope | null {
   const parts = pathname.split('/').filter(Boolean);
   if (parts[0] === 'projects' && parts[1]) return { section: 'projects', projectId: decodeURIComponent(parts[1]), page: (parts[2] ?? '').split(';')[0] };
-  if (parts[0] === 'datasets' && parts[1] === 'simple' && parts[2]) return { section: 'datasets', projectId: decodeURIComponent(parts[2]), page: parts[3] ?? '' };
   if (parts[0] === 'pipelines' && parts[1]) return { section: 'pipelines', projectId: decodeURIComponent(parts[1]), page: parts[2] ?? '' };
   if (parts[0] === 'reports' && parts[1] && parts[2]) return { section: 'reports', projectId: decodeURIComponent(parts[1]), page: parts[2] };
   return null;
@@ -77,7 +75,7 @@ export function ProjectBreadcrumbs({ scope }: { scope: Scope }) {
   const trail = useProjectTrail(scope.projectId);
   const root = sectionRoot[scope.section];
   const all = scope.projectId === '*';
-  // Hidden SDK containers (".pipelines", ".datasets") are not shown in the official trail.
+  // Hidden SDK containers (".pipelines") are not shown in the official trail.
   const ancestors = (trail.data?.ancestors ?? []).filter((item) => !(item.basename ?? item.name.split('/').at(-1) ?? '').startsWith('.'));
   const comparing = scope.page === 'compare-tasks';
   const lastName = comparing

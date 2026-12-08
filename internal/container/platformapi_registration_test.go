@@ -16,11 +16,7 @@ func TestRegisterAddsEveryEndpointWithoutDatabases(t *testing.T) {
 		"server.get_stats": {"1.0"}, "server.config": {"1.0"}, "server.endpoints": {"1.0"},
 		"server.info":                {"1.0", "2.8", "2.12"},
 		"server.report_stats_option": {"2.4"},
-		"storage.get_settings":       {"1.0"}, "storage.set_settings": {"1.0"}, "storage.reset_settings": {"1.0"},
-		"pipelines.delete_runs": {"1.0"}, "pipelines.start_pipeline": {"1.0"},
-		"serving.register_container": {"1.0"}, "serving.unregister_container": {"1.0"}, "serving.container_status_report": {"1.0"},
-		"serving.get_endpoints": {"1.0"}, "serving.get_loading_instances": {"1.0"}, "serving.get_endpoint_details": {"1.0"},
-		"serving.get_endpoint_metrics_history": {"1.0"},
+		"pipelines.delete_runs":      {"1.0"}, "pipelines.start_pipeline": {"1.0"},
 	}
 	got := map[string][]string{}
 	for _, endpoint := range reg.List() {

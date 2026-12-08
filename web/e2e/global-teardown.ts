@@ -12,9 +12,7 @@ export default async function globalTeardown(): Promise<void> {
   if (!seed) return;
   const login = await apiChecked<{ token: string }>('auth.login', {}, basicAuthFor(seed.loginMode));
   const authorization = `Bearer ${login.token}`;
-  const containerId = `e2e-container-${seed.endpointName.split('-').at(-1)}`;
   const removals: Removal[] = [
-    { remove: 'serving.unregister_container', removeBody: { container_id: containerId } },
     { remove: 'reports.delete', removeBody: { task: seed.reportId, force: true }, get: 'tasks.get_by_id', getBody: { task: seed.reportId } },
     { remove: 'models.delete', removeBody: { model: seed.modelId }, get: 'models.get_by_id', getBody: { model: seed.modelId } },
     { remove: 'tasks.delete', removeBody: { task: seed.taskId, force: true }, get: 'tasks.get_by_id', getBody: { task: seed.taskId } },

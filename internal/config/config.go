@@ -108,7 +108,6 @@ type Redis struct {
 	Host        string `env:"CLEARML_REDIS_SERVICE_HOST" envDefault:"127.0.0.1"`
 	Port        int    `env:"CLEARML_REDIS_SERVICE_PORT" envDefault:"6379"`
 	APIServerDB int    `env:"CLEARML_REDIS_APISERVER_DB" envDefault:"0"`
-	WorkersDB   int    `env:"CLEARML_REDIS_WORKERS_DB" envDefault:"4"`
 
 	// TLS enables TLS to Redis; TLSCAFile adds a CA bundle and TLSServerName overrides the verified host name.
 	TLS           bool   `env:"CLEARML_REDIS_TLS" envDefault:"false"`
@@ -126,10 +125,9 @@ type Redis struct {
 }
 
 type Elastic struct {
-	Host       string `env:"CLEARML_ELASTIC_SERVICE_HOST" envDefault:"127.0.0.1"`
-	Port       int    `env:"CLEARML_ELASTIC_SERVICE_PORT" envDefault:"9200"`
-	EventsURL  string `env:"CLEARML_ELASTIC_EVENTS_URL"`
-	WorkersURL string `env:"CLEARML_ELASTIC_WORKERS_URL"`
+	Host      string `env:"CLEARML_ELASTIC_SERVICE_HOST" envDefault:"127.0.0.1"`
+	Port      int    `env:"CLEARML_ELASTIC_SERVICE_PORT" envDefault:"9200"`
+	EventsURL string `env:"CLEARML_ELASTIC_EVENTS_URL"`
 	// AuthMode is none, basic or sigv4. See docs/aws/opensearch.md.
 	AuthMode   string `env:"CLEARML_ELASTIC_AUTH_MODE" envDefault:"none"`
 	Username   string `env:"CLEARML_ELASTIC_USERNAME"`
@@ -168,9 +166,6 @@ func (c *Config) applyDefaults() {
 	}
 	if !envIsSet("CLEARML_ELASTIC_EVENTS_URL") {
 		c.Elastic.EventsURL = fmt.Sprintf("http://%s:%d", c.Elastic.Host, c.Elastic.Port)
-	}
-	if !envIsSet("CLEARML_ELASTIC_WORKERS_URL") {
-		c.Elastic.WorkersURL = fmt.Sprintf("http://%s:%d", c.Elastic.Host, c.Elastic.Port)
 	}
 	if c.EventsIgnoreIterationMetrics == "" {
 		c.EventsIgnoreIterationMetrics = ":monitor:machine,:monitor:gpu"

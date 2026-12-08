@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type Plotly from 'plotly.js-dist-min';
@@ -99,8 +99,6 @@ function exportJson(name: string, data: unknown) {
   URL.revokeObjectURL(url);
 }
 
-const STATUS_NAMES: Record<string, string> = { queued: 'Pending', in_progress: 'Running', stopped: 'Aborted', created: 'Draft', closed: 'Completed' };
-const statusLabel = (status?: string) => STATUS_NAMES[status ?? ''] ?? (status ? status[0].toUpperCase() + status.slice(1) : '');
 
 /** Pipeline run or step info panel. */
 export function RunInfoPanel({ entity, step, isController }: { entity?: TaskInfo | null; step?: DagItem | null; isController: boolean }) {
@@ -202,57 +200,6 @@ export function RunInfoPanel({ entity, step, isController }: { entity?: TaskInfo
   );
 }
 
-/** Dataset version info panel. */
-export function VersionPanel({ entity, onEditDescription }: { entity?: TaskInfo | null; onEditDescription: (entity: TaskInfo) => void }) {
-  const rt = entity?.runtime ?? {};
-  const size = (key: string) => (rt[key] != null ? formatBytes(Number(rt[key])) : '-');
-  const value = (key: string) => (rt[key] != null ? String(rt[key]) : '-');
-  const statusMap: Record<string, string> = { in_progress: 'Uploading', completed: 'Final', closed: 'Final' };
-  return (
-    <ExpansionPanel
-      className="dp-info dp-info--dataset"
-      title="VERSION INFO"
-      footer={entity?.id ? (
-        <footer className="dp-expansion__footer">
-          <Link className="dp-arr-link" to={routes.task(entity.id, entity.project?.id)} target="_blank" data-id="taskInfoLink">
-            Task information<i className="al-icon al-ico-link-arrow sm" data-id="taskInfoIcon" />
-          </Link>
-        </footer>
-      ) : null}
-    >
-      {entity ? (
-        <div className="dp-info__body">
-          <div className="dp-info__dataset-header">
-            <div className="name ellipsis" data-id="datasetName" title={entity.name}>{entity.name}{rt.version ? ` v${rt.version}` : ''}</div>
-            <span data-id="datasetStatus" className={`status dp-ds-status ${entity.status}`}>{statusMap[entity.status ?? ''] ?? statusLabel(entity.status)}</span>
-          </div>
-          <div className="dp-info__section">
-            <div className="param"><div className="key" data-id="id">ID</div><IdBadge id={entity.id} /></div>
-            <div className="param continue"><div className="key" data-id="size">Size</div><div className="value" data-id="sizeValue" title={`${rt.ds_total_size ?? ''} (original)`}>{size('ds_total_size')}<span className="comment">(original)</span></div></div>
-            <div className="param"><div className="key" /><div className="value" title={`${rt.ds_total_size_compressed ?? ''} (compressed)`}>{size('ds_total_size_compressed')}<span className="comment">(compressed)</span></div></div>
-            <div className="param"><div className="key" data-id="fileCount">File count</div><div className="value" data-id="fileCountValue">{value('ds_file_count')}</div></div>
-            <div className="param"><div className="key" data-id="linkCount">Link count</div><div className="value" data-id="linkCountValue">{value('ds_link_count')}</div></div>
-          </div>
-          <div className="dp-info__section">
-            <div className="header">FILES CHANGED</div>
-            <div className="param"><div className="key">Added</div><div className="value" data-id="addedValue">{value('ds_change_add')}</div></div>
-            <div className="param"><div className="key">Modified</div><div className="value" data-id="modifiedValue">{value('ds_change_modify')}</div></div>
-            <div className="param"><div className="key">Removed</div><div className="value" data-id="removedValue">{value('ds_change_remove')}</div></div>
-            <div className="param"><div className="key">Size Difference</div>{rt.ds_change_size ? <div className="value" data-id="sizeValue">{formatBytes(Number(rt.ds_change_size))}</div> : null}</div>
-          </div>
-          <div className="dp-info__section dp-info__description">
-            <div className="header">
-              <span>DESCRIPTION</span>
-              <button type="button" className="dp-icon-btn al-icon al-ico-edit" data-id="editIcon" aria-label="Edit description" onClick={() => onEditDescription(entity)} />
-            </div>
-            <div className="param continue h-auto"><div className="multi-line-value">{entity.comment}</div></div>
-          </div>
-        </div>
-      ) : <div className="dp-info__body" />}
-    </ExpansionPanel>
-  );
-}
-
 type LogEvent = { timestamp?: number; level?: string; worker?: string; msg?: string };
 
 /** Console log of a task. */
@@ -310,7 +257,7 @@ function PlotItem({ plot }: { plot: { metric?: string; variant?: string; plot_st
   );
 }
 
-/** Plots and debug images of a dataset version. */
+/** Plots and debug images of a task. */
 export function PreviewView({ taskId }: { taskId?: string | null }) {
   const plots = useQuery({
     queryKey: ['dp-task-plots', taskId],
@@ -344,77 +291,10 @@ export function PreviewView({ taskId }: { taskId?: string | null }) {
   );
 }
 
-const FILE_ICONS: Record<string, [string, string]> = {
-  png: ['al-ico-image', '#3a7777'], jpg: ['al-ico-image', '#3a7777'], jpeg: ['al-ico-image', '#3a7777'], gif: ['al-ico-image', '#3a7777'],
-  mp4: ['al-ico-video', '#846300'], mov: ['al-ico-video', '#846300'], wmv: ['al-ico-video', '#846300'], avi: ['al-ico-video', '#846300'],
-  mp3: ['al-ico-audio', '#833e65'], aac: ['al-ico-audio', '#833e65'], wav: ['al-ico-audio', '#833e65'],
-  csv: ['al-ico-csv', '#145f82'], txt: ['al-ico-txt', '#803d3d'], zip: ['al-ico-zip', '#615555'], gz: ['al-ico-zip', '#615555'],
-  pkl: ['al-ico-pkl', '#48507f'], py: ['al-ico-py', '#d1902e'], html: ['al-ico-code-file', '#a35151'], yaml: ['al-ico-code-file', '#a35151'], json: ['al-ico-code-file', '#a35151'],
-};
-
-/** File list of a dataset version, with the download command. */
-export function ContentView({ datasetId, csv }: { datasetId?: string; csv?: string }) {
-  const [copied, setCopied] = useState(false);
-  const [widths, setWidths] = useState<[number, number]>([0, 150]);
-  const rows = useMemo(() => {
-    const [first = '', ...lines] = csv?.trimEnd().split('\n') ?? [];
-    const header = first.split(/, ?/);
-    const data = lines.map((line) => line.split(/, ?/));
-    const sizeIsNumber = Number(data[0]?.[1]) && header[1]?.includes('ize');
-    return { header, data: data.map((cells) => (sizeIsNumber ? [cells[0], formatBytes(parseInt(cells[1], 10) || 0), cells[2]] : cells)) };
-  }, [csv]);
-  const command = datasetId ? `clearml-data get --id ${datasetId}` : '';
-  return (
-    <div className="dp-content" data-id="datasetContent">
-      {command ? (
-        <div className="dp-content__download">
-          <button
-            type="button"
-            className="dp-icon-btn al-icon al-ico-download"
-            data-id="downloadButton"
-            title={command}
-            onClick={() => {
-              void navigator.clipboard?.writeText(command);
-              setCopied(true);
-              window.setTimeout(() => setCopied(false), 3000);
-            }}
-          />
-          {copied ? <span className="dp-content__copied">Command copied</span> : null}
-        </div>
-      ) : null}
-      <table className="dp-content__table">
-        <thead>
-          <tr>
-            {rows.header.map((caption, index) => (
-              <th key={caption + index} style={index === 1 ? { width: widths[1] } : undefined} onDoubleClick={() => setWidths([0, 150])}>{caption}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.data.map((cells, rowIndex) => (
-            <tr key={rowIndex}>
-              {cells.map((cell, index) => {
-                if (index === 0) {
-                  const ext = cell.match(/\.([^ .]+)$/)?.[1]?.toLowerCase();
-                  const [icon, color] = (ext && FILE_ICONS[ext]) || ['al-ico-file', '#596c71'];
-                  return <td key={index}><span className="ellipsis" title={cell}><span className={`al-icon ${icon} dp-file-icon`} style={{ color }} />{cell}</span></td>;
-                }
-                return <td key={index}><div className="ellipsis" title={cell}>{cell}</div></td>;
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {rows.data.length === 0 ? <div className="dp-no-output">No content to show</div> : null}
-    </div>
-  );
-}
-
 export type ResultsMode = 'Console' | 'Code' | 'Content' | 'Preview';
 
-/** Bottom panel with content, preview and console tabs. */
+/** Bottom panel with preview, console and code tabs. */
 export function ResultsPanel({
-  kind,
   title,
   mode,
   setMode,
@@ -423,7 +303,6 @@ export function ResultsPanel({
   onClose,
   children,
 }: {
-  kind: 'pipelines' | 'datasets';
   title: ReactNode;
   mode: ResultsMode;
   setMode: (mode: ResultsMode) => void;
@@ -432,10 +311,7 @@ export function ResultsPanel({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const options: { value: ResultsMode; label: string }[] =
-    kind === 'datasets'
-      ? [{ value: 'Content', label: 'CONTENT' }, { value: 'Preview', label: 'PREVIEW' }, { value: 'Console', label: 'CONSOLE' }]
-      : [{ value: 'Preview', label: 'PREVIEW' }, { value: 'Console', label: 'CONSOLE' }, { value: 'Code', label: 'CODE' }];
+  const options: { value: ResultsMode; label: string }[] = [{ value: 'Preview', label: 'PREVIEW' }, { value: 'Console', label: 'CONSOLE' }, { value: 'Code', label: 'CODE' }];
   return (
     <div className={`dp-results extend${maximized ? ' maximized' : ''}`} data-id="resultsPanel">
       <div className="dp-results__header">

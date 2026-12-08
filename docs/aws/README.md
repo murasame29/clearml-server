@@ -1,6 +1,6 @@
 # AWS で動かす
 
-EKS(IRSA)から DocumentDB、ElastiCache(Valkey)、S3 に IAM の認証情報で接続するための設定。
+EKS(IRSA)から DocumentDB、ElastiCache(Valkey)に IAM の認証情報で接続するための設定。
 
 | 文書 | 内容 |
 |---|---|
@@ -18,7 +18,7 @@ Go の apiserver と async-delete は、AWS SDK for Go v2 の既定の認証情�
 |---|---|
 | `AWS_ROLE_ARN` | 引き受けるロール |
 | `AWS_WEB_IDENTITY_TOKEN_FILE` | ServiceAccount トークンのパス |
-| `AWS_REGION` | リージョン。ElastiCache の署名と S3 に使う |
+| `AWS_REGION` | リージョン。ElastiCache の署名に使う |
 | `AWS_ENDPOINT_URL_STS` | 省略可。STS の接続先を変える(モックの検証に使う) |
 
 ## 設定の一覧
@@ -51,10 +51,3 @@ env:
   - name: CLEARML_REDIS_IAM_CACHE_NAME
     value: "clearml-cache"
 ```
-
-## S3
-
-- fileserver(`internal/infrastructure/fileserver`)は S3 を使わない。Python 版と同じくローカルのディレクトリ(`CLEARML_UPLOAD_FOLDER`)に保存するため、S3 向けの対応は不要。
-- async-delete の S3 削除(`internal/infrastructure/storage/asyncjob/s3.go`)は、ストレージ設定の `use_credentials_chain` が `true` のとき SDK の既定チェーンを使う。IRSA はこのチェーンに含まれるので、コードの変更なしで動く。設定が無いバケットはキーとシークレットが要る。結合テスト(`TestS3DeleteWithIRSACredentials`)で、IRSA の認証情報による削除と、秘密鍵が違う署名の拒否を確かめた。
-- バケットのホスト(S3 互換のエンドポイント)を持たない設定では、SDK が AWS の S3 エンドポイントを選ぶ。`AWS_ENDPOINT_URL_S3` で接続先を変えられる。
-- ロールに必要な権限は `s3:DeleteObject`(対象のバケットとプレフィックス)。IAM ポリシーの評価は実 AWS で確認していない。

@@ -226,7 +226,7 @@ func TestValidateDeleteAndDelete(t *testing.T) {
 
 	v := e.ok("projects.validate_delete", map[string]any{"project": p})
 	want := map[string]any{"tasks": int64(2), "non_archived_tasks": int64(1), "models": int64(1), "non_archived_models": int64(1),
-		"reports": int64(1), "non_archived_reports": int64(1), "pipelines": 0, "datasets": 0}
+		"reports": int64(1), "non_archived_reports": int64(1), "pipelines": 0}
 	if !reflect.DeepEqual(v, want) {
 		t.Fatalf("validate_delete %v", v)
 	}
@@ -255,10 +255,6 @@ func TestDeleteBlockedByModelsAndPipelines(t *testing.T) {
 	e.addEntity(domain.KindTask, domain.Doc{"id": "c1", "company": "c1", "project": pipe, "type": "controller"})
 	e.fail("projects.delete", map[string]any{"project": pipe}, 400, 413)
 
-	ds := e.create("ds")
-	e.project(ds)["system_tags"] = []any{"dataset"}
-	e.addEntity(domain.KindTask, domain.Doc{"id": "d1", "company": "c1", "project": ds})
-	e.fail("projects.delete", map[string]any{"project": ds}, 400, 406)
 	e.fail("projects.delete", map[string]any{"project": "nope"}, 400, 401)
 }
 
@@ -392,7 +388,7 @@ func TestGetAllExStats(t *testing.T) {
 	}
 	e.repo.ownCounts = map[string]int64{p: 4}
 	m := e.ok("projects.get_all_ex", map[string]any{
-		"id": []any{p}, "include_stats": true, "check_own_contents": true, "include_dataset_stats": true,
+		"id": []any{p}, "include_stats": true, "check_own_contents": true,
 	})
 	proj := projectsOf(m)[0]
 	active := proj["stats"].(map[string]any)["active"].(map[string]any)
@@ -405,9 +401,6 @@ func TestGetAllExStats(t *testing.T) {
 	}
 	if proj["own_tasks"] != int64(4) || proj["own_models"] != int64(4) {
 		t.Fatalf("own contents %v", proj)
-	}
-	if proj["dataset_stats"] != nil {
-		t.Fatalf("dataset stats for unknown project must be null: %v", proj["dataset_stats"])
 	}
 	m = e.ok("projects.get_all_ex", map[string]any{"id": []any{p}, "include_stats": true, "stats_with_children": false})
 	active = projectsOf(m)[0]["stats"].(map[string]any)["active"].(map[string]any)

@@ -65,12 +65,6 @@ type StatusStats struct {
 	HasMaxTaskStarted bool
 }
 
-// DatasetRuntime is the last task runtime dataset info of a project.
-type DatasetRuntime struct {
-	FileCount int64
-	TotalSize int64
-}
-
 // ChildStats is the per-parent aggregation of child projects.
 type ChildStats struct {
 	Count int64
@@ -104,7 +98,6 @@ type Repository interface {
 
 	// TaskStatsByProject aggregates tasks selected by the raw match document grouped by project.
 	TaskStatsByProject(ctx context.Context, match map[string]any, since time.Time) (map[string]StatusStats, error)
-	DatasetRuntimeByProject(ctx context.Context, match map[string]any) (map[string]DatasetRuntime, error)
 	CountByField(ctx context.Context, kind Kind, match map[string]any, field string) (map[string]int64, error)
 	ChildProjectStats(ctx context.Context, match map[string]any, field string) (map[string]ChildStats, error)
 

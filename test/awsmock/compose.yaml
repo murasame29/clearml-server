@@ -30,7 +30,6 @@ x-go-env: &go-env
   CLEARML_REDIS_IAM_AUTH: "true"
   CLEARML_REDIS_IAM_USER: clearml
   CLEARML_REDIS_IAM_CACHE_NAME: clearml-cache
-  CLEARML_REDIS_WORKERS_DB: "0"
   CLEARML_ELASTIC_SERVICE_HOST: es-go
   CLEARML_ELASTIC_SERVICE_PORT: 9200
   CLEARML_SERVER_DEPLOYMENT_TYPE: linux
@@ -61,12 +60,6 @@ services:
     <<: *mock
     command: sigv4proxy -listen :5001 -service sts -upstream http://moto:5000
     ports: ["127.0.0.1:41011:5001"]
-    depends_on: [moto]
-
-  s3:
-    <<: *mock
-    command: sigv4proxy -listen :5002 -service s3 -upstream http://moto:5000
-    ports: ["127.0.0.1:41012:5002"]
     depends_on: [moto]
 
   mongo:
@@ -298,7 +291,6 @@ services:
     environment:
       <<: [*irsa, *seed-env]
       CLEARML_ELASTIC_EVENTS_URL: ${ELASTIC_URL:-http://es-sigv4:5003}
-      CLEARML_ELASTIC_WORKERS_URL: ${ELASTIC_URL:-http://es-sigv4:5003}
       CLEARML_ELASTIC_AUTH_MODE: ${ELASTIC_AUTH_MODE:-sigv4}
       CLEARML_MONGODB_SERVICE_HOST: mongo-os
       CLEARML_MONGODB_SERVICE_PORT: 27017

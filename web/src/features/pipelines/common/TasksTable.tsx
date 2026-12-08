@@ -1,7 +1,6 @@
 import { useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Checkbox, MenuButton, Tag, timeAgo, Duration, type MenuItem } from './ui';
-import { DATASET_STATUS_LABELS, STATUS_LABELS, STATUS_OPTIONS, isReadOnly, type TaskFilters, type TaskRow } from './tasksApi';
-import type { Kind } from './kinds';
+import { STATUS_LABELS, STATUS_OPTIONS, isReadOnly, type TaskFilters, type TaskRow } from './tasksApi';
 import { TagFilterBody } from './CardsPage';
 import { EXCLUDE } from './api';
 
@@ -16,11 +15,11 @@ export type Column = {
   hidden?: boolean;
 };
 
-/** Table columns for pipelines or datasets. */
-export const columnsFor = (kind: Kind): Column[] => [
+/** Table columns for pipelines. */
+export const columnsFor = (): Column[] => [
   { id: 'selected', header: '', width: 70 },
   { id: 'id', header: 'ID', width: 200, hidden: true },
-  { id: 'name', header: kind === 'datasets' ? 'VERSION NAME' : 'RUN', width: 400 },
+  { id: 'name', header: 'RUN', width: 400 },
   { id: 'version', header: 'VERSION', width: 200, sortField: 'hyperparams.properties.version.value', filter: 'version' },
   { id: 'tags', header: 'TAGS', width: 300, filter: 'tags' },
   { id: 'status', header: 'STATUS', width: 130, filter: 'status' },
@@ -35,8 +34,8 @@ export const columnsFor = (kind: Kind): Column[] => [
 export type ClientFilters = { version: string; started: number | null; updated: number | null; run_time: number | null };
 export const EMPTY_CLIENT_FILTERS: ClientFilters = { version: '', started: null, updated: null, run_time: null };
 
-/** Project path without the hidden .datasets or .pipelines folder. */
-export const cleanPath = (name?: string) => (name ?? '').replace('.datasets/', '').replace('.pipelines/', '');
+/** Project path without the hidden .pipelines folder. */
+export const cleanPath = (name?: string) => (name ?? '').replace('.pipelines/', '');
 
 /** True when a task passes the filters applied in the browser. */
 export function matchesClient(task: TaskRow, filters: ClientFilters): boolean {
@@ -59,8 +58,8 @@ const STATUS_ICONS: Record<string, string> = {
 };
 
 /** Run status with its icon. */
-export function StatusLabel({ status, kind, card, hideLabel }: { status?: string; kind: Kind; card?: boolean; hideLabel?: boolean }) {
-  const label = (kind === 'datasets' && DATASET_STATUS_LABELS[status ?? '']) || STATUS_LABELS[status ?? ''] || status || '';
+export function StatusLabel({ status, card, hideLabel }: { status?: string; card?: boolean; hideLabel?: boolean }) {
+  const label = STATUS_LABELS[status ?? ''] || status || '';
   return (
     <div className={`dp-status ${status ?? ''}${hideLabel ? ' hide-label' : ''}`} data-id="taskStatus">
       <span className={`al-icon ${STATUS_ICONS[status ?? ''] ?? ''}`} />
@@ -190,10 +189,9 @@ export function HeaderFilter({
 
 /** Runs or versions table with sorting, filtering and resizing. */
 export function TasksTable({
-  kind, tasks, columns, widths, setWidth, sort, onSort, filters, setFilters, clientFilters, setClientFilters, allTags, users,
+  tasks, columns, widths, setWidth, sort, onSort, filters, setFilters, clientFilters, setClientFilters, allTags, users,
   checked, setChecked, selectedId, onRowClick, onContext, rowMenu, hasMore, onLoadMore, loading, empty, selectAllMenu, contextRowId,
 }: {
-  kind: Kind;
   tasks: TaskRow[];
   columns: Column[];
   widths: Record<string, number>;
@@ -254,7 +252,7 @@ export function TasksTable({
       case 'name': return <div className="d-flex ellipsis"><div className="experiment-name" title={task.name}>{task.name}</div></div>;
       case 'version': return <span className="ellipsis">{task.hyperparams?.properties?.version?.value ?? ''}</span>;
       case 'tags': return <TaskTags task={task} />;
-      case 'status': return <StatusLabel status={task.status} kind={kind} />;
+      case 'status': return <StatusLabel status={task.status} />;
       case 'project': return <span className="ellipsis" title={cleanPath(task.project?.name)}>{cleanPath(task.project?.name)}</span>;
       case 'user': return <span className="ellipsis">{task.user?.name}</span>;
       case 'started': return <span className="ellipsis" title={task.started ? new Date(task.started).toLocaleString() : ''}>{timeAgo(task.started)}</span>;

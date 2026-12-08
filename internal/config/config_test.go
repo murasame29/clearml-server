@@ -11,7 +11,6 @@ func TestLoad_ServiceHostEnvOverridesHOCON(t *testing.T) {
 	t.Setenv("CLEARML_MONGODB_AUTH_URI", "")
 	t.Setenv("CLEARML_ELASTIC_SERVICE_HOST", "elasticsearch")
 	t.Setenv("CLEARML_ELASTIC_EVENTS_URL", "")
-	t.Setenv("CLEARML_ELASTIC_WORKERS_URL", "")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("load config: %v", err)
@@ -29,7 +28,6 @@ func TestLoad_ReadsDefaultHOCON(t *testing.T) {
 	t.Setenv("CLEARML_MONGODB_AUTH_URI", "")
 	t.Setenv("CLEARML_ELASTIC_SERVICE_HOST", "")
 	t.Setenv("CLEARML_ELASTIC_EVENTS_URL", "")
-	t.Setenv("CLEARML_ELASTIC_WORKERS_URL", "")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("load config: %v", err)

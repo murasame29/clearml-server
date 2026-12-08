@@ -53,9 +53,9 @@ serverless の場合、キャッシュの Resource は `arn:aws:elasticache:<リ
 
 ## 形ごとの注意
 
-- **レプリケーショングループ(クラスターモード無効)** を第一の対象にする。このコードは単一ノード向けの `redis.Client` を使い、`CLEARML_REDIS_APISERVER_DB`(既定 0)と `CLEARML_REDIS_WORKERS_DB`(既定 4)の 2 つのデータベースを使う。
+- **レプリケーショングループ(クラスターモード無効)** を第一の対象にする。このコードは単一ノード向けの `redis.Client` を使い、`CLEARML_REDIS_APISERVER_DB`(既定 0)の 1 つのデータベースだけを使う。
 - **serverless** はクラスターモード有効でのみ提供される。次の点を実機で確かめてから使う(未確認)。
-  - データベース番号の切り替え。クラスターモードでは `SELECT` が使えない構成がある。Valkey 9.0 以降は serverless で複数のデータベースを持てるとドキュメントにある。9.0 より前は `CLEARML_REDIS_WORKERS_DB=0` にして、キー名の衝突が無いかを確認する。
+  - データベース番号の選択。クラスターモードでは `SELECT` が使えない構成がある。このコードは `CLEARML_REDIS_APISERVER_DB`(既定 0)だけを使う。
   - 複数キーの `MULTI`/`EXEC` はクラスターモードで同じスロットのキーに限られる(`CROSSSLOT`)。`kv.go` の `TxPipeline` が同じスロットのキーだけを扱うかは未確認。
   - go-redis の `redis.Client` を serverless のエンドポイントに向けて動くか。
 

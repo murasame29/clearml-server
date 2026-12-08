@@ -1,4 +1,4 @@
-/* Shared styles for the datasets and pipelines pages (cards, runs table, DAG, panels). */
+/* Styles for the pipelines pages (cards, runs table, DAG, panels). */
 :root {
   --dp-card-tab1-bg: #384161;
   --dp-card-tab2-bg: #2c3246;
@@ -343,7 +343,6 @@
 .dp-empty-content__code p { margin: 0 0 12px; color: var(--color-on-surface); text-align: left; line-height: 21px; }
 .dp-empty-content__code a { color: var(--color-link, var(--color-primary)); }
 .dp-empty-content__diagram { display: flex; flex: 1; justify-content: center; }
-.dp-empty-content--datasets .dp-empty-content__diagram i { width: 338px; height: 284px; margin-top: 126px; }
 .dp-empty-content--pipelines .dp-empty-content__diagram { padding-top: 24px; }
 .dp-empty-content--pipelines .dp-empty-content__diagram i { width: 490px; height: 440px; }
 .modal .dp-empty-content--pipelines .dp-empty-content__diagram { padding-top: 48px; }
@@ -618,10 +617,8 @@
 .dp-level { display: flex; justify-content: center; min-width: 100%; margin: 50px 0; }
 .dp-level:first-child { margin-top: 74px; }
 .dp-step-host { position: relative; z-index: 1; flex: 0 0 200px; margin: 0 50px; padding: 2px; color: var(--color-on-surface); }
-.dp-step-host--dataset { flex-basis: 220px; }
 .dp-arrows { position: absolute; top: 0; left: 0; pointer-events: none; stroke: var(--color-outline); fill: var(--color-outline); }
 .dp-arrows.selected { stroke: var(--color-outline-variant); fill: var(--color-outline-variant); }
-.dp-pane--datasets .dp-arrows.selected { stroke: var(--color-outline); fill: var(--color-outline); }
 .dp-arrows g.selected { stroke: var(--color-tertiary, var(--dp-tertiary)); fill: var(--color-tertiary, var(--dp-tertiary)); }
 .dp-arrows g.outgoing { stroke: var(--color-primary); fill: var(--color-primary); }
 
@@ -640,8 +637,6 @@
 .dp-step__title { height: 48px; background: var(--status-color); border-radius: 4px 4px 0 0; color: var(--color-on-surface); }
 .dp-step__title.stage { color: var(--color-on-primary); background: var(--color-primary); }
 .dp-step__name { flex: 1; max-width: 108px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dp-step--dataset .dp-step__name { max-width: none; min-width: 0; line-height: 21px; }
-.dp-step--dataset .dp-step__btn { color: var(--color-primary); box-sizing: border-box; width: 36px; height: 36px; padding: 8px; flex: none; }
 .dp-step__btn { width: 32px; height: 32px; padding: 0; color: var(--color-on-surface); background: transparent; border: 0; border-radius: 50%; cursor: pointer; font-size: 16px; }
 .dp-step__title.stage .dp-step__btn { color: var(--color-on-primary); }
 .dp-step__console { visibility: hidden; pointer-events: none; }
@@ -652,12 +647,10 @@
 .dp-step__footer-grid > div { display: flex; align-items: center; }
 .dp-step__footer-grid .center { justify-content: center; }
 .dp-step__footer-grid .end { justify-content: flex-end; }
-.dp-step__footer--dataset { justify-content: flex-start; font-size: 12px; }
 .dp-step__upload { display: flex; align-items: center; gap: 4px; }
 
 /* Info panels */
 .dp-expansion, .dp-info { width: 260px; z-index: 1; background: var(--color-surface-container-low); border: 1px solid var(--color-surface-container-high); border-radius: 4px; }
-.dp-info--dataset { width: 260px; }
 .dp-expansion__header { display: flex; align-items: center; height: 64px; padding: 0 16px; cursor: pointer; }
 .dp-expansion__title { flex: 1; color: #2f3033; font-size: 12px; font-weight: 500; line-height: 34px; letter-spacing: 0.126px; }
 .dp-expansion__actions { display: inline-flex; margin-right: 8px; }
@@ -667,9 +660,7 @@
 .dp-info__body { max-height: calc(70vh - 100px); min-height: 350px; padding: 0 16px; overflow: auto; color: var(--color-on-surface); line-height: 21px; letter-spacing: 0.434px; }
 .dp-info__section { margin-bottom: 24px; }
 .dp-info__section:first-child { margin-top: 12px; }
-.dp-info__dataset-header + .dp-info__section { margin-top: 0; }
 .dp-info__section .header { display: flex; align-items: center; justify-content: space-between; color: var(--color-primary); font-size: 12px; font-weight: 500; line-height: 36px; }
-.dp-info--dataset .dp-info__section .header { margin-bottom: 6px; }
 .dp-info__section .param { display: flex; align-items: center; height: 32px; font-size: 12px; line-height: 32px; border-bottom: 1px solid var(--color-outline-variant); }
 .dp-info__section .param.continue { border-bottom: 0; }
 .dp-info__section .param .key { color: var(--color-on-surface); flex: 1 1 0; min-width: 0; margin-right: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -688,9 +679,6 @@
 .dp-info__step .status[data-status='skipped'] { background: var(--dp-skipped-c); }
 .dp-info__step .status[data-status='executed'] { background: var(--dp-executed-c); }
 .dp-info__step .status[data-status='pending'] { background: var(--dp-pending-c); }
-.dp-info__dataset-header { display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin: 7px 0 6px; }
-.dp-info__dataset-header .name { max-width: 100%; color: var(--color-on-surface); font-weight: 400; }
-.dp-info__dataset-header .dp-ds-status { width: fit-content; text-transform: uppercase; margin-bottom: 2px; font-size: 10px; letter-spacing: 0.434px; }
 .dp-ds-status { margin-top: 5px; padding: 0 6px; color: #004880; background: #d9d9dd; border-radius: 2px; font-size: 10px; font-weight: 500; line-height: 14px; text-transform: uppercase; }
 .dp-info__description .header .dp-icon-btn { opacity: 0; }
 .dp-info__description:hover .header .dp-icon-btn { opacity: 1; }
@@ -704,7 +692,6 @@
 .dp-id-badge__label { box-sizing: border-box; width: 22px; height: 18px; margin: -1px 0 -1px -1px; padding: 0; color: var(--color-on-primary); background: var(--color-primary); border-radius: 4px 0 0 4px; font-size: 10px; font-weight: 700; line-height: 18px; text-align: center; }
 .dp-id-badge__value { flex: 1; height: 16px; padding: 0 6px; overflow: hidden; background: var(--color-surface-container-high); border-radius: 0 4px 4px 0; font: 12px/16px SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace; white-space: nowrap; }
 .dp-id-badge__dots { margin-left: 2px; font-family: 'Times New Roman', serif; }
-.dp-info--dataset .dp-id-badge { width: 113px; border: 1px solid var(--color-outline-variant); }
 
 /* Results */
 .dp-results { position: absolute; bottom: 0; left: 0; z-index: 3; display: flex; flex-direction: column; width: 100%; height: 348px; background: var(--color-surface); }
@@ -754,7 +741,7 @@
 .dp-tabs button { height: 48px; padding: 0 16px; color: var(--color-on-surface-variant); background: transparent; border: 0; border-bottom: 2px solid transparent; cursor: pointer; font: 500 12px Heebo, sans-serif; }
 .dp-tabs button.active { color: var(--color-primary); border-bottom-color: var(--color-primary); }
 
-/* New dataset / pipeline dialogs: match the official 1248px dialog surface */
+/* New pipeline dialog: match the official 1248px dialog surface */
 .modal[aria-label^='CREATE NEW'] { max-width: min(96vw, 1248px); border: 1px solid var(--color-outline-variant); box-sizing: content-box; }
 .modal[aria-label^='CREATE NEW'] .modal__header h2 { margin-bottom: 32px; }
 .modal[aria-label^='CREATE NEW'] .modal__body { padding-bottom: 36px; }

@@ -57,7 +57,7 @@ fixed users モードでは `E2E_USERNAME` / `E2E_PASSWORD`（既定 `demo` / `d
 - `src/lib/api.ts`: ClearML API クライアントと Bearer 認証
 - `src/lib/auth.tsx`: ログイン状態と `auth.login` / `auth.logout`
 - `src/components/Layout.tsx`: サイドバー、ヘッダー、グローバル検索
-- `src/pages/`: dashboard、projects、experiments、models、reports、pipelines、serving、settings
+- `src/pages/`: dashboard、projects、experiments、models、reports、pipelines、settings
 - `nginx.conf`: SPA fallback、`/api` / `/files` プロキシ、セキュリティヘッダー。
   転送先は `CLEARML_WEB_API_UPSTREAM`(既定 `apiserver:8008`)と `CLEARML_WEB_FILES_UPSTREAM`(既定 `fileserver:8081`)で変えられる。
   `docker-entrypoint.sh` が `/tmp/nginx.conf` に書き出して起動する

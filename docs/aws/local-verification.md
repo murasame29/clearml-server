@@ -1,6 +1,6 @@
 # AWS 認証のローカル検証
 
-実 AWS のアカウントを使わずに、IRSA、DocumentDB(`MONGODB-AWS`)、ElastiCache の IAM 認証、S3 の認証、OpenSearch の SigV4 の流れをローカルのモックで端から端まで確かめる。モックは 1 組(moto と検証プロキシ)で、節は DocumentDB / ElastiCache / S3 / OpenSearch に分かれる。
+実 AWS のアカウントを使わずに、IRSA、DocumentDB(`MONGODB-AWS`)、ElastiCache の IAM 認証、OpenSearch の SigV4 の流れをローカルのモックで端から端まで確かめる。モックは 1 組(moto と検証プロキシ)で、節は DocumentDB / ElastiCache / OpenSearch に分かれる。
 
 ## モックの選定
 
@@ -10,7 +10,6 @@
 | 採用 | **使わない**(登録と token が要る) | **使う**(検証した版: 5.2.6.dev) |
 | STS | 提供される | `AssumeRoleWithWebIdentity`、`GetCallerIdentity` あり([STS](https://docs.getmoto.org/en/latest/docs/services/sts.html))。ロールが存在しなくても引き受けられる |
 | 署名の検証 | 未評価 | 既定では検証しない。`INITIAL_NO_AUTH_ACTION_COUNT` で IAM 風の検証を有効にできるが、判定するリクエスト数を事前に決める作りで、`AssumeRoleWithWebIdentity` も数に入る。引き受けが続く構成には向かない([IAM-like Access Control](https://docs.getmoto.org/en/latest/docs/iam.html)) |
-| S3 | あり | データ面あり(署名は検証しない) |
 | OpenSearch、ElastiCache、DocumentDB | 未評価(OpenSearch は起動時に実体を立てると文書にある) | 制御面のみ(クラスターの作成と参照の API。[OpenSearch](https://docs.getmoto.org/en/latest/docs/services/opensearch.html))。データ面(Mongo、Redis、OpenSearch の REST)は無い |
 | 発行した秘密鍵の参照 | | `GET /moto-api/data.json` の `iam.AccessKey` に `access_key_id` と `secret_access_key` が出る。検証プロキシがこれで署名を再計算する |
 
@@ -24,7 +23,6 @@ moto はデータ面を持たず、署名も検証しないため、検証側は
 
 ```
    アプリ ──(IRSA 環境変数 + 合成 JWT)──► sts(:5001)  ── 署名検証 ──► moto
-     │                                    s3 (:5002)  ── 署名検証 ──► moto   (秘密鍵は moto の data.json から取得)
      ├─ MONGODB-AWS ─► docdbproxy ──GetCallerIdentity を署名のまま転送──► sts ─► moto
      │                      └─ 認証後に中継 ──► mongo:8.0.15
      ├─ ElastiCache IAM ─► valkeyproxy(TLS、トークン検証)─► 認証後に中継 ──► valkey/valkey:8
@@ -33,7 +31,7 @@ moto はデータ面を持たず、署名も検証しないため、検証側は
 
 | 部品 | 場所 | 役割 |
 |---|---|---|
-| `sts`、`s3`、`es-sigv4` | `test/awsmock/sigv4proxy` | moto または OpenSearch の前で SigV4 のヘッダー署名を検証する。署名の不一致、15 分より古い・先のリクエスト、サービス名の違い、署名の無いリクエストを 403 にし、原因を `X-Amzn-ErrorType` に入れる。署名の無い `AssumeRoleWithWebIdentity` だけは通す(AWS と同じ)。`-region` でリージョン、`-check-session-token` で moto が発行したセッショントークン、`X-Amz-Content-Sha256` と本文の一致も検証する |
+| `sts`、`es-sigv4` | `test/awsmock/sigv4proxy` | moto または OpenSearch の前で SigV4 のヘッダー署名を検証する。署名の不一致、15 分より古い・先のリクエスト、サービス名の違い、署名の無いリクエストを 403 にし、原因を `X-Amzn-ErrorType` に入れる。署名の無い `AssumeRoleWithWebIdentity` だけは通す(AWS と同じ)。`-region` でリージョン、`-check-session-token` で moto が発行したセッショントークン、`X-Amz-Content-Sha256` と本文の一致も検証する |
 | `es-sigv4-short` | 同上 | `-max-credential-age 5s`。認証情報を最初に見てから 5 秒で `ExpiredToken` にする(moto は有効期限を公開しないため。SDK 側は `DurationSeconds=5` で引き受ける) |
 | `docdbproxy` | `test/awsmock/docdbproxy` | `MONGODB-AWS` の SASL 会話のサーバー側。クライアントが署名した `GetCallerIdentity` を STS(上の `sts`)へそのまま送らせ、返った ARN を許可リストと照合する。通ったら mongod に中継する。認証前は `hello` と SASL 以外を拒否する |
 | `valkeyproxy` | `test/awsmock/valkeyproxy` | TLS を終端し、`AUTH`/`HELLO` のパスワードを ElastiCache の IAM トークンとして検証する(下記)。通ったら Valkey に中継する |
@@ -95,7 +93,6 @@ test/awsmock/opensearch.sh down
 | | `TestValkeyRejectsReauthInsideMulti` | `MULTI` の中の `AUTH` が拒否される |
 | | `TestValkeyRejectsBadTokens` | 期限切れ(16 分前)、別サービス名、別リージョン、大文字のキャッシュ名、別のキャッシュ、別のユーザー、serverless の取り違え、署名の改ざん、トークンでない文字列を `WRONGPASS` で拒否する。正しいトークンは通る(対照) |
 | | `TestValkeyRejectsUnauthenticatedAndExpiredByServerClock` | 認証なしは `NOAUTH`、サーバー時計が 16 分進んだときは期限切れの扱い |
-| S3 | `TestS3DeleteWithIRSACredentials` | IRSA の認証情報でバケットを作り、オブジェクトを置き、async-delete の `S3Storage`(`use_credentials_chain`)で削除できる。秘密鍵が違う署名は拒否される |
 
 | OpenSearch | `TestOpenSearchSearchWithIRSAAndCredentialCache` | IRSA の認証情報で実 OpenSearch に索引と検索ができ、認証情報は再取得されず使い回される |
 | | `TestOpenSearchTemplatePathAndQuery` | クエリ文字列(`%20`)付きのテンプレート登録(ブートストラップと同じ経路)が署名検証を通る |
@@ -112,12 +109,11 @@ test/awsmock/opensearch.sh down
 
 実機で確かめた結果と、モックでは見つからなかった非互換(集計パイプライン形式の更新、text インデックスの `default_language` と重みの数)は [real-aws-verification.md](real-aws-verification.md) にある。
 
-- **IAM ポリシーの評価**。`elasticache:Connect`、`sts:AssumeRoleWithWebIdentity` のトラストポリシー、S3 のバケットポリシーは評価していない。署名と認証情報の正しさだけを確かめている。
+- **IAM ポリシーの評価**。`elasticache:Connect`、`sts:AssumeRoleWithWebIdentity` のトラストポリシーは評価していない。署名と認証情報の正しさだけを確かめている。
 - **DocumentDB の `$external` ユーザー**。許可リストの ARN 照合で代用した。ロールの権限(`readWrite`、`dbAdmin`)、8.0 での `MONGODB-AWS` の可否は確かめていない。STS の呼び出しは、実際は DocumentDB が行う。
 - **DocumentDB の機能差**。バックエンドは MongoDB 8.0.15 で、DocumentDB の欠落機能(`$$REMOVE` や `find` の `allowDiskUse` など)で失敗しない。互換モードは「代替の形が MongoDB で正しく動く」ことだけを確かめた。text インデックスの制限、クラスターエンドポイントとレプリカセット、並び順の保証は確かめていない。
 - **ElastiCache の 12 時間の切断**。時間を 5 秒に縮めた再現で、実際の 12 時間での挙動は確かめていない。トークンの検証は公開されている仕様(AWS のサンプルコード)から書いたもので、実サービスの検証ロジックとは別物。serverless の挙動(クラスターモード、データベース番号)は確かめていない。
 - **STS**。署名の時間窓(15 分)と署名そのものは、moto ではなく前段のプロキシが検証している。実 STS のスロットリングやリージョナルエンドポイントの違いは再現していない。認証情報の有効期限切れと更新は OpenSearch の流れで検証した(`es-sigv4-short`)。
-- **S3**。aws-chunked のストリーミング署名は、先頭の署名だけを検証する。
 
 ## CI に載せる案
 

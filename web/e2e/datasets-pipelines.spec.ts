@@ -7,15 +7,13 @@ const PASSWORD = process.env.E2E_PASSWORD ?? 'demo1234';
 
 const suffix = `${Date.now() % 1_000_000}`;
 const plRoot = `e2e-dp-pl-${suffix}`;
-const dsRoot = `e2e-dp-ds-${suffix}`;
 // A pipeline run needs a Kueue LocalQueue, which only the launcher creates in a cluster; name an existing queue here.
 const queueName = process.env.E2E_QUEUE_NAME ?? '';
 const pipelineName = 'e2e-flow';
 const renamedPipeline = 'e2e-flow-renamed';
-const datasetName = 'e2e-hello';
 
 const created: { roots: Set<string> } = { roots: new Set() };
-const ids = { runC: '', datasetProjectId: '' };
+const ids = { runC: '' };
 
 const project = async (name: string, systemTags: string[]) =>
   (await api<{ id: string }>('projects.create', { name, system_tags: systemTags, description: '' })).id;
@@ -49,34 +47,6 @@ async function seedPipeline(): Promise<{ projectId: string; runA: string; stepA:
 }
 
 
-async function seedDataset(): Promise<{ v1: string; v2: string }> {
-  created.roots.add(await project(dsRoot, []));
-  await project(`${dsRoot}/.datasets`, ['hidden']);
-  const projectId = await project(`${dsRoot}/.datasets/${datasetName}`, ['hidden', 'dataset']);
-  ids.datasetProjectId = projectId;
-  const make = async (name: string, comment: string) =>
-    (await api<{ id: string }>('tasks.create', { name, type: 'data_processing', project: projectId, system_tags: ['dataset'], comment })).id;
-  const v1 = await make('e2e ver 1', 'first version');
-  const v2 = await make('e2e ver 2', 'second version');
-  const struct = {
-    [v1]: { job_id: v1, status: 'completed', parents: [], job_size: 1000, file_count: 2 },
-    [v2]: { job_id: v2, status: 'completed', parents: [v1], job_size: 2000, file_count: 3 },
-  };
-  for (const id of [v1, v2]) {
-    await api('tasks.edit_configuration', {
-      task: id,
-      configuration: [
-        { name: 'Dataset Struct', type: 'json', value: JSON.stringify(struct) },
-        { name: 'Dataset Content', type: 'csv', value: 'File Name, File Size, Hash\ne2e-a.csv, 100, abc\ne2e-b.csv, 200, def\n' },
-      ],
-    });
-    await api('events.add', { task: id, type: 'log', msg: `e2e dataset log ${id}`, level: 'info', worker: 'e2e-worker' });
-    await api('tasks.started', { task: id });
-    await api('tasks.completed', { task: id, force: true });
-  }
-  return { v1, v2 };
-}
-
 async function signIn(page: Page): Promise<void> {
   await page.goto('/login');
   if (seed().loginMode === 'simple') {
@@ -101,7 +71,6 @@ async function openRowMenu(page: Page, name: string): Promise<void> {
 
 test.beforeAll(async () => {
   await seedPipeline();
-  await seedDataset();
 });
 
 test.afterAll(async () => {
@@ -110,18 +79,9 @@ test.afterAll(async () => {
   }
 });
 
-test('new dataset and new pipeline dialogs show the SDK snippets', async ({ page }) => {
+test('new pipeline dialog shows the SDK snippet', async ({ page }) => {
   await signIn(page);
-  await page.goto('/datasets');
-  await page.getByText('NEW DATASET', { exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('CREATE NEW DATASET')).toBeVisible();
-  await expect(dialog.getByText('clearml-data create --project DatasetProject --name HelloDataset')).toBeVisible();
-  await dialog.locator('[data-id=SDKTab]').click();
-  await expect(dialog.getByText('Dataset.create(')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Close dialog' }).click();
-  await expect(dialog).toBeHidden();
-
   await page.goto('/pipelines');
   await page.getByText('NEW PIPELINE', { exact: true }).click();
   await expect(dialog.getByText('CREATE NEW PIPELINE')).toBeVisible();
@@ -221,63 +181,4 @@ test('pipeline card menu: rename, tag, clone into a new run', async ({ page }) =
   await dialog.getByRole('button', { name: 'RUN' }).click();
   expect((await started).status()).toBe(200);
   await expect(page).toHaveURL(/\/pipelines\/[^/]+\/tasks\/[^/]+$/);
-});
-
-test('dataset versions: info, content, preview and console tabs', async ({ page }) => {
-  await signIn(page);
-  await page.goto('/datasets');
-  await card(page, datasetName).click();
-  await expect(page.getByText('e2e ver 1', { exact: true }).first()).toBeVisible();
-  await page.getByText('e2e ver 2', { exact: true }).first().click();
-  await expect(page.getByText('VERSION INFO')).toBeVisible();
-  await expect(page.getByText('second version')).toBeVisible();
-  await page.locator('[data-id=detailsButton]').click();
-  await page.getByRole('button', { name: 'CONTENT', exact: true }).click();
-  await expect(page.getByText('e2e-a.csv')).toBeVisible();
-  await page.getByRole('button', { name: 'CONSOLE', exact: true }).click();
-  await expect(page.getByText(/e2e dataset log/)).toBeVisible();
-  await page.getByRole('button', { name: 'PREVIEW', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'PREVIEW', exact: true })).toBeVisible();
-});
-
-test('dataset version menu publishes and dataset card renames then deletes', async ({ page }) => {
-  await signIn(page);
-  await page.goto('/datasets');
-  await card(page, datasetName).click();
-  await expect(page.getByText('VERSION INFO')).toBeVisible();
-  await page.locator('.dp-view-toggle--tasks .dp-toggle__button', { has: page.locator('.al-ico-table-view') }).click();
-  await expect(row(page, 'e2e ver 2')).toBeVisible();
-  const published = page.waitForResponse((response) => response.url().includes('tasks.publish_many'));
-  await row(page, 'e2e ver 2').click({ button: 'right' });
-  await page.locator('[data-id="Publish Option"]').click();
-  await page.getByRole('dialog').getByRole('button', { name: /publish/i }).click();
-  expect((await published).status()).toBe(200);
-  await expect(row(page, 'e2e ver 2')).toContainText('Published');
-
-  await page.goto('/datasets');
-  await card(page, datasetName).getByTitle('Card menu').click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Rename', 'Add Tag', 'Delete']);
-  await page.locator('[data-id=renameButton]').click();
-  await page.locator('.dp-card input').first().fill('e2e-hello-renamed');
-  await page.keyboard.press('Enter');
-  await expect(card(page, 'e2e-hello-renamed')).toBeVisible();
-
-  await card(page, 'e2e-hello-renamed').getByTitle('Card menu').click();
-  await page.locator('[data-id=deleteButton]').click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('DELETE DATASET')).toBeVisible();
-  await dialog.getByRole('button', { name: 'DELETE' }).click();
-  await expect(dialog.getByText(/non-empty datasets/)).toBeVisible();
-  await dialog.getByRole('button', { name: 'CANCEL' }).click();
-
-  // The server only deletes a dataset once all its versions are archived.
-  const versions = await api<{ tasks: { id: string }[] }>('tasks.get_all_ex', { project: [ids.datasetProjectId], search_hidden: true, only_fields: ['name'] });
-  await api('tasks.archive_many', { ids: versions.tasks.map((task) => task.id) });
-  await page.reload();
-  await card(page, 'e2e-hello-renamed').getByTitle('Card menu').click();
-  await page.locator('[data-id=deleteButton]').click();
-  await dialog.getByRole('button', { name: 'DELETE' }).click();
-  await expect(card(page, 'e2e-hello-renamed')).toHaveCount(0);
-  await expectDeleted('projects.get_by_id', { project: ids.datasetProjectId });
-  for (const version of versions.tasks) await expectDeleted('tasks.get_by_id', { task: version.id });
 });

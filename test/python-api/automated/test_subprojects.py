@@ -12,27 +12,6 @@ from apiserver.tests.automated import TestService, api_base_url
 
 
 class TestSubProjects(TestService):
-    def test_dataset_stats(self):
-        project = self._temp_project(name="Dataset test", system_tags=["dataset"])
-        res = self.api.organization.get_entities_count(
-            datasets={"system_tags": ["dataset"]}, allow_public=False,
-        )
-        self.assertEqual(res.datasets, 1)
-
-        task = self._temp_task(project=project)
-        data = self.api.projects.get_all_ex(
-            id=[project], include_dataset_stats=True
-        ).projects[0]
-        self.assertIsNone(data.dataset_stats)
-
-        self.api.tasks.edit(
-            task=task, runtime={"ds_file_count": 2, "ds_total_size": 1000}
-        )
-        data = self.api.projects.get_all_ex(
-            id=[project], include_dataset_stats=True
-        ).projects[0]
-        self.assertEqual(data.dataset_stats, {"file_count": 2, "total_size": 1000})
-
     def test_query_children_system_tags(self):
         test_root_name = "TestQueryChildrenTags"
         test_root = self._temp_project(name=test_root_name)
@@ -147,19 +126,9 @@ class TestSubProjects(TestService):
     def test_query_children(self):
         test_root_name = "TestQueryChildren"
         test_root = self._temp_project(name=test_root_name)
-        dataset_tags = ["hello", "world"]
-        dataset_project = self._temp_project(
-            name=f"{test_root_name}/Project1/Dataset",
-            system_tags=["dataset"],
-            tags=dataset_tags,
-        )
-        self._temp_task(
-            name="dataset task",
-            type="data_processing",
-            system_tags=["dataset"],
-            project=dataset_project,
-        )
-        self._temp_task(name="regular task", project=dataset_project)
+        regular_project = self._temp_project(name=f"{test_root_name}/Project1")
+        self._temp_task(name="regular task", project=regular_project)
+        self._temp_task(name="regular task", project=regular_project)
         pipeline_project = self._temp_project(
             name=f"{test_root_name}/Project2/Pipeline", system_tags=["pipeline"]
         )
@@ -186,7 +155,7 @@ class TestSubProjects(TestService):
                 2 if p.basename in ("Project1", "Project2") else 1,
             )
 
-        for i, type_ in enumerate(("dataset", "pipeline", "report")):
+        for i, type_ in enumerate(("pipeline", "report"), start=1):
             projects = self.api.projects.get_all_ex(
                 parent=[test_root],
                 children_type=type_,
@@ -196,15 +165,8 @@ class TestSubProjects(TestService):
             ).projects
             self.assertEqual({p.basename for p in projects}, {f"Project{i+1}"})
             p = projects[0]
-            if type_ in ("dataset",):
-                self.assertEqual(p.own_datasets, 1)
-                self.assertIsNone(p.get("own_tasks"))
-                self.assertEqual(p.stats.datasets.count, 1)
-                self.assertEqual(p.stats.datasets.tags, dataset_tags)
-            else:
-                self.assertEqual(p.own_tasks, 0)
-                self.assertIsNone(p.get("own_datasets"))
-                self.assertEqual(p.stats.active.total_tasks, 1)
+            self.assertEqual(p.own_tasks, 0)
+            self.assertEqual(p.stats.active.total_tasks, 1)
 
     def test_project_aggregations(self):
         """This test requires user with user_auth_only... credentials in db"""

@@ -1,14 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { arrowBetween, type Arrow, type DagItem } from './dag';
-import { durationLabel, timeAgo } from './ui';
-import type { Kind } from './kinds';
-import { scaleBytes } from '../../../lib/format';
-
-function formatSize(bytes?: number | null): string {
-  if (bytes == null) return '';
-  const { value, unit } = scaleBytes(bytes);
-  return `${Math.round(value * 100) / 100} ${unit}`;
-}
+import { durationLabel } from './ui';
 
 function PipelineStep({ item, selected, onOpenConsole, onExpand }: { item: DagItem; selected: boolean; onOpenConsole: () => void; onExpand: () => void }) {
   const data = item.data;
@@ -46,27 +38,8 @@ function PipelineStep({ item, selected, onOpenConsole, onExpand }: { item: DagIt
   );
 }
 
-function DatasetStep({ item, selected, onOpenConsole }: { item: DagItem; selected: boolean; onOpenConsole: () => void }) {
-  const data = item.data;
-  const status = data.status || 'pending';
-  const label = `${data.name ?? item.name}${data.version ? ` v${data.version}` : ''}`;
-  return (
-    <div className={`dp-step dp-step--dataset${selected ? ' selected' : ''}`} data-status={status} data-id="processSteps">
-      <div className="dp-step__title">
-        <div className="dp-step__name" title={label}>{label}</div>
-        <button type="button" className="dp-step__btn dp-step__console al-icon al-ico-console" data-id="consoleIcon" title="Details" onClick={(event) => { event.stopPropagation(); onOpenConsole(); }} />
-      </div>
-      <div className="dp-step__footer dp-step__footer--dataset">
-        {data.job_size ? <div>{formatSize(data.job_size)}</div> : <div />}
-        {data.last_update ? <div className="dp-step__upload"><span className="al-icon al-ico-upload sm" data-id="uploadIcon" />{timeAgo(data.last_update * 1000)}</div> : null}
-      </div>
-    </div>
-  );
-}
-
 /** Pipeline DAG with draggable scrolling and step arrows. */
 export function Diagram({
-  kind,
   rows,
   selectedId,
   extended,
@@ -76,7 +49,6 @@ export function Diagram({
   onOpenLog,
   onExpandStage,
 }: {
-  kind: Kind;
   rows: DagItem[][];
   selectedId?: string;
   extended: boolean;
@@ -93,7 +65,7 @@ export function Diagram({
   const [arrows, setArrows] = useState<Arrow[]>([]);
   const [width, setWidth] = useState(4000);
   const flat = useMemo(() => rows.flat(), [rows]);
-  const stepWidth = kind === 'datasets' ? 220 : 200;
+  const stepWidth = 200;
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -177,7 +149,7 @@ export function Diagram({
         <div className="dp-level" key={rowIndex} style={{ width }}>
           {row.map((item) => (
             <div
-              className={`dp-step-host${kind === 'datasets' ? ' dp-step-host--dataset' : ''}`}
+              className="dp-step-host"
               key={item.id}
               ref={(element) => {
                 if (element) hostRefs.current.set(item.stepId, element);
@@ -188,11 +160,7 @@ export function Diagram({
                 if (selectedId !== item.id) onSelect(item);
               }}
             >
-              {kind === 'datasets' ? (
-                <DatasetStep item={item} selected={selectedId === item.id} onOpenConsole={() => onOpenLog(item)} />
-              ) : (
-                <PipelineStep item={item} selected={selectedId === item.id} onOpenConsole={() => onOpenLog(item)} onExpand={() => onExpandStage?.(item)} />
-              )}
+              <PipelineStep item={item} selected={selectedId === item.id} onOpenConsole={() => onOpenLog(item)} onExpand={() => onExpandStage?.(item)} />
             </div>
           ))}
         </div>

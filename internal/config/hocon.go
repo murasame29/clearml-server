@@ -186,7 +186,6 @@ func applyDirectHOCONAliases(values map[string]any) {
 	setDirect("CLEARML_REDIS_SERVICE_HOST", "hosts", "redis", "apiserver", "host")
 	setDirect("CLEARML_REDIS_SERVICE_PORT", "hosts", "redis", "apiserver", "port")
 	setDirect("CLEARML_REDIS_APISERVER_DB", "hosts", "redis", "apiserver", "db")
-	setDirect("CLEARML_REDIS_WORKERS_DB", "hosts", "redis", "workers", "db")
 	setDirect("CLEARML_FILESERVER_LISTEN_IP", "fileserver", "listen", "ip")
 	setDirect("CLEARML_FILESERVER_LISTEN_PORT", "fileserver", "listen", "port")
 	setDirect("CLEARML_UPLOAD_FOLDER", "fileserver", "upload", "folder")
@@ -199,15 +198,9 @@ func applyDirectHOCONAliases(values map[string]any) {
 	setDirect("CLEARML_ELASTIC_AWS_SERVICE", "hosts", "elastic", "auth", "service")
 	if !envIsSet("CLEARML_ELASTIC_SERVICE_HOST") {
 		setDirect("CLEARML_ELASTIC_EVENTS_URL", "hosts", "elastic", "events", "url")
-		setDirect("CLEARML_ELASTIC_WORKERS_URL", "hosts", "elastic", "workers", "url")
 		if hosts, ok := lookupHOCON(values, "hosts", "elastic", "events", "hosts"); ok {
 			if url := elasticURL(hosts); url != "" {
 				setEnvDefault("CLEARML_ELASTIC_EVENTS_URL", url)
-			}
-		}
-		if hosts, ok := lookupHOCON(values, "hosts", "elastic", "workers", "hosts"); ok {
-			if url := elasticURL(hosts); url != "" {
-				setEnvDefault("CLEARML_ELASTIC_WORKERS_URL", url)
 			}
 		}
 	}

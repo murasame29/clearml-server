@@ -315,10 +315,6 @@ func TestStatsFilter(t *testing.T) {
 		!reflect.DeepEqual(f["tags"], []any{"t"}) {
 		t.Fatalf("pipeline filter %v", f)
 	}
-	f, hidden = statsFilter(nil, "dataset", nil, nil, true)
-	if !hidden || len(f) != 0 {
-		t.Fatalf("dataset filter %v", f)
-	}
 	f, _ = statsFilter(map[string]any{"a": []any{"b"}}, "report", nil, nil, false)
 	if len(f) != 1 {
 		t.Fatalf("explicit filter must win: %v", f)

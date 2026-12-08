@@ -6,16 +6,13 @@ const rules: [RegExp, () => Promise<unknown>][] = [
   [/^\/dashboard/, () => import('../pages/DashboardPage')],
   [/^\/projects\//, () => import('../routes/ProjectRoutes')],
   [/^\/reports/, () => import('../routes/ReportsRoutes')],
-  [/^\/datasets/, () => import('../routes/DatasetsRoutes')],
   [/^\/pipelines/, () => import('../routes/PipelinesRoutes')],
-  [/^\/endpoints/, () => import('../routes/EndpointsRoutes')],
   [/^\/settings/, () => import('../pages/SettingsPage')],
   [/\/tasks\/[^/]+\/(output\/)?scalars/, () => import('../features/task-detail/ScalarsTab')],
   [/\/tasks\/[^/]+\/(output\/)?plots/, () => import('../features/task-detail/PlotsTab')],
   [/\/compare-(tasks|experiments)/, () => import('../features/compare/ComparePage')],
   [/\/compare-(tasks|experiments)[^/]*\/scalars\/graph/, () => import('../features/compare/ScalarGraphs')],
   // Screens that draw plotly charts on first paint.
-  [/\/tasks\/[^/]+\/(output\/)?(scalars|plots)|\/compare-[^/]*\/(scalars\/graph|plots|hyper-params\/graph)|\/overview$|\/workloads$|^\/endpoints/, () => import('plotly.js-dist-min')],
 ];
 
 /** Begins loading the code for `path` without waiting for it. */
