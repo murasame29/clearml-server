@@ -3,35 +3,35 @@
 
 @font-face {
   font-family: 'Heebo';
-  src: url('/assets/fonts/Heebo-Light.ttf') format('truetype');
+  src: url('./fonts/Heebo-Light.woff2') format('woff2');
   font-weight: 300;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: 'Heebo';
-  src: url('/assets/fonts/Heebo-Regular.ttf') format('truetype');
+  src: url('./fonts/Heebo-Regular.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: 'Heebo';
-  src: url('/assets/fonts/Heebo-Medium.ttf') format('truetype');
+  src: url('./fonts/Heebo-Medium.woff2') format('woff2');
   font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: 'Heebo';
-  src: url('/assets/fonts/Heebo-Bold.ttf') format('truetype');
+  src: url('./fonts/Heebo-Bold.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: 'trains';
-  src: url('/assets/fonts/trains.ttf?jgwk6g') format('truetype');
+  src: url('./fonts/trains.woff2') format('woff2');
   font-weight: normal;
   font-style: normal;
   font-display: block;

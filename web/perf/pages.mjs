@@ -56,11 +56,14 @@ async function measure(browser, state, spec) {
   await cdp.send('Performance.enable');
   let bytes = 0;
   let jsBytes = 0;
+  let fontBytes = 0;
+  let fontCount = 0;
   const types = new Map();
   cdp.on('Network.responseReceived', (e) => types.set(e.requestId, e.type));
   cdp.on('Network.loadingFinished', (e) => {
     bytes += e.encodedDataLength;
     if (types.get(e.requestId) === 'Script') jsBytes += e.encodedDataLength;
+    if (types.get(e.requestId) === 'Font') { fontBytes += e.encodedDataLength; fontCount++; }
   });
   const started = Date.now();
   await page.goto(`${base}${spec.path}`, { waitUntil: 'load' });
@@ -76,9 +79,10 @@ async function measure(browser, state, spec) {
       longTasks: lt.length, tbtMs: lt.reduce((s, [, d]) => s + Math.max(0, d - 50), 0),
       lastLongTaskEndMs: lt.length ? Math.max(...lt.map(([s, d]) => s + d)) : 0,
       domNodes: document.getElementsByTagName('*').length,
+      fontsEndMs: Math.max(0, ...performance.getEntriesByType('resource').filter((r) => /\.(?:woff2?|ttf)(?:\?|$)/.test(r.name)).map((r) => r.responseEnd)),
     };
   });
-  const result = { ...(await read()), networkIdleMs, transferKiB: bytes / 1024, scriptKiB: jsBytes / 1024 };
+  const result = { ...(await read()), networkIdleMs, transferKiB: bytes / 1024, scriptKiB: jsBytes / 1024, fontKiB: fontBytes / 1024, fontCount };
   if (spec.scroll) {
     await page.evaluate(() => { window.__perf.frames.length = 0; });
     await page.mouse.move(720, 500);
