@@ -16,7 +16,7 @@ Local verification (what was run, and what it cannot show) is in [local-verifica
 
 With `sigv4`, credentials come from `config.LoadDefaultConfig` of aws-sdk-go-v2. On EKS with IRSA the pod needs `AWS_ROLE_ARN` and `AWS_WEB_IDENTITY_TOKEN_FILE` (injected by the service account annotation) and a region (`AWS_REGION` or the setting above). The credential cache refreshes before expiry, so no restart is needed.
 
-The IAM role needs `es:ESHttpGet`, `es:ESHttpPost`, `es:ESHttpPut`, `es:ESHttpHead` and `es:ESHttpDelete` on `arn:aws:es:<region>:<account>:domain/<name>/*`. If fine-grained access control is on, the role also has to be mapped to a backend role that may manage index templates and the `events-*`, `queue_metrics_*`, `worker_stats_*` and `serving_stats_*` indices. Neither the IAM evaluation nor the domain access policy was exercised locally.
+The IAM role needs `es:ESHttpGet`, `es:ESHttpPost`, `es:ESHttpPut`, `es:ESHttpHead` and `es:ESHttpDelete` on `arn:aws:es:<region>:<account>:domain/<name>/*`. If fine-grained access control is on, the role also has to be mapped to a backend role that may manage index templates and the `events-*`, `queue_metrics_*` and `worker_stats_*` indices. Neither the IAM evaluation nor the domain access policy was exercised locally.
 
 ## Client decision
 

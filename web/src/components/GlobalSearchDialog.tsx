@@ -7,7 +7,7 @@ import { formatRelative } from '../lib/format';
 import { routes } from '../lib/routes';
 
 // Port of the official dashboard-search dialog (dashboard-search.effects.ts).
-type TabId = 'projects' | 'datasets' | 'tasks' | 'models' | 'pipelines' | 'reports' | 'endpoints';
+type TabId = 'projects' | 'datasets' | 'tasks' | 'models' | 'pipelines' | 'reports';
 
 type Result = { id: string; name: string; path?: string; updated?: string; user?: string; link: string; icon: string };
 
@@ -21,7 +21,6 @@ const tabs: { id: TabId; label: string }[] = [
   { id: 'models', label: 'MODELS' },
   { id: 'pipelines', label: 'PIPELINES' },
   { id: 'reports', label: 'REPORTS' },
-  { id: 'endpoints', label: 'ENDPOINTS' },
 ];
 
 function escapeRegex(value: string): string {
@@ -80,22 +79,6 @@ async function search(tab: TabId, query: string, regExp: boolean, users: string[
       });
       return (data.tasks ?? []).map((item) => fromTask(item, routes.report(item.id), 'al-ico-reports'));
     }
-    case 'endpoints': {
-      const data = await api<{ endpoints?: { id?: string; endpoint?: string; url?: string; model?: string; last_update?: string }[] }>('serving.get_endpoints', {});
-      const pattern = query ? safeRegExp(regExp ? query : escapeRegex(query)) : null;
-      return (data.endpoints ?? [])
-        .filter((item) => !pattern || pattern.test(item.endpoint ?? '') || pattern.test(item.model ?? ''))
-        .slice(0, PAGE_SIZE)
-        .map((item) => ({ id: item.id ?? item.endpoint ?? '', name: item.endpoint ?? '', path: item.model, updated: item.last_update, link: '/endpoints/active', icon: 'al-ico-model-endpoints' }));
-    }
-  }
-}
-
-function safeRegExp(source: string): RegExp | null {
-  try {
-    return new RegExp(source, 'i');
-  } catch {
-    return null;
   }
 }
 
@@ -106,7 +89,6 @@ const viewAll: Record<TabId, (query: string) => string> = {
   models: () => routes.models(),
   pipelines: () => '/pipelines',
   reports: () => '/reports',
-  endpoints: () => '/endpoints/active',
 };
 
 type User = { id: string; name: string };
