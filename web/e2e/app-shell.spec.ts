@@ -3,9 +3,6 @@ import { api, seed, apiAs } from './api';
 import type { Preferences } from '../src/lib/preferences';
 import { signIn } from './auth';
 
-const PROTO = { cookies: [], origins: [] };
-
-
 async function reactPrefs(page: Page): Promise<Partial<Preferences>> {
   const data = await apiAs<{ preferences: Record<string, Partial<Preferences> | undefined> }>(page, 'users.get_preferences', {});
   return data.preferences.react_web ?? {};
@@ -51,61 +48,6 @@ test('s3:// media asks for credentials and is signed once they are saved', async
   } finally {
     await setReactPrefs(page, before);
   }
-});
-
-test.describe('first login', () => {
-  test.use({ storageState: PROTO });
-
-  test('shows the welcome dialog once, then pro tips after the cooldown', async ({ page }) => {
-    await signIn(page);
-    // The official first-login flag is a missing `version` in the server-side preferences.
-    await apiAs(page, 'users.set_preferences', { preferences: { version: null }, return_updated: false });
-    await page.evaluate(() => { localStorage.removeItem('firstLogin'); localStorage.removeItem('nextTimeToShowTips'); });
-    await page.reload();
-    const welcome = page.getByRole('dialog', { name: 'Welcome to ClearML' });
-    await expect(welcome).toBeVisible();
-    await expect(welcome.getByText('Browse "Pro Tips" in the Help menu')).toBeVisible();
-    await welcome.getByRole('button', { name: 'GET STARTED' }).click();
-    await expect(page.getByRole('dialog', { name: 'Getting Started' })).toBeVisible();
-    await expect(page.getByText('pip install clearml')).toBeVisible();
-    await page.getByRole('button', { name: 'Close dialog' }).click();
-
-    await page.reload();
-    await expect(page.getByRole('button', { name: 'Help' })).toBeVisible();
-    await expect(page.getByRole('dialog', { name: 'Welcome to ClearML' })).toHaveCount(0);
-    // Tips appear about a second after a route change, with the opt-out checkbox of the automatic variant.
-    await page.getByRole('link', { name: 'Projects' }).click();
-    await expect(page.getByText('1 / ')).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByLabel("Don't show again")).toBeVisible();
-    await page.getByRole('button', { name: 'Close dialog' }).click();
-    expect(await page.evaluate(() => localStorage.getItem('nextTimeToShowTips'))).not.toBeNull();
-    await page.getByRole('link', { name: 'Pipelines' }).click();
-    await page.waitForTimeout(2000);
-    await expect(page.getByText('1 / ')).toHaveCount(0);
-  });
-});
-
-test.describe('pro tips preference', () => {
-  test.use({
-    storageState: { cookies: [], origins: [{ origin: new URL(process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173').origin, localStorage: [{ name: 'firstLogin', value: '1' }] }] },
-  });
-
-  test("'Don't show again' stores the Settings preference and stops the popup", async ({ page }) => {
-    await signIn(page);
-    const before = await reactPrefs(page);
-    try {
-      await expect(page.getByText('1 / ')).toBeVisible({ timeout: 10_000 });
-      await page.getByLabel("Don't show again").check();
-      await page.getByRole('button', { name: 'Close dialog' }).click();
-      await expect.poll(async () => (await reactPrefs(page)).hideProTips).toBe(true);
-      await page.evaluate(() => localStorage.removeItem('nextTimeToShowTips'));
-      await page.getByRole('link', { name: 'Projects' }).click();
-      await page.waitForTimeout(2000);
-      await expect(page.getByText('1 / ')).toHaveCount(0);
-    } finally {
-      await setReactPrefs(page, before);
-    }
-  });
 });
 
 test('leaving the report editor with unsaved changes asks for confirmation', async ({ page }) => {

@@ -2,14 +2,6 @@ import { defineConfig, devices } from '@playwright/test';
 
 const useDevServer = !process.env.E2E_BASE_URL;
 const baseURL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173';
-// Suppress the official first-login welcome dialog and periodic pro tips (app-shell.spec.ts opts back in).
-const quietStorage = {
-  cookies: [],
-  origins: [{ origin: new URL(baseURL).origin, localStorage: [
-    { name: 'firstLogin', value: '1' },
-    { name: 'nextTimeToShowTips', value: new Date(Date.now() + 864e5).toISOString() },
-  ] }],
-};
 
 export default defineConfig({
   testDir: './e2e',
@@ -23,7 +15,6 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
   use: {
     baseURL,
-    storageState: quietStorage,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

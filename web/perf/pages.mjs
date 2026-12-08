@@ -47,10 +47,6 @@ async function signIn(browser) {
 
 async function measure(browser, state, spec) {
   const context = await browser.newContext({ storageState: state, viewport: { width: 1440, height: 1000 } });
-  await context.addInitScript(() => {
-    localStorage.setItem('firstLogin', '1');
-    localStorage.setItem('nextTimeToShowTips', new Date(Date.now() + 864e5).toISOString());
-  });
   await context.addInitScript(init);
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);

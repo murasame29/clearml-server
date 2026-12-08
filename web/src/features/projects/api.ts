@@ -64,6 +64,7 @@ export function useProjectsPage(query: ProjectsQuery) {
       const filterTags = tags.length > 0;
       const data = await api<{ projects: ProjectRow[]; scroll_id?: string }>('projects.get_all_ex', {
         ...(filterTags ? { filters: { tags: tagFilters(tags, tagsAll) } } : {}),
+        allow_public: false,
         stats_for_state: 'active',
         include_stats: true,
         ...(statsFilter ? { include_stats_filter: statsFilter } : {}),

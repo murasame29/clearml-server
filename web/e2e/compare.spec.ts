@@ -108,13 +108,22 @@ test('add tasks dialog apply updates the ids in the URL', async ({ page }) => {
 });
 
 test('selecting tasks in the list and pressing COMPARE opens the compare page', async ({ page }) => {
-  await page.goto(`/projects/${state.project}/tasks`);
-  for (const name of [MNIST, TENSORBOARD]) {
-    await page.locator('tbody tr', { hasText: name }).first().locator('[role="checkbox"]').first().click();
+  // Example tasks are never listed, so the list needs tasks of its own.
+  const suffix = `${Date.now()}`;
+  const project = await api<{ id: string }>('projects.create', { name: `e2e-compare-${suffix}` });
+  const names = [`e2e-compare-a-${suffix}`, `e2e-compare-b-${suffix}`];
+  const ids = await Promise.all(names.map(async (name) => (await api<{ id: string }>('tasks.create', { name, type: 'training', project: project.id })).id));
+  try {
+    await page.goto(`/projects/${project.id}/tasks`);
+    for (const name of names) {
+      await page.locator('tbody tr', { hasText: name }).first().locator('[role="checkbox"]').first().click();
+    }
+    await page.locator('[data-id="footer-compare"]').click();
+    await expect(page).toHaveURL(new RegExp(`compare-tasks;ids=.*(${ids[0]}|${ids[1]})`));
+    await expect(page.locator('[data-id="experimentLegend"]')).toHaveCount(2);
+  } finally {
+    await api('projects.delete', { project: project.id, force: true, delete_contents: true });
   }
-  await page.locator('[data-id="footer-compare"]').click();
-  await expect(page).toHaveURL(new RegExp(`compare-tasks;ids=.*(${idOf(MNIST)}|${idOf(TENSORBOARD)})`));
-  await expect(page.locator('[data-id="experimentLegend"]')).toHaveCount(2);
 });
 
 test('scalar graph viewer opens from the compare graphs', async ({ page }) => {

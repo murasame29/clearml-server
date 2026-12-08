@@ -53,6 +53,7 @@ function useRecentTasks(userId?: string) {
       type: ['__$not', 'annotation_manual', '__$not', 'annotation', '__$not', 'dataset_import'],
       only_fields: ['type', 'status', 'created', 'name', 'id', 'last_update', 'started', 'project.name'],
       system_tags: ['-archived', '-pipeline'],
+      allow_public: false,
       ...(userId ? { user: [userId] } : {}),
     })).tasks ?? [],
   });

@@ -37,7 +37,7 @@ test('task detail: edit a draft task end to end', async ({ page }) => {
     const source = page.locator('.td-editable').filter({ hasText: 'SOURCE CODE' });
     await source.hover();
     await source.locator('[data-id="editSectionButton"]').click();
-    await page.locator('[data-id="repositoryField"]').fill('https://github.com/allegroai/clearml.git');
+    await page.locator('[data-id="repositoryField"]').fill('https://github.com/example/ml.git');
     await page.locator('[data-id="scriptPathField"]').fill('train.py');
     await source.locator('[data-id="SaveButton"]').click();
     await expect(page.getByText('train.py')).toBeVisible();

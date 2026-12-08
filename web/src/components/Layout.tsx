@@ -4,14 +4,11 @@ import { useAuth } from '../lib/auth';
 import { useTheme, type ThemeChoice } from '../lib/theme';
 import { setShowOnlyUserWork, useShowOnlyUserWork } from '../lib/workScope';
 import { Modal } from './ui';
-import { GettingStartedDialog, ProTipsDialog } from './HelpDialogs';
+import { GettingStartedDialog } from './HelpDialogs';
 import { AppShell } from '../features/app/AppShell';
 import { GlobalSearchDialog } from './GlobalSearchDialog';
 import { hasProjectTabs, parseScope, ProjectBreadcrumbs, ProjectTabs } from './ProjectHeader';
 import { containsTarget } from '../lib/dom';
-
-const SLACK_LINK = 'https://joinslack.clear.ml';
-const ENTERPRISE_LINK = 'https://clear.ml/pricing';
 
 const sideItems = [
   { to: '/dashboard', label: 'Projects', iconClass: 'al-ico-projects', matches: ['/dashboard', '/projects', '/reports', '/experiments', '/models'] },
@@ -24,16 +21,6 @@ const settingsNames: Record<string, string> = {
   'webapp-configuration': 'Configuration',
   'workspace-configuration': 'Workspace',
 };
-
-type HelpItem = { label: string; icon: string; href?: string; action?: 'setup' | 'tips' };
-
-const helpItems: HelpItem[] = [
-  { label: 'ClearML Python Package setup', icon: 'al-ico-code-file', action: 'setup' },
-  { label: 'ClearML on Youtube', icon: 'al-ico-youtube', href: 'https://www.youtube.com/c/ClearML' },
-  { label: 'Online Documentation', icon: 'al-ico-documentation', href: 'https://clear.ml/docs' },
-  { label: 'Pro Tips', icon: 'al-ico-tips', action: 'tips' },
-  { label: 'Contact Us', icon: 'al-ico-email', href: 'mailto:support@clear.ml' },
-];
 
 function pathMatches(pathname: string, paths: string[]): boolean {
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
@@ -135,12 +122,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [helpDialog, setHelpDialog] = useState<'setup' | 'tips' | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
   const userMenuRef = useDismiss(userMenuOpen, () => setUserMenuOpen(false));
-  const helpRef = useDismiss(helpOpen, () => setHelpOpen(false));
 
   useTheme();
 
@@ -174,11 +159,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               aria-label={item.label}
             />
           ))}
-          <a className="item al-ico-enterprise-rocket lm" href={ENTERPRISE_LINK} target="_blank" rel="noreferrer" title="Explore ClearML Enterprise" aria-label="Explore ClearML Enterprise" />
         </nav>
-        <div className="account">
-          <a className="item" href={SLACK_LINK} target="_blank" rel="noreferrer" title="Community support on Slack" aria-label="Community support on Slack"><i className="i-slack-mark-color" /></a>
-        </div>
       </aside>
       <div className="app-container">
         <header className="sm-header">
@@ -199,24 +180,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <button className="menu-trigger" aria-label="Search all" title="Search all [ctrl + k]" onClick={() => setSearchOpen(true)}>
                 <span className="al-ico-search menu-icon" />
               </button>
-              <div className="user-menu" ref={helpRef}>
-                <button className="menu-trigger" aria-label="Help" aria-haspopup="menu" aria-expanded={helpOpen} onClick={() => setHelpOpen((open) => !open)}>
-                  <span className="al-ico-help-outlined menu-icon" />
-                </button>
-                {helpOpen ? (
-                  <div className="user-menu__popover" role="menu">
-                    {helpItems.map((item) => (item.href ? (
-                      <a key={item.label} role="menuitem" className="menu-item" href={item.href} target={item.href.startsWith('mailto:') ? undefined : '_blank'} rel="noreferrer" onClick={() => setHelpOpen(false)}>
-                        <span className={`${item.icon} menu-icon`} /> {item.label}
-                      </a>
-                    ) : (
-                      <button key={item.label} role="menuitem" onClick={() => { setHelpOpen(false); setHelpDialog(item.action ?? null); }}>
-                        <span className={`${item.icon} menu-icon`} /> {item.label}
-                      </button>
-                    )))}
-                  </div>
-                ) : null}
-              </div>
+              <button className="menu-trigger" aria-label="Help" title="ClearML Python Package setup" onClick={() => setSetupOpen(true)}>
+                <span className="al-ico-help-outlined menu-icon" />
+              </button>
               <div className="user-menu" ref={userMenuRef}>
                 <button className="menu-trigger" onClick={() => setUserMenuOpen((open) => !open)} aria-haspopup="menu" aria-expanded={userMenuOpen} aria-label="User menu">
                   <span className="user-icon"><span className="al-ico-account" /></span>
@@ -241,8 +207,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </header>
         <main className="main-router">{children}</main>
       </div>
-      {helpDialog === 'setup' ? <GettingStartedDialog onClose={() => setHelpDialog(null)} /> : null}
-      {helpDialog === 'tips' ? <ProTipsDialog onClose={() => setHelpDialog(null)} /> : null}
+      {setupOpen ? <GettingStartedDialog onClose={() => setSetupOpen(false)} /> : null}
       {appearanceOpen ? <AppearanceDialog onClose={() => setAppearanceOpen(false)} /> : null}
       {searchOpen ? <GlobalSearchDialog onClose={() => setSearchOpen(false)} /> : null}
       <AppShell />

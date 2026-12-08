@@ -32,7 +32,7 @@ function anyFilter(query: string, regExp: boolean, fields: string[]) {
 
 async function search(tab: TabId, query: string, regExp: boolean, users: string[]): Promise<Result[]> {
   const userFilter = users.length ? { user: users } : {};
-  const common = { page: 0, page_size: PAGE_SIZE };
+  const common = { page: 0, page_size: PAGE_SIZE, allow_public: false };
   const fromProject = (item: Entity, link: string, icon: string): Result => ({
     id: item.id, name: item.basename || item.name || item.id, path: item.name, updated: item.last_update ?? item.created, user: item.user?.name, link, icon,
   });

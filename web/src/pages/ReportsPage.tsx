@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, ErrorBanner, Loading, useDebouncedValue } from '../components/ui';
 import { useAuth } from '../lib/auth';
-import { usePreferences } from '../lib/preferences';
 import { routes } from '../lib/routes';
 import { useShowOnlyUserWork } from '../lib/workScope';
 import { CardSearch, EMPTY_FILTERS, FilterMenu, SortMenu, nextSort, type CardFilters, type SortState } from '../features/projects/ListHeader';
@@ -52,7 +51,6 @@ export function ReportsPage({ nested = false }: { nested?: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const onlyMine = useShowOnlyUserWork();
-  const [prefs] = usePreferences();
   const invalidate = useInvalidateReports();
   const archive = searchParams.get('archive') === 'true';
 
@@ -74,7 +72,6 @@ export function ReportsPage({ nested = false }: { nested?: boolean }) {
     status: filters.status,
     tags: filters.tags,
     tagsAll: filters.tagsAll,
-    hideExamples: prefs.hideExamples,
     enabled: !nested,
   });
   const nestedList = useReportProjectsPage({

@@ -4,8 +4,6 @@ import { CodeBlock, Checkbox } from './ui';
 import { KINDS, type Kind } from './kinds';
 import { errorMessage } from '../../../lib/json';
 
-const DOCS = 'https://clear.ml/docs';
-
 export const PIPELINE_CODE = `from clearml import PipelineDecorator
 
 @PipelineDecorator.component(cache=True, execution_queue="default")
@@ -32,24 +30,16 @@ if __name__ == '__main__':
     pipeline_logic(do_stuff=True)`;
 
 /** Body of the "new pipeline" dialog and of the empty state. */
-export function EmptyStateContent({ kind, dark }: { kind: Kind; dark?: boolean }) {
+export function EmptyStateContent({ kind }: { kind: Kind }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setReady(true), 300);
     return () => window.clearTimeout(timer);
   }, []);
-  const link = (
-    <a className={dark ? 'dark' : undefined} href={`${DOCS}/latest/docs/pipelines`} target="_blank" rel="noreferrer" data-id="documentationLink">
-      documentation
-    </a>
-  );
   return (
     <div className={`dp-empty-content dp-empty-content--${kind}`}>
       <div className="dp-empty-content__code">
-        <p>
-            Run this code for a quick example (Requires ClearML 1.3 or above)<br />
-            For more details see the {link}
-          </p>
+        <p>Run this code for a quick example (Requires ClearML 1.3 or above)</p>
         {ready ? <CodeBlock code={PIPELINE_CODE} mode="python" height={490} /> : <div style={{ height: 490 }} />}
       </div>
       <div className="dp-empty-content__diagram">
