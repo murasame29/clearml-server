@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import { routes } from '../../../lib/routes';
 import { StatusLabel } from './TasksTable';
-import { kindRoutes, type Kind } from './kinds';
+import { kindRoutes } from './kinds';
 import { timeAgo } from './ui';
 import type { TaskInfo } from './Panels';
 
@@ -14,8 +14,8 @@ const idsFrom = (segment?: string) => (segment?.match(/ids=([^;/]*)/)?.[1] ?? ''
 
 const TABS: Tab[] = ['details', 'hyperparams', 'metrics'];
 
-/** Comparison of pipeline runs or dataset versions. */
-export function ComparePage({ kind }: { kind: Kind }) {
+/** Comparison of pipeline runs. */
+export function ComparePage() {
   const { projectId, segment } = useParams<{ projectId: string; segment: string }>();
   const navigate = useNavigate();
   const ids = useMemo(() => idsFrom(segment), [segment]);
@@ -62,7 +62,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
     <div className="dp-compare" data-id="compare">
       <div className="dp-toolbar">
         <div className="dp-toolbar__left">
-          <button type="button" className="dp-archive-toggle" onClick={() => { navigate(kindRoutes.tasks(kind, projectId)); }}><span className="al-icon al-ico-arrow-left" />BACK</button>
+          <button type="button" className="dp-archive-toggle" onClick={() => { navigate(kindRoutes.tasks(projectId)); }}><span className="al-icon al-ico-arrow-left" />BACK</button>
           <div className="dp-tabs" role="tablist">
             {TABS.map((value) => (
               <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'active' : ''} onClick={() => setTab(value)}>
@@ -79,14 +79,14 @@ export function ComparePage({ kind }: { kind: Kind }) {
       </div>
       <div className="dp-compare__body">
         {tasks.isLoading ? <div className="dp-no-output"><span className="spinner" /></div> : null}
-        {ids.length === 0 ? <div className="dp-table-empty">Select {kind === 'datasets' ? 'versions' : 'runs'} to compare</div> : null}
+        {ids.length === 0 ? <div className="dp-table-empty">Select runs to compare</div> : null}
         {list.length > 0 ? (
           <table className="dp-compare__table">
             <thead>
               <tr>
                 <th />
                 {list.map((task) => (
-                  <th key={task.id}><Link to={kindRoutes.tasks(kind, projectId, task.id)} title={task.name}>{task.name}</Link></th>
+                  <th key={task.id}><Link to={kindRoutes.tasks(projectId, task.id)} title={task.name}>{task.name}</Link></th>
                 ))}
               </tr>
             </thead>
@@ -94,7 +94,7 @@ export function ComparePage({ kind }: { kind: Kind }) {
               {tab === 'details' ? (
                 <>
                   <tr><td>ID</td>{list.map((task) => <td key={task.id}><code>{task.id}</code></td>)}</tr>
-                  <tr><td>Status</td>{list.map((task) => <td key={task.id}><StatusLabel status={task.status} kind={kind} /></td>)}</tr>
+                  <tr><td>Status</td>{list.map((task) => <td key={task.id}><StatusLabel status={task.status} /></td>)}</tr>
                   <tr><td>User</td>{list.map((task) => <td key={task.id}>{task.user?.name}</td>)}</tr>
                   <tr><td>Started</td>{list.map((task) => <td key={task.id}>{timeAgo(task.started)}</td>)}</tr>
                   <tr><td>Updated</td>{list.map((task) => <td key={task.id}>{timeAgo(task.last_update)}</td>)}</tr>

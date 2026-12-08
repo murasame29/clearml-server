@@ -6,36 +6,6 @@ import { errorMessage } from '../../../lib/json';
 
 const DOCS = 'https://clear.ml/docs';
 
-export const DATASET_CLI = `curl -o Affairs.csv https://vincentarelbundock.github.io/Rdatasets/csv/AER/Affairs.csv
-
-clearml-data create --project DatasetProject --name HelloDataset
-
-clearml-data add --files Affairs.csv
-
-clearml-data close`;
-
-export const DATASET_SDK = `# create example dataset
-from clearml import StorageManager, Dataset
-
-# Download sample csv file
-csv_file = StorageManager.get_local_copy(
-    remote_url="https://vincentarelbundock.github.io/Rdatasets/csv/AER/Affairs.csv"
-)
-
-# Create a dataset with ClearML\`s Dataset class
-dataset = Dataset.create(
-    dataset_project="DatasetProject", dataset_name="HelloDataset"
-)
-
-# add the example csv
-dataset.add_files(path=csv_file)
-
-# Upload dataset to ClearML server (customizable)
-dataset.upload()
-
-# commit dataset changes
-dataset.finalize()`;
-
 export const PIPELINE_CODE = `from clearml import PipelineDecorator
 
 @PipelineDecorator.component(cache=True, execution_queue="default")
@@ -61,62 +31,39 @@ if __name__ == '__main__':
 
     pipeline_logic(do_stuff=True)`;
 
-/** Body of the "new dataset" / "new pipeline" dialogs and of the empty state. */
+/** Body of the "new pipeline" dialog and of the empty state. */
 export function EmptyStateContent({ kind, dark }: { kind: Kind; dark?: boolean }) {
-  const [tab, setTab] = useState<'cli' | 'sdk'>('cli');
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const timer = window.setTimeout(() => setReady(true), 300);
     return () => window.clearTimeout(timer);
   }, []);
   const link = (
-    <a className={dark ? 'dark' : undefined} href={`${DOCS}/latest/docs/${kind === 'datasets' ? 'clearml_data' : 'pipelines'}`} target="_blank" rel="noreferrer" data-id="documentationLink">
+    <a className={dark ? 'dark' : undefined} href={`${DOCS}/latest/docs/pipelines`} target="_blank" rel="noreferrer" data-id="documentationLink">
       documentation
     </a>
   );
   return (
     <div className={`dp-empty-content dp-empty-content--${kind}`}>
       <div className="dp-empty-content__code">
-        {kind === 'datasets' ? (
-          <p>
-            Use ClearML Data from CLI or in your Python code.<br />
-            Run these code snippets for a quick example (Requires ClearML 1.7 or above).<br />
-            For more details see the {link}
-          </p>
-        ) : (
-          <p>
+        <p>
             Run this code for a quick example (Requires ClearML 1.3 or above)<br />
             For more details see the {link}
           </p>
-        )}
-        {kind === 'datasets' ? (
-          <div className="dp-code-tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === 'cli'} className={tab === 'cli' ? 'active' : ''} data-id="CLITab" onClick={() => setTab('cli')}>CLI</button>
-            <button type="button" role="tab" aria-selected={tab === 'sdk'} className={tab === 'sdk' ? 'active' : ''} data-id="SDKTab" onClick={() => setTab('sdk')}>SDK</button>
-          </div>
-        ) : null}
-        {ready ? (
-          kind === 'datasets' ? (
-            <CodeBlock code={tab === 'cli' ? DATASET_CLI : DATASET_SDK} mode={tab === 'cli' ? 'sh' : 'python'} height={470} />
-          ) : (
-            <CodeBlock code={PIPELINE_CODE} mode="python" height={490} />
-          )
-        ) : (
-          <div style={{ height: kind === 'datasets' ? 470 : 490 }} />
-        )}
+        {ready ? <CodeBlock code={PIPELINE_CODE} mode="python" height={490} /> : <div style={{ height: 490 }} />}
       </div>
       <div className="dp-empty-content__diagram">
-        <i className={kind === 'datasets' ? 'i-datasets-empty-state' : 'i-pipeline-empty-state'} data-id="emptyDataSetDiagram" />
+        <i className="i-pipeline-empty-state" data-id="emptyPipelineDiagram" />
       </div>
     </div>
   );
 }
 
-/** "Create new dataset/pipeline" dialog with CLI and SDK snippets. */
+/** "Create new pipeline" dialog with a code snippet. */
 export function NewEntityDialog({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   return (
     <Modal
-      title={kind === 'datasets' ? 'CREATE NEW DATASET' : 'CREATE NEW PIPELINE'}
+      title={'CREATE NEW PIPELINE'}
       iconClass={KINDS[kind].icon}
       onClose={onClose}
       width={1246}

@@ -1,6 +1,5 @@
 import { api } from '../../../lib/api';
 import { EXCLUDE, tagsFilters } from './api';
-import type { Kind } from './kinds';
 
 export type TaskRow = {
   id: string;
@@ -39,7 +38,6 @@ export const TASK_FIELDS = [
 
 /** Fetches one page of runs or versions. */
 export async function fetchTasks(params: {
-  kind: Kind;
   projectId?: string;
   archived: boolean;
   search: string;
@@ -48,9 +46,8 @@ export async function fetchTasks(params: {
   filters: TaskFilters;
   size: number;
 }): Promise<{ tasks: TaskRow[]; hasMore: boolean }> {
-  const { kind, projectId, archived, search, orderBy, desc, filters, size } = params;
+  const { projectId, archived, search, orderBy, desc, filters, size } = params;
   const baseTags = archived ? ['__$and', 'archived'] : [EXCLUDE, 'archived'];
-  const systemTags = kind === 'datasets' ? [...baseTags, 'dataset'] : baseTags;
   const body: Record<string, unknown> = {
     ...(search ? { _any_: { pattern: search.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'), fields: ['id', 'name', 'comment', 'system_tags', 'models.output.model', 'models.input.model'] } } : {}),
     ...(projectId && projectId !== '*' ? { project: [projectId] } : {}),
@@ -58,9 +55,9 @@ export async function fetchTasks(params: {
     page_size: size,
     order_by: [`${desc ? '-' : ''}${orderBy}`],
     status: filters.status.length ? filters.status : undefined,
-    type: kind === 'pipelines' ? ['controller'] : ['data_processing'],
+    type: ['controller'],
     user: filters.users.length ? filters.users : [],
-    system_tags: systemTags,
+    system_tags: baseTags,
     ...(filters.tags.length ? { filters: { tags: tagsFilters(filters.tagsAnd, filters.tags) } } : {}),
     only_fields: TASK_FIELDS,
   };
@@ -79,8 +76,6 @@ export const STATUS_LABELS: Record<string, string> = {
   stopped: 'Aborted',
   closed: 'Completed',
 };
-
-export const DATASET_STATUS_LABELS: Record<string, string> = { in_progress: 'Uploading', completed: 'Final' };
 
 export const STATUS_OPTIONS = Object.entries(STATUS_LABELS).filter(([key]) => key !== 'closed').map(([value, label]) => ({ value, label }));
 

@@ -40,7 +40,7 @@ export function buildListQuery(params: ListParams): Record<string, unknown> {
   const value = (key: string) => filters[key]?.value;
   const systemTags = [
     ...(archived ? ['__$and', 'archived'] : [EXCLUDED_KEY, 'archived']),
-    EXCLUDED_KEY, 'pipeline', EXCLUDED_KEY, 'dataset', EXCLUDED_KEY, 'reports',
+    EXCLUDED_KEY, 'pipeline', EXCLUDED_KEY, 'reports',
   ];
   const extra: Record<string, unknown> = {};
   for (const col of cols) {

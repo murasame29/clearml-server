@@ -34,7 +34,7 @@ const hashColor = (value: string) => {
 
 /** System and user tags of a task. */
 export function TagList({ tags, systemTags }: { tags?: string[]; systemTags?: string[] }) {
-  const sys = (systemTags ?? []).filter((tag) => !['archived', 'development', 'pipeline', 'dataset'].includes(tag));
+  const sys = (systemTags ?? []).filter((tag) => !['archived', 'development', 'pipeline'].includes(tag));
   return (
     <div className="tk-tag-list">
       {sys.map((tag) => (

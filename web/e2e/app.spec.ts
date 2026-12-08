@@ -132,15 +132,13 @@ test('reports list and markdown detail', async ({ page }) => {
   await expect(page.getByRole('cell', { name: 'accuracy' })).toBeVisible();
 });
 
-test('pipelines, endpoints and datasets pages render', async ({ page }) => {
+test('pipelines and endpoints pages render', async ({ page }) => {
   await signIn(page);
   await navigate(page, 'Pipelines');
   await expect(page.getByText(seed().pipelineName).first()).toBeVisible();
   await navigate(page, 'Model Endpoints');
   await expect(page).toHaveURL(/\/endpoints\/active$/);
   await expect(page.getByText(seed().endpointName).first()).toBeVisible();
-  await navigate(page, 'Datasets');
-  await expect(page).toHaveURL(/\/datasets$/);
 });
 
 test('settings sections render and navigate', async ({ page }) => {
