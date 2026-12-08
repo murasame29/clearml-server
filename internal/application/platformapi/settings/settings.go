@@ -5,7 +5,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"time"
 )
 
 const defaultVersion = "2.4.0"
@@ -18,9 +17,6 @@ type Settings struct {
 
 	FixedUsersEnabled bool
 	Guest             Guest
-
-	StatisticsSupported   bool
-	StatisticsReportHours int
 
 	Version        string
 	Build          string
@@ -71,9 +67,6 @@ func Load(api APIServer, getenv func(string) string) Settings {
 			Name:     e.str("Guest", "services", "auth", "fixed_users", "guest", "name"),
 		},
 
-		StatisticsSupported:   e.boolv(true, "apiserver", "statistics", "supported"),
-		StatisticsReportHours: e.intv(24, "apiserver", "statistics", "report_interval_hours"),
-
 		Version:        firstNonEmpty(getenv("CLEARML_SERVER_VERSION"), getenv("TRAINS_SERVER_VERSION"), defaultVersion),
 		Build:          firstNonEmpty(getenv("CLEARML_SERVER_BUILD"), getenv("TRAINS_SERVER_BUILD")),
 		Commit:         firstNonEmpty(getenv("CLEARML_SERVER_COMMIT"), getenv("TRAINS_SERVER_COMMIT")),
@@ -92,11 +85,6 @@ func Defaults(api APIServer) Settings {
 	return Load(api, func(string) string { return "" })
 }
 
-// ReportInterval is the statistics report interval.
-func (s Settings) ReportInterval() time.Duration {
-	return time.Duration(s.StatisticsReportHours) * time.Hour
-}
-
 // ConfigTree returns the effective configuration exposed by server.config (without the secure section).
 func (s Settings) ConfigTree() map[string]any {
 	c := s.APIServer
@@ -110,10 +98,6 @@ func (s Settings) ConfigTree() map[string]any {
 				"session_auth_cookie_name": s.SessionCookieName,
 				"default_expiration_sec":   s.DefaultExpirationSec,
 				"fixed_users":              map[string]any{"enabled": s.FixedUsersEnabled},
-			},
-			"statistics": map[string]any{
-				"supported":             s.StatisticsSupported,
-				"report_interval_hours": s.StatisticsReportHours,
 			},
 		},
 	}

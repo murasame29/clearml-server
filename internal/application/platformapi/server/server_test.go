@@ -27,16 +27,6 @@ func (f *fakeRepo) ExperimentStats(context.Context, string) (port.ExperimentStat
 	return f.experiments, f.found, nil
 }
 
-func (f *fakeRepo) StatsOption(context.Context, string) (port.StatsOption, error) {
-	return port.StatsOption{}, nil
-}
-
-func (f *fakeRepo) SetStatsOption(_ context.Context, _ string, option port.StatsOption) (port.StatsOption, error) {
-	stamped := time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
-	option.EnabledTime = &stamped
-	return option, nil
-}
-
 type fakeSampler struct{}
 
 func (fakeSampler) Stats() map[string]any { return map[string]any{"num_cores": 4} }
@@ -126,14 +116,14 @@ func TestConfig(t *testing.T) {
 	if _, ok := all["secure"]; ok {
 		t.Fatal("secure section must not be exposed")
 	}
-	section := testutil.Data(t, call(t, reg, "server.config", model.Version{Major: 2, Minor: 1}, map[string]any{"path": "apiserver.statistics"}))
-	if section["supported"] != true || section["report_interval_hours"] != float64(24) {
+	section := testutil.Data(t, call(t, reg, "server.config", model.Version{Major: 2, Minor: 1}, map[string]any{"path": "apiserver.auth.fixed_users"}))
+	if section["enabled"] != false {
 		t.Fatalf("section %v", section)
 	}
 	tests := []struct {
 		name string
 		path string
-	}{{"missing", "apiserver.nothing"}, {"not a dictionary", "apiserver.statistics.supported"}}
+	}{{"missing", "apiserver.nothing"}, {"not a dictionary", "apiserver.auth.fixed_users.enabled"}}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			resp := call(t, reg, "server.config", model.Version{Major: 2, Minor: 1}, map[string]any{"path": tt.path})
@@ -207,24 +197,5 @@ func TestProcSamplerReportsCoresAndUsage(t *testing.T) {
 		if series["min"].(float64) > series["max"].(float64) {
 			t.Fatalf("%s min > max: %v", key, series)
 		}
-	}
-}
-
-func TestNaiveISO(t *testing.T) {
-	tests := []struct {
-		name string
-		at   time.Time
-		want string
-	}{
-		{name: "マイクロ秒あり", at: time.Date(2026, 12, 6, 13, 52, 1, 834970000, time.UTC), want: "2026-12-06T13:52:01.834970"},
-		{name: "マイクロ秒なし", at: time.Date(2026, 12, 6, 13, 52, 1, 0, time.UTC), want: "2026-12-06T13:52:01"},
-		{name: "UTC に直す", at: time.Date(2026, 12, 6, 22, 52, 1, 0, time.FixedZone("JST", 9*3600)), want: "2026-12-06T13:52:01"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := naiveISO(tt.at); got != tt.want {
-				t.Fatalf("naiveISO() = %q, want %q", got, tt.want)
-			}
-		})
 	}
 }

@@ -7,7 +7,6 @@ import (
 func TestDefaultsMatchPythonConfig(t *testing.T) {
 	s := Defaults(APIServer{})
 	checks := map[string]bool{
-		"statistics":           s.StatisticsSupported && s.StatisticsReportHours == 24,
 		"fixed users disabled": !s.FixedUsersEnabled && !s.Guest.Enabled,
 		"cookie name":          s.SessionCookieName == "clearml_token_basic",
 		"expiration":           s.DefaultExpirationSec == 2592000,
@@ -37,9 +36,5 @@ func TestConfigTreeHasNoSecureSection(t *testing.T) {
 	tree := Defaults(APIServer{}).ConfigTree()
 	if _, ok := tree["secure"]; ok {
 		t.Fatal("secure section must not be exposed")
-	}
-	statistics := tree["apiserver"].(map[string]any)["statistics"].(map[string]any)
-	if statistics["report_interval_hours"] != 24 {
-		t.Fatalf("statistics %v", statistics)
 	}
 }

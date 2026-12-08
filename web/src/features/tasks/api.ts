@@ -75,6 +75,7 @@ export function buildListQuery(params: ListParams): Record<string, unknown> {
         },
       },
     }),
+    allow_public: false,
     include_subprojects: false,
     search_hidden: false,
     only_fields: onlyFields,

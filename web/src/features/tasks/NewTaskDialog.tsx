@@ -196,7 +196,7 @@ export function NewTaskDialog({ onResult }: { onResult: (result: { action: Actio
                 <button type="button" className="tk-expansion__header" data-id="gitExpansionPanel" onClick={() => setGitOpen(!gitOpen)}>Git<span className={`al-icon al-ico-caret-down tk-expansion__arrow${gitOpen ? ' open' : ''}`} /></button>
                 {gitOpen ? (
                   <section className="tk-new__section">
-                    <OutlineField label="Repository URL"><input className="tk-outline__input" placeholder="git@github.com:clearml/clearml.git" value={repo} onChange={(event) => setRepo(event.target.value)} /></OutlineField>
+                    <OutlineField label="Repository URL"><input className="tk-outline__input" placeholder="git@github.com:example/ml.git" value={repo} onChange={(event) => setRepo(event.target.value)} /></OutlineField>
                     <div className="tk-new__row">
                       <OutlineField label="Type">
                         <select className="tk-outline__input" value={gitType} data-id="gitTypeDropdown" onChange={(event) => setGitType(optionOf(GIT_TYPES, event.target.value, 'branch'))}>

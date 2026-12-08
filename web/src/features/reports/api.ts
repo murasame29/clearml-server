@@ -35,15 +35,14 @@ export type ReportsQuery = {
   status: string[];
   tags: string[];
   tagsAll: boolean;
-  hideExamples: boolean;
   enabled?: boolean;
 };
 
 /** Loads report cards page by page. */
 export function useReportsPage(query: ReportsQuery) {
-  const { archive, orderBy, desc, search, projectId, userIds, status, tags, tagsAll, hideExamples, enabled = true } = query;
+  const { archive, orderBy, desc, search, projectId, userIds, status, tags, tagsAll, enabled = true } = query;
   return useInfiniteQuery({
-    queryKey: ['reports-page', { archive, orderBy, desc, search, projectId, userIds, status, tags, tagsAll, hideExamples }],
+    queryKey: ['reports-page', { archive, orderBy, desc, search, projectId, userIds, status, tags, tagsAll }],
     enabled,
     initialPageParam: FIRST_PAGE,
     queryFn: async ({ pageParam }) => {
@@ -52,7 +51,7 @@ export function useReportsPage(query: ReportsQuery) {
         size: REPORTS_PAGE_SIZE,
         ...(projectId && projectId !== '*' ? { project: projectId } : {}),
         scroll_id: pageParam,
-        ...(hideExamples ? { allow_public: false } : {}),
+        allow_public: false,
         system_tags: [archive ? '__$and' : EXCLUDED_KEY, 'archived'],
         ...(userIds.length ? { user: userIds } : {}),
         ...(status.length ? { status } : {}),

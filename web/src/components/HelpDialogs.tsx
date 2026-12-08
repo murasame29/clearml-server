@@ -5,8 +5,6 @@ import { Modal } from './ui';
 import '../features/app/app-shell.css';
 import { errorMessage } from '../lib/json';
 
-export { ProTipsDialog } from '../features/app/tips';
-
 type NewCredential = { access_key: string; secret_key: string };
 
 const integrateCode = 'from clearml import Task\ntask = Task.init(project_name="my project", task_name="my task")';
@@ -28,8 +26,7 @@ function CodeStep({ code }: { code: string }) {
 }
 
 /** "Getting started" dialog with the SDK setup steps. */
-export function GettingStartedDialog({ onClose, initialStep = 2 }: { onClose: () => void; initialStep?: 1 | 2 }) {
-  const [step, setStep] = useState<1 | 2>(initialStep);
+export function GettingStartedDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const [target, setTarget] = useState<'python' | 'jupyter'>('python');
   const [credential, setCredential] = useState<NewCredential | null>(null);
@@ -52,29 +49,7 @@ export function GettingStartedDialog({ onClose, initialStep = 2 }: { onClose: ()
     : '';
 
   return (
-    <Modal title={step === 1 ? 'Welcome to ClearML' : 'Getting Started'} iconClass="i-welcome-researcher" onClose={onClose} width={608}>
-      {step === 1 ? (
-        <div className="welcome-content">
-          <div className="welcome-content__body">
-            <div className="welcome-info">
-              <span className="welcome-info__icon"><span className="welcome-info__bg" /><span className="al-icon al-ico-card-example" /></span>
-              <div>See the pre-loaded examples to quickly get familiar with ClearML’s various capabilities.</div>
-            </div>
-            <div className="welcome-info">
-              <span className="welcome-info__icon"><span className="al-icon al-ico-help-outlined" /></span>
-              <div>Browse "Pro Tips" in the Help menu to jump start your work flow.</div>
-            </div>
-            <div className="welcome-info">
-              <span className="welcome-info__icon"><span className="al-icon al-ico-documentation" /></span>
-              <div>Check out the <a target="_blank" rel="noreferrer" href="https://clear.ml/docs">ClearML docs</a> for advanced information and in depth how-to’s.</div>
-            </div>
-          </div>
-          <div className="welcome-content__separator" />
-          <div className="welcome-content__actions">
-            <button type="button" className="btn btn--primary btn--flat" onClick={(event) => { event.preventDefault(); setStep(2); }}>GET STARTED</button>
-          </div>
-        </div>
-      ) : (
+    <Modal title="Getting Started" iconClass="al-ico-code-file" onClose={onClose} width={608}>
       <div className="getting-started">
         {error ? <div className="error-banner" role="alert">{error}</div> : null}
         <div className="getting-started__intro">Get started in a jiffy:</div>
@@ -103,7 +78,6 @@ export function GettingStartedDialog({ onClose, initialStep = 2 }: { onClose: ()
         <div className="getting-started__note">Add ClearML to your code. For example:</div>
         <CodeStep code={integrateCode} />
       </div>
-      )}
     </Modal>
   );
 }

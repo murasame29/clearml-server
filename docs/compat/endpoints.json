@@ -3159,29 +3159,6 @@
       ]
     },
     {
-      "action": "report_stats_option",
-      "allow_roles": [
-        "*"
-      ],
-      "authorize": true,
-      "go_sources": [
-        "internal/application/platformapi/server/server.go"
-      ],
-      "go_status": "implemented",
-      "internal": true,
-      "name": "server.report_stats_option",
-      "schema_file": "assets/schema/services/server.conf",
-      "service": "server",
-      "versions": [
-        {
-          "batch": false,
-          "request_schema": "inline",
-          "response_schema": "inline",
-          "version": "2.4"
-        }
-      ]
-    },
-    {
       "action": "add_or_update_artifacts",
       "allow_roles": [
         "*"
@@ -4775,9 +4752,9 @@
     }
   ],
   "summary": {
-    "endpoints": 171,
-    "go_implemented": 171,
+    "endpoints": 170,
+    "go_implemented": 170,
     "go_missing": 0,
-    "versions": 308
+    "versions": 307
   }
 }

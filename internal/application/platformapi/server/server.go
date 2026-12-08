@@ -50,11 +50,7 @@ func (s *Service) Register(registry model.Registry) error {
 	info28.MinVersion = model.Version{Major: 2, Minor: 8}
 	info212 := internal("server.info", s.info212, nil)
 	info212.MinVersion = model.Version{Major: 2, Minor: 12}
-	statsOption := model.Endpoint{
-		Name: "server.report_stats_option", MinVersion: model.Version{Major: 2, Minor: 4},
-		Authorize: true, Handler: httpx.Handle(s.reportStatsOption),
-	}
-	endpoints = append(endpoints, info28, info212, statsOption)
+	endpoints = append(endpoints, info28, info212)
 	for _, endpoint := range endpoints {
 		if err := registry.Register(endpoint); err != nil {
 			return err
@@ -244,74 +240,4 @@ func (s *Service) maxEndpointVersion() model.Version {
 		}
 	}
 	return highest
-}
-func (s *Service) reportStatsOption(ctx context.Context, req *model.Request) (any, error) {
-	identity, err := httpx.RequireIdentity(req)
-	if err != nil {
-		return nil, err
-	}
-	if !s.Settings.StatisticsSupported {
-		return map[string]any{"supported": false}, nil
-	}
-	if s.Repo == nil {
-		return nil, apierr.InternalError.New("statistics storage is not configured")
-	}
-	var request struct {
-		Enabled *bool `json:"enabled"`
-	}
-	if err := httpx.Decode(req, &request); err != nil {
-		return nil, err
-	}
-	option := port.StatsOption{}
-	if request.Enabled == nil {
-		option, err = s.Repo.StatsOption(ctx, identity.CompanyID)
-		if err != nil {
-			return nil, apierr.DataError.New(err.Error())
-		}
-	} else {
-		option, err = s.Repo.SetStatsOption(ctx, identity.CompanyID, port.StatsOption{
-			Enabled:        *request.Enabled,
-			EnabledVersion: s.Settings.Version,
-			EnabledUser:    identity.UserID,
-		})
-		if err != nil {
-			return nil, apierr.InternalError.New(fmt.Sprintf("Failed setting report_stats to %v", *request.Enabled))
-		}
-	}
-	var enabledTime any
-	if option.EnabledTime != nil {
-		enabledTime = naiveISO(*option.EnabledTime)
-	}
-	var enabledVersion any
-	if option.EnabledVersion != "" {
-		enabledVersion = option.EnabledVersion
-	}
-	var enabledUser any
-	if option.EnabledUser != "" {
-		enabledUser = option.EnabledUser
-	}
-	out := map[string]any{
-		"supported":       true,
-		"enabled":         option.Enabled,
-		"current_version": s.Settings.Version,
-	}
-	if enabledTime != nil {
-		out["enabled_time"] = enabledTime
-	}
-	if enabledVersion != nil {
-		out["enabled_version"] = enabledVersion
-	}
-	if enabledUser != nil {
-		out["enabled_user"] = enabledUser
-	}
-	return out, nil
-}
-
-// naiveISO renders the time like Python's isoformat() of the naive datetime that to_mongo() returns.
-func naiveISO(t time.Time) string {
-	t = t.UTC()
-	if t.Nanosecond()/1000 == 0 {
-		return t.Format("2006-01-02T15:04:05")
-	}
-	return t.Format("2006-01-02T15:04:05.000000")
 }

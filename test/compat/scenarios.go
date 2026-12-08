@@ -160,12 +160,6 @@ func scenarioCases() []Case {
 			Name: "server info", Path: "/server.info", Body: map[string]any{},
 		},
 		{
-			Name: "server set report stats option", Path: "/server.report_stats_option", Body: map[string]any{"enabled": false},
-		},
-		{
-			Name: "server report stats option", Path: "/server.report_stats_option", Body: map[string]any{},
-		},
-		{
 			Name: "users current", Path: "/users.get_current_user", Body: map[string]any{},
 		},
 		{

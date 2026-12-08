@@ -511,7 +511,7 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
             <div className="dp-empty__icon"><span className={`al-icon ${info.icon} xxl`} /></div>
             <div className="dp-empty__title">NO {info.title} TO SHOW</div>
             <div className="dp-empty__sub">Run your first {info.entity} to see it displayed here</div>
-            <EmptyStateContent kind={kind} dark />
+            <EmptyStateContent kind={kind} />
           </div>
         ) : null}
         {list.isSuccess && projects.length > 0 && (list.data?.hasMore ?? false) ? (

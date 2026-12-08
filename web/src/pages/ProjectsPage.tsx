@@ -56,7 +56,6 @@ export function ProjectsPage() {
 
   const searching = debouncedSearch.length > 0;
   const pageProjects = useMemo(() => list.data?.pages.flatMap((page) => page.projects) ?? [], [list.data]);
-  const visibleProjects = prefs.hideExamples ? pageProjects.filter((project) => Boolean(project.company?.id)) : pageProjects;
 
   useEffect(() => {
     if (searchParams.get('new') === '1') setDialog({ type: 'new' });
@@ -95,7 +94,7 @@ export function ProjectsPage() {
   const cardTo = (card: ProjectRow) => (card.name === 'All Tasks' ? routes.tasks(card.id) : (card.sub_projects?.length ?? 0) > 0 ? routes.subProjects(card.id) : routes.project(card.id));
 
   const loading = list.isLoading || (Boolean(projectId) && selected.isLoading);
-  const empty = !loading && visibleProjects.length === 0 && extraCards.length === 0;
+  const empty = !loading && pageProjects.length === 0 && extraCards.length === 0;
 
   return (
     <>
@@ -124,7 +123,7 @@ export function ProjectsPage() {
             onOpen={openCard}
           />
         )) : null}
-        {!loading ? visibleProjects.map((project) => (
+        {!loading ? pageProjects.map((project) => (
           <ProjectCard
             key={project.id}
             project={project}

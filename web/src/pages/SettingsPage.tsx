@@ -74,56 +74,8 @@ function ProfileSection() {
 
 const toggles: { key: keyof Preferences; label: string; icon?: string; info?: string }[] = [
   { key: 'showHidden', label: 'Show Hidden Projects', icon: 'al-ico-ghost' },
-  { key: 'hideExamples', label: "Don't show ClearML examples" },
-  { key: 'hideProTips', label: "Don't show pro tips periodically" },
-  { key: 'hideEnterpriseFeatures', label: "Don't show Enterprise Features" },
   { key: 'blockUserScript', label: "Block running user's scripts in the browser", info: 'Block any user and 3rd party scripts from running anywhere in the WebApp. Note: Disabling this protection may compromise the security of your WebApp.' },
-  { key: 'hideRedactedArguments', label: 'Hide specific container arguments', info: 'Redact the values for the specified container arguments in task information.' },
 ];
-
-function UsageStatsToggle() {
-  const queryClient = useQueryClient();
-  const stats = useQuery({
-    queryKey: ['report-stats-option'],
-    queryFn: () => api<{ enabled: boolean; supported: boolean }>('server.report_stats_option', {}),
-  });
-  if (!stats.data?.supported) return null;
-  return (
-    <div className="preference">
-      <label className="switch">
-        <input
-          type="checkbox"
-          checked={stats.data.enabled}
-          onChange={(event) => { const enabled = event.target.checked; fireAndForget(async () => { await api('server.report_stats_option', { enabled }); await queryClient.invalidateQueries({ queryKey: ['report-stats-option'] }); }); }}
-        />
-        <span className="switch__track" />
-        <span className="switch__label">Send anonymous usage data (Global setting)</span>
-      </label>
-    </div>
-  );
-}
-
-function RedactedArgumentsModal({ initial, onClose, onSave }: { initial: { key: string }[]; onClose: () => void; onSave: (value: { key: string }[]) => void }) {
-  const [rows, setRows] = useState(initial.map((row) => row.key));
-  const rowKeys = useRowKeys(rows.length);
-  const valid = rows.every((row) => row.trim());
-  return (
-    <Modal
-      title="Hide Container Arguments"
-      onClose={onClose}
-      actions={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!valid} onClick={() => onSave(rows.map((key) => ({ key: key.trim() })))}>Save</Button></>}
-    >
-      <p className="cell-secondary">Hide values of the following container arguments.</p>
-      {rows.map((row, index) => (
-        <div className="row-field" key={rowKeys.keys[index]}>
-          <input className="input" aria-label={`Argument ${index + 1}`} value={row} onChange={(event) => setRows(rows.map((value, i) => (i === index ? event.target.value : value)))} />
-          <Button variant="icon" aria-label="Remove argument" onClick={() => { rowKeys.remove(index); setRows(rows.filter((_, i) => i !== index)); }}><span className="al-ico-trash" /></Button>
-        </div>
-      ))}
-      <Button onClick={() => setRows([...rows, ''])}>+ Add argument</Button>
-    </Modal>
-  );
-}
 
 const emptyS3: S3Credential = { Bucket: '', Key: '', Secret: '', Token: '', Region: '', Endpoint: '' };
 const S3_FIELDS: (keyof S3Credential)[] = ['Bucket', 'Key', 'Secret', 'Token', 'Region', 'Endpoint'];
@@ -161,7 +113,6 @@ function S3AccessModal({ initial, onClose, onSave }: { initial: S3Credential[]; 
 
 function ConfigurationSection() {
   const [prefs, update, loaded] = usePreferences();
-  const [redactedOpen, setRedactedOpen] = useState(false);
   const [s3Open, setS3Open] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const save = (patch: Partial<Preferences>) => fireAndForget(() => update(patch), setError);
@@ -172,7 +123,6 @@ function ConfigurationSection() {
       <h3 className="settings-title settings-title--header">USER PREFERENCES</h3>
       {!loaded ? <p className="cell-secondary">Loading…</p> : (
         <div className="preferences">
-          <UsageStatsToggle />
           {toggles.map((toggle) => (
             <div className="preference" key={toggle.key}>
               <label className="switch">
@@ -182,7 +132,6 @@ function ConfigurationSection() {
               </label>
               {toggle.icon ? <span className={`preference__icon ${toggle.icon}`} /> : null}
               {toggle.info ? <span className="preference__info al-ico-info-circle" title={toggle.info} /> : null}
-              {toggle.key === 'hideRedactedArguments' ? <button className="link-button" onClick={() => setRedactedOpen(true)}>Edit</button> : null}
             </div>
           ))}
         </div>
@@ -195,7 +144,6 @@ function ConfigurationSection() {
         </table>
       ) : null}
       <button className="add-button" onClick={() => setS3Open(true)}><span className="al-ico-add" />Add Access Keys</button>
-      {redactedOpen ? <RedactedArgumentsModal initial={prefs.redactedArguments} onClose={() => setRedactedOpen(false)} onSave={(value) => { save({ redactedArguments: value }); setRedactedOpen(false); }} /> : null}
       {s3Open ? <S3AccessModal initial={prefs.s3Credentials} onClose={() => setS3Open(false)} onSave={(value) => { save({ s3Credentials: value }); setS3Open(false); }} /> : null}
     </div>
   );

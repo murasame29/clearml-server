@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -88,50 +87,4 @@ func (r *ServerRepository) ExperimentStats(ctx context.Context, companyID string
 		return port.ExperimentStats{}, false, nil
 	}
 	return port.ExperimentStats{Count: rows[0].Count, AvgRunTimeSec: rows[0].AvgRunTimeSec, AvgIterations: rows[0].AvgIterations}, true, nil
-}
-
-func (r *ServerRepository) StatsOption(ctx context.Context, companyID string) (port.StatsOption, error) {
-	var doc struct {
-		Defaults struct {
-			StatsOption struct {
-				Enabled        bool       `bson:"enabled"`
-				EnabledTime    *time.Time `bson:"enabled_time"`
-				EnabledVersion string     `bson:"enabled_version"`
-				EnabledUser    string     `bson:"enabled_user"`
-			} `bson:"stats_option"`
-		} `bson:"defaults"`
-	}
-	err := r.backend.Collection("company").FindOne(ctx, bson.M{"_id": companyID}).Decode(&doc)
-	if errors.Is(err, mongo.ErrNoDocuments) {
-		return port.StatsOption{}, nil
-	}
-	if err != nil {
-		return port.StatsOption{}, fmt.Errorf("find company stats option: %w", err)
-	}
-	return port.StatsOption{
-		Enabled:        doc.Defaults.StatsOption.Enabled,
-		EnabledTime:    doc.Defaults.StatsOption.EnabledTime,
-		EnabledVersion: doc.Defaults.StatsOption.EnabledVersion,
-		EnabledUser:    doc.Defaults.StatsOption.EnabledUser,
-	}, nil
-}
-
-func (r *ServerRepository) SetStatsOption(ctx context.Context, companyID string, option port.StatsOption) (port.StatsOption, error) {
-	// Python answers with the unrounded utcnow(); Mongo keeps milliseconds.
-	enabledTime := r.now.NowMicro()
-	values := bson.M{
-		"defaults.stats_option.enabled":         option.Enabled,
-		"defaults.stats_option.enabled_version": option.EnabledVersion,
-		"defaults.stats_option.enabled_user":    option.EnabledUser,
-		"defaults.stats_option.enabled_time":    enabledTime,
-	}
-	result, err := r.backend.Collection("company").UpdateOne(ctx, bson.M{"_id": companyID}, bson.M{"$set": values})
-	if err != nil {
-		return port.StatsOption{}, fmt.Errorf("set company stats option: %w", err)
-	}
-	if result.MatchedCount == 0 {
-		return port.StatsOption{}, fmt.Errorf("company %s not found", companyID)
-	}
-	option.EnabledTime = &enabledTime
-	return option, nil
 }

@@ -3,13 +3,8 @@ import { api } from './api';
 
 export type Preferences = {
   showHidden: boolean;
-  hideExamples: boolean;
   disableHidpi: boolean;
-  hideProTips: boolean;
-  hideEnterpriseFeatures: boolean;
   blockUserScript: boolean;
-  hideRedactedArguments: boolean;
-  redactedArguments: { key: string }[];
   s3Credentials: S3Credential[];
 };
 
@@ -24,18 +19,8 @@ export type S3Credential = {
 
 export const DEFAULT_PREFERENCES: Preferences = {
   showHidden: false,
-  hideExamples: false,
   disableHidpi: false,
-  hideProTips: false,
-  hideEnterpriseFeatures: false,
   blockUserScript: false,
-  hideRedactedArguments: false,
-  redactedArguments: [
-    { key: 'CLEARML_API_SECRET_KEY' },
-    { key: 'CLEARML_AGENT_GIT_PASS' },
-    { key: 'AWS_SECRET_ACCESS_KEY' },
-    { key: 'AZURE_STORAGE_KEY' },
-  ],
   s3Credentials: [],
 };
 

@@ -60,6 +60,7 @@ export function buildListQuery(q: ListQuery, extra: Record<string, unknown> = {}
     order_by: q.sort.map((s) => `${s.order === -1 ? '-' : ''}${s.field}`),
     system_tags: [q.archived ? 'archived' : '-archived', ...sysTags],
     only_fields: [...new Set([...ONLY_FIELDS, ...q.metadataKeys.map((k) => `metadata.${k}.value`)])],
+    allow_public: false,
     include_subprojects: !f['project.name']?.value?.length,
     ...(tags.length ? { filters: { tags: { [f.tags?.matchMode === 'AND' ? 'all' : 'any']: { include: tags.filter((t) => !t.startsWith(EXCLUDED_PREFIX)), exclude: tags.filter((t) => t.startsWith(EXCLUDED_PREFIX)).map((t) => t.slice(EXCLUDED_PREFIX.length)) } } } } : {}),
     ...(f.framework?.value?.length ? { framework: f.framework.value } : {}),

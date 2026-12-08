@@ -141,6 +141,9 @@ test('settings sections render and navigate', async ({ page }) => {
   await expect(page).toHaveURL(/\/settings\/webapp-configuration$/);
   await expect(page.getByText('USER PREFERENCES')).toBeVisible();
   await expect(page.getByText('Show Hidden Projects')).toBeVisible();
+  for (const removed of ['Send anonymous usage data', "Don't show ClearML examples", "Don't show pro tips", "Don't show Enterprise", 'Hide specific container arguments']) {
+    await expect(page.getByText(removed)).toHaveCount(0);
+  }
 
   await page.getByRole('link', { name: 'Workspace', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/workspace-configuration$/);
@@ -161,14 +164,6 @@ test('appearance and help dialogs open from the header', async ({ page }) => {
   await page.getByRole('button', { name: 'Close dialog' }).click();
 
   await page.getByRole('button', { name: 'Help' }).click();
-  await page.getByRole('menuitem', { name: 'Pro Tips' }).click();
-  await expect(page.getByText('1 / ')).toBeVisible();
-  await page.getByRole('button', { name: 'Next tip' }).click();
-  await expect(page.getByText('2 / ')).toBeVisible();
-  await page.getByRole('button', { name: 'Close dialog' }).click();
-
-  await page.getByRole('button', { name: 'Help' }).click();
-  await page.getByRole('menuitem', { name: 'ClearML Python Package setup' }).click();
   await expect(page.getByText('pip install clearml')).toBeVisible();
   await page.getByRole('tab', { name: 'JUPYTER NOTEBOOK' }).click();
   await expect(page.getByText(/%env CLEARML_API_HOST=/)).toBeVisible();
