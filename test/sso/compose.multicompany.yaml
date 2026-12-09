@@ -9,6 +9,7 @@ services:
         {"clearml-intern":{"company":"d1bd92a3b039400cbafc60a7a5b1e52b","role":"user"},
          "clearml-employee":[{"company":"d1bd92a3b039400cbafc60a7a5b1e52b","role":"user"},{"company":"b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2","role":"user"}],
          "clearml-admins":{"company":"d1bd92a3b039400cbafc60a7a5b1e52b","role":"admin"},
+         "ml-engineers":{"company":"d1bd92a3b039400cbafc60a7a5b1e52b","role":"user"},
          "team-a":{"company":"d1bd92a3b039400cbafc60a7a5b1e52b","role":"user"},
          "team-b":{"company":"b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2","role":"admin"}}
       CLEARML__apiserver__auth__sso__providers: >-

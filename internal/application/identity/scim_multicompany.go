@@ -94,7 +94,7 @@ func (s *Service) syncSCIMPerson(ctx context.Context, groupCompany, userID strin
 			continue
 		}
 		member.SCIMActive = primary.SCIMActive
-		if s.samlStillGrants(member) {
+		if primary.SCIMActive && s.samlStillGrants(member) {
 			member.Active, member.Source, member.Membership = true, SourceSAML, MembershipSAMLGroup
 		} else {
 			member.Active = false

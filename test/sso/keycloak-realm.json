@@ -7,7 +7,9 @@
     { "name": "clearml-admins" },
     { "name": "ml-engineers" },
     { "name": "team-a" },
-    { "name": "team-b" }
+    { "name": "team-b" },
+    { "name": "clearml-intern" },
+    { "name": "clearml-employee" }
   ],
   "users": [
     {
@@ -49,6 +51,36 @@
       "lastName": "Clark",
       "credentials": [{ "type": "password", "value": "synthetic-pass-lin", "temporary": false }],
       "groups": ["/team-a"]
+    },
+    {
+      "username": "intern",
+      "enabled": true,
+      "email": "intern@example.com",
+      "emailVerified": true,
+      "firstName": "Intern",
+      "lastName": "User",
+      "credentials": [{ "type": "password", "value": "synthetic-pass-intern", "temporary": false }],
+      "groups": ["/clearml-intern"]
+    },
+    {
+      "username": "employee",
+      "enabled": true,
+      "email": "employee@example.com",
+      "emailVerified": true,
+      "firstName": "Employee",
+      "lastName": "User",
+      "credentials": [{ "type": "password", "value": "synthetic-pass-employee", "temporary": false }],
+      "groups": ["/clearml-employee"]
+    },
+    {
+      "username": "denied",
+      "enabled": true,
+      "email": "denied@example.com",
+      "emailVerified": true,
+      "firstName": "Denied",
+      "lastName": "User",
+      "credentials": [{ "type": "password", "value": "synthetic-pass-denied", "temporary": false }],
+      "groups": []
     }
   ],
   "clients": [

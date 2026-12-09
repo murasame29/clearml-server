@@ -313,6 +313,11 @@ func (s *Service) UpdateUser(ctx context.Context, company, id string, a UserAttr
 	ident.UserName, ident.ExternalID = a.UserName, a.ExternalID
 	if s.scimMultiCompany() {
 		ident.SCIMActive = a.Active
+		if len(ident.SAML) > 0 {
+			ident.Source, ident.Membership = SourceSCIM+"+"+SourceSAML, MembershipBoth
+		} else {
+			ident.Source, ident.Membership = SourceSCIM, MembershipSCIM
+		}
 	} else {
 		ident.Active = a.Active
 	}

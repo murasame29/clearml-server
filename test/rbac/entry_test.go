@@ -1,7 +1,7 @@
 //go:build integration
 
 // Package rbac checks the RBAC entry decisions of docs/auth/rbac.md §3.2 against a running stack with rbac.enabled.
-// Set RBAC_API_URL, RBAC_ACCESS_KEY, RBAC_SECRET_KEY (a system credential) and RBAC_SCIM_TOKEN; the stack of
+// Set RBAC_API_URL, RBAC_ACCESS_KEY, RBAC_SECRET_KEY (the webserver credential) and RBAC_SCIM_TOKEN; the stack of
 // test/sso/compose.yaml with CLEARML__apiserver__rbac__enabled=true and SCIM_ENABLED=true provides all of them.
 package rbac
 
@@ -102,8 +102,26 @@ func (s *stack) member(name string) (id, auth string) {
 		"emails": []map[string]any{{"value": name + "@example.test", "primary": true}},
 	})
 	id, _ = u["id"].(string)
-	tok := s.must(s.admin, "auth.get_token_for_user", map[string]any{"user": id, "company": company, "expiration_sec": 3600})
-	return id, "Bearer " + tok["token"].(string)
+	raw, _ := json.Marshal(map[string]any{})
+	req, _ := http.NewRequest(http.MethodPost, s.api+"/auth.login", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", s.admin)
+	req.Header.Set("X-Clearml-Impersonate-As", id)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var result struct {
+		Meta struct {
+			Code int `json:"result_code"`
+		} `json:"meta"`
+		Data map[string]any `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil || result.Meta.Code != 200 {
+		s.t.Fatalf("impersonated auth.login: HTTP %d, code %d, err %v", resp.StatusCode, result.Meta.Code, err)
+	}
+	return id, "Bearer " + result.Data["token"].(string)
 }
 
 func (s *stack) group(name string, members ...string) {

@@ -59,7 +59,7 @@ SSO_WEB_URL=http://127.0.0.1:39074 SSO_API_URL=http://127.0.0.1:39008 SSO_KEYCLO
 `test/rbac` checks the API decisions and list filtering against the same stack started with RBAC and SCIM on:
 
 ```bash
-RBAC_API_URL=http://127.0.0.1:39008 RBAC_ACCESS_KEY=<system key> RBAC_SECRET_KEY=<system secret> \
+RBAC_API_URL=http://127.0.0.1:39008 RBAC_ACCESS_KEY=<webserver key> RBAC_SECRET_KEY=<webserver secret> \
   RBAC_SCIM_TOKEN=synthetic-scim-token-0001 go test -tags integration -count=1 ./test/rbac/
 ```
 ```bash

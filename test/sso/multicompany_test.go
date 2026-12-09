@@ -91,12 +91,30 @@ var (
 	samlInput  = regexp.MustCompile(`(?is)<input[^>]*name="(SAMLResponse|RelayState)"[^>]*value="([^"]*)"`)
 )
 
-// signIn walks the browser flow (login redirect, Keycloak form, ACS post) and returns the session token.
-func (s *stack) signIn(user string) string {
+func (s *stack) startSignIn() (*http.Client, *http.Cookie, []byte) {
 	s.t.Helper()
 	jar, _ := cookiejar.New(nil)
-	client := &http.Client{Jar: jar, Timeout: 30 * time.Second}
-	page := s.fetch(client, http.MethodGet, s.web+"/api/sso/saml/kc/login?next=/", nil)
+	client := &http.Client{Jar: jar, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Get(s.web + "/api/sso/saml/kc/login?next=/")
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var flow *http.Cookie
+	for _, cookie := range resp.Cookies() {
+		if cookie.Name == "clearml_sso_flow" {
+			flow = cookie
+		}
+	}
+	if flow == nil {
+		s.t.Fatal("SSO login set no flow cookie")
+	}
+	client.CheckRedirect = nil
+	return client, flow, s.fetch(client, http.MethodGet, resp.Header.Get("Location"), nil)
+}
+
+func (s *stack) completeSignIn(client *http.Client, flow *http.Cookie, page []byte, user string) *http.Response {
+	s.t.Helper()
 	m := formAction.FindSubmatch(page)
 	if m == nil {
 		s.t.Fatalf("no Keycloak login form for %s", user)
@@ -110,11 +128,26 @@ func (s *stack) signIn(user string) string {
 	if saml.Get("SAMLResponse") == "" {
 		s.t.Fatalf("Keycloak returned no SAMLResponse for %s", user)
 	}
-	noRedirect := &http.Client{Jar: jar, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := noRedirect.PostForm(s.web+"/api/sso/saml/kc/acs", saml)
+	req, err := http.NewRequest(http.MethodPost, s.web+"/api/sso/saml/kc/acs", strings.NewReader(saml.Encode()))
 	if err != nil {
 		s.t.Fatal(err)
 	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	// The test stack uses HTTP; browsers allow this Secure cookie on localhost, while net/http's jar does not.
+	req.AddCookie(flow)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(req)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return resp
+}
+
+// signIn walks the browser flow (login redirect, Keycloak form, ACS post) and returns the session token.
+func (s *stack) signIn(user string) string {
+	s.t.Helper()
+	client, flow, page := s.startSignIn()
+	resp := s.completeSignIn(client, flow, page, user)
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusSeeOther {
 		s.t.Fatalf("ACS for %s: HTTP %d, location %q", user, resp.StatusCode, resp.Header.Get("Location"))
@@ -131,24 +164,8 @@ func (s *stack) signIn(user string) string {
 // signInRefused returns the error code the ACS redirect carries when the sign-in is refused.
 func (s *stack) signInRefused(user string) string {
 	s.t.Helper()
-	jar, _ := cookiejar.New(nil)
-	client := &http.Client{Jar: jar, Timeout: 30 * time.Second}
-	page := s.fetch(client, http.MethodGet, s.web+"/api/sso/saml/kc/login?next=/", nil)
-	m := formAction.FindSubmatch(page)
-	if m == nil {
-		s.t.Fatalf("no Keycloak login form for %s", user)
-	}
-	form := url.Values{"username": {user}, "password": {"synthetic-pass-" + user}, "credentialId": {""}}
-	page = s.fetch(client, http.MethodPost, html.UnescapeString(string(m[1])), form)
-	saml := url.Values{}
-	for _, in := range samlInput.FindAllSubmatch(page, -1) {
-		saml.Set(string(in[1]), html.UnescapeString(string(in[2])))
-	}
-	noRedirect := &http.Client{Jar: jar, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := noRedirect.PostForm(s.web+"/api/sso/saml/kc/acs", saml)
-	if err != nil {
-		s.t.Fatal(err)
-	}
+	client, flow, page := s.startSignIn()
+	resp := s.completeSignIn(client, flow, page, user)
 	defer resp.Body.Close()
 	loc, _ := url.Parse(resp.Header.Get("Location"))
 	if loc == nil {
@@ -364,6 +381,18 @@ func TestMultiCompanySignIn(t *testing.T) {
 		}
 	})
 
+	t.Run("target groups map intern and employee memberships", func(t *testing.T) {
+		s.t = t
+		employee := s.companies(s.signIn("employee"))
+		if len(employee) != 2 || employee[0].Role != "user" || employee[1].Role != "user" {
+			t.Fatalf("employee companies = %+v", employee)
+		}
+		intern := s.companies(s.signIn("intern"))
+		if len(intern) != 1 || intern[0].ID != defaultCompany || intern[0].Role != "user" {
+			t.Fatalf("intern companies = %+v", intern)
+		}
+	})
+
 	t.Run("leaving a group closes only that company", func(t *testing.T) {
 		s.t = t
 		s.setGroup("ken", "team-b", false)
@@ -414,7 +443,7 @@ func TestMultiCompanySignIn(t *testing.T) {
 
 	t.Run("a user without a mapped group is refused", func(t *testing.T) {
 		s.t = t
-		if code := s.signInRefused("grace"); code != "not_allowed" {
+		if code := s.signInRefused("denied"); code != "not_allowed" {
 			t.Fatalf("sso_error = %q, want not_allowed", code)
 		}
 	})

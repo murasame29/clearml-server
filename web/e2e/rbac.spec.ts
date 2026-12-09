@@ -17,7 +17,14 @@ async function api<T = Record<string, unknown>>(endpoint: string, body: Record<s
 
 async function ssoSignIn(page: Page, user: string): Promise<void> {
   await page.goto('/login');
+  const flowResponse = page.waitForResponse((response) => response.url().includes('/sso/saml/kc/login'));
   await page.getByRole('link', { name: 'SIGN IN WITH KEYCLOAK' }).click();
+  const setCookie = await (await flowResponse).headerValue('set-cookie');
+  const flow = /clearml_sso_flow=([^;]+)/.exec(setCookie ?? '')?.[1];
+  expect(flow).toBeTruthy();
+  await page.context().addCookies([{
+    name: 'clearml_sso_flow', value: flow ?? '', domain: '127.0.0.1', path: '/api/sso/saml/kc/acs', secure: true, sameSite: 'None',
+  }]);
   await page.locator('#username').fill(user);
   await page.locator('#password').fill(PASSWORDS[user]);
   await page.locator('#kc-login').click();
