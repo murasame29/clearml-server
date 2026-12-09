@@ -10,7 +10,7 @@ SSO と SCIM はどちらも既定で無効である。無効の間は、既存�
 | 要素 | 場所 | 内容 |
 | --- | --- | --- |
 | 認証器 | `internal/infrastructure/auth/authenticator.go` | `Authorization: Bearer <jwt>`、`Basic <access_key:secret_key>`、無ければ cookie `clearml_token_basic`（`CLEARML_API_SESSION_COOKIE_NAME`）を Bearer として扱う。成功後に `X-Clearml-Act-As` / `Impersonate-As` を適用する |
-| トークン | `internal/infrastructure/auth/tokens.go` | HS256 の JWT。identity（user、company、role、user_name、company_name）、`session_id`、`exp` を持つ。失効は Redis の sorted set `revoked_tokens` |
+| トークン | `internal/infrastructure/auth/tokens.go` | HS256 の JWT。identity（user、company、role、user_name、company_name）、`session_id`、`exp` を持つ。失効は MongoDB の `goserver_state` に TTL 付きで保存する |
 | `auth.login` | `internal/application/auth/register.go` | 認証済みの呼び出し元に新しいトークンを発行し、cookie を設定する |
 | `auth.logout` | 同上 | トークンの `session_id` を失効させ、cookie を消す |
 | `auth.create_user` | 同上 | auth DB の `user` と backend DB の `user` を作る（system / root 専用） |
@@ -42,7 +42,7 @@ internal/application/sso           internal/application/scim            ← ユ�
    │ ports                         │
    └──────────── internal/application/identity ───────────┘             ← JIT、役割の決定、有効/無効、グループ
                           │ ports
-infrastructure/saml (gosaml2)   infrastructure/mongo/identity   infrastructure/redis/sso
+infrastructure/saml (gosaml2)   infrastructure/mongo/identity   infrastructure/mongo/sso
 ```
 
 依存方向は `docs/architecture/dependency-direction.md` に従う。application は gosaml2 を import しない
@@ -145,10 +145,9 @@ IdP ごとの癖（§4.5）を扱うため、リソース、PATCH、ページン
 1. ブラウザが `GET /sso/saml/{id}/login?next=/dashboard` を開く。`next` は先頭が `/` で `//` や `\` を含まない相対パスだけを許し、
    不正なら `/` にする（オープンリダイレクトの防止）。
 2. サーバーが AuthnRequest（`ID` は `_` + 128 bit の乱数、`IssueInstant`、`AssertionConsumerServiceURL`、
-   `NameIDPolicy`）を作り、乱数の `RelayState` を採番する。Redis に `sso:flow:<RelayState>` = `{provider, request_id, next}` を
-   10 分の TTL で保存する。
+   `NameIDPolicy`）を作り、乱数の `RelayState` を採番する。MongoDB の `goserver_state` に flow を 10 分の TTL で保存する。
 3. 同じ応答で flow nonce の cookie `clearml_sso_flow` を設定する（乱数、`HttpOnly`、`Secure`、`SameSite=None`、10 分、
-   Path は ACS）。nonce は Redis の flow にも保存する。
+   Path は ACS）。nonce は MongoDB の flow にも保存する。
 4. IdP へ 302（Redirect Binding。署名する場合は `SigAlg` と `Signature` を付ける）か、自動 POST フォームを返す。
 
 **ブラウザ束縛（login CSRF の防止）。** ACS は IdP からのクロスサイト POST なので、`SameSite=Lax`/`Strict` の cookie は
@@ -173,11 +172,11 @@ Response の差し替えに対して無防備になる。既定は無効で、�
 4. Audience が `sp_entity_id` を含む。`NotBefore` と `NotOnOrAfter` を `clock_skew_sec` の幅で判定する。
    `IssueInstant` が `max_assertion_age_sec` より古くない。`SubjectConfirmationData.NotBefore` があれば同様に判定する。
 5. `InResponseTo`:
-   - ある場合、`RelayState` で引いた Redis の flow の `request_id` と一致する。flow は原子的に取り出して削除する（`GETDEL`）。
+   - ある場合、`RelayState` で引いた MongoDB の flow の `request_id` と一致する。flow は `FindOneAndDelete` で原子的に取り出して削除する。
      flow が無い、プロバイダーが違う、`request_id` が違う場合は拒否する。
    - 無い場合（IdP-initiated）、`allow_idp_initiated` が true のときだけ受ける。`RelayState` は相対パスだけを `next` として使う。
-6. リプレイ: すべての検証（5 と手順 7、8）に通った後で、Assertion の `ID` を `SET sso:replay:<provider>:<id> 1 NX EX <NotOnOrAfter + 許容幅までの秒数>` で記録し、
-   既にあれば拒否する。Redis が使えないときはログインを拒否する（フェイルクローズ）。
+6. リプレイ: すべての検証（5 と手順 7、8）に通った後で、Assertion の `ID` を MongoDB の `goserver_state` へ期限付きかつ未登録時だけ保存する。
+   既にあれば拒否する。共有状態を保存できないときはログインを拒否する（フェイルクローズ）。
 7. `NameID` が空でない。`Format` が `transient` の場合は、属性のメールを安定した識別子として使う（メールが無ければ拒否）。
 8. `allowed_email_domains` を満たす。
 

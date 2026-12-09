@@ -126,11 +126,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     const provider = getSSOProvider();
     if (provider) {
-      // The server revokes the session from its cookie and may continue to the identity provider.
+      const token = getToken();
       setToken(null);
       setSSOProvider(null);
       setUser(null);
-      ssoLogout(provider);
+      ssoLogout(provider, token);
       return false;
     }
     try {

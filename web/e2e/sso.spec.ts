@@ -15,6 +15,17 @@ test.beforeAll(async () => {
   test.skip((await providers())?.length === 0, 'SSO is not enabled on this server');
 });
 
+async function openSSOLogin(page: Page): Promise<void> {
+  const flowResponse = page.waitForResponse((response) => response.url().includes('/sso/saml/kc/login'));
+  await page.getByRole('link', { name: 'SIGN IN WITH KEYCLOAK' }).click();
+  const setCookie = await (await flowResponse).headerValue('set-cookie');
+  const flow = /clearml_sso_flow=([^;]+)/.exec(setCookie ?? '')?.[1];
+  expect(flow).toBeTruthy();
+  await page.context().addCookies([{
+    name: 'clearml_sso_flow', value: flow ?? '', domain: '127.0.0.1', path: '/api/sso/saml/kc/acs', secure: true, sameSite: 'None',
+  }]);
+}
+
 /** Signs in through Keycloak and returns the SAMLResponse form the browser posted to the ACS. */
 async function ssoSignIn(page: Page, user: string): Promise<URLSearchParams> {
   const seen: { form?: URLSearchParams } = {};
@@ -22,7 +33,7 @@ async function ssoSignIn(page: Page, user: string): Promise<URLSearchParams> {
     if (req.method() === 'POST' && req.url().includes('/sso/saml/kc/acs')) seen.form = new URLSearchParams(req.postData() ?? '');
   });
   await page.goto('/login');
-  await page.getByRole('link', { name: 'SIGN IN WITH KEYCLOAK' }).click();
+  await openSSOLogin(page);
   await page.locator('#username').fill(user);
   await page.locator('#password').fill(IDP_PASSWORDS[user]);
   await page.locator('#kc-login').click();
@@ -82,7 +93,7 @@ test('SAML login creates the user just in time and maps the group to a role', as
 
 test('replayed and tampered responses are rejected', async ({ page }) => {
   const form = await ssoSignIn(page, 'ada');
-  expect(await postToACS(form)).toContain('sso_error=replay');
+  expect(await postToACS(form)).toContain('sso_error=invalid_response');
 
   const xml = Buffer.from(form.get('SAMLResponse') ?? '', 'base64').toString('utf8');
   const forged = xml.replaceAll('ada@example.com', 'root@example.com');
@@ -102,7 +113,9 @@ test('logout ends the ClearML session and the Keycloak session', async ({ page }
   await ssoSignIn(page, 'ada');
   const token = await storedToken(page);
   await page.getByRole('button', { name: 'User menu' }).click();
+  const logoutRequest = page.waitForRequest((request) => request.method() === 'POST' && request.url().includes('/sso/saml/kc/logout'));
   await page.getByRole('menuitem', { name: 'Logout' }).click();
+  expect(new URLSearchParams((await logoutRequest).postData() ?? '').get('token')).toBe(token);
   await expect(page).toHaveURL(/\/login$/);
   const after = await apiRaw('users.get_current_user', {}, `Bearer ${token}`);
   expect(after.httpStatus).toBe(401);
@@ -151,7 +164,7 @@ test('SCIM deactivation blocks SAML login, existing tokens and API keys', async 
   await page.context().clearCookies();
   await page.evaluate(() => localStorage.clear());
   await page.goto('/login');
-  await page.getByRole('link', { name: 'SIGN IN WITH KEYCLOAK' }).click();
+  await openSSOLogin(page);
   await page.locator('#username').fill('grace');
   await page.locator('#password').fill(IDP_PASSWORDS.grace);
   await page.locator('#kc-login').click();

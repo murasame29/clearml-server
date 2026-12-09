@@ -241,10 +241,17 @@ export async function loginWithSessionCookie(): Promise<string> {
 }
 
 /** Ends an SSO session at the server (and the identity provider when single logout is on). It is a POST so that a link or image cannot log the user out. */
-export function ssoLogout(provider: string): void {
+export function ssoLogout(provider: string, token: string | null): void {
   const form = document.createElement('form');
   form.method = 'POST';
   form.action = apiUrl(`sso/saml/${encodeURIComponent(provider)}/logout`);
+  if (token) {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'token';
+    input.value = token;
+    form.appendChild(input);
+  }
   document.body.appendChild(form);
   form.submit();
 }

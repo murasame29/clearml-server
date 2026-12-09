@@ -183,6 +183,9 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request, id string) {
 	if c, err := r.Cookie(h.CookieName); err == nil {
 		token = c.Value
 	}
+	if err := r.ParseForm(); err == nil && r.PostForm.Get("token") != "" {
+		token = r.PostForm.Get("token")
+	}
 	red, err := h.Service.Logout(r.Context(), id, token)
 	if h.unknown(w, r, err) {
 		return

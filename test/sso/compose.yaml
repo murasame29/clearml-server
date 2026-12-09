@@ -11,9 +11,6 @@ services:
       interval: 5s
       retries: 30
 
-  redis:
-    image: redis:8.2.3
-
   elasticsearch:
     image: elasticsearch:8.19.9
     environment:
@@ -52,7 +49,6 @@ services:
     environment:
       CLEARML_ELASTIC_SERVICE_HOST: elasticsearch
       CLEARML_MONGODB_SERVICE_HOST: mongo
-      CLEARML_REDIS_SERVICE_HOST: redis
       CLEARML_SERVER_VERSION: 2.4.0
       CLEARML_SERVER_BUILD: "722"
       CLEARML__apiserver__auth__sso__enabled: ${SSO_ENABLED:-false}
@@ -76,7 +72,6 @@ services:
     depends_on:
       mongo: {condition: service_healthy}
       elasticsearch: {condition: service_healthy}
-      redis: {condition: service_started}
 
   fileserver:
     build:
