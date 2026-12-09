@@ -13,7 +13,8 @@ import (
 	"github.com/clearml/clearml-server/internal/infrastructure/clock"
 	authmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/auth"
 	identitymongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/identity"
-	ssoredis "github.com/clearml/clearml-server/internal/infrastructure/redis/sso"
+	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
+	ssomongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/sso"
 	"github.com/clearml/clearml-server/internal/infrastructure/saml"
 	"github.com/clearml/clearml-server/internal/infrastructure/scimhttp"
 	"github.com/clearml/clearml-server/internal/infrastructure/ssoconfig"
@@ -75,9 +76,10 @@ func newIdentityStack(deps Dependencies, authSvc *auth.Service) (*IdentityStack,
 }
 
 func newSSOService(deps Dependencies, cfg ssoconfig.Settings, idSvc *identity.Service, authSvc *auth.Service) (*sso.Service, error) {
+	state := sharedstate.New(deps.Backend, deps.Now)
 	svc := &sso.Service{
-		Settings: cfg.SSO, Providers: map[string]*sso.Provider{}, Flows: ssoredis.Store{Client: deps.Redis}, Users: idSvc,
-		Sessions: ssohttp.Sessions{Auth: authSvc, Revocations: infraauth.RedisRevocations{Client: deps.Redis}, Now: deps.Now},
+		Settings: cfg.SSO, Providers: map[string]*sso.Provider{}, Flows: ssomongo.Store{State: state}, Users: idSvc,
+		Sessions: ssohttp.Sessions{Auth: authSvc, Revocations: infraauth.Revocations{Store: state}, Now: deps.Now},
 		Logger:   deps.Logger, Now: deps.Now,
 	}
 	for _, p := range cfg.SSO.Providers {
