@@ -35,6 +35,7 @@ type identityDoc struct {
 	Email        string    `bson:"email,omitempty"`
 	LastLogin    time.Time `bson:"last_login,omitempty"`
 	Membership   string    `bson:"membership,omitempty"`
+	SCIMActive   bool      `bson:"scim_active,omitempty"`
 	Active       bool      `bson:"active"`
 	Deleted      bool      `bson:"deleted"`
 	UserName     string    `bson:"user_name"`
@@ -55,7 +56,7 @@ func (d identityDoc) toIdentity() *identity.Identity {
 		ID: d.ID, Company: d.Company, Active: d.Active, Deleted: d.Deleted, UserName: d.UserName, ExternalID: d.ExternalID,
 		Source: d.Source, NotBefore: d.NotBefore, Created: d.Created, LastModified: d.LastModified, Version: d.Version,
 		DeletedAt: d.DeletedAt, DeletedEmail: d.DeletedEmail,
-		PersonID: d.PersonID, Email: d.Email, LastLogin: d.LastLogin, Membership: d.Membership,
+		PersonID: d.PersonID, Email: d.Email, LastLogin: d.LastLogin, Membership: d.Membership, SCIMActive: d.SCIMActive,
 	}
 	for _, s := range d.SAML {
 		i.SAML = append(i.SAML, identity.SAMLLink{Provider: s.Provider, Subject: s.Subject, Groups: s.Groups})
@@ -68,7 +69,7 @@ func toDoc(i *identity.Identity) identityDoc {
 		ID: i.ID, Company: i.Company, Active: i.Active, Deleted: i.Deleted, UserName: i.UserName,
 		UserNameLC: strings.ToLower(i.UserName), ExternalID: i.ExternalID, Source: i.Source, NotBefore: i.NotBefore,
 		Created: i.Created, LastModified: i.LastModified, Version: i.Version, DeletedAt: i.DeletedAt, DeletedEmail: i.DeletedEmail,
-		PersonID: i.PersonID, Email: i.Email, LastLogin: i.LastLogin, Membership: i.Membership,
+		PersonID: i.PersonID, Email: i.Email, LastLogin: i.LastLogin, Membership: i.Membership, SCIMActive: i.SCIMActive,
 	}
 	for _, l := range i.SAML {
 		d.SAML = append(d.SAML, samlDoc{Provider: l.Provider, Subject: l.Subject, Groups: l.Groups})
@@ -189,7 +190,7 @@ func (s *Identities) Update(ctx context.Context, i *identity.Identity, invalidat
 	i.LastModified = now
 	doc := toDoc(i)
 	set := bson.D{
-		{Key: "active", Value: doc.Active}, {Key: "deleted", Value: doc.Deleted}, {Key: "user_name", Value: doc.UserName},
+		{Key: "active", Value: doc.Active}, {Key: "scim_active", Value: doc.SCIMActive}, {Key: "deleted", Value: doc.Deleted}, {Key: "user_name", Value: doc.UserName},
 		{Key: "user_name_lc", Value: doc.UserNameLC}, {Key: "source", Value: doc.Source}, {Key: "last_modified", Value: now},
 	}
 	unset := bson.D{}

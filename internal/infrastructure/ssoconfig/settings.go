@@ -17,7 +17,8 @@ const (
 	ssoPrefix  = "CLEARML__apiserver__auth__sso__"
 	scimPrefix = "CLEARML__apiserver__auth__scim__"
 	// companiesKey is the JSON list of companies created at startup in addition to the default one.
-	companiesKey = "CLEARML__apiserver__auth__companies"
+	companiesKey      = "CLEARML__apiserver__auth__companies"
+	groupCompaniesKey = "CLEARML__apiserver__auth__group_companies"
 )
 
 // Company is an additional company created at startup.
@@ -56,7 +57,7 @@ type Settings struct {
 }
 
 // MultiCompany reports whether one person can belong to several companies.
-func (s Settings) MultiCompany() bool { return s.SSO.MultiCompany() }
+func (s Settings) MultiCompany() bool { return len(s.SSO.GroupCompanies) > 0 || s.SSO.MultiCompany() }
 
 // LoadCompanies reads the additional companies from the process environment.
 func LoadCompanies() ([]Company, error) { return companies(os.Getenv) }
@@ -100,14 +101,24 @@ func (s Settings) checkCompanies(defaultCompany string) error {
 	for _, c := range s.Companies {
 		known[c.ID] = true
 	}
+	for group, grants := range s.SSO.GroupCompanies {
+		for _, grant := range grants {
+			if !known[grant.Company] {
+				return fmt.Errorf("group %q maps to company %q, which is neither the default company nor listed in %s",
+					group, grant.Company, companiesKey)
+			}
+		}
+	}
 	for _, p := range s.SSO.Providers {
 		if !known[p.Company] {
 			return fmt.Errorf("sso provider %q: company %q is neither the default company nor listed in %s", p.ID, p.Company, companiesKey)
 		}
-		for group, g := range p.GroupCompanies {
-			if !known[g.Company] {
-				return fmt.Errorf("sso provider %q: group %q maps to company %q, which is neither the default company nor listed in %s",
-					p.ID, group, g.Company, companiesKey)
+		for group, grants := range p.GroupCompanies {
+			for _, grant := range grants {
+				if !known[grant.Company] {
+					return fmt.Errorf("sso provider %q: group %q maps to company %q, which is neither the default company nor listed in %s",
+						p.ID, group, grant.Company, companiesKey)
+				}
 			}
 		}
 	}
@@ -180,6 +191,11 @@ func load(environ []string, get getenv, defaultCompany string) (Settings, error)
 	}
 	s.SSO.BaseURL = strings.TrimRight(strings.TrimSpace(get(ssoPrefix+"base_url")), "/")
 	s.WebURL = strings.TrimRight(strings.TrimSpace(get(ssoPrefix+"web_url")), "/")
+	if raw := strings.TrimSpace(get(groupCompaniesKey)); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &s.SSO.GroupCompanies); err != nil {
+			return s, fmt.Errorf("%s must be a JSON object of group grants: %w", groupCompaniesKey, err)
+		}
+	}
 	if raw := strings.TrimSpace(get(ssoPrefix + "providers")); raw != "" && s.SSO.Enabled {
 		dec := json.NewDecoder(strings.NewReader(raw))
 		dec.DisallowUnknownFields()
@@ -188,6 +204,9 @@ func load(environ []string, get getenv, defaultCompany string) (Settings, error)
 		}
 	}
 	if err := s.SSO.Validate(); err != nil {
+		return s, err
+	}
+	if s.SSO.GroupCompanies, err = identity.NewGroupCompanies(s.SSO.GroupCompanies); err != nil {
 		return s, err
 	}
 	for i := range s.SSO.Providers {

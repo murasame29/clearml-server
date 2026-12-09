@@ -311,7 +311,7 @@ func initDatabase(ctx context.Context, deps Dependencies, logger *slog.Logger) (
 	if err := migration.Apply(ctx, backend, auth, steps, init); err != nil {
 		return false, fmt.Errorf("initialize database: %w", err)
 	}
-	if err := ensureExtraCompanies(ctx, deps, now(), logger); err != nil {
+	if err := ensureExtraCompanies(ctx, deps, logger); err != nil {
 		return false, err
 	}
 	return empty, nil

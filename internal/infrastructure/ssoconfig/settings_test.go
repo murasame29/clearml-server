@@ -127,3 +127,20 @@ func TestSingleCompanyDoesNotCheckCompanies(t *testing.T) {
 		t.Fatalf("a single-company setup keeps its behaviour: %v", err)
 	}
 }
+
+func TestLoadSharedGroupCompanies(t *testing.T) {
+	list, get := env(
+		groupCompaniesKey, `{"clearml-intern":{"company":"c1","role":"user"},"clearml-employee":[{"company":"c1","role":"user"},{"company":"c2","role":"user"}]}`,
+		companiesKey, `[{"id":"c2","name":"Employees"}]`,
+		scimPrefix+"enabled", "true",
+		scimPrefix+"tokens", `[{"name":"okta","token":"synthetic-token-000001","company":"c1"}]`,
+	)
+	s, err := load(list, get, "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	grants := s.SSO.GroupCompanies.Resolve([]string{"clearml-employee"})
+	if !s.MultiCompany() || len(grants) != 2 || grants["c1"] != "user" || grants["c2"] != "user" {
+		t.Fatalf("settings = %+v, grants = %v", s, grants)
+	}
+}

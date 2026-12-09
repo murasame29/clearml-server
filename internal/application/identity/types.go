@@ -40,7 +40,9 @@ type Identity struct {
 	// LastLogin is the latest SAML sign-in, used to pick the company after login.
 	LastLogin time.Time
 	// Membership is empty for identities created before multi-company support; MembershipKind derives it.
-	Membership   string
+	Membership string
+	// SCIMActive is the provisioning-level active flag; Active is the effective company membership.
+	SCIMActive   bool
 	Active       bool
 	Deleted      bool
 	UserName     string

@@ -244,6 +244,7 @@ RFC 7643（スキーマ）と RFC 7644（プロトコル）。IdP ごとの癖�
 | --- | --- | --- |
 | `CLEARML__apiserver__auth__scim__enabled` | `false` | 無効なら `/scim/v2/*` は 404 |
 | `CLEARML__apiserver__auth__scim__tokens` | `[]` | JSON のリスト `{"name": "okta", "token": "<値>", "company": "<id>"}`。`company` の既定は `CLEARML_API_DEFAULT_COMPANY` |
+| `CLEARML__apiserver__auth__group_companies` | `{}` | SAML と SCIM が共用するグループから company・role への対応。1 グループに単一オブジェクトまたはオブジェクトのリストを指定する |
 | `CLEARML__apiserver__auth__scim__max_results` | `200` | `count` の上限（既定の `count` は 100） |
 | `CLEARML__apiserver__auth__scim__default_role` | `user` | SCIM で作るユーザーの役割 |
 | `CLEARML__apiserver__auth__scim__group_roles` | `{}` | グループ名から役割への対応（JSON、§5） |
@@ -251,7 +252,9 @@ RFC 7643（スキーマ）と RFC 7644（プロトコル）。IdP ごとの癖�
 | `CLEARML__apiserver__auth__scim__trust_forwarded_headers` | `false` | true のときだけ、SCIM の応答に含めるリンクを `X-Forwarded-Proto`/`X-Forwarded-Host` から作る。値を上書きするプロキシの背後でだけ有効にする（既定は `Host` とリクエストの TLS を使う） |
 
 `Authorization: Bearer <token>` だけを受ける。比較は SHA-256 を取ってから定数時間で行う。トークンが空、16 文字未満、
-重複する場合は起動時に拒否する。推奨は 32 文字以上の乱数（例: `openssl rand -base64 32`）で、IdP ごとに別のトークンを使う。トークンごとに company が決まり、そのトークンは自分の company のユーザーとグループだけを扱える。
+重複する場合は起動時に拒否する。推奨は 32 文字以上の乱数（例: `openssl rand -base64 32`）で、IdP ごとに別のトークンを使う。共有 `group_companies` が空なら、トークンごとに company が決まり、その company のユーザーとグループだけを扱う。
+
+共有 `group_companies` がある場合は、1 つの Okta アプリと 1 つの SCIM トークンで Group Push を受ける。Okta は通常 User を先に作り、その後に Group membership を送るため、対応するグループがまだ無い User は論理的に保持するがログインを許可しない。グループ追加で対応する company の identity を作成・再有効化し、削除で不要になった company の identity だけを無効化する。User の `active=false` は全 company、`active=true` は現在の Group Push 状態に従って再有効化する。
 認証に失敗したら 401 と `WWW-Authenticate: Bearer`、SCIM のエラー本文を返す。SCIM 用のトークンで通常の API は呼べない。
 
 応答の `Content-Type` は `application/scim+json`。要求は `application/scim+json` と `application/json` の両方を受ける。
@@ -362,7 +365,7 @@ auth の `user` は変更せず、auth DB に 2 つのコレクションを足�
 `identity`（`_id` は auth の `user._id`）:
 
 ```
-company, active, deleted, user_name, user_name_lc, external_id,
+company, person_id, membership, active, scim_active, deleted, user_name, user_name_lc, external_id,
 source: "scim" | "saml" | "scim+saml",
 saml: [{provider, subject, session_index?}],
 saml_groups: [..],                 // 直近の SAML ログインで見えたグループ名
@@ -380,7 +383,8 @@ not_before, created, last_modified, version, deleted_at, deleted_email
 
 ## 5. グループと役割
 
-- 既定では、グループで権限を変えない。`group_roles` が空なら、IdP は役割を作成時にだけ（`default_role`）決め、その後は変えない。
+- `group_companies` が空なら、既定ではグループで権限を変えない。`group_roles` が空なら、IdP は役割を作成時にだけ（`default_role`）決め、その後は変えない。
+- 共有 `group_companies` がある場合は、各グループの `{company, role}` を役割と company 所属の正本にする。`group_roles` は使わない。
 - `group_roles`（SAML はプロバイダーごと、SCIM は全体）は `{"clearml-admins": "admin", "ml-engineers": "superuser"}` の形で、
   キーはグループ名（大文字小文字を無視）。値は `admin`、`superuser`、`user`、`annotator`、`guest` のいずれか。
   `system` と `root` は指定できない。

@@ -71,7 +71,7 @@ func (m multiCompany) Memberships(ctx context.Context, userID string) ([]organiz
 }
 
 // ensureExtraCompanies creates the companies listed in the auth.companies setting.
-func ensureExtraCompanies(ctx context.Context, deps Dependencies, now time.Time, logger *slog.Logger) error {
+func ensureExtraCompanies(ctx context.Context, deps Dependencies, logger *slog.Logger) error {
 	list, err := ssoconfig.LoadCompanies()
 	if err != nil {
 		return err
@@ -80,7 +80,7 @@ func ensureExtraCompanies(ctx context.Context, deps Dependencies, now time.Time,
 	for _, c := range list {
 		extra = append(extra, migration.ExtraCompany{ID: c.ID, Name: c.Name})
 	}
-	if err := migration.EnsureCompanies(ctx, deps.Backend, extra, now, logger); err != nil {
+	if err := migration.EnsureCompanies(ctx, deps.Backend, extra, logger); err != nil {
 		return fmt.Errorf("create companies: %w", err)
 	}
 	return nil
@@ -105,10 +105,14 @@ func newIdentityStack(deps Dependencies, authSvc *auth.Service) (*IdentityStack,
 		}
 		samlRoles[p.ID] = identity.ProviderRoles{Mapping: mapping, DefaultRole: p.DefaultRole}
 	}
+	groupCompanies, err := identity.NewGroupCompanies(cfg.SSO.GroupCompanies)
+	if err != nil {
+		return nil, err
+	}
 	idSvc := &identity.Service{
 		Identities: store, Groups: identitymongo.NewGroups(deps.Auth, now),
 		Users: authmongo.NewUsers(deps.Auth, now), Backend: authmongo.NewBackendUsers(deps.Backend, now), Creator: authSvc, Gate: gate, Now: deps.Now,
-		Settings: identity.Settings{DefaultRole: cfg.SCIM.DefaultRole, SCIMRoles: cfg.SCIM.GroupRoles, SAMLRoles: samlRoles, MaxMembers: 10000},
+		Settings: identity.Settings{DefaultRole: cfg.SCIM.DefaultRole, SCIMRoles: cfg.SCIM.GroupRoles, SAMLRoles: samlRoles, GroupCompanies: groupCompanies, MaxMembers: 10000},
 	}
 	if deps.Access != nil && deps.Access.Engine != nil {
 		idSvc.Access = deps.Access.Engine

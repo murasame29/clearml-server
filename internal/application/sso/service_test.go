@@ -436,7 +436,7 @@ func TestLinkByEmailFollowsConfig(t *testing.T) {
 }
 
 func TestMultiCompanySettings(t *testing.T) {
-	p := sso.ProviderConfig{ID: "kc", IDPMetadataURL: "x", GroupCompanies: map[string]identity.GroupCompanyGrant{"g": {Company: "c2", Role: "user"}}}
+	p := sso.ProviderConfig{ID: "kc", IDPMetadataURL: "x", GroupCompanies: identity.GroupCompanies{"g": {{Company: "c2", Role: "user"}}}}
 	s := sso.Settings{Enabled: true, BaseURL: "https://a.example/api", Providers: []sso.ProviderConfig{p}}
 	if err := s.Validate(); err != nil || !s.MultiCompany() {
 		t.Fatalf("validate = %v, multi = %v", err, s.MultiCompany())

@@ -105,8 +105,8 @@ auth の `user.email` は一意（sparse）である（Python 版も同じ）。
 
 | 経路 | グループの company | 場所 |
 | --- | --- | --- |
-| SCIM（`/scim/v2/Groups`） | SCIM トークンの company（SSO 文書 §4.1）。実装済みの `scim_group.company` | 既存 |
-| SAML の `groups` 属性 | プロバイダーの設定 `group_companies` が名前から company を決める（新規）。対応が無い名前は company を決めない | 設定（§1.5） |
+| SCIM（`/scim/v2/Groups`） | 共有の `group_companies` が Group Push の名前から company を決める。対応表が空なら従来どおり SCIM トークンの company | 設定（§1.5） |
+| SAML の `groups` 属性 | 共有の `group_companies`、または後方互換のプロバイダー別 `group_companies` が名前から company を決める | 設定（§1.5） |
 
 対応表の置き場所は **設定（環境変数と HOCON）を正とし、DB には持たない。** 理由: company の増減は運用者の作業で頻度が低く、
 GitOps で管理したい。画面で編集できると、IdP と設定とデータベースの 3 か所が食い違う。付与（§1.6）が参照するのはグループ名だけで、
@@ -114,16 +114,19 @@ GitOps で管理したい。画面で編集できると、IdP と設定とデー
 
 ### 1.5 設定
 
-SSO 文書 §3.2 のプロバイダー設定に `group_companies` を追加する（既定は空で、空なら従来どおり `company` の 1 つだけ）。
+SAML と SCIM が共用する `CLEARML__apiserver__auth__group_companies` を設定する。1 グループから複数 company を付与するときはリスト、1 company だけなら従来の単一オブジェクトも使える。
 
+```json
+{
+  "clearml-intern": {"company": "intern-company", "role": "user"},
+  "clearml-employee": [
+    {"company": "employee-company", "role": "user"},
+    {"company": "intern-company", "role": "user"}
+  ]
+}
 ```
-"group_companies": {
-  "ml-team-a":  {"company": "<company-id-A>", "role": "user"},
-  "ml-team-b":  {"company": "<company-id-B>", "role": "admin"},
-  "ml-viewers": {"company": "<company-id-A>", "role": "guest"}
-},
-"unmapped_groups": "deny"          // deny | provider_company
-```
+
+SAML プロバイダー内の `group_companies` も後方互換のため残す。共有設定がある場合は共有設定を SAML と SCIM の正本とし、プロバイダー別設定は共有設定が空のときだけ使う。`unmapped_groups` は SAML プロバイダーごとに `deny` または `provider_company` を指定する。
 
 - キーはグループ名（大文字小文字を無視）。`role` は SSO 文書 §5 の `group_roles` と同じ値（`admin`、`superuser`、`user`、`annotator`、`guest`）。
   `system` と `root` は指定できない。
@@ -136,8 +139,7 @@ SSO 文書 §3.2 のプロバイダー設定に `group_companies` を追加す�
 - 追加の company の一覧と名前: `CLEARML__apiserver__auth__companies`（JSON のリスト `[{"id": "...", "name": "..."}]`）。
   起動時に存在しなければ作る（§2.6）。`group_companies` と SCIM トークンが指す company がこの一覧と既定の company のどれでもなければ起動を拒否する。
 
-SCIM は company ごとにトークンを持つので、`group_companies` は不要である。SCIM の `scim_group` は、そのトークンの company のグループとして
-そのまま使える。SCIM 経由の役割は従来どおり `CLEARML__apiserver__auth__scim__group_roles`（company 共通）で決める。
+共有 `group_companies` が空なら、SCIM は従来どおりトークンの company だけを管理し、`scim__group_roles` で役割を決める。共有設定がある場合は 1 つの SCIM トークンで Group Push を受け、グループ名から company と役割を決める。
 
 ### 1.6 プロジェクトへの付与（backend DB の `project_access`）
 
@@ -221,7 +223,7 @@ ACS の `next` と別に `?company=<id>` を受けてもよいが、初期実装
 | 契機 | 追加 | 外れ |
 | --- | --- | --- |
 | SAML ログイン | assertion のグループが新しい company に対応すれば、identity を作る（JIT）。再有効化もここ | assertion に無くなった company の identity を `active=false` にし、`not_before` を `RevocationTime(now)` にする。`membership` が `scim` または `both` の identity は外さない（SCIM が正） |
-| SCIM（Users の `active`、Groups の `members`） | SCIM トークンの company にユーザーが作られる | `active=false`（SSO 文書 §4.6）。グループから外れただけでは company からは外れず、そのグループの役割と付与を失うだけ |
+| SCIM（Users の `active`、Groups の `members`） | Group Push の名前に対応する全 company の identity を作成または再有効化する | グループから外れた結果、付与するグループが無くなった company の identity だけを無効化する。`active=false` は全 company を無効化する |
 
 外れたときの扱い:
 
@@ -236,8 +238,7 @@ ACS の `next` と別に `?company=<id>` を受けてもよいが、初期実装
 
 ### 2.6 追加の company の作成
 
-`CLEARML__apiserver__auth__companies` の各 company について、起動時に（存在しなければ）Python 版 `_ensure_company` と `_ensure_default_queue`
-に相当する処理を行う。既存の company ドキュメントは変更しない。company を **減らす** 操作（削除）は今回は扱わない。
+`CLEARML__apiserver__auth__companies` の各 company について、起動時に（存在しなければ）Python 版 `_ensure_company` に相当する処理を行う。既存の company ドキュメントは変更しない。company を **減らす** 操作（削除）は今回は扱わない。
 company ごとの Web サーバー用の API キーと固定ユーザーは追加しない（simple ログインは既定の company だけ）。
 
 ## 3. 認可の判定
@@ -511,7 +512,7 @@ D（Web）  ← A と B と C の API の形が決まれば並行できる
 - identity: `group_companies` の解決、所属の追加と外れ、`unmapped_groups`、`person_id` の再利用、`membership` が `scim` のときに外れないこと、メールの補完。
 - `auth.login` の `company`: 別の人の company と無効な company の拒否。
 
-### 8.2 統合（実 MongoDB と Redis）
+### 8.2 統合（実 MongoDB）
 
 - 付与のあるデータで、一覧の件数、ページング、`scroll_id`、`include_stats`、`organization.get_entities_count` が、見えない項目を除いた値になる。
 - `_many` 系の `failures`。プロジェクトの移動で権限が変わる。サブプロジェクトの継承。

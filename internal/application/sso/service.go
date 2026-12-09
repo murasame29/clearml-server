@@ -381,8 +381,12 @@ func (s *Service) userFromAssertion(cfg ProviderConfig, a *Assertion) (identity.
 		LinkByEmail:    len(cfg.AllowedDomains) > 0 || cfg.LinkByEmail,
 		UnmappedGroups: cfg.UnmappedGroups,
 	}
+	groupCompanies := s.Settings.GroupCompanies
 	if len(cfg.GroupCompanies) > 0 {
-		gc, err := identity.NewGroupCompanies(cfg.GroupCompanies)
+		groupCompanies = cfg.GroupCompanies
+	}
+	if len(groupCompanies) > 0 {
+		gc, err := identity.NewGroupCompanies(groupCompanies)
 		if err != nil {
 			return identity.SAMLLogin{}, fail(CodeProvisioning, "group_companies: %v", err)
 		}

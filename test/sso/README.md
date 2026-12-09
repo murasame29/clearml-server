@@ -42,8 +42,7 @@ Run the Playwright suite and `test/compat` on separate fresh stacks, because bot
 
 ## Multiple companies
 
-`compose.multicompany.yaml` adds a second company and maps the groups `team-a` and `team-b` to companies
-(`docs/auth/rbac.md` §1.5). The realm has `ken` (both groups) and `lin` (`team-a`). On a fresh stack:
+`compose.multicompany.yaml` adds a second company and configures the shared SAML/SCIM group table. `team-a` and `team-b` cover the Keycloak SAML tests. `clearml-intern` grants only the default company, while `clearml-employee` grants both companies as `user`; the latter exercises the list form of `group_companies`. The realm has `ken` (both test groups) and `lin` (`team-a`). On a fresh stack:
 
 ```bash
 docker compose -f compose.yaml -f compose.multicompany.yaml -p <name> up -d --build --wait
@@ -55,10 +54,7 @@ SSO_WEB_URL=http://127.0.0.1:39074 SSO_API_URL=http://127.0.0.1:39008 SSO_KEYCLO
 
 ## RBAC screens
 
-`compose.rbac.yaml` turns RBAC on and maps `clearml-admins` (`ada`) to an admin of the default company, who makes the
-first grants. Use it with the multicompany overlay on a fresh stack. `e2e/rbac.spec.ts` skips itself when SSO or RBAC is off.
-With RBAC on, queue changes are admin only, so pass an admin or system credential to the E2E seeding through
-`E2E_ACCESS_KEY` and `E2E_SECRET_KEY` (for example the default `webserver` credential of `apiserver/config/default/secure.conf`).
+`compose.rbac.yaml` turns RBAC on. The shared mapping in `compose.multicompany.yaml` maps `clearml-admins` (`ada`) to an admin of the default company, who makes the first grants. Use both overlays on a fresh stack. `e2e/rbac.spec.ts` skips itself when SSO or RBAC is off.
 
 `test/rbac` checks the API decisions and list filtering against the same stack started with RBAC and SCIM on:
 
@@ -66,8 +62,6 @@ With RBAC on, queue changes are admin only, so pass an admin or system credentia
 RBAC_API_URL=http://127.0.0.1:39008 RBAC_ACCESS_KEY=<system key> RBAC_SECRET_KEY=<system secret> \
   RBAC_SCIM_TOKEN=synthetic-scim-token-0001 go test -tags integration -count=1 ./test/rbac/
 ```
-The server does not enforce access yet, so it only checks what the screens show.
-
 ```bash
 SSO_ENABLED=true docker compose -f compose.yaml -f compose.multicompany.yaml -f compose.rbac.yaml -p <name> up -d --build --wait
 (cd ../../web && E2E_BASE_URL=http://127.0.0.1:39074 E2E_API_URL=http://127.0.0.1:39008 npx playwright test e2e/rbac.spec.ts)

@@ -2,6 +2,7 @@ package identity_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -30,6 +31,7 @@ func multiLogin(groups ...string) identity.SAMLLogin {
 		panic(err)
 	}
 	in := samlLogin("grace@example.com")
+	in.LinkByEmail = true
 	in.GroupCompanies, in.UnmappedGroups, in.Groups = gc, identity.UnmappedDeny, groups
 	return in
 }
@@ -233,5 +235,91 @@ func TestSecondaryEmailUpdateStaysOnIdentity(t *testing.T) {
 	au, _ := e.mem.Get(ctx, companies[1].UserID, companyB)
 	if au.Email != "" {
 		t.Fatalf("auth e-mail = %q, want none", au.Email)
+	}
+}
+
+func TestGroupCompaniesAcceptsSingleAndListGrants(t *testing.T) {
+	var raw identity.GroupCompanies
+	if err := json.Unmarshal([]byte(`{"intern":{"company":"c1","role":"user"},"employee":[{"company":"c1"},{"company":"c2","role":"user"}]}`), &raw); err != nil {
+		t.Fatal(err)
+	}
+	groups, err := identity.NewGroupCompanies(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := groups.Resolve([]string{"employee"}); len(got) != 2 || got[company] != "user" || got[companyB] != "user" {
+		t.Fatalf("employee grants = %v", got)
+	}
+	if _, err := identity.NewGroupCompanies(identity.GroupCompanies{"employee": {{Company: company}, {Company: company}}}); err == nil {
+		t.Fatal("duplicate company grants must be rejected")
+	}
+}
+
+func TestSCIMGroupsSynchronizeCompanyMemberships(t *testing.T) {
+	groups, err := identity.NewGroupCompanies(identity.GroupCompanies{
+		"clearml-intern":   {{Company: company, Role: "user"}},
+		"clearml-employee": {{Company: company, Role: "user"}, {Company: companyB, Role: "user"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := multiEnv(t)
+	e.svc.Settings.GroupCompanies = groups
+	ctx := context.Background()
+
+	employee, err := e.svc.CreateUser(ctx, company, attrs("employee@example.com"))
+	if err != nil || !employee.Active {
+		t.Fatalf("create employee = %+v, %v", employee, err)
+	}
+	if access, _ := e.gate.Check(ctx, employee.ID); access.Active {
+		t.Fatal("a user without a mapped group must not be able to sign in")
+	}
+	group, err := e.svc.CreateGroup(ctx, company, identity.GroupAttrs{DisplayName: "clearml-employee", Members: []string{employee.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	members, err := e.svc.PersonCompanies(ctx, employee.ID)
+	if err != nil || len(members) != 2 || members[0].Role != "user" || members[1].Role != "user" {
+		t.Fatalf("employee memberships = %+v, %v", members, err)
+	}
+
+	if _, err := e.svc.UpdateGroup(ctx, company, group.ID, identity.GroupAttrs{DisplayName: group.DisplayName}); err != nil {
+		t.Fatal(err)
+	}
+	if members, _ := e.svc.PersonCompanies(ctx, employee.ID); len(members) != 0 {
+		t.Fatalf("removed employee memberships = %+v", members)
+	}
+	if _, err := e.svc.UpdateGroup(ctx, company, group.ID, identity.GroupAttrs{DisplayName: group.DisplayName, Members: []string{employee.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if members, _ := e.svc.PersonCompanies(ctx, employee.ID); len(members) != 2 {
+		t.Fatalf("reactivated employee memberships = %+v", members)
+	}
+
+	a := attrs("employee@example.com")
+	a.Active = false
+	if _, err := e.svc.UpdateUser(ctx, company, employee.ID, a); err != nil {
+		t.Fatal(err)
+	}
+	if members, _ := e.svc.PersonCompanies(ctx, employee.ID); len(members) != 0 {
+		t.Fatalf("deactivated memberships = %+v", members)
+	}
+	a.Active = true
+	if _, err := e.svc.UpdateUser(ctx, company, employee.ID, a); err != nil {
+		t.Fatal(err)
+	}
+	if members, _ := e.svc.PersonCompanies(ctx, employee.ID); len(members) != 2 {
+		t.Fatalf("reactivated memberships = %+v", members)
+	}
+
+	intern, err := e.svc.CreateUser(ctx, company, attrs("intern@example.com"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.CreateGroup(ctx, company, identity.GroupAttrs{DisplayName: "clearml-intern", Members: []string{intern.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if members, _ := e.svc.PersonCompanies(ctx, intern.ID); len(members) != 1 || members[0].Company != company {
+		t.Fatalf("intern memberships = %+v", members)
 	}
 }

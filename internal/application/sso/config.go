@@ -18,9 +18,10 @@ var providerIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 type Settings struct {
 	Enabled bool
 	// BaseURL is the browser-visible API root, for example https://clearml.example.com/api.
-	BaseURL   string
-	Exclusive bool
-	Providers []ProviderConfig
+	BaseURL        string
+	Exclusive      bool
+	GroupCompanies identity.GroupCompanies
+	Providers      []ProviderConfig
 }
 
 // Attributes names the SAML attributes that carry user data.
@@ -55,10 +56,10 @@ type ProviderConfig struct {
 	DefaultRole       string            `json:"default_role"`
 	GroupRoles        map[string]string `json:"group_roles"`
 	// GroupCompanies maps SAML groups to companies and roles; see docs/auth/rbac.md §1.5.
-	GroupCompanies    map[string]identity.GroupCompanyGrant `json:"group_companies"`
-	UnmappedGroups    string                                `json:"unmapped_groups"`
-	AllowIDPInitiated bool                                  `json:"allow_idp_initiated"`
-	AllowedDomains    []string                              `json:"allowed_email_domains"`
+	GroupCompanies    identity.GroupCompanies `json:"group_companies"`
+	UnmappedGroups    string                  `json:"unmapped_groups"`
+	AllowIDPInitiated bool                    `json:"allow_idp_initiated"`
+	AllowedDomains    []string                `json:"allowed_email_domains"`
 	// LinkByEmail lets a first sign-in take over an existing user with the same e-mail. It is implied by
 	// allowed_email_domains; without either, existing users are never linked by e-mail.
 	LinkByEmail     bool `json:"link_by_email"`
@@ -128,6 +129,9 @@ func (s Settings) MetadataURL(id string) string { return s.URL("/sso/saml/" + id
 
 // Validate rejects a configuration the server must not start with.
 func (s Settings) Validate() error {
+	if _, err := identity.NewGroupCompanies(s.GroupCompanies); err != nil {
+		return fmt.Errorf("sso: group_companies: %w", err)
+	}
 	if !s.Enabled {
 		return nil
 	}
@@ -196,5 +200,5 @@ func (p ProviderConfig) validate() error {
 
 // MultiCompany reports whether any provider maps groups to companies.
 func (s Settings) MultiCompany() bool {
-	return s.Enabled && slices.ContainsFunc(s.Providers, func(p ProviderConfig) bool { return len(p.GroupCompanies) > 0 })
+	return s.Enabled && (len(s.GroupCompanies) > 0 || slices.ContainsFunc(s.Providers, func(p ProviderConfig) bool { return len(p.GroupCompanies) > 0 }))
 }

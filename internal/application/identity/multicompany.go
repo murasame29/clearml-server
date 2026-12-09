@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -28,27 +29,72 @@ type GroupCompanyGrant struct {
 	Role    string `json:"role"`
 }
 
-// GroupCompanies maps a lower-cased SAML group name to the company and role it grants.
-type GroupCompanies map[string]GroupCompanyGrant
+// GroupCompanies maps a lower-cased group name to the company grants it provides.
+type GroupCompanies map[string][]GroupCompanyGrant
 
-// NewGroupCompanies validates a group to company table.
-func NewGroupCompanies(raw map[string]GroupCompanyGrant) (GroupCompanies, error) {
+// UnmarshalJSON accepts both the legacy single grant and a list of grants per group.
+func (m *GroupCompanies) UnmarshalJSON(data []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	out := make(GroupCompanies, len(raw))
+	for group, value := range raw {
+		var grants []GroupCompanyGrant
+		if err := json.Unmarshal(value, &grants); err != nil {
+			var grant GroupCompanyGrant
+			if singleErr := json.Unmarshal(value, &grant); singleErr != nil {
+				return fmt.Errorf("group %q: grant must be an object or a list: %w", group, err)
+			}
+			grants = []GroupCompanyGrant{grant}
+		}
+		out[group] = grants
+	}
+	*m = out
+	return nil
+}
+
+type groupGrantInput interface {
+	GroupCompanyGrant | []GroupCompanyGrant
+}
+
+// NewGroupCompanies validates and normalizes a group-to-companies table.
+func NewGroupCompanies[T groupGrantInput](raw map[string]T) (GroupCompanies, error) {
 	m := make(GroupCompanies, len(raw))
-	for group, g := range raw {
+	for group, value := range raw {
 		name := strings.ToLower(strings.TrimSpace(group))
 		if name == "" {
 			return nil, errors.New("empty group name in group_companies")
 		}
-		if g.Company == "" {
-			return nil, fmt.Errorf("group %q: company is required", group)
+		var grants []GroupCompanyGrant
+		switch g := any(value).(type) {
+		case GroupCompanyGrant:
+			grants = []GroupCompanyGrant{g}
+		case []GroupCompanyGrant:
+			grants = slices.Clone(g)
 		}
-		if g.Role == "" {
-			g.Role = auth.RoleUser
+		if len(grants) == 0 {
+			return nil, fmt.Errorf("group %q: at least one grant is required", group)
 		}
-		if !validGrant(g.Role) {
-			return nil, fmt.Errorf("group %q: role %q cannot be granted by a group", group, g.Role)
+		seen := map[string]bool{}
+		for i := range grants {
+			grant := &grants[i]
+			grant.Company = strings.TrimSpace(grant.Company)
+			if grant.Company == "" {
+				return nil, fmt.Errorf("group %q: company is required", group)
+			}
+			if seen[grant.Company] {
+				return nil, fmt.Errorf("group %q: company %q is granted twice", group, grant.Company)
+			}
+			seen[grant.Company] = true
+			if grant.Role == "" {
+				grant.Role = auth.RoleUser
+			}
+			if !validGrant(grant.Role) {
+				return nil, fmt.Errorf("group %q: role %q cannot be granted by a group", group, grant.Role)
+			}
 		}
-		m[name] = g
+		m[name] = grants
 	}
 	return m, nil
 }
@@ -56,14 +102,12 @@ func NewGroupCompanies(raw map[string]GroupCompanyGrant) (GroupCompanies, error)
 // Resolve returns the strongest role per company over the groups the user belongs to.
 func (m GroupCompanies) Resolve(groups []string) map[string]string {
 	rank := map[string]int{}
-	for _, g := range groups {
-		grant, ok := m[strings.ToLower(strings.TrimSpace(g))]
-		if !ok {
-			continue
-		}
-		r := slices.Index(rolePriority, grant.Role)
-		if cur, seen := rank[grant.Company]; !seen || r < cur {
-			rank[grant.Company] = r
+	for _, group := range groups {
+		for _, grant := range m[strings.ToLower(strings.TrimSpace(group))] {
+			r := slices.Index(rolePriority, grant.Role)
+			if cur, seen := rank[grant.Company]; !seen || r < cur {
+				rank[grant.Company] = r
+			}
 		}
 	}
 	out := make(map[string]string, len(rank))
