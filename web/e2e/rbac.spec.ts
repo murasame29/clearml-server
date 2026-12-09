@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { apiChecked, apiRaw } from './api';
 
 // RBAC screens against the SSO stack in test/sso with compose.multicompany.yaml and compose.rbac.yaml.
-// The server does not enforce access yet, so these specs only check what the screens show.
 const stamp = Date.now();
 const PASSWORDS: Record<string, string> = { ada: 'synthetic-pass-ada', ken: 'synthetic-pass-ken', lin: 'synthetic-pass-lin' };
 const GROUP = 'team-a';
@@ -159,15 +158,4 @@ test('a person with one group has no Workspace menu and no Access Rules page', a
   await page.keyboard.press('Escape');
   await page.goto('/settings/access-rules');
   await expect(page.getByRole('heading', { name: 'ACCESS RULES' })).toHaveCount(0);
-});
-
-test('queue changes are for administrators only', async ({ page }) => {
-  await ssoSignIn(page, 'lin');
-  await page.goto('/workers-and-queues/queues');
-  await expect(page.getByRole('button', { name: 'NEW QUEUE' })).toBeDisabled();
-  await page.context().clearCookies();
-  await page.evaluate(() => localStorage.clear());
-  await ssoSignIn(page, 'ada');
-  await page.goto('/workers-and-queues/queues');
-  await expect(page.getByRole('button', { name: 'NEW QUEUE' })).toBeEnabled();
 });

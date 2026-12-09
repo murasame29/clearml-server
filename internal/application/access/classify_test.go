@@ -87,8 +87,8 @@ func TestAnnotateCopiesTheClass(t *testing.T) {
 	if len(ep.Access) != 3 || !ep.Reshapes {
 		t.Fatalf("tasks.move = %+v", ep)
 	}
-	if got := Annotate(model.Endpoint{Name: "queues.create"}); got.Scope != model.AccessScopeAdmin {
-		t.Fatalf("queues.create scope = %q", got.Scope)
+	if got := Annotate(model.Endpoint{Name: "queues.get_all"}); got.Scope != model.AccessScopeCompany {
+		t.Fatalf("queues.get_all scope = %q", got.Scope)
 	}
 	if got := Annotate(model.Endpoint{Name: "access_rules.create"}); got.Access != nil || got.Scope != "" {
 		t.Fatalf("unlisted endpoint changed: %+v", got)

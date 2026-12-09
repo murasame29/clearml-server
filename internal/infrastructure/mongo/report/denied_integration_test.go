@@ -37,7 +37,7 @@ func TestReportsHideDeniedProjects(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	repo := NewRepository(db, nil, nil)
+	repo := NewRepository(db, nil)
 
 	tags, err := repo.Tags(ctx, "c1", nil)
 	if err != nil || !reflect.DeepEqual(tags, []string{"a", "b", "secret"}) {

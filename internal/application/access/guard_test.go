@@ -181,27 +181,6 @@ func TestGuardFilterDropsDeniedIDs(t *testing.T) {
 	}
 }
 
-func TestGuardLetsAgentsReportAsUsers(t *testing.T) {
-	g, _, _ := newGuard()
-	for _, name := range []string{"workers.register", "workers.unregister", "workers.status_report"} {
-		if resp, _, _ := enter(g, name, map[string]any{"worker": "w1"}); resp != nil {
-			t.Fatalf("%s must pass for a user, got %+v", name, resp)
-		}
-	}
-}
-
-func TestGuardAdminOnlyScope(t *testing.T) {
-	g, _, _ := newGuard()
-	if resp, _, _ := enter(g, "queues.create", map[string]any{"name": "q"}); resp == nil || resp.Code != 403 || resp.Subcode != 20 {
-		t.Fatalf("user must be refused, got %+v", resp)
-	}
-	req := userReq(map[string]any{"name": "q"})
-	req.Identity.Role = "admin"
-	if resp, _ := g.Enter(context.Background(), Annotate(model.Endpoint{Name: "queues.create"}), req); resp != nil {
-		t.Fatalf("admin must pass, got %+v", resp)
-	}
-}
-
 func TestGuardAdminBypassesGrants(t *testing.T) {
 	g, res, _ := newGuard()
 	req := userReq(map[string]any{"task": "t-none"})

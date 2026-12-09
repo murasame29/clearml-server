@@ -49,7 +49,6 @@ func reshaping(rules ...model.Access) class {
 
 var (
 	company = class{scope: model.AccessScopeCompany}
-	admin   = class{scope: model.AccessScopeAdmin}
 	open    = class{scope: model.AccessScopeOpen}
 )
 
@@ -146,30 +145,18 @@ func buildClasses() map[string]class {
 	set(checks(projectOf("project", edit), taskOf("ids", edit)), "pipelines.delete_runs")
 	set(checks(taskOf("task", edit)), "pipelines.start_pipeline")
 
-	// queues and workers are company-wide; their changes are for admins (docs/auth/rbac.md §1.7).
-	set(admin, "queues.create", "queues.update", "queues.delete", "queues.add_or_update_metadata",
-		"queues.delete_metadata", "queues.clear_queue")
-	// clearml-agent registers and reports with the API key of an ordinary user.
-	set(company, "workers.register", "workers.unregister", "workers.status_report")
-	set(checks(taskOf("task", edit)), "queues.add_task", "queues.remove_task", "queues.move_task_backward",
-		"queues.move_task_forward", "queues.move_task_to_back", "queues.move_task_to_front", "queues.move_task_to_queue")
-	set(company, "queues.get_all", "queues.get_all_ex", "queues.get_by_id", "queues.get_default", "queues.get_next_task",
-		"queues.get_num_entries", "queues.get_queue_metrics", "queues.peek_task",
-		"workers.get_activity_report", "workers.get_all", "workers.get_count", "workers.get_metric_keys", "workers.get_stats")
+	// Queue reads are company-wide. Queue execution and worker management were removed from this server.
+	set(company, "queues.get_all", "queues.get_all_ex", "queues.get_by_id", "queues.get_default", "queues.get_num_entries")
 
 	set(company, "organization.download_for_get_all", "organization.get_entities_count",
 		"organization.get_project_workloads", "organization.get_tags", "organization.prepare_download_for_get_all",
-		"serving.container_status_report", "serving.get_endpoint_details", "serving.get_endpoint_metrics_history",
-		"serving.get_endpoints", "serving.get_loading_instances", "serving.register_container",
-		"serving.unregister_container",
 		"users.create", "users.delete", "users.get_all", "users.get_all_ex", "users.get_by_id",
 		"users.get_current_user", "users.get_preferences", "users.set_preferences", "users.update")
 	set(open, "organization.get_user_companies",
 		"auth.create_credentials", "auth.create_user", "auth.edit_credentials", "auth.edit_user", "auth.fixed_users_mode",
 		"auth.get_credentials", "auth.get_token_for_user", "auth.login", "auth.logout", "auth.revoke_credentials",
 		"auth.validate_token", "login.logout", "login.supported_modes", "debug.ping",
-		"server.config", "server.endpoints", "server.get_stats", "server.info", "server.report_stats_option",
-		"storage.get_settings", "storage.reset_settings", "storage.set_settings")
+		"server.config", "server.endpoints", "server.get_stats", "server.info")
 	return m
 }
 

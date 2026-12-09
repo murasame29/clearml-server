@@ -207,10 +207,9 @@ func TestDeniedMatchInPipelines(t *testing.T) {
 		"$and":    []any{map[string]any{"project": map[string]any{"$nin": []any{"d"}}}},
 	}
 	for name, p := range map[string]mongoPipeline{
-		"task stats":      taskStatsPipeline(match, time.Time{}),
-		"dataset runtime": datasetRuntimePipeline(match),
-		"count":           countByFieldPipeline(match, "project"),
-		"child stats":     childProjectStatsPipeline(match, "parent"),
+		"task stats":  taskStatsPipeline(match, time.Time{}),
+		"count":       countByFieldPipeline(match, "project"),
+		"child stats": childProjectStatsPipeline(match, "parent"),
 	} {
 		got := ext(t, bson.D{{Key: "m", Value: p[0][0].Value}})
 		if !strings.Contains(got, `"$and":[{"project":{"$nin":["d"]}}]`) {

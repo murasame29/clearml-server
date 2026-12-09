@@ -59,7 +59,7 @@ export function ProjectsPage() {
   const parentLevel = useProjectLevel(projectId);
   const pageProjects = useMemo(() => list.data?.pages.flatMap((page) => page.projects) ?? [], [list.data]);
 
-  const access = useMyAccess(useMemo(() => visibleProjects.map((project) => project.id), [visibleProjects]));
+  const access = useMyAccess(useMemo(() => pageProjects.map((project) => project.id), [pageProjects]));
 
   useEffect(() => {
     if (searchParams.get('new') === '1') setDialog({ type: 'new' });

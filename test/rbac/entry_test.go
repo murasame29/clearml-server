@@ -217,11 +217,6 @@ func TestEntryDecisions(t *testing.T) {
 		want(t, "after", s.call(carol, "tasks.get_by_id", map[string]any{"task": tLoose}), 400, 101)
 		want(t, "viewer sees it", s.call(alice, "tasks.get_by_id", map[string]any{"task": tLoose}), 200, 0)
 	})
-
-	t.Run("queues are for admins", func(t *testing.T) {
-		want(t, "user", s.call(bob, "queues.create", map[string]any{"name": "q-" + run}), 403, 20)
-		want(t, "admin", s.call(s.admin, "queues.create", map[string]any{"name": "q-" + run}), 200, 0)
-	})
 }
 
 func ids(t *testing.T, data map[string]any, key string) []string {
