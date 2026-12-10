@@ -10,6 +10,7 @@ import { LoginPage } from './pages/LoginPage';
 // Route modules load on first visit so the initial bundle only holds the shell.
 const DashboardPage = lazyNamed(async () => (await import('./pages/DashboardPage')).DashboardPage);
 const SettingsPage = lazyNamed(async () => (await import('./pages/SettingsPage')).SettingsPage);
+const SSOCallbackPage = lazyNamed(async () => (await import('./pages/SSOCallbackPage')).SSOCallbackPage);
 const ProjectRoutes = lazyNamed(async () => (await import('./routes/ProjectRoutes')).ProjectRoutes);
 const PipelinesRoutes = lazyNamed(async () => (await import('./routes/PipelinesRoutes')).PipelinesRoutes);
 const ReportsRoutes = lazyNamed(async () => (await import('./routes/ReportsRoutes')).ReportsRoutes);
@@ -34,6 +35,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/sso/callback" element={<SSOCallbackPage />} />
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/dashboard" element={<Protected><DashboardPage /></Protected>} />
       <Route path="/projects/*" element={<Protected><ProjectRoutes /></Protected>} />

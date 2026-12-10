@@ -213,6 +213,51 @@ func (s *Users) SetName(ctx context.Context, id, name string) error {
 	return err
 }
 
+// GetMany returns the users of the company with the given IDs.
+func (s *Users) GetMany(ctx context.Context, company string, ids []string) ([]*contract.User, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	cur, err := s.coll.Find(ctx, bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: ids}}}, {Key: "company", Value: company}})
+	if err != nil {
+		return nil, fmt.Errorf("get many: find: %w", err)
+	}
+	var docs []authUserDoc
+	if err := cur.All(ctx, &docs); err != nil {
+		return nil, fmt.Errorf("get many: all: %w", err)
+	}
+	out := make([]*contract.User, 0, len(docs))
+	for _, d := range docs {
+		out = append(out, d.toUser())
+	}
+	return out, nil
+}
+
+// SetEmail stores the e-mail address; an empty address removes the field.
+func (s *Users) SetEmail(ctx context.Context, id, email string) error {
+	op := bson.D{{Key: "$set", Value: bson.D{{Key: "email", Value: email}}}}
+	if email == "" {
+		op = bson.D{{Key: "$unset", Value: bson.D{{Key: "email", Value: ""}}}}
+	}
+	if err := s.ready(); err != nil {
+		return err
+	}
+	_, err := s.coll.UpdateOne(ctx, bson.D{{Key: "_id", Value: id}}, op)
+	if mongo.IsDuplicateKeyError(err) {
+		return model.ErrDuplicate
+	}
+	if err != nil {
+		return fmt.Errorf("set email: %w", err)
+	}
+	return nil
+}
+
+// ClearCredentials removes every API key of the user.
+func (s *Users) ClearCredentials(ctx context.Context, id string) error {
+	_, err := s.update(ctx, bson.D{{Key: "_id", Value: id}}, bson.D{{Key: "$set", Value: bson.D{{Key: "credentials", Value: bson.A{}}}}})
+	return err
+}
+
 // Companies implements contract.CompanyStore on the backend database.
 type Companies struct{ coll *mongo.Collection }
 

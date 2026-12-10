@@ -1,0 +1,41 @@
+# SSO / SCIM integration stack
+
+`compose.yaml` starts the Go apiserver, fileserver and nginx web container with Keycloak 26.8.2 as the SAML identity
+provider. The realm in `keycloak-realm.json` has the users `ada` (group `clearml-admins`) and `grace` (group
+`ml-engineers`). Every password, key and token here is a synthetic test value. The design is in `docs/auth/sso-scim.md`.
+
+Ports (host, 127.0.0.1 only): web 39074, apiserver 39008, fileserver 39081, Keycloak 39080, and with the `compat`
+profile the Python 2.4.0 reference apiserver 39018. The realm's ACS URL is `http://127.0.0.1:39074/api/sso/saml/kc/acs`,
+so the browser must reach ClearML through the web container on 39074.
+
+```bash
+# SP signing key for single logout (never commit it). The apiserver runs as a non-root user, so it must be readable.
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$KEYS/sp.key" -out "$KEYS/sp.crt" -days 30 -subj /CN=clearml-sso-test
+chmod 0644 "$KEYS/sp.key"
+
+cd test/sso
+SP_KEY_DIR="$KEYS" SSO_ENABLED=true SCIM_ENABLED=true docker compose -p ssoscim up -d --build --wait
+
+cd ../../web
+E2E_BASE_URL=http://127.0.0.1:39074 E2E_API_URL=http://127.0.0.1:39008 npx playwright test e2e/sso.spec.ts
+
+docker compose -p ssoscim down -v
+```
+
+`e2e/sso.spec.ts` expects a fresh stack (the first login must create the user) and skips itself when the server lists
+no SSO provider. It also checks over SCIM that deactivating a user blocks SAML login, issued tokens and API keys.
+
+## Regression with SSO and SCIM disabled
+
+Without `SSO_ENABLED` and `SCIM_ENABLED` both stay disabled, which is the default. The full Playwright suite then runs
+against the same stack, and the `compat` profile adds the Python reference on its own stores for `test/compat`:
+
+```bash
+SP_KEY_DIR="$KEYS" docker compose -p ssoscim --profile compat up -d --build --wait
+(cd ../../web && E2E_BASE_URL=http://127.0.0.1:39074 E2E_API_URL=http://127.0.0.1:39008 npx playwright test)
+# COMPAT_ACCESS_KEY / COMPAT_SECRET_KEY: the default webserver credentials of apiserver/config/default/secure.conf
+COMPAT_REFERENCE_URL=http://127.0.0.1:39018 COMPAT_CANDIDATE_URL=http://127.0.0.1:39008 \
+  COMPAT_ACCESS_KEY=... COMPAT_SECRET_KEY=... go test -tags integration -count=1 ./test/compat/...
+```
+
+Run the Playwright suite and `test/compat` on separate fresh stacks, because both create data.

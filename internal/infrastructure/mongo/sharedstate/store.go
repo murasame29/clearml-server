@@ -85,3 +85,42 @@ func (s *Store) Get(ctx context.Context, key string) (value string, found bool, 
 	}
 	return doc.Value, true, nil
 }
+
+// Take atomically returns and removes an unexpired value.
+func (s *Store) Take(ctx context.Context, key string) (value string, found bool, err error) {
+	if s.coll == nil {
+		return "", false, errNoDatabase
+	}
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+	var doc document
+	err = s.coll.FindOneAndDelete(ctx, bson.M{"_id": key, ExpiresField: bson.M{"$gt": s.now()}}).Decode(&doc)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("take state %q: %w", key, err)
+	}
+	return doc.Value, true, nil
+}
+
+// SetIfAbsent stores a value only when no unexpired value exists.
+func (s *Store) SetIfAbsent(ctx context.Context, key, value string, ttl time.Duration) (bool, error) {
+	if s.coll == nil {
+		return false, errNoDatabase
+	}
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+	now := s.now()
+	filter := bson.M{"_id": key, ExpiresField: bson.M{"$lte": now}}
+	update := bson.M{"$set": bson.M{"value": value, ExpiresField: now.Add(ttl)}}
+	_, err := s.coll.UpdateOne(ctx, filter, update, options.UpdateOne().SetUpsert(true))
+	switch {
+	case err == nil:
+		return true, nil
+	case mongo.IsDuplicateKeyError(err):
+		return false, nil
+	default:
+		return false, fmt.Errorf("set state if absent %q: %w", key, err)
+	}
+}

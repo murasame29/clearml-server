@@ -3083,3 +3083,35 @@ a.report-card:hover {
 .sm-header .project-tabs .header-tab:hover { color: var(--color-primary); }
 .sm-header .project-tabs .header-tab.active { color: var(--color-primary); border-bottom-color: var(--color-primary); }
 .sm-header .breadcrumbs .crumb-ancestors__icon { flex: none; width: auto; height: 13px; font-size: 13px; color: var(--color-primary); }
+
+.login-form .sso-providers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: -16px 0 32px;
+}
+
+.login-form .sso-providers--only {
+  margin-top: 24px;
+}
+
+.login-form .sso-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+}
+
+.login-form .sso-divider::before,
+.login-form .sso-divider::after {
+  flex: 1;
+  border-top: 1px solid rgba(255, 255, 255, 0.24);
+  content: "";
+}
+
+.login-form .sso-button {
+  justify-content: center;
+  width: 100%;
+  text-decoration: none;
+}

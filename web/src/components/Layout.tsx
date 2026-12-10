@@ -116,8 +116,7 @@ function UserWorkMenu() {
 export function Layout({ children }: { children: React.ReactNode }) {
   const { logout } = useAuth();
   const signOut = async () => {
-    await logout();
-    await navigate('/login');
+    if (await logout()) await navigate('/login');
   };
   const navigate = useNavigate();
   const location = useLocation();

@@ -38,6 +38,8 @@ type Options struct {
 	Config        config.Config
 	Logger        *slog.Logger
 	Authenticator model.Authenticator
+	// Routes mounts plain HTTP handlers (SSO, SCIM) by path prefix, also under StripPrefix when it is set.
+	Routes map[string]http.Handler
 }
 
 func NewServer(registry model.Registry, opts Options) (*Server, error) {
@@ -65,6 +67,12 @@ func NewServer(registry model.Registry, opts Options) (*Server, error) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
+	for prefix, handler := range opts.Routes {
+		mux.Handle(prefix, handler)
+		if strip := strings.TrimRight(opts.Config.APIServer.StripPrefix, "/"); strip != "" {
+			mux.Handle(strip+prefix, handler)
+		}
+	}
 	mux.HandleFunc("/", server.handleAPI)
 
 	server.mux = mux

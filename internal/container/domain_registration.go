@@ -90,9 +90,13 @@ func newAuthenticator(deps Dependencies) (model.Authenticator, error) {
 	if !ok {
 		return nil, fmt.Errorf("unexpected token service %T", svc.Tokens)
 	}
-	return &infraauth.Authenticator{
+	a := &infraauth.Authenticator{
 		Users: svc.Users, Companies: svc.Companies, Tokens: tokens, Settings: svc.Settings, Now: deps.Now,
-	}, nil
+	}
+	if deps.Identity != nil {
+		a.Gate = deps.Identity.Gate
+	}
+	return a, nil
 }
 
 func newUserRegistration(deps Dependencies) model.Registration {

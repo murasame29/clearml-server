@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const useDevServer = !process.env.E2E_BASE_URL;
 const baseURL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:5173';
+const insecureOrigin = baseURL.startsWith('http://') ? new URL(baseURL).origin : '';
 
 export default defineConfig({
   testDir: './e2e',
@@ -18,6 +19,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
+    launchOptions: insecureOrigin ? { args: [`--unsafely-treat-insecure-origin-as-secure=${insecureOrigin}`] } : undefined,
   },
   webServer: useDevServer
     ? {

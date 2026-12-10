@@ -1,0 +1,146 @@
+# SSO/SCIM integration stack: Go apiserver, Keycloak as the SAML IdP, and the backing stores.
+# See test/sso/README.md. Every value here is a synthetic test value.
+name: ${SSO_STACK_NAME:-ssoscim}
+
+services:
+  mongo:
+    image: mongo:8.0.15
+    command: --setParameter internalQueryMaxBlockingSortMemoryUsageBytes=196100200
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok' | grep -q 1"]
+      interval: 5s
+      retries: 30
+
+  elasticsearch:
+    image: elasticsearch:8.19.9
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+      cluster.routing.allocation.disk.watermark.low: 500mb
+      cluster.routing.allocation.disk.watermark.high: 500mb
+      cluster.routing.allocation.disk.watermark.flood_stage: 500mb
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:9200/_cluster/health || exit 1"]
+      interval: 5s
+      retries: 60
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: synthetic-admin-pass
+      KC_HOSTNAME: http://127.0.0.1:${KEYCLOAK_PORT:-39080}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak-realm.json:/opt/keycloak/data/import/clearml-realm.json:ro
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-39080}:8080"
+
+  apiserver:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile.server
+      target: apiserver
+    image: clearml-go/apiserver:ssoscim
+    environment:
+      CLEARML_ELASTIC_SERVICE_HOST: elasticsearch
+      CLEARML_MONGODB_SERVICE_HOST: mongo
+      CLEARML_SERVER_VERSION: 2.4.0
+      CLEARML_SERVER_BUILD: "722"
+      CLEARML__apiserver__auth__sso__enabled: ${SSO_ENABLED:-false}
+      CLEARML__apiserver__auth__sso__base_url: http://127.0.0.1:${WEB_PORT:-39074}/api
+      CLEARML__apiserver__auth__sso__providers: >-
+        [{"id":"kc","display_name":"Keycloak",
+          "idp_metadata_url":"http://keycloak:8080/realms/clearml/protocol/saml/descriptor",
+          "sp_certificate_file":"/run/sso/sp.crt","sp_private_key_file":"/run/sso/sp.key","slo_enabled":true,
+          "group_roles":{"clearml-admins":"admin"}}]
+      CLEARML__apiserver__auth__scim__enabled: ${SCIM_ENABLED:-false}
+      CLEARML__apiserver__auth__scim__tokens: '[{"name":"e2e","token":"synthetic-scim-token-0001"}]'
+      CLEARML__apiserver__auth__scim__gate_cache_sec: "0"
+      CLEARML__apiserver__pre_populate__enabled: "true"
+      CLEARML__apiserver__pre_populate__zip_files: /opt/clearml/db-pre-populate
+      CLEARML__apiserver__pre_populate__artifacts_path: /mnt/fileserver
+    volumes:
+      - ${SP_KEY_DIR:-./sp}:/run/sso:ro
+      - fileserver-data:/mnt/fileserver
+    ports:
+      - "127.0.0.1:${API_PORT:-39008}:8008"
+    depends_on:
+      mongo: {condition: service_healthy}
+      elasticsearch: {condition: service_healthy}
+
+  fileserver:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile.server
+      target: fileserver
+    image: clearml-go/fileserver:ssoscim
+    volumes:
+      - fileserver-data:/mnt/fileserver
+    ports:
+      - "127.0.0.1:${FILES_PORT:-39081}:8081"
+
+  # nginx web container: serves the UI and proxies /api and /files, so the realm's ACS URL resolves here.
+  webserver:
+    build:
+      context: ../../web
+    image: clearml-go/web:ssoscim
+    depends_on:
+      apiserver: {condition: service_started}
+      fileserver: {condition: service_started}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-39074}:8080"
+
+  # Profile compat: the Python 2.4.0 reference on its own stores, for test/compat with SSO and SCIM disabled.
+  mongo-ref:
+    profiles: [compat]
+    image: mongo:8.0.15
+    command: --setParameter internalQueryMaxBlockingSortMemoryUsageBytes=196100200
+
+  redis-ref:
+    profiles: [compat]
+    image: redis:8.2.3
+
+  elasticsearch-ref:
+    profiles: [compat]
+    image: elasticsearch:8.19.9
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+      cluster.routing.allocation.disk.watermark.low: 500mb
+      cluster.routing.allocation.disk.watermark.high: 500mb
+      cluster.routing.allocation.disk.watermark.flood_stage: 500mb
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:9200/_cluster/health || exit 1"]
+      interval: 5s
+      retries: 60
+
+  apiserver-ref:
+    profiles: [compat]
+    image: clearml/server:2.4.0
+    command: [apiserver]
+    environment:
+      CLEARML_ELASTIC_SERVICE_HOST: elasticsearch-ref
+      CLEARML_ELASTIC_SERVICE_PORT: 9200
+      CLEARML_MONGODB_SERVICE_HOST: mongo-ref
+      CLEARML_MONGODB_SERVICE_PORT: 27017
+      CLEARML_REDIS_SERVICE_HOST: redis-ref
+      CLEARML_REDIS_SERVICE_PORT: 6379
+      CLEARML_SERVER_DEPLOYMENT_TYPE: linux
+      CLEARML__apiserver__pre_populate__enabled: "true"
+      CLEARML__apiserver__pre_populate__zip_files: /opt/clearml/db-pre-populate
+      CLEARML__apiserver__pre_populate__artifacts_path: /mnt/fileserver
+    ports:
+      - "127.0.0.1:${REF_API_PORT:-39018}:8008"
+    depends_on:
+      elasticsearch-ref: {condition: service_healthy}
+      mongo-ref: {condition: service_started}
+      redis-ref: {condition: service_started}
+
+volumes:
+  fileserver-data:

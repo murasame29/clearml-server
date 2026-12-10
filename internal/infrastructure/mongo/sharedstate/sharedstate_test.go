@@ -200,3 +200,38 @@ func TestWithDistributedLockReleaseKeepsAnotherOwnersLock(t *testing.T) {
 		t.Fatal("release removed a lock that another owner took over")
 	}
 }
+
+func TestSharedStateTakeIsSingleUse(t *testing.T) {
+	ctx := t.Context()
+	store := New(testDB(t), nil)
+	if err := store.Set(ctx, "once", "value", time.Minute); err != nil {
+		t.Fatal(err)
+	}
+
+	if value, found, err := store.Take(ctx, "once"); err != nil || !found || value != "value" {
+		t.Fatalf("first take = %q, %v, %v", value, found, err)
+	}
+	if _, found, err := store.Take(ctx, "once"); err != nil || found {
+		t.Fatalf("second take: found=%v err=%v", found, err)
+	}
+}
+
+func TestSharedStateSetIfAbsentReusesExpiredKey(t *testing.T) {
+	ctx := t.Context()
+	now := time.Now()
+	store := New(testDB(t), func() time.Time { return now })
+
+	if stored, err := store.SetIfAbsent(ctx, "unique", "first", time.Minute); err != nil || !stored {
+		t.Fatalf("first set: stored=%v err=%v", stored, err)
+	}
+	if stored, err := store.SetIfAbsent(ctx, "unique", "second", time.Minute); err != nil || stored {
+		t.Fatalf("duplicate set: stored=%v err=%v", stored, err)
+	}
+	now = now.Add(time.Minute + time.Second)
+	if stored, err := store.SetIfAbsent(ctx, "unique", "second", time.Minute); err != nil || !stored {
+		t.Fatalf("expired set: stored=%v err=%v", stored, err)
+	}
+	if value, found, err := store.Get(ctx, "unique"); err != nil || !found || value != "second" {
+		t.Fatalf("get replacement = %q, %v, %v", value, found, err)
+	}
+}

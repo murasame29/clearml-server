@@ -2,9 +2,7 @@ package auth
 
 import (
 	"context"
-	"math"
 	"net/http"
-	"strings"
 	"time"
 
 	infra "github.com/clearml/clearml-server/internal/application/auth/contract"
@@ -69,26 +67,7 @@ func (h *handlers) expiration(data map[string]any) (int64, error) {
 	return exp, nil
 }
 
-func (h *handlers) authCookie(value string) *http.Cookie {
-	s := h.svc.Settings
-	c := &http.Cookie{
-		Name: h.svc.CookieName, Value: value, Path: "/", HttpOnly: s.CookieHTTPOnly, Secure: s.CookieSecure,
-		Domain: s.CookieDomain, MaxAge: int(min(s.CookieMaxAge, math.MaxInt32)),
-	}
-	switch strings.ToLower(s.CookieSameSite) {
-	case "strict":
-		c.SameSite = http.SameSiteStrictMode
-	case "none":
-		c.SameSite = http.SameSiteNoneMode
-	default:
-		c.SameSite = http.SameSiteLaxMode
-	}
-	if value == "" {
-		c.MaxAge = -1
-		c.Expires = time.Unix(0, 0)
-	}
-	return c
-}
+func (h *handlers) authCookie(value string) *http.Cookie { return h.svc.SessionCookie(value) }
 
 func (h *handlers) login(ctx context.Context, req *model.Request) *model.Response {
 	exp, err := h.expiration(req.Data)

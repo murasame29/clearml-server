@@ -25,6 +25,7 @@ import (
 	httpapi "github.com/clearml/clearml-server/internal/infrastructure/http"
 	"github.com/clearml/clearml-server/internal/infrastructure/memcache"
 	eventmongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/eventingest"
+	identitymongo "github.com/clearml/clearml-server/internal/infrastructure/mongo/identity"
 	"github.com/clearml/clearml-server/internal/infrastructure/mongo/migration"
 	"github.com/clearml/clearml-server/internal/infrastructure/mongo/prepopulate"
 	"github.com/clearml/clearml-server/internal/infrastructure/mongo/sharedstate"
@@ -159,7 +160,11 @@ func newPlatformRegistration(registry model.Registry, deps Dependencies) model.R
 }
 
 func newServerOptions(deps Dependencies) httpapi.Options {
-	return httpapi.Options{Config: deps.Config, Logger: deps.Logger, Authenticator: deps.Authenticator}
+	opts := httpapi.Options{Config: deps.Config, Logger: deps.Logger, Authenticator: deps.Authenticator}
+	if deps.Identity != nil {
+		opts.Routes = deps.Identity.Routes
+	}
+	return opts
 }
 
 // cacheMaxEntries bounds the per-process cache; the oldest data is dropped beyond it.
@@ -191,6 +196,22 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, erro
 	}
 	if err := bootstrapDatabase(ctx, deps, logger); err != nil {
 		return Dependencies{}, err
+	}
+	authSvc, err := newAuthService(deps)
+	if err != nil {
+		return Dependencies{}, fmt.Errorf("create auth service: %w", err)
+	}
+	if deps.Identity, err = newIdentityStack(deps, authSvc); err != nil {
+		return Dependencies{}, err
+	}
+	if deps.Identity != nil {
+		// Own deadline: pre-populate in bootstrapDatabase can use up most of ctx on a fresh database.
+		idxCtx, idxCancel := context.WithTimeout(context.Background(), 20*time.Second)
+		err := identitymongo.EnsureIndexes(idxCtx, deps.Auth)
+		idxCancel()
+		if err != nil {
+			return Dependencies{}, err
+		}
 	}
 	if deps.Authenticator, err = newAuthenticator(deps); err != nil {
 		return Dependencies{}, fmt.Errorf("create authenticator: %w", err)
