@@ -74,6 +74,22 @@ func TestLoginSetsCrossSiteFlowCookie(t *testing.T) {
 	}
 }
 
+func TestFlowCookiePathFollowsBaseURLWhenProxyStripsPrefix(t *testing.T) {
+	h, _ := newHandler()
+	h.Service.Settings.BaseURL = "https://web.example/api"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sso/saml/kc/login", nil))
+	var c *http.Cookie
+	for _, x := range rec.Result().Cookies() {
+		if x.Name == "clearml_sso_flow" {
+			c = x
+		}
+	}
+	if c == nil || c.Path != "/api/sso/saml/kc/acs" {
+		t.Fatalf("flow cookie = %+v", c)
+	}
+}
+
 func TestACSWithoutFlowCookieIsRejected(t *testing.T) {
 	h, flows := newHandler()
 	flows.flows["relay"] = sso.Flow{Provider: "kc", RequestID: "_r", Nonce: "n"}
