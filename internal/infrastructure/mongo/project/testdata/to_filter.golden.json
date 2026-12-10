@@ -1,0 +1,100 @@
+{
+  "value": {
+    "company_and_tags": {
+      "$and": [
+        {
+          "company": {
+            "$in": [
+              "",
+              "c"
+            ]
+          }
+        },
+        {
+          "tags": {
+            "$all": [
+              "a"
+            ]
+          }
+        }
+      ]
+    },
+    "company_only": {
+      "company": {
+        "$in": [
+          "",
+          "c"
+        ]
+      }
+    },
+    "id_in": {
+      "$and": [
+        {
+          "_id": {
+            "$in": [
+              "a",
+              "b"
+            ]
+          }
+        },
+        {
+          "company": {
+            "$in": [
+              "",
+              "c"
+            ]
+          }
+        }
+      ]
+    },
+    "or_exists": {
+      "$and": [
+        {
+          "company": {
+            "$in": [
+              "",
+              "c"
+            ]
+          }
+        },
+        {
+          "$or": [
+            {
+              "parent": null
+            },
+            {
+              "parent": {
+                "$exists": false
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "with_project_in": {
+      "$and": [
+        {
+          "company": {
+            "$in": [
+              "",
+              "c"
+            ]
+          }
+        },
+        {
+          "project": {
+            "$in": [
+              "p1",
+              null
+            ]
+          }
+        },
+        {
+          "system_tags": {
+            "$ne": "archived"
+          }
+        }
+      ]
+    }
+  }
+}

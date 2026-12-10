@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clearml/clearml-server/internal/application/access"
 	"github.com/clearml/clearml-server/internal/application/debug"
 	"github.com/clearml/clearml-server/internal/application/eventingest"
 	"github.com/clearml/clearml-server/internal/application/platformapi/taskops"
@@ -45,7 +46,7 @@ func BuildAPI() (*dig.Container, error) {
 	providers := []any{
 		config.Load,
 		newLogger,
-		func() model.Registry { return registry.New() },
+		func() model.Registry { return registry.NewAnnotated(access.Annotate) },
 		newDependencies,
 		newServerOptions,
 		httpapi.NewServer,
@@ -80,6 +81,7 @@ func registrationProviders() []any {
 		newOrganizationRegistration,
 		newReportRegistration,
 		newPlatformRegistration,
+		newAccessRegistration,
 	}
 }
 
@@ -164,6 +166,9 @@ func newServerOptions(deps Dependencies) httpapi.Options {
 	if deps.Identity != nil {
 		opts.Routes = deps.Identity.Routes
 	}
+	if deps.Access != nil && deps.Access.Guard != nil {
+		opts.Guard = deps.Access.Guard
+	}
 	return opts
 }
 
@@ -200,6 +205,9 @@ func newDependencies(cfg config.Config, logger *slog.Logger) (Dependencies, erro
 	authSvc, err := newAuthService(deps)
 	if err != nil {
 		return Dependencies{}, fmt.Errorf("create auth service: %w", err)
+	}
+	if deps.Access, err = newAccessStack(deps); err != nil {
+		return Dependencies{}, err
 	}
 	if deps.Identity, err = newIdentityStack(deps, authSvc); err != nil {
 		return Dependencies{}, err
@@ -302,6 +310,9 @@ func initDatabase(ctx context.Context, deps Dependencies, logger *slog.Logger) (
 	}
 	if err := migration.Apply(ctx, backend, auth, steps, init); err != nil {
 		return false, fmt.Errorf("initialize database: %w", err)
+	}
+	if err := ensureExtraCompanies(ctx, deps, logger); err != nil {
+		return false, err
 	}
 	return empty, nil
 }

@@ -17,6 +17,7 @@
     "test": "node --test src/lib/lazy.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:mock": "playwright test -c playwright.mock.config.ts",
     "perf:bundle": "node perf/bundle-size.mjs dist",
     "perf:pages": "node perf/pages.mjs"
   },

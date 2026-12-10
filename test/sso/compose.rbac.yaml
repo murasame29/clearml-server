@@ -1,0 +1,6 @@
+# Overlay for test/sso: turns RBAC on. Use it together with compose.multicompany.yaml.
+# Usage: docker compose -f compose.yaml -f compose.multicompany.yaml -f compose.rbac.yaml -p <name> up -d --build --wait
+services:
+  apiserver:
+    environment:
+      CLEARML__apiserver__rbac__enabled: "true"

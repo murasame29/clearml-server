@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	auth "github.com/clearml/clearml-server/internal/application/auth/contract"
 	"github.com/clearml/clearml-server/internal/model"
@@ -43,6 +44,8 @@ type Settings struct {
 	SCIMRoles RoleMapping
 	// SAMLRoles holds the role mapping of each SAML provider by ID.
 	SAMLRoles map[string]ProviderRoles
+	// GroupCompanies enables SCIM group-driven multi-company provisioning.
+	GroupCompanies GroupCompanies
 	// MaxMembers bounds the members of one group.
 	MaxMembers int
 }
@@ -56,6 +59,10 @@ type Service struct {
 	Creator    UserCreator
 	Gate       *Gate
 	Settings   Settings
+	// Access is nil unless RBAC is enabled.
+	Access AccessSync
+	// Now is the clock for last_login; it defaults to time.Now.
+	Now func() time.Time
 }
 
 // UserAttrs are the user attributes SCIM and SAML can set.
@@ -86,6 +93,9 @@ type User struct {
 func (s *Service) invalidate(id string) {
 	if s.Gate != nil {
 		s.Gate.Invalidate(id)
+	}
+	if s.Access != nil {
+		s.Access.InvalidateUser(id)
 	}
 }
 
@@ -123,8 +133,15 @@ func (s *Service) CreateUser(ctx context.Context, company string, a UserAttrs) (
 	if err != nil {
 		return nil, fmt.Errorf("create user: %w", err)
 	}
+	active := a.Active
+	if s.scimMultiCompany() {
+		active = false
+	}
 	ident := &Identity{
-		ID: id, Company: company, Active: a.Active, UserName: a.UserName, ExternalID: a.ExternalID, Source: SourceSCIM,
+		ID: id, Company: company, Active: active, SCIMActive: a.Active, UserName: a.UserName, ExternalID: a.ExternalID, Source: SourceSCIM,
+	}
+	if s.scimMultiCompany() {
+		ident.PersonID, ident.Membership = id, MembershipSCIM
 	}
 	if err := s.Identities.Insert(ctx, ident); err != nil {
 		s.rollbackUser(ctx, id, company)
@@ -245,8 +262,14 @@ func (s *Service) hydrate(ctx context.Context, company string, idents []*Identit
 	out := make([]*User, 0, len(idents))
 	for _, ident := range idents {
 		u := &User{Identity: *ident, Groups: memberOf[ident.ID]}
+		if s.scimMultiCompany() {
+			u.Active = ident.SCIMActive
+		}
 		if au := byID[ident.ID]; au != nil {
 			u.Name, u.Email, u.Role = au.Name, au.Email, au.Role
+		}
+		if u.Email == "" {
+			u.Email = ident.Email
 		}
 		u.GivenName, u.FamilyName = names[ident.ID][0], names[ident.ID][1]
 		out = append(out, u)
@@ -273,7 +296,9 @@ func (s *Service) UpdateUser(ctx context.Context, company, id string, a UserAttr
 	if err != nil {
 		return nil, err
 	}
-	if a.Email != au.Email {
+	if ident.Secondary() {
+		ident.Email = a.Email
+	} else if a.Email != au.Email {
 		if err := s.Users.SetEmail(ctx, id, a.Email); err != nil {
 			if isUniqueError(err) {
 				return nil, &ConflictError{Attribute: "emails"}
@@ -285,7 +310,17 @@ func (s *Service) UpdateUser(ctx context.Context, company, id string, a UserAttr
 		return nil, err
 	}
 	invalidate := ident.Active && !a.Active
-	ident.Active, ident.UserName, ident.ExternalID = a.Active, a.UserName, a.ExternalID
+	ident.UserName, ident.ExternalID = a.UserName, a.ExternalID
+	if s.scimMultiCompany() {
+		ident.SCIMActive = a.Active
+		if len(ident.SAML) > 0 {
+			ident.Source, ident.Membership = SourceSCIM+"+"+SourceSAML, MembershipBoth
+		} else {
+			ident.Source, ident.Membership = SourceSCIM, MembershipSCIM
+		}
+	} else {
+		ident.Active = a.Active
+	}
 	if err := s.Identities.Update(ctx, ident, invalidate); err != nil {
 		if errors.Is(err, model.ErrDuplicate) {
 			return nil, &ConflictError{Attribute: "userName"}
@@ -293,6 +328,11 @@ func (s *Service) UpdateUser(ctx context.Context, company, id string, a UserAttr
 		return nil, fmt.Errorf("store identity: %w", err)
 	}
 	s.invalidate(id)
+	if s.scimMultiCompany() {
+		if err := s.syncSCIMPerson(ctx, company, id); err != nil {
+			return nil, err
+		}
+	}
 	return s.GetUser(ctx, company, id)
 }
 
@@ -397,7 +437,12 @@ func (s *Service) CreateGroup(ctx context.Context, company string, a GroupAttrs)
 		}
 		return nil, fmt.Errorf("store group: %w", err)
 	}
-	if err := s.recomputeRoles(ctx, company, g.Members); err != nil {
+	s.accessMembersChanged(g.Members)
+	if s.scimMultiCompany() {
+		if err := s.syncSCIMMembers(ctx, company, g.Members); err != nil {
+			return nil, err
+		}
+	} else if err := s.recomputeRoles(ctx, company, g.Members); err != nil {
 		return nil, err
 	}
 	return g, nil
@@ -433,6 +478,7 @@ func (s *Service) UpdateGroup(ctx context.Context, company, id string, a GroupAt
 	if !strings.EqualFold(g.DisplayName, a.DisplayName) {
 		affected = union(g.Members, a.Members)
 	}
+	oldName := g.DisplayName
 	g.DisplayName, g.ExternalID, g.Members = a.DisplayName, a.ExternalID, a.Members
 	if err := s.Groups.Update(ctx, g); err != nil {
 		if errors.Is(err, model.ErrDuplicate) {
@@ -440,7 +486,15 @@ func (s *Service) UpdateGroup(ctx context.Context, company, id string, a GroupAt
 		}
 		return nil, fmt.Errorf("store group: %w", err)
 	}
-	if err := s.recomputeRoles(ctx, company, affected); err != nil {
+	if err := s.accessGroupRenamed(ctx, company, oldName, g.DisplayName); err != nil {
+		return nil, fmt.Errorf("rename group grants: %w", err)
+	}
+	s.accessMembersChanged(affected)
+	if s.scimMultiCompany() {
+		if err := s.syncSCIMMembers(ctx, company, affected); err != nil {
+			return nil, err
+		}
+	} else if err := s.recomputeRoles(ctx, company, affected); err != nil {
 		return nil, err
 	}
 	return g, nil
@@ -454,6 +508,10 @@ func (s *Service) DeleteGroup(ctx context.Context, company, id string) error {
 	}
 	if err := s.Groups.Delete(ctx, id); err != nil {
 		return fmt.Errorf("delete group: %w", err)
+	}
+	s.accessMembersChanged(g.Members)
+	if s.scimMultiCompany() {
+		return s.syncSCIMMembers(ctx, company, g.Members)
 	}
 	return s.recomputeRoles(ctx, company, g.Members)
 }

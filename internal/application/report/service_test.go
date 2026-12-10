@@ -16,6 +16,7 @@ import (
 var fixedNow = time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
 
 type fakeRepo struct {
+	denied       []string
 	tasks        map[string]map[string]any
 	projects     map[string]string
 	ensured      []string
@@ -121,17 +122,20 @@ func (f *fakeRepo) ProjectsWithChildren(_ context.Context, ids []string) ([]stri
 	return append(append([]string(nil), ids...), f.children...), nil
 }
 
-func (f *fakeRepo) GetReports(_ context.Context, _ string, params map[string]any, _ bool) ([]map[string]any, map[string]any, error) {
-	f.getParams = params
+func (f *fakeRepo) GetReports(_ context.Context, _ string, params map[string]any, _ bool, denied []string) ([]map[string]any, map[string]any, error) {
+	f.getParams, f.denied = params, denied
 	return f.getDocs, f.getRet, nil
 }
 
-func (f *fakeRepo) GetTaskData(_ context.Context, _ string, params map[string]any, _, modelEvents bool) ([]map[string]any, map[string]any, error) {
-	f.getParams, f.dataModel = params, modelEvents
+func (f *fakeRepo) GetTaskData(_ context.Context, _ string, params map[string]any, _, modelEvents bool, denied []string) ([]map[string]any, map[string]any, error) {
+	f.getParams, f.dataModel, f.denied = params, modelEvents, denied
 	return f.getDocs, f.getRet, nil
 }
 
-func (f *fakeRepo) Tags(context.Context, string) ([]string, error) { return f.tags, nil }
+func (f *fakeRepo) Tags(_ context.Context, _ string, denied []string) ([]string, error) {
+	f.denied = denied
+	return f.tags, nil
+}
 
 type fakeEvents struct {
 	ids     []string

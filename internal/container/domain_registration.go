@@ -45,6 +45,7 @@ func newModelRegistration(deps Dependencies) model.Registration {
 			refs = st
 		}
 		svc := modelfamily.NewService(stores, refs, modelfamily.Options{DisableURLsDelete: !deps.Config.AsyncDel.Enabled})
+		svc.Access = accessPolicy(deps)
 		return modelfamily.RegisterService(registry, svc)
 	}}
 }
@@ -54,6 +55,9 @@ func newAuthRegistration(deps Dependencies) model.Registration {
 		svc, err := newAuthService(deps)
 		if err != nil {
 			return err
+		}
+		if deps.Identity != nil {
+			svc.Switcher = deps.Identity.Switcher
 		}
 		return auth.RegisterWithService(registry, svc)
 	}}
@@ -111,6 +115,7 @@ func newUserRegistration(deps Dependencies) model.Registration {
 			Companies:       authmongo.NewCompanies(deps.Backend),
 			ServerVersion:   settings.ServerVersion,
 			MaxDownloadRows: settings.MaxDownloadItems,
+			RBACEnabled:     deps.Config.APIServer.RBAC.Enabled,
 		}
 		return userapp.RegisterWithService(registry, svc)
 	}}
@@ -122,7 +127,7 @@ func newTaskReadRegistration(deps Dependencies) model.Registration {
 		if deps.Mongo != nil {
 			repo = mongotaskread.NewRepository(deps.Backend, mongotaskread.Options{})
 		}
-		return taskread.RegisterWithRepository(registry, deps.Logger, repo)
+		return taskread.RegisterWithRepository(registry, deps.Logger, repo, taskread.WithAccess(accessPolicy(deps)))
 	}}
 }
 
@@ -153,7 +158,12 @@ func newOrganizationRegistration(deps Dependencies) model.Registration {
 			r := mongoorg.NewRepository(deps.Backend, deps.Cache, deps.Now)
 			repo, kv = r, r
 		}
-		return organization.RegisterService(registry, organization.NewService(repo, kv, organization.DefaultConfig()))
+		svc := organization.NewService(repo, kv, organization.DefaultConfig())
+		svc.Access = accessPolicy(deps)
+		if deps.Identity != nil {
+			svc.Memberships = deps.Identity.Memberships
+		}
+		return organization.RegisterService(registry, svc)
 	}}
 }
 
@@ -173,19 +183,21 @@ func newEventMetricService(deps Dependencies) *eventmetric.Service {
 	if deps.Mongo != nil {
 		backend = deps.Backend
 	}
-	return eventmetric.NewService(
+	svc := eventmetric.NewService(
 		eventmetricinfra.NewAdapter(deps.Elastic),
 		eventmetricmongo.NewEntities(backend),
 		sharedstate.New(backend, deps.Now),
 		eventmetric.DefaultSettings(),
 		logger,
 	)
+	svc.Access = accessPolicy(deps)
+	return svc
 }
 
 func newReportRegistration(deps Dependencies) model.Registration {
 	events := report.ServiceEventsProvider{Service: newEventMetricService(deps)}
 	return model.Registration{Register: func(registry model.Registry) error {
-		svc := &report.Service{Events: events}
+		svc := &report.Service{Events: events, Access: accessPolicy(deps)}
 		if deps.Mongo != nil {
 			svc.Repo = mongoreport.NewRepository(deps.Backend, deps.Now)
 		}
@@ -218,6 +230,7 @@ func registerProject(registry model.Registry, deps Dependencies, cleaner project
 	if deps.Now != nil {
 		opts = append(opts, project.WithClock(deps.Now))
 	}
+	opts = append(opts, project.WithAccess(accessPolicy(deps)))
 	return project.NewService(repo, opts...).Register(registry)
 }
 

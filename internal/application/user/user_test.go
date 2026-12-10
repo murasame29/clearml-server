@@ -143,9 +143,27 @@ func TestGetCurrentUser(t *testing.T) {
 	if asMap(t, data["settings"])["max_download_items"] != int64(123) || data["getting_started"] == nil {
 		t.Fatalf("data = %+v", data)
 	}
+	if _, ok := data["rbac"]; ok {
+		t.Fatalf("rbac must be absent while RBAC is off: %+v", data)
+	}
 	ghost := &model.Identity{UserID: "ghost", CompanyID: "c1", Role: contract.RoleUser}
 	if resp := e.call(t, "users.get_current_user", latest, ghost, nil); resp.Code != 400 || resp.Subcode != 300 {
 		t.Fatalf("ghost resp = %+v", resp)
+	}
+}
+
+func TestGetCurrentUserReportsRBAC(t *testing.T) {
+	mem := infra.NewMemory()
+	mem.Companies["c1"] = &contract.Company{ID: "c1", Name: "Acme"}
+	mem.Users["u1"] = &contract.User{ID: "u1", Name: "Bob", Company: "c1", Role: contract.RoleUser}
+	mem.Backend["u1"] = &contract.BackendUser{ID: "u1", Company: "c1", Name: "Bob"}
+	svc := &Service{Backend: mem.BackendStore(), Auth: mem, Companies: mem.CompanyStore(), RBACEnabled: true}
+	out, err := svc.Current(context.Background(), me())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(out["rbac"], map[string]any{"enabled": true}) {
+		t.Fatalf("rbac = %+v", out["rbac"])
 	}
 }
 

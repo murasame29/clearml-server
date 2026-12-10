@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/clearml/clearml-server/internal/application/access"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -23,6 +24,8 @@ type Service struct {
 	refs     RefChecker
 	newID    func() string
 	urlsGC   bool
+	// Access restricts listings to the projects the caller can see; nil means unrestricted.
+	Access access.Policy
 }
 
 // NewService builds a Service. Stores.Events defaults to a no-op cleaner.
@@ -129,6 +132,14 @@ func errorResponse(err error) *model.Response {
 		return model.Error(apiErr.Code, apiErr.Subcode, apiErr.Msg, apiErr.Data)
 	}
 	return errorResponse(InternalError("", "err", err.Error()))
+}
+
+// denied returns the projects hidden from the caller, nil when RBAC is off.
+func (s *Service) denied(c *call) ([]string, error) {
+	if s.Access == nil || !s.Access.Enabled() {
+		return nil, nil
+	}
+	return s.Access.DeniedProjects(c.ctx, c.req.Identity)
 }
 
 func (c *call) atLeast(major, minor int) bool { return c.version.Compare(v(major, minor)) >= 0 }

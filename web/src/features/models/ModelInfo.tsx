@@ -7,7 +7,7 @@ import { routes } from '../../lib/routes';
 import { nextUid } from '../../lib/uid';
 import { Button, Modal, useDebouncedValue } from '../../components/ui';
 import { companyId, editModel, formatModelDate, fetchModelInfo, isArchived, isLocalFile, updateModel, type ModelRow } from './api';
-import { availability, isReadOnly, ModelMenu, TagsPopup, type ModelActions } from './actions';
+import { availability, isReadOnly, ModelMenu, useModelLock, TagsPopup, type ModelActions } from './actions';
 import { useUnsavedChangesGuard } from '../app/leaveGuard';
 import { ConfirmDialog, CopyButton, IdBadge, Icon, InlineEdit, Spinner, TagList, toast } from './widgets';
 import { errorMessage, isRecord } from '../../lib/json';
@@ -263,7 +263,8 @@ export function ModelInfo({ modelId, projectId, minimized, tab, onTab, listModel
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [tagsAnchor, setTagsAnchor] = useState<HTMLElement | null>(null);
   const readOnly = isReadOnly(model);
-  const canEdit = !readOnly;
+  const locked = useModelLock(useMemo(() => (model ? [model] : []), [model]));
+  const canEdit = !locked(model);
 
   const patch = useCallback((changes: Partial<ModelRow>) => {
     qc.setQueryData<ModelRow | null>(['model-info', modelId, refreshKey], (cur) => (cur ? { ...cur, ...changes } : cur));
@@ -296,7 +297,7 @@ export function ModelInfo({ modelId, projectId, minimized, tab, onTab, listModel
 
   if (!model) return query.isLoading ? <div className="mdl-info"><Spinner /></div> : <div className="mdl-info"><div className="mdl-no-output centered"><span>Model not found</span></div></div>;
   const sysTags = (model.system_tags ?? []).filter((t) => t !== 'archived' && t !== 'shared').concat(readOnly ? ['example'] : []);
-  const tags = availability([model], 'tags');
+  const tags = availability([model], 'tags', locked);
   const addTag = (tag: string) => void actions.addTag(tags.filtered, tag);
   const currentTab = INFO_TABS.some((t) => t.name === tab) ? tab : 'general';
   const tabBody = (): ReactNode => {

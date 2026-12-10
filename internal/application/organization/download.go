@@ -120,7 +120,11 @@ func (s *Service) PrepareDownloadForGetAll(ctx context.Context, req *model.Reque
 			keys[k] = true
 		}
 	}
-	fetch, err := s.pageFetcher(repo, company, pr, CopyMap(req.Data))
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	fetch, err := s.pageFetcher(repo, company, pr, CopyMap(req.Data), denied)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +147,7 @@ func (s *Service) PrepareDownloadForGetAll(ctx context.Context, req *model.Reque
 
 type pageFunc func(ctx context.Context, page, pageSize int) ([]map[string]any, error)
 
-func (s *Service) pageFetcher(repo Repository, company string, pr prepareRequest, callData map[string]any) (pageFunc, error) {
+func (s *Service) pageFetcher(repo Repository, company string, pr prepareRequest, callData map[string]any, denied Denied) (pageFunc, error) {
 	if pr.entityType != "task" && pr.entityType != "model" {
 		return nil, apierr.ValidationError.New(fmt.Sprintf("Unsupported entity type: %s", pyStr(nilIfEmpty(pr.entityType))))
 	}
@@ -154,7 +158,7 @@ func (s *Service) pageFetcher(repo Repository, company string, pr prepareRequest
 		}
 		params["page"] = page
 		params["page_size"] = pageSize
-		return repo.GetMany(ctx, pr.entityType, company, params, pr.allowPublic)
+		return repo.GetMany(ctx, pr.entityType, company, params, pr.allowPublic, denied)
 	}, nil
 }
 
@@ -193,7 +197,11 @@ func (s *Service) DownloadForGetAll(ctx context.Context, req *model.Request, com
 	if err != nil {
 		return nil, apierr.DataError.New("failed parsing prepared data", "ex", err.Error())
 	}
-	fetch, err := s.pageFetcher(repo, company, pr, callData)
+	denied, err := s.denied(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	fetch, err := s.pageFetcher(repo, company, pr, callData, denied)
 	if err != nil {
 		return nil, err
 	}

@@ -8,6 +8,8 @@ export type User = {
   name?: string;
   role?: string;
   company?: EntityRef;
+  /** True when the server enforces RBAC; it only reports this when it is on. */
+  rbacEnabled?: boolean;
 };
 
 export type Project = {

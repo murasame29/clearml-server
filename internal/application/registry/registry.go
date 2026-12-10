@@ -13,6 +13,7 @@ type Registry struct {
 	mu        sync.RWMutex
 	endpoints map[string][]model.Endpoint
 	compat    map[string][]model.Version
+	annotate  func(model.Endpoint) model.Endpoint
 }
 
 func New() *Registry {
@@ -23,7 +24,17 @@ func New() *Registry {
 	return r
 }
 
+// NewAnnotated returns a registry that passes every endpoint through annotate on registration.
+func NewAnnotated(annotate func(model.Endpoint) model.Endpoint) *Registry {
+	r := New()
+	r.annotate = annotate
+	return r
+}
+
 func (r *Registry) Register(endpoint model.Endpoint) error {
+	if r.annotate != nil {
+		endpoint = r.annotate(endpoint)
+	}
 	if endpoint.Name == "" || endpoint.Handler == nil {
 		return fmt.Errorf("endpoint name and handler are required")
 	}

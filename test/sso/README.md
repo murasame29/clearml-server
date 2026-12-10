@@ -39,3 +39,30 @@ COMPAT_REFERENCE_URL=http://127.0.0.1:39018 COMPAT_CANDIDATE_URL=http://127.0.0.
 ```
 
 Run the Playwright suite and `test/compat` on separate fresh stacks, because both create data.
+
+## Multiple companies
+
+`compose.multicompany.yaml` adds a second company and configures the shared SAML/SCIM group table. `team-a` and `team-b` cover the Keycloak SAML tests. `clearml-intern` grants only the default company, while `clearml-employee` grants both companies as `user`; the latter exercises the list form of `group_companies`. The realm has `ken` (both test groups) and `lin` (`team-a`). On a fresh stack:
+
+```bash
+docker compose -f compose.yaml -f compose.multicompany.yaml -p <name> up -d --build --wait
+SSO_WEB_URL=http://127.0.0.1:39074 SSO_API_URL=http://127.0.0.1:39008 SSO_KEYCLOAK_URL=http://127.0.0.1:39080 \
+  go test -tags integration -count=1 ./test/sso/
+```
+
+`KEYCLOAK_REALM_FILE` replaces the realm file when the ports are changed (the realm holds the ACS URL).
+
+## RBAC screens
+
+`compose.rbac.yaml` turns RBAC on. The shared mapping in `compose.multicompany.yaml` maps `clearml-admins` (`ada`) to an admin of the default company, who makes the first grants. Use both overlays on a fresh stack. `e2e/rbac.spec.ts` skips itself when SSO or RBAC is off.
+
+`test/rbac` checks the API decisions and list filtering against the same stack started with RBAC and SCIM on:
+
+```bash
+RBAC_API_URL=http://127.0.0.1:39008 RBAC_ACCESS_KEY=<webserver key> RBAC_SECRET_KEY=<webserver secret> \
+  RBAC_SCIM_TOKEN=synthetic-scim-token-0001 go test -tags integration -count=1 ./test/rbac/
+```
+```bash
+SSO_ENABLED=true docker compose -f compose.yaml -f compose.multicompany.yaml -f compose.rbac.yaml -p <name> up -d --build --wait
+(cd ../../web && E2E_BASE_URL=http://127.0.0.1:39074 E2E_API_URL=http://127.0.0.1:39008 npx playwright test e2e/rbac.spec.ts)
+```

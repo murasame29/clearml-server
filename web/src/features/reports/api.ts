@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { canModify, useProjectLevel } from '../access/api';
 import { EXCLUDED_KEY, escapeRegex, tagFilters, type ProjectRow } from '../projects/api';
 
 const FIRST_PAGE: string | null = null;
@@ -106,6 +107,12 @@ export function useInvalidateReports() {
 export const isArchived = (report?: IReport | null) => Boolean(report?.system_tags?.includes('archived'));
 /** True for example reports, which have no company. */
 export const isExampleReport = (report?: IReport | null) => !report?.company?.id;
+
+/** True when the report cannot be changed: an example, or a project where the caller only has view access. */
+export function useReportReadOnly(report?: IReport | null): boolean {
+  const level = useProjectLevel(report?.project?.id);
+  return isExampleReport(report) || !canModify(level);
+}
 /** Project path of a report without the hidden .reports folder. */
 export const projectPathName = (report: IReport) => (report.project?.name ?? '').replace(/\/?\.reports$/, '') || '';
 

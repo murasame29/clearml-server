@@ -36,7 +36,7 @@ services:
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
     volumes:
-      - ./keycloak-realm.json:/opt/keycloak/data/import/clearml-realm.json:ro
+      - ${KEYCLOAK_REALM_FILE:-./keycloak-realm.json}:/opt/keycloak/data/import/clearml-realm.json:ro
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-39080}:8080"
 

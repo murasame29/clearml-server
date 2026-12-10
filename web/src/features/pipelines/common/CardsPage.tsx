@@ -22,6 +22,7 @@ import { RunPipelineDialog, type RunResult } from './RunDialog';
 import { startPipeline } from './ops';
 import { MenuButton, Tag, ToggleGroup, timeAgo, type MenuItem } from './ui';
 import { errorMessage } from '../../../lib/json';
+import { canModify, useProjectLevel } from '../../access/api';
 
 const cleanPath = (name: string, showLast = true) => {
   const clean = name.replace('.pipelines/', '').replace('/.reports', '').replace('.reports', 'Root project');
@@ -158,6 +159,7 @@ function FeatureCard({
   const subProjects = (project.sub_projects ?? []).filter((sub) => !sub.name.includes('.pipelines') && !sub.name.includes('.reports'));
   const status = project.stats?.active?.status_count ?? {};
   const example = !project.isRoot && isExample(project);
+  const viewOnly = !canModify(useProjectLevel(project.isRoot ? undefined : project.id));
   const base = project.basename ?? shortName(project.name);
   const path = cleanPath(project.name, false);
   const title = nested ? base : shortName(project.name);
@@ -231,7 +233,7 @@ function FeatureCard({
                   </span>
                 </InlineName>
                 {nested && project.system_tags?.includes('default') ? <div className="dp-card__sample">Sample</div> : null}
-                {!nested && !hideMenu ? (
+                {!nested && !hideMenu && !viewOnly ? (
                   <CardMenu
                     kind={kind}
                     project={project}
@@ -257,7 +259,7 @@ function FeatureCard({
             <div className="dp-card__body"><div className="dp-card__counters">{body}</div></div>
             <footer className="dp-card__footer">
               <div className="dp-card__footer-tags">
-                {!nested && !hideMenu ? (
+                {!nested && !hideMenu && !viewOnly ? (
                   <TagList tags={project.tags} onRemove={(tag) => onRemoveTag(project, tag)} />
                 ) : (
                   <TagList tags={project.tags} />
@@ -307,6 +309,7 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
   useEffect(() => setSize(PAGE_SIZE), [orderBy, desc, debouncedSearch, tags, tagsAnd, users, projectId, nested, myWork]);
 
   const selected = projectId && projectId !== '*' ? projectId : undefined;
+  const selectedLevel = useProjectLevel(selected);
   const selectedProject = useQuery({
     queryKey: ['dp-project-name', selected],
     enabled: Boolean(selected),
@@ -481,7 +484,7 @@ export function CardsPage({ kind, scoped }: { kind: Kind; scoped?: 'list' | 'nes
             </div>
           </div>
           <div className="dp-list__right">
-            <button type="button" className="btn btn--primary dp-new" data-id="New Pipeline" onClick={() => setCreating(true)}>
+            <button type="button" className="btn btn--primary dp-new" data-id="New Pipeline" disabled={!canModify(selectedLevel)} onClick={() => setCreating(true)}>
               <span className="al-icon al-ico-add" />{info.newLabel}
             </button>
           </div>

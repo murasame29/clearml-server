@@ -78,6 +78,8 @@ type ListRequest struct {
 	ExcludeHidden bool
 	// Join expands reference fields and joins referenced documents per projection.
 	Join bool
+	// DeniedProjects are project IDs the caller cannot read; empty leaves the filter unchanged.
+	DeniedProjects []string
 }
 
 // ListResult is the list outcome; ScrollID is set only for scroll requests.
@@ -90,10 +92,10 @@ type ListResult struct {
 type Repository interface {
 	// FindTasksByID returns the tasks or InvalidTaskID when any id is missing.
 	// A non-empty only restricts the returned fields and keeps default-excluded ones.
-	FindTasksByID(ctx context.Context, company string, ids []string, allowPublic bool, only []string) ([]Document, error)
+	FindTasksByID(ctx context.Context, company string, denied []string, ids []string, allowPublic bool, only []string) ([]Document, error)
 	ListTasks(ctx context.Context, req ListRequest) (ListResult, error)
-	TaskTypes(ctx context.Context, company string, projects []string) ([]string, error)
+	TaskTypes(ctx context.Context, company string, denied []string, projects []string) ([]string, error)
 	// ConfigurationNames returns the escaped configuration item names per task id.
-	ConfigurationNames(ctx context.Context, company string, ids []string, skipEmpty bool) (map[string][]string, error)
+	ConfigurationNames(ctx context.Context, company string, denied []string, ids []string, skipEmpty bool) (map[string][]string, error)
 	ProjectsWithChildren(ctx context.Context, ids []string) ([]string, error)
 }

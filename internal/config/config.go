@@ -35,6 +35,16 @@ type APIServer struct {
 	DBInitTimeoutSec  int         `env:"CLEARML__apiserver__db_init_timout" envDefault:"120"`
 	PprofListen       string      `env:"CLEARML_API_PPROF_LISTEN"`
 	PrePopulate       PrePopulate `envPrefix:"CLEARML__apiserver__pre_populate__"`
+	RBAC              RBAC        `envPrefix:"CLEARML__apiserver__rbac__"`
+}
+
+// RBAC configures project level access control (docs/auth/rbac.md); it is off by default.
+type RBAC struct {
+	Enabled bool `env:"enabled" envDefault:"false"`
+	// CacheSec is how long grants and group memberships are cached per process.
+	CacheSec int `env:"cache_sec" envDefault:"5"`
+	// MaxDeniedProjects is the denied project count above which a warning is logged.
+	MaxDeniedProjects int `env:"max_denied_projects" envDefault:"5000"`
 }
 
 // PrePopulate configures the initial data import that runs once on an empty database.

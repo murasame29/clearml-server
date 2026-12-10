@@ -14,6 +14,7 @@ import {
 import { Checkbox, ContextMenu, MenuButton, ToggleGroup, tagColors, timeAgo, type MenuItem } from './ui';
 import { TagPicker } from './CardsPage';
 import { EMPTY_CLIENT_FILTERS, TaskTags, StatusLabel, columnsFor, hasClientFilters, matchesClient, TasksTable, type ClientFilters } from './TasksTable';
+import { canModify, useProjectLevel } from '../../access/api';
 import { fetchTasks, isArchived, isReadOnly, type TaskFilters, type TaskRow } from './tasksApi';
 import { errorMessage, parseJson } from '../../../lib/json';
 import { fireAndForget, withFallback } from '../../../lib/async';
@@ -73,6 +74,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
       return res.projects?.[0];
     },
   });
+  const viewOnly = !canModify(useProjectLevel(projectId));
   const exampleProject = Boolean(selectedProject.data && isExample(selectedProject.data));
 
   useEffect(() => {
@@ -116,7 +118,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
   };
 
   const targets = (task: TaskRow): TaskRow[] => (checked.has(task.id) && checked.size > 1 ? tasks.filter((item) => checked.has(item.id)) : [task]);
-  const writable = (items: TaskRow[]) => items.filter((item) => !isReadOnly(item));
+  const writable = (items: TaskRow[]) => items.filter((item) => !viewOnly && !isReadOnly(item));
 
   const doArchive = (items: TaskRow[]) => wrap(async () => {
     const list = writable(items);
@@ -154,7 +156,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
     showToast('Pipeline continued');
   });
   const askAbort = (items: TaskRow[]) => wrap(async () => {
-    const list = items.filter((item) => ['queued', 'in_progress'].includes(item.status ?? '') && !isReadOnly(item));
+    const list = items.filter((item) => ['queued', 'in_progress'].includes(item.status ?? '') && !viewOnly && !isReadOnly(item));
     const children = await withFallback(runningChildren(list.map((item) => item.id)), []);
     setAbort({ tasks: list, children });
   });
@@ -168,7 +170,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
     URL.revokeObjectURL(url);
   };
 
-  const selectedFiltered = (items: TaskRow[], pred: (task: TaskRow) => boolean) => items.filter((item) => pred(item) && !isReadOnly(item));
+  const selectedFiltered = (items: TaskRow[], pred: (task: TaskRow) => boolean) => items.filter((item) => pred(item) && !viewOnly && !isReadOnly(item));
   const countLabel = (label: string, count: number, multiple: boolean) => (multiple && count > 0 ? `${label} (${count} item${count > 1 ? 's' : ''}) ` : label);
 
   const menuFor = (task: TaskRow, tableMode: boolean): MenuItem[] => {
@@ -209,8 +211,8 @@ export function TasksPage({ kind }: { kind: Kind }) {
     const continuable = selectedFiltered(items, (item) => ['created', 'stopped'].includes(item.status ?? '') && Boolean(item.execution?.queue));
     return [
       ...details,
-      { label: 'Run', icon: 'al-ico-run', disabled: multiple, testId: 'runButton', onClick: () => setRun({ task, createNew: false }) },
-      { label: 'Run in New Pipeline', icon: 'al-ico-add', disabled: multiple, testId: 'newPipelineButton', onClick: () => setRun({ task, createNew: true }) },
+      { label: 'Run', icon: 'al-ico-run', disabled: multiple || viewOnly, testId: 'runButton', onClick: () => setRun({ task, createNew: false }) },
+      { label: 'Run in New Pipeline', icon: 'al-ico-add', disabled: multiple || viewOnly, testId: 'newPipelineButton', onClick: () => setRun({ task, createNew: true }) },
       { label: countLabel('Abort', abortable.length, multiple), icon: 'al-ico-abort', disabled: abortable.length === 0, testId: 'abortButton', onClick: () => void askAbort(items) },
       ...(archivedMode ? [] : [{ label: countLabel('Continue', continuable.length, multiple), icon: 'al-ico-refresh', disabled: continuable.length === 0, testId: 'continueButton', onClick: () => void doContinue(continuable) }]),
       tagItems,
@@ -270,7 +272,7 @@ export function TasksPage({ kind }: { kind: Kind }) {
     document.addEventListener('mouseup', up);
   };
 
-  const newRunDisabled = archived || exampleProject;
+  const newRunDisabled = archived || exampleProject || viewOnly;
   const selectAllMenu: MenuItem[] = [
     { label: 'All', onClick: () => setChecked(new Set(tasks.map((task) => task.id))) },
     { label: 'None', onClick: () => setChecked(new Set()) },

@@ -25,7 +25,24 @@ var taskStatuses = []string{
 }
 
 // matchConditions ports ProjectBLL.get_match_conditions into a raw Mongo match document.
-func matchConditions(company string, projectIDs []string, filter map[string]any, users []string, projectField string) (map[string]any, *apiError) {
+func matchConditions(company string, projectIDs []string, filter map[string]any, users []string, projectField string, deny denyList) (map[string]any, *apiError) {
+	conds, aerr := baseMatchConditions(company, projectIDs, filter, users, projectField)
+	if aerr != nil || len(deny.ids) == 0 {
+		return conds, aerr
+	}
+	clause := map[string]any{deny.field: map[string]any{"$nin": toAny(deny.ids)}}
+	and, _ := conds["$and"].([]any)
+	conds["$and"] = append(and, clause)
+	return conds, nil
+}
+
+// denyList excludes the documents whose field is one of ids from a raw match.
+type denyList struct {
+	field string
+	ids   []string
+}
+
+func baseMatchConditions(company string, projectIDs []string, filter map[string]any, users []string, projectField string) (map[string]any, *apiError) {
 	conds := map[string]any{
 		"company":    map[string]any{"$in": []any{"", company}},
 		projectField: map[string]any{"$in": toAny(projectIDs)},
@@ -127,8 +144,8 @@ func addStateToFilter(f map[string]any) map[string]any {
 type childrenInfo = map[string][]map[string]any
 
 // projectChildren returns the children per project and the set of all child ids.
-func (s *Service) projectChildren(ctx context.Context, ids []string, searchHidden bool, allowed []string) (map[string][]domain.Doc, []string, error) {
-	children, err := s.subProjects(ctx, ids, searchHidden, allowed, "id", "name")
+func (s *Service) projectChildren(ctx context.Context, ids []string, searchHidden bool, allowed []string, vis visibility) (map[string][]domain.Doc, []string, error) {
+	children, err := s.subProjectsExcluding(ctx, ids, searchHidden, allowed, vis.projects, "id", "name")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -162,7 +179,7 @@ func relevant(pid string, children map[string][]domain.Doc) map[string]bool {
 
 // projectStats ports ProjectBLL.get_project_stats.
 func (s *Service) projectStats(ctx context.Context, company string, ids []string, withChildren, searchHidden bool,
-	filter map[string]any, users, selected []string) (map[string]any, map[string]any, error) {
+	filter map[string]any, users, selected []string, vis visibility) (map[string]any, map[string]any, error) {
 	if len(ids) == 0 {
 		return map[string]any{}, map[string]any{}, nil
 	}
@@ -171,12 +188,12 @@ func (s *Service) projectStats(ctx context.Context, company string, ids []string
 	if withChildren {
 		var childIDs []string
 		var err error
-		if children, childIDs, err = s.projectChildren(ctx, ids, searchHidden, selected); err != nil {
+		if children, childIDs, err = s.projectChildren(ctx, ids, searchHidden, selected, vis); err != nil {
 			return nil, nil, err
 		}
 		all = uniqueStrings(append(all, childIDs...))
 	}
-	match, aerr := matchConditions(company, all, addStateToFilter(filter), users, "project")
+	match, aerr := matchConditions(company, all, addStateToFilter(filter), users, "project", denyList{"project", vis.entities})
 	if aerr != nil {
 		return nil, nil, aerr
 	}
@@ -219,7 +236,7 @@ func (s *Service) projectStats(ctx context.Context, company string, ids []string
 	return stats, childrenOutput(ids, children), nil
 }
 
-func (s *Service) calcOwnContents(ctx context.Context, company string, ids []string, filter map[string]any, users []string) (map[string]map[string]any, error) {
+func (s *Service) calcOwnContents(ctx context.Context, company string, ids []string, filter map[string]any, users []string, vis visibility) (map[string]map[string]any, error) {
 	out := map[string]map[string]any{}
 	if len(ids) == 0 {
 		return out, nil
@@ -235,7 +252,7 @@ func (s *Service) calcOwnContents(ctx context.Context, company string, ids []str
 	if !has {
 		f["system_tags"] = append([]any{"-" + archivedTag}, tags...)
 	}
-	match, aerr := matchConditions(company, ids, f, users, "project")
+	match, aerr := matchConditions(company, ids, f, users, "project", denyList{"project", vis.entities})
 	if aerr != nil {
 		return nil, aerr
 	}
@@ -266,7 +283,7 @@ func childrenTagsCond(filter map[string]any, tags []string) (domain.Cond, *apiEr
 
 // projectsWithSelectedChildren ports ProjectBLL.get_projects_with_selected_children.
 func (s *Service) projectsWithSelectedChildren(ctx context.Context, company string, users, projectIDs []string, allowPublic bool,
-	childrenType string, tags []string, tagsFilter map[string]any) ([]string, []string, error) {
+	childrenType string, tags []string, tagsFilter map[string]any, vis visibility) ([]string, []string, error) {
 	if len(users) == 0 && childrenType == "" {
 		return nil, nil, errValidation("Either active users or children_condition should be specified")
 	}
@@ -290,12 +307,13 @@ func (s *Service) projectsWithSelectedChildren(ctx context.Context, company stri
 	switch childrenType {
 	case "pipeline":
 		targets = []target{{domain.KindProject, domain.AndOf(childQuery, inCond("system_tags", []string{pipelineTag}),
-			domain.Field{Name: "basename", Op: domain.OpNe, Value: pipelinesProject}), "id"}}
+			domain.Field{Name: "basename", Op: domain.OpNe, Value: pipelinesProject}, vis.projectCond()), "id"}}
 	case "report":
-		targets = []target{{domain.KindTask, domain.AndOf(childQuery, inCond("system_tags", []string{reportsTag})), "project"}}
+		targets = []target{{domain.KindTask, domain.AndOf(childQuery, inCond("system_tags", []string{reportsTag}), vis.entityCond()), "project"}}
 	default:
-		projectQuery = query
-		targets = []target{{domain.KindTask, query, "project"}, {domain.KindModel, query, "project"}}
+		projectQuery = domain.AndOf(query, vis.projectCond())
+		entityQuery := domain.AndOf(query, vis.entityCond())
+		targets = []target{{domain.KindTask, entityQuery, "project"}, {domain.KindModel, entityQuery, "project"}}
 	}
 	if len(projectIDs) > 0 {
 		withChildren, err := s.idsWithChildren(ctx, projectIDs)

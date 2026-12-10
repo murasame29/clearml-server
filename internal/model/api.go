@@ -108,6 +108,35 @@ func Error(code, subcode int, message string, data map[string]any) *Response {
 
 type Handler func(ctx context.Context, req *Request) *Response
 
+// Access kinds, levels and modes of an Access rule (docs/auth/rbac.md §3.2).
+const (
+	AccessTask         = "task"
+	AccessModel        = "model"
+	AccessProject      = "project"
+	AccessTaskOrModel  = "task_or_model" // a model when the request sets model_events, model_metrics or model_event
+	AccessProjectName  = "project_name"  // a project path; the named project or its nearest existing ancestor
+	AccessParentName   = "parent_name"   // the parent path of a project path, resolved like project_name
+	AccessLevelView    = "view"
+	AccessLevelEdit    = "edit"
+	AccessLevelManage  = "manage"
+	AccessModeSingle   = ""       // any denied ID rejects the request
+	AccessModeMany     = "many"   // denied IDs become per-item failures
+	AccessModeFilter   = "filter" // denied IDs are dropped from the request
+	AccessModeBatch    = "batch"  // the field is read from every batched item
+	AccessScopeCompany = "company"
+	AccessScopeAdmin   = "admin"
+	AccessScopeOpen    = "open"
+)
+
+// Access is one authorization check on the IDs found at Field of the request.
+// Field is a top-level name, a dotted path, or a path with "[]" to walk a list of objects.
+type Access struct {
+	Kind  string
+	Field string
+	Level string
+	Mode  string
+}
+
 type Endpoint struct {
 	Name         string
 	MinVersion   Version
@@ -115,6 +144,19 @@ type Endpoint struct {
 	Authorize    bool
 	AllowedRoles []string
 	Internal     bool
+	// Access lists the checks done before the handler when RBAC is on. Nil means none.
+	Access []Access
+	// Scope classifies an endpoint without Access: company (company-wide data; list filtering is in the
+	// services), admin (company-wide and changed by admins only) or open (no check).
+	Scope string
+	// Reshapes marks endpoints that can change the project tree; the access state is rebuilt after them.
+	Reshapes bool
+}
+
+// AccessGuard runs the RBAC checks of an endpoint. It returns a response to send in place of calling the
+// handler, or an optional finish hook that rewrites the handler's response.
+type AccessGuard interface {
+	Enter(ctx context.Context, endpoint Endpoint, req *Request) (*Response, func(*Response) *Response)
 }
 
 type Registry interface {

@@ -1,12 +1,16 @@
 package project
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/clearml/clearml-server/internal/application/project/domain"
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
+
+type mongoPipeline = mongo.Pipeline
 
 func ext(t *testing.T, v any) string {
 	t.Helper()
@@ -156,5 +160,60 @@ func TestToDBDoc(t *testing.T) {
 	}
 	if _, ok := m["id"]; ok {
 		t.Fatal("id must be stored as _id")
+	}
+}
+
+func TestScopeMatchDenied(t *testing.T) {
+	tests := []struct {
+		name  string
+		scope domain.Scope
+		want  string
+	}{
+		{"no project filter", domain.Scope{Company: "c", NoProjectFilter: true, DeniedProjects: []string{"d"}},
+			`{"company":"c","project":{"$nin":["d"]}}`},
+		{"projects", domain.Scope{Company: "c", Projects: []string{"p"}, DeniedProjects: []string{"d1", "d2"}},
+			`{"company":"c","project":{"$in":["p"],"$nin":["d1","d2"]}}`},
+		{"null project", domain.Scope{Company: "c", AllowPublic: true, NullProject: true, DeniedProjects: []string{"d"}},
+			`{"company":{"$in":["","c"]},"project":{"$in":[null],"$nin":["d"]}}`},
+		{"empty denied is unchanged", domain.Scope{Company: "c", Projects: []string{"p"}, DeniedProjects: []string{}},
+			`{"company":"c","project":{"$in":["p"]}}`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if s := ext(t, ScopeMatch(tc.scope)); s != tc.want {
+				t.Fatalf("got %s want %s", s, tc.want)
+			}
+		})
+	}
+}
+
+func TestDeniedProjectsShareTheCompanyAnd(t *testing.T) {
+	cond := domain.AndOf(
+		domain.Field{Name: "company", Op: domain.OpEq, Value: "c"},
+		domain.Field{Name: "project", Op: domain.OpNin, Value: []any{"d1", "d2"}})
+	f, err := ToFilter(cond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"$and":[{"company":"c"},{"project":{"$nin":["d1","d2"]}}]}`
+	if s := ext(t, f); s != want {
+		t.Fatalf("got %s want %s", s, want)
+	}
+}
+
+func TestDeniedMatchInPipelines(t *testing.T) {
+	match := map[string]any{
+		"company": map[string]any{"$in": []any{"", "c"}},
+		"$and":    []any{map[string]any{"project": map[string]any{"$nin": []any{"d"}}}},
+	}
+	for name, p := range map[string]mongoPipeline{
+		"task stats":  taskStatsPipeline(match, time.Time{}),
+		"count":       countByFieldPipeline(match, "project"),
+		"child stats": childProjectStatsPipeline(match, "parent"),
+	} {
+		got := ext(t, bson.D{{Key: "m", Value: p[0][0].Value}})
+		if !strings.Contains(got, `"$and":[{"project":{"$nin":["d"]}}]`) {
+			t.Errorf("%s: match lost the exclusion: %s", name, got)
+		}
 	}
 }

@@ -7,6 +7,8 @@ import { PROJECTS_ROOT } from './ProjectDialogs';
 import { OutlinedField, toast } from './widgets';
 import { errorMessage, parseJson, optionOf } from '../../lib/json';
 import { fireAndForget } from '../../lib/async';
+import { useCanManageAccess } from '../access/api';
+import { ProjectAccessTab } from '../access/ProjectAccessTab';
 
 export type ScalarSettings = {
   groupBy: 'metric' | 'none';
@@ -85,7 +87,8 @@ function SelectField<T extends string>({ label, value, onChange, options }: { la
 export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRow; onClose: (saved: boolean) => void }) {
   const invalidate = useInvalidateProjects();
   const readOnly = !project.company?.id;
-  const [tab, setTab] = useState<'general' | 'scalars'>('general');
+  const [tab, setTab] = useState<'general' | 'scalars' | 'access'>('general');
+  const canManageAccess = useCanManageAccess(project.id);
   const [name, setName] = useState(project.basename ?? shortName(project.name));
   const [destination, setDestination] = useState(project.default_output_destination ?? '');
   const [settings, setSettings] = useState<ScalarSettings>(() => loadScalarSettings(project.id));
@@ -164,6 +167,7 @@ export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRo
           GENERAL{generalInvalid ? <span className="pr-invalid-dot" /> : null}
         </button>
         <button type="button" role="tab" aria-selected={tab === 'scalars'} className={`pr-tab${tab === 'scalars' ? ' pr-tab--active' : ''}`} onClick={() => setTab('scalars')}>SCALAR VIEW DEFAULTS</button>
+        {canManageAccess ? <button type="button" role="tab" aria-selected={tab === 'access'} className={`pr-tab${tab === 'access' ? ' pr-tab--active' : ''}`} onClick={() => setTab('access')}>ACCESS</button> : null}
       </div>
       {tab === 'general' ? (
         <div className="pr-form pr-form--tab">
@@ -177,6 +181,8 @@ export function ProjectSettingsDialog({ project, onClose }: { project: ProjectRo
             <input className="pr-input" value={destination} disabled={readOnly} onChange={(event) => setDestination(event.target.value)} aria-label="Default output destination" />
           </OutlinedField>
         </div>
+      ) : tab === 'access' ? (
+        <ProjectAccessTab project={{ id: project.id, name: project.name }} />
       ) : (
         <div className="pr-settings">
           <SelectField label="Group by" value={settings.groupBy} onChange={(value) => update({ groupBy: value })} options={[{ value: 'metric', name: 'Metric' }, { value: 'none', name: 'None' }]} />

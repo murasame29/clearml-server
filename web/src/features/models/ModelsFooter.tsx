@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { availability, isReadOnly, itemText, TagsPopup, type ModelActions } from './actions';
+import { availability, itemText, useModelLock, TagsPopup, type ModelActions } from './actions';
 import { isArchived, type ModelRow } from './api';
 import { Icon } from './widgets';
 
@@ -17,13 +17,14 @@ export function ModelsFooter({ selected, visible, showAll, onShowAll, onCompare,
 }) {
   const [tagsAnchor, setTagsAnchor] = useState<HTMLElement | null>(null);
   const allArchived = selected.length > 0 && selected.every(isArchived);
-  const onlyExamples = selected.length > 0 && selected.every(isReadOnly);
-  const hasExample = selected.some(isReadOnly);
-  const publish = availability(selected, 'publish');
-  const arch = availability(selected, 'archive');
-  const del = availability(selected, 'delete');
-  const move = availability(selected, 'move');
-  const tags = availability(selected, 'tags');
+  const locked = useModelLock(selected);
+  const onlyExamples = selected.length > 0 && selected.every(locked);
+  const hasExample = selected.some(locked);
+  const publish = availability(selected, 'publish', locked);
+  const arch = availability(selected, 'archive', locked);
+  const del = availability(selected, 'delete', locked);
+  const move = availability(selected, 'move', locked);
+  const tags = availability(selected, 'tags', locked);
   const counts = new Map<string, number>();
   selected.forEach((m) => (m.tags ?? []).forEach((t) => counts.set(t, (counts.get(t) ?? 0) + 1)));
   const common = [...counts.entries()].filter(([, n]) => n === selected.length).map(([t]) => t);

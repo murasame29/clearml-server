@@ -1,0 +1,19 @@
+# Overlay for test/sso: shared SAML/SCIM group mapping for two companies (docs/auth/rbac.md).
+# Usage: docker compose -f compose.yaml -f compose.multicompany.yaml -p <name> up -d --build --wait
+# Every value here is a synthetic test value.
+services:
+  apiserver:
+    environment:
+      CLEARML__apiserver__auth__companies: '[{"id":"b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2","name":"Beta"}]'
+      CLEARML__apiserver__auth__group_companies: >-
+        {"clearml-intern":{"company":"d1bd92a3b039400cbafc60a7a5b1e52b","role":"user"},
+         "clearml-employee":[{"company":"d1bd92a3b039400cbafc60a7a5b1e52b","role":"user"},{"company":"b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2","role":"user"}],
+         "clearml-admins":{"company":"d1bd92a3b039400cbafc60a7a5b1e52b","role":"admin"},
+         "ml-engineers":{"company":"d1bd92a3b039400cbafc60a7a5b1e52b","role":"user"},
+         "team-a":{"company":"d1bd92a3b039400cbafc60a7a5b1e52b","role":"user"},
+         "team-b":{"company":"b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2","role":"admin"}}
+      CLEARML__apiserver__auth__sso__providers: >-
+        [{"id":"kc","display_name":"Keycloak",
+          "idp_metadata_url":"http://keycloak:8080/realms/clearml/protocol/saml/descriptor",
+          "sp_certificate_file":"/run/sso/sp.crt","sp_private_key_file":"/run/sso/sp.key","slo_enabled":true,
+          "link_by_email":true}]

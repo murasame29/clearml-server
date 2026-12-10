@@ -79,3 +79,68 @@ func TestLoadSCIM(t *testing.T) {
 		}
 	}
 }
+
+const multiProviders = `[{"id":"kc","idp_metadata_url":"x","group_companies":{"team-a":{"company":"c1","role":"user"},"team-b":{"company":"c2","role":"admin"}}}]`
+
+func multiEnv(extra ...string) (list []string, get getenv) {
+	kv := append([]string{ssoPrefix + "enabled", "true", ssoPrefix + "base_url", "https://a.example/api", ssoPrefix + "providers", multiProviders}, extra...)
+	return env(kv...)
+}
+
+func TestLoadMultiCompany(t *testing.T) {
+	list, get := multiEnv(companiesKey, `[{"id":"c2","name":"Beta"}]`)
+	s, err := load(list, get, "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := s.SSO.Providers[0]
+	if !s.MultiCompany() || p.UnmappedGroups != "deny" || len(s.Companies) != 1 || s.Companies[0].Name != "Beta" {
+		t.Fatalf("settings = %+v / %+v", s, p)
+	}
+}
+
+func TestLoadRejectsBadMultiCompany(t *testing.T) {
+	for name, kv := range map[string][]string{
+		"unknown company":   {},
+		"duplicate company": {companiesKey, `[{"id":"c2"},{"id":"c2"}]`},
+		"bad list":          {companiesKey, `{"id":"c2"}`},
+		"scim company":      {companiesKey, `[{"id":"c2"}]`, scimPrefix + "enabled", "true", scimPrefix + "tokens", `[{"name":"o","token":"synthetic-token-000001","company":"c9"}]`},
+	} {
+		list, get := multiEnv(kv...)
+		if _, err := load(list, get, "c1"); err == nil {
+			t.Errorf("%s: want an error", name)
+		}
+	}
+}
+
+func TestLoadRejectsGroupRolesWithGroupCompanies(t *testing.T) {
+	list, get := env(ssoPrefix+"enabled", "true", ssoPrefix+"base_url", "https://a.example/api", companiesKey, `[{"id":"c2"}]`,
+		ssoPrefix+"providers", `[{"id":"kc","idp_metadata_url":"x","group_roles":{"a":"admin"},"group_companies":{"b":{"company":"c2"}}}]`)
+	if _, err := load(list, get, "c1"); err == nil || !strings.Contains(err.Error(), "group_roles") {
+		t.Fatalf("got %v, want a group_roles conflict", err)
+	}
+}
+
+func TestSingleCompanyDoesNotCheckCompanies(t *testing.T) {
+	list, get := env(scimPrefix+"enabled", "true", scimPrefix+"tokens", `[{"name":"o","token":"synthetic-token-000001","company":"elsewhere"}]`)
+	if _, err := load(list, get, "c1"); err != nil {
+		t.Fatalf("a single-company setup keeps its behaviour: %v", err)
+	}
+}
+
+func TestLoadSharedGroupCompanies(t *testing.T) {
+	list, get := env(
+		groupCompaniesKey, `{"clearml-intern":{"company":"c1","role":"user"},"clearml-employee":[{"company":"c1","role":"user"},{"company":"c2","role":"user"}]}`,
+		companiesKey, `[{"id":"c2","name":"Employees"}]`,
+		scimPrefix+"enabled", "true",
+		scimPrefix+"tokens", `[{"name":"okta","token":"synthetic-token-000001","company":"c1"}]`,
+	)
+	s, err := load(list, get, "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	grants := s.SSO.GroupCompanies.Resolve([]string{"clearml-employee"})
+	if !s.MultiCompany() || len(grants) != 2 || grants["c1"] != "user" || grants["c2"] != "user" {
+		t.Fatalf("settings = %+v, grants = %v", s, grants)
+	}
+}

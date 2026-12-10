@@ -1,0 +1,46 @@
+{
+  "value": {
+    "company_only": {
+      "company": "c"
+    },
+    "null_project": {
+      "company": "c",
+      "project": {
+        "$in": [
+          null
+        ]
+      }
+    },
+    "projects": {
+      "company": {
+        "$in": [
+          "",
+          "c"
+        ]
+      },
+      "project": {
+        "$in": [
+          "p1",
+          "p2"
+        ]
+      }
+    },
+    "projects_and_null": {
+      "company": "c",
+      "project": {
+        "$in": [
+          "p1",
+          null
+        ]
+      }
+    },
+    "public_no_project_filter": {
+      "company": {
+        "$in": [
+          "",
+          "c"
+        ]
+      }
+    }
+  }
+}

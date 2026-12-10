@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { canModify, useProjectLevel } from '../access/api';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { fetchCompanyTags, fetchTaskTags, exportTask as exportTaskApi } from './api';
@@ -146,6 +147,7 @@ export function TaskMenu({ task, tasks, projectId, anchor, onClose, onDone, tabl
   const multiple = selection.length > 1;
   const data = useMemo(() => computeAvailabilities(selection), [selection]);
   const archived = isArchived(row);
+  const readOnly = !canModify(useProjectLevel(projectId ?? row?.project?.id));
 
   const [tagsOpen, setTagsOpen] = useState(false);
   const [projectTags, setProjectTags] = useState<string[]>([]);
@@ -195,28 +197,28 @@ export function TaskMenu({ task, tasks, projectId, anchor, onClose, onDone, tabl
             <MenuItem icon={ICONS.chart} label="View Full Screen" testId="View Full Screen Option" onClick={run(() => actions.fullScreen(row))} />
           )}
           <hr />
-          {archived ? <MenuItem icon={ICONS.remove} label={text(data.delete.available, 'Delete')} testId="Delete Option" disabled={data.delete.disable} onClick={run(() => actions.remove(selection))} /> : null}
+          {archived ? <MenuItem icon={ICONS.remove} label={text(data.delete.available, 'Delete')} testId="Delete Option" disabled={data.delete.disable || readOnly} onClick={run(() => actions.remove(selection))} /> : null}
           <MenuItem
             icon={archived ? ICONS.restore : ICONS.archive}
             label={text(data.archive.available, archived ? 'Restore from Archive' : 'Archive')}
             testId="Archive Option"
-            disabled={data.archive.disable}
+            disabled={data.archive.disable || readOnly}
             onClick={run(() => actions.archive(selection))}
           />
-          {!data.enqueue.disable && !archived ? <MenuItem icon={ICONS.enqueue} label={text(data.enqueue.available, 'Enqueue')} testId="Enqueue Option" onClick={run(() => actions.enqueue(selection))} /> : null}
-          {!data.retry.disable && !archived ? <MenuItem icon={ICONS.retry} label={text(data.retry.available, 'Retry')} testId="Retry Option" onClick={run(() => actions.enqueue(selection, true))} /> : null}
-          {!data.dequeue.disable ? <MenuItem icon={ICONS.dequeue} label={text(data.dequeue.available, 'Dequeue')} testId="Dequeue Option" onClick={run(() => actions.dequeue(selection))} /> : null}
-          <MenuItem icon={ICONS.reset} label={text(data.reset.available, 'Reset')} testId="Reset Option" disabled={data.reset.disable} onClick={run(() => actions.reset(selection))} />
-          <MenuItem icon={ICONS.abort} label={text(data.abort.available, 'Abort')} testId="Abort Option" disabled={data.abort.disable} onClick={run(() => actions.abort(selection))} />
-          {!data.abortAllChildren.disable ? <MenuItem icon={ICONS.abortAll} label={text(data.abortAllChildren.available, 'Abort All Children')} onClick={run(() => actions.abortAllChildren(selection))} /> : null}
-          <MenuItem icon={ICONS.publish} label={text(data.publish.available, 'Publish')} testId="Publish Option" disabled={data.publish.disable} onClick={run(() => actions.publish(selection))} />
+          {!data.enqueue.disable && !archived && !readOnly ? <MenuItem icon={ICONS.enqueue} label={text(data.enqueue.available, 'Enqueue')} testId="Enqueue Option" onClick={run(() => actions.enqueue(selection))} /> : null}
+          {!data.retry.disable && !archived && !readOnly ? <MenuItem icon={ICONS.retry} label={text(data.retry.available, 'Retry')} testId="Retry Option" onClick={run(() => actions.enqueue(selection, true))} /> : null}
+          {!data.dequeue.disable && !readOnly ? <MenuItem icon={ICONS.dequeue} label={text(data.dequeue.available, 'Dequeue')} testId="Dequeue Option" onClick={run(() => actions.dequeue(selection))} /> : null}
+          <MenuItem icon={ICONS.reset} label={text(data.reset.available, 'Reset')} testId="Reset Option" disabled={data.reset.disable || readOnly} onClick={run(() => actions.reset(selection))} />
+          <MenuItem icon={ICONS.abort} label={text(data.abort.available, 'Abort')} testId="Abort Option" disabled={data.abort.disable || readOnly} onClick={run(() => actions.abort(selection))} />
+          {!data.abortAllChildren.disable && !readOnly ? <MenuItem icon={ICONS.abortAll} label={text(data.abortAllChildren.available, 'Abort All Children')} onClick={run(() => actions.abortAllChildren(selection))} /> : null}
+          <MenuItem icon={ICONS.publish} label={text(data.publish.available, 'Publish')} testId="Publish Option" disabled={data.publish.disable || readOnly} onClick={run(() => actions.publish(selection))} />
           <hr />
-          <div ref={tagItemRef} onMouseEnter={() => !data.tags.disable && openTags()} onMouseLeave={() => undefined}>
-            <MenuItem icon={ICONS.tag} label={text(data.tags.available, 'Add Tag')} hasSubmenu testId="Add Tag Option" disabled={data.tags.disable} onClick={openTags} />
+          <div ref={tagItemRef} onMouseEnter={() => !data.tags.disable && !readOnly && openTags()} onMouseLeave={() => undefined}>
+            <MenuItem icon={ICONS.tag} label={text(data.tags.available, 'Add Tag')} hasSubmenu testId="Add Tag Option" disabled={data.tags.disable || readOnly} onClick={openTags} />
           </div>
           <hr />
-          <MenuItem icon={ICONS.clone} label="Clone" testId="Clone Option" onClick={run(() => actions.clone(row))} />
-          <MenuItem icon={ICONS.moveTo} label={text(data.moveTo.available, 'Move to Project')} testId="Move To Project Option" disabled={data.moveTo.disable} onClick={run(() => actions.move(selection))} />
+          <MenuItem icon={ICONS.clone} label="Clone" testId="Clone Option" disabled={readOnly} onClick={run(() => actions.clone(row))} />
+          <MenuItem icon={ICONS.moveTo} label={text(data.moveTo.available, 'Move to Project')} testId="Move To Project Option" disabled={data.moveTo.disable || readOnly} onClick={run(() => actions.move(selection))} />
           <hr />
           <MenuItem icon="al-ico-export" label="Export" testId="exportTaskButton" onClick={run(() => exportTaskApi(row.id))} />
         </MenuSurface>

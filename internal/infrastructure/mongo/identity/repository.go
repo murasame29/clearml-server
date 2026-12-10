@@ -31,6 +31,11 @@ type samlDoc struct {
 type identityDoc struct {
 	ID           string    `bson:"_id"`
 	Company      string    `bson:"company"`
+	PersonID     string    `bson:"person_id,omitempty"`
+	Email        string    `bson:"email,omitempty"`
+	LastLogin    time.Time `bson:"last_login,omitempty"`
+	Membership   string    `bson:"membership,omitempty"`
+	SCIMActive   bool      `bson:"scim_active,omitempty"`
 	Active       bool      `bson:"active"`
 	Deleted      bool      `bson:"deleted"`
 	UserName     string    `bson:"user_name"`
@@ -51,6 +56,7 @@ func (d identityDoc) toIdentity() *identity.Identity {
 		ID: d.ID, Company: d.Company, Active: d.Active, Deleted: d.Deleted, UserName: d.UserName, ExternalID: d.ExternalID,
 		Source: d.Source, NotBefore: d.NotBefore, Created: d.Created, LastModified: d.LastModified, Version: d.Version,
 		DeletedAt: d.DeletedAt, DeletedEmail: d.DeletedEmail,
+		PersonID: d.PersonID, Email: d.Email, LastLogin: d.LastLogin, Membership: d.Membership, SCIMActive: d.SCIMActive,
 	}
 	for _, s := range d.SAML {
 		i.SAML = append(i.SAML, identity.SAMLLink{Provider: s.Provider, Subject: s.Subject, Groups: s.Groups})
@@ -63,6 +69,7 @@ func toDoc(i *identity.Identity) identityDoc {
 		ID: i.ID, Company: i.Company, Active: i.Active, Deleted: i.Deleted, UserName: i.UserName,
 		UserNameLC: strings.ToLower(i.UserName), ExternalID: i.ExternalID, Source: i.Source, NotBefore: i.NotBefore,
 		Created: i.Created, LastModified: i.LastModified, Version: i.Version, DeletedAt: i.DeletedAt, DeletedEmail: i.DeletedEmail,
+		PersonID: i.PersonID, Email: i.Email, LastLogin: i.LastLogin, Membership: i.Membership, SCIMActive: i.SCIMActive,
 	}
 	for _, l := range i.SAML {
 		d.SAML = append(d.SAML, samlDoc{Provider: l.Provider, Subject: l.Subject, Groups: l.Groups})
@@ -115,6 +122,34 @@ func (s *Identities) GetBySAML(ctx context.Context, provider, subject string) (*
 	}}}}})
 }
 
+func (s *Identities) many(ctx context.Context, filter bson.D) ([]*identity.Identity, error) {
+	cur, err := s.coll.Find(ctx, filter)
+	if err != nil {
+		return nil, fmt.Errorf("find identities: %w", err)
+	}
+	var docs []identityDoc
+	if err := cur.All(ctx, &docs); err != nil {
+		return nil, fmt.Errorf("find identities: %w", err)
+	}
+	out := make([]*identity.Identity, 0, len(docs))
+	for _, d := range docs {
+		out = append(out, d.toIdentity())
+	}
+	return out, nil
+}
+
+func (s *Identities) ListBySAML(ctx context.Context, provider, subject string) ([]*identity.Identity, error) {
+	return s.many(ctx, bson.D{{Key: "deleted", Value: false}, {Key: "saml", Value: bson.D{{Key: "$elemMatch", Value: bson.D{
+		{Key: "provider", Value: provider}, {Key: "subject", Value: subject},
+	}}}}})
+}
+
+func (s *Identities) ListByPerson(ctx context.Context, personID string) ([]*identity.Identity, error) {
+	return s.many(ctx, bson.D{{Key: "deleted", Value: false}, {Key: "$or", Value: bson.A{
+		bson.D{{Key: "person_id", Value: personID}}, bson.D{{Key: "_id", Value: personID}},
+	}}})
+}
+
 func (s *Identities) List(ctx context.Context, company string) ([]*identity.Identity, error) {
 	cur, err := s.coll.Find(ctx, bson.D{{Key: "company", Value: company}, {Key: "deleted", Value: false}},
 		options.Find().SetSort(bson.D{{Key: "user_name_lc", Value: 1}}))
@@ -155,7 +190,7 @@ func (s *Identities) Update(ctx context.Context, i *identity.Identity, invalidat
 	i.LastModified = now
 	doc := toDoc(i)
 	set := bson.D{
-		{Key: "active", Value: doc.Active}, {Key: "deleted", Value: doc.Deleted}, {Key: "user_name", Value: doc.UserName},
+		{Key: "active", Value: doc.Active}, {Key: "scim_active", Value: doc.SCIMActive}, {Key: "deleted", Value: doc.Deleted}, {Key: "user_name", Value: doc.UserName},
 		{Key: "user_name_lc", Value: doc.UserNameLC}, {Key: "source", Value: doc.Source}, {Key: "last_modified", Value: now},
 	}
 	unset := bson.D{}
@@ -171,6 +206,10 @@ func (s *Identities) Update(ctx context.Context, i *identity.Identity, invalidat
 	field("not_before", doc.NotBefore.IsZero(), doc.NotBefore)
 	field("deleted_at", doc.DeletedAt.IsZero(), doc.DeletedAt)
 	field("deleted_email", doc.DeletedEmail == "", doc.DeletedEmail)
+	field("person_id", doc.PersonID == "", doc.PersonID)
+	field("email", doc.Email == "", doc.Email)
+	field("last_login", doc.LastLogin.IsZero(), doc.LastLogin)
+	field("membership", doc.Membership == "", doc.Membership)
 	update := bson.D{{Key: "$set", Value: set}, {Key: "$inc", Value: bson.D{{Key: "version", Value: 1}}}}
 	if len(unset) > 0 {
 		update = append(update, bson.E{Key: "$unset", Value: unset})
@@ -357,8 +396,15 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 				SetPartialFilterExpression(bson.D{{Key: "deleted", Value: false}}),
 		},
 		{
-			Keys:    bson.D{{Key: "saml.provider", Value: 1}, {Key: "saml.subject", Value: 1}},
-			Options: options.Index().SetName("identity_saml").SetUnique(true).SetSparse(true),
+			// A sparse compound index still covers documents with only company set, so SCIM-only identities
+			// would collide; the partial filter limits uniqueness to identities that have a SAML subject.
+			Keys: bson.D{{Key: "company", Value: 1}, {Key: "saml.provider", Value: 1}, {Key: "saml.subject", Value: 1}},
+			Options: options.Index().SetName("identity_company_saml").SetUnique(true).
+				SetPartialFilterExpression(bson.D{{Key: "saml.provider", Value: bson.D{{Key: "$exists", Value: true}}}}),
+		},
+		{
+			Keys:    bson.D{{Key: "person_id", Value: 1}},
+			Options: options.Index().SetName("identity_person").SetSparse(true),
 		},
 		{
 			Keys:    bson.D{{Key: "company", Value: 1}, {Key: "external_id", Value: 1}},
@@ -368,6 +414,10 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 	if err != nil {
 		return fmt.Errorf("create identity indexes: %w", err)
 	}
+	// The per-company index replaces the global one so that one subject can have a user in each company.
+	if err := db.Collection(identityCollection).Indexes().DropOne(ctx, "identity_saml"); err != nil && !isIndexNotFound(err) {
+		return fmt.Errorf("drop identity_saml index: %w", err)
+	}
 	_, err = db.Collection(groupCollection).Indexes().CreateOne(ctx, mongo.IndexModel{
 		Keys:    bson.D{{Key: "company", Value: 1}, {Key: "display_name_lc", Value: 1}},
 		Options: options.Index().SetName("scim_group_name").SetUnique(true),
@@ -376,4 +426,9 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 		return fmt.Errorf("create group indexes: %w", err)
 	}
 	return nil
+}
+
+func isIndexNotFound(err error) bool {
+	var ce mongo.CommandError
+	return errors.As(err, &ce) && (ce.Code == 27 || ce.Code == 26 || ce.Name == "IndexNotFound")
 }

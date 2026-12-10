@@ -489,7 +489,11 @@ func (s *Service) getTaskParents(ctx context.Context, req *model.Request) (any, 
 	if err != nil {
 		return nil, err
 	}
-	cond := domain.AndOf(companyCond(company, true), sel.cond())
+	vis, err := s.visibility(ctx, req.Identity)
+	if err != nil {
+		return nil, err
+	}
+	cond := domain.AndOf(companyCond(company, true), sel.cond(), vis.entityCond())
 	switch state {
 	case "archived":
 		cond = domain.AndOf(cond, inCond("system_tags", []string{archivedTag}))
@@ -504,7 +508,7 @@ func (s *Service) getTaskParents(ctx context.Context, req *model.Request) (any, 
 	if len(parents) == 0 {
 		return map[string]any{"parents": []any{}}, nil
 	}
-	pc := []domain.Cond{inCond("id", parents), companyCond(company, true)}
+	pc := []domain.Cond{inCond("id", parents), companyCond(company, true), vis.entityCond()}
 	if name != "" {
 		pc = append(pc, domain.Field{Name: "name", Op: domain.OpRegex, Value: domain.Regex{Pattern: name}})
 	}
@@ -559,11 +563,15 @@ func (s *Service) getUserNames(ctx context.Context, req *model.Request) (any, er
 	if err != nil {
 		return nil, err
 	}
+	vis, err := s.visibility(ctx, req.Identity)
+	if err != nil {
+		return nil, err
+	}
 	kind := domain.KindTask
 	if entity == "model" {
 		kind = domain.KindModel
 	}
-	vals, err := s.repo.Distinct(ctx, kind, domain.AndOf(companyCond(company, true), sel.cond()), "user")
+	vals, err := s.repo.Distinct(ctx, kind, domain.AndOf(companyCond(company, true), sel.cond(), vis.entityCond()), "user")
 	if err != nil {
 		return nil, err
 	}

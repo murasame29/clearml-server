@@ -12,6 +12,9 @@ export type ApiEnvelope<T> = {
 import { parseJson, readJson } from './json';
 
 const TOKEN_KEY = 'clearml-react-token';
+
+/** localStorage key of the session token, shared by every tab. */
+export const TOKEN_STORAGE_KEY = TOKEN_KEY;
 const API_ROOT = import.meta.env.VITE_API_URL?.replace(/\/$/, '') ?? '/api';
 
 export class ApiError extends Error {

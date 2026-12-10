@@ -16,7 +16,7 @@ import (
 // unavailableEntities stands for a repository whose database is not configured.
 type unavailableEntities struct{}
 
-func (unavailableEntities) Find(context.Context, string, []string, bool) ([]Entity, error) {
+func (unavailableEntities) Find(context.Context, string, []string, bool, []string) ([]Entity, error) {
 	return nil, errors.New("mongo client is not configured")
 }
 

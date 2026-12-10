@@ -16,7 +16,7 @@ type ModelStore interface {
 	FindIDs(ctx context.Context, f UpdateFilter) ([]string, error)
 	DistinctProjects(ctx context.Context, company string, ids []string) ([]string, error)
 	Delete(ctx context.Context, company, id string) (int64, error)
-	Frameworks(ctx context.Context, company string, projectIDs []string) ([]string, error)
+	Frameworks(ctx context.Context, company string, projectIDs, denied []string) ([]string, error)
 	Stats(ctx context.Context, company string, ids []string) (map[string]Doc, error)
 }
 

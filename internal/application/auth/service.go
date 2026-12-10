@@ -13,6 +13,12 @@ import (
 	"github.com/clearml/clearml-server/internal/model"
 )
 
+// CompanySwitcher finds the user of the same person in another company (multi-company sign-in).
+type CompanySwitcher interface {
+	// SwitchCompany returns the user ID in the company; ok is false when the person is not an active member.
+	SwitchCompany(ctx context.Context, userID, company string) (id string, ok bool, err error)
+}
+
 // Service holds the auth business logic.
 type Service struct {
 	Users      infra.UserStore
@@ -21,6 +27,8 @@ type Service struct {
 	Tokens     infra.TokenService
 	Settings   infra.Settings
 	CookieName string
+	// Switcher is nil unless providers map groups to companies; auth.login then accepts a company.
+	Switcher CompanySwitcher
 }
 
 func notFound(err error) bool { return errors.Is(err, model.ErrNotFound) }

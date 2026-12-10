@@ -40,6 +40,8 @@ type Options struct {
 	Authenticator model.Authenticator
 	// Routes mounts plain HTTP handlers (SSO, SCIM) by path prefix, also under StripPrefix when it is set.
 	Routes map[string]http.Handler
+	// Guard runs the RBAC checks of the endpoints; nil when RBAC is off.
+	Guard model.AccessGuard
 }
 
 func NewServer(registry model.Registry, opts Options) (*Server, error) {
@@ -181,7 +183,18 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var finish func(*model.Response) *model.Response
+	if s.opts.Guard != nil {
+		var early *model.Response
+		if early, finish = s.opts.Guard.Enter(r.Context(), endpoint, req); early != nil {
+			writeResponse(w, req, early)
+			return
+		}
+	}
 	resp := endpoint.Handler(r.Context(), req)
+	if finish != nil {
+		resp = finish(resp)
+	}
 	writeResponse(w, req, resp)
 }
 

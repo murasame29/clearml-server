@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/clearml/clearml-server/internal/application/access"
 	"github.com/clearml/clearml-server/internal/model"
 )
 
@@ -14,6 +15,29 @@ type Service struct {
 	states   StateStore
 	settings Settings
 	logger   *slog.Logger
+	// Access hides tasks and models of unreadable projects; nil means no restriction.
+	Access access.Policy
+}
+
+type deniedKey struct{}
+
+func withDenied(ctx context.Context, denied []string) context.Context {
+	if len(denied) == 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, deniedKey{}, denied)
+}
+
+func deniedFrom(ctx context.Context) []string {
+	denied, _ := ctx.Value(deniedKey{}).([]string)
+	return denied
+}
+
+func (s *Service) denied(ctx context.Context, id *model.Identity) ([]string, error) {
+	if s.Access == nil || !s.Access.Enabled() || id == nil {
+		return nil, nil
+	}
+	return s.Access.DeniedProjects(ctx, id)
 }
 
 // NewService builds a Service. A nil logger discards logs.
@@ -35,8 +59,12 @@ func (s *Service) wrap(fn endpointFunc) model.Handler {
 		if req.Identity != nil {
 			company = req.Identity.CompanyID
 		}
+		denied, err := s.denied(ctx, req.Identity)
+		if err != nil {
+			return toResponse(err)
+		}
 		r := newReader(req.Data)
-		data, err := fn(ctx, company, r)
+		data, err := fn(withDenied(ctx, denied), company, r)
 		if err == nil && r.err != nil {
 			err = r.err
 		}
@@ -99,7 +127,7 @@ func (s *Service) Register(registry model.Registry) error {
 // assertExists verifies that all the tasks or models are visible to the company.
 func (s *Service) assertExists(ctx context.Context, company string, ids []string, modelEvents bool) ([]Entity, error) {
 	unique := uniqueStrings(ids)
-	found, err := s.entities.Find(ctx, company, unique, modelEvents)
+	found, err := s.entities.Find(ctx, company, unique, modelEvents, deniedFrom(ctx))
 	if err != nil {
 		return nil, err
 	}

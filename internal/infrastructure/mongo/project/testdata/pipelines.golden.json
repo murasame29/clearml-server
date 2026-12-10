@@ -1,0 +1,551 @@
+{
+  "value": {
+    "task_stats": [
+      {
+        "$match": {
+          "company": {
+            "$in": [
+              "",
+              "c"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "user": {
+            "$in": [
+              "u"
+            ]
+          }
+        }
+      },
+      {
+        "$project": {
+          "project": 1,
+          "status": 1,
+          "started": 1,
+          "completed": 1
+        }
+      },
+      {
+        "$group": {
+          "_id": {
+            "p": "$project",
+            "s": "$status"
+          },
+          "count": {
+            "$sum": 1
+          },
+          "total_runtime": {
+            "$sum": {
+              "$cond": {
+                "if": {
+                  "$and": [
+                    "$started",
+                    "$completed",
+                    {
+                      "$gt": [
+                        "$completed",
+                        "$started"
+                      ]
+                    }
+                  ]
+                },
+                "then": {
+                  "$floor": {
+                    "$divide": [
+                      {
+                        "$subtract": [
+                          "$completed",
+                          "$started"
+                        ]
+                      },
+                      1000.0
+                    ]
+                  }
+                },
+                "else": 0
+              }
+            }
+          },
+          "completed_after": {
+            "$sum": {
+              "$cond": {
+                "if": {
+                  "$and": [
+                    "$completed",
+                    {
+                      "$gt": [
+                        "$completed",
+                        {
+                          "$date": "2024-01-02T03:04:05Z"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "then": 1,
+                "else": 0
+              }
+            }
+          },
+          "max_task_started": {
+            "$max": "$started"
+          }
+        }
+      }
+    ],
+    "count_by_project": [
+      {
+        "$match": {
+          "company": {
+            "$in": [
+              "",
+              "c"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "user": {
+            "$in": [
+              "u"
+            ]
+          }
+        }
+      },
+      {
+        "$project": {
+          "project": 1
+        }
+      },
+      {
+        "$group": {
+          "_id": "$project",
+          "count": {
+            "$sum": 1
+          }
+        }
+      }
+    ],
+    "child_project_stats": [
+      {
+        "$match": {
+          "company": {
+            "$in": [
+              "",
+              "c"
+            ]
+          },
+          "parent": {
+            "$in": [
+              "p1"
+            ]
+          }
+        }
+      },
+      {
+        "$project": {
+          "parent": 1,
+          "tags": 1
+        }
+      },
+      {
+        "$group": {
+          "_id": "$parent",
+          "count": {
+            "$sum": 1
+          },
+          "tags": {
+            "$push": "$tags"
+          }
+        }
+      }
+    ],
+    "hyperparam_keys": [
+      {
+        "$match": {
+          "company": {
+            "$in": [
+              "",
+              "c"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "hyperparams": {
+            "$exists": true,
+            "$gt": {}
+          }
+        }
+      },
+      {
+        "$project": {
+          "sections": {
+            "$objectToArray": "$hyperparams"
+          }
+        }
+      },
+      {
+        "$unwind": "$sections"
+      },
+      {
+        "$project": {
+          "section": "$sections.k",
+          "names": {
+            "$objectToArray": "$sections.v"
+          }
+        }
+      },
+      {
+        "$unwind": "$names"
+      },
+      {
+        "$group": {
+          "_id": {
+            "section": "$section",
+            "name": "$names.k"
+          }
+        }
+      },
+      {
+        "$sort": {
+          "_id.section": 1,
+          "_id.name": 1
+        }
+      },
+      {
+        "$skip": 0
+      },
+      {
+        "$limit": 50
+      },
+      {
+        "$group": {
+          "_id": 1,
+          "total": {
+            "$sum": 1
+          },
+          "results": {
+            "$push": "$$ROOT"
+          }
+        }
+      }
+    ],
+    "model_metadata_keys": [
+      {
+        "$match": {
+          "company": {
+            "$in": [
+              "",
+              "c"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "metadata": {
+            "$exists": true,
+            "$gt": {}
+          }
+        }
+      },
+      {
+        "$project": {
+          "metadata": {
+            "$objectToArray": "$metadata"
+          }
+        }
+      },
+      {
+        "$unwind": "$metadata"
+      },
+      {
+        "$group": {
+          "_id": "$metadata.k"
+        }
+      },
+      {
+        "$sort": {
+          "_id": 1
+        }
+      },
+      {
+        "$skip": 10
+      },
+      {
+        "$limit": 50
+      },
+      {
+        "$group": {
+          "_id": 1,
+          "total": {
+            "$sum": 1
+          },
+          "results": {
+            "$push": "$$ROOT"
+          }
+        }
+      }
+    ],
+    "metric_variants": [
+      {
+        "$match": {
+          "company": {
+            "$in": [
+              "",
+              "c"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          }
+        }
+      },
+      {
+        "$project": {
+          "metrics": {
+            "$objectToArray": "$last_metrics"
+          }
+        }
+      },
+      {
+        "$unwind": "$metrics"
+      },
+      {
+        "$project": {
+          "metric": "$metrics.k",
+          "variants": {
+            "$objectToArray": "$metrics.v"
+          }
+        }
+      },
+      {
+        "$unwind": "$variants"
+      },
+      {
+        "$group": {
+          "_id": {
+            "metric": "$variants.v.metric",
+            "variant": "$variants.v.variant"
+          },
+          "metrics": {
+            "$addToSet": {
+              "metric": "$variants.v.metric",
+              "metric_hash": "$metric",
+              "variant": "$variants.v.variant",
+              "variant_hash": "$variants.k"
+            }
+          }
+        }
+      },
+      {
+        "$sort": {
+          "_id.metric": 1,
+          "_id.variant": 1
+        }
+      }
+    ],
+    "metric_variants_ids": [
+      {
+        "$match": {
+          "company": {
+            "$in": [
+              "",
+              "c"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "_id": {
+            "$in": [
+              "t1"
+            ]
+          }
+        }
+      },
+      {
+        "$project": {
+          "metrics": {
+            "$objectToArray": "$last_metrics"
+          }
+        }
+      },
+      {
+        "$unwind": "$metrics"
+      },
+      {
+        "$project": {
+          "metric": "$metrics.k",
+          "variants": {
+            "$objectToArray": "$metrics.v"
+          }
+        }
+      },
+      {
+        "$unwind": "$variants"
+      },
+      {
+        "$group": {
+          "_id": {
+            "metric": "$variants.v.metric",
+            "variant": "$variants.v.variant"
+          },
+          "metrics": {
+            "$addToSet": {
+              "metric": "$variants.v.metric",
+              "metric_hash": "$metric",
+              "variant": "$variants.v.variant",
+              "variant_hash": "$variants.k"
+            }
+          }
+        }
+      },
+      {
+        "$sort": {
+          "_id.metric": 1,
+          "_id.variant": 1
+        }
+      }
+    ],
+    "last_update": {
+      "company": {
+        "$in": [
+          "",
+          "c"
+        ]
+      },
+      "project": {
+        "$in": [
+          "p1",
+          "p2"
+        ]
+      },
+      "hyperparams.a.b": {
+        "$exists": true
+      }
+    },
+    "distinct_values": [
+      {
+        "$match": {
+          "company": {
+            "$in": [
+              "",
+              "c"
+            ]
+          },
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          },
+          "hyperparams.a.b": {
+            "$exists": true
+          }
+        }
+      },
+      {
+        "$project": {
+          "value": "$hyperparams.a.b.value"
+        }
+      },
+      {
+        "$group": {
+          "_id": "$value"
+        }
+      },
+      {
+        "$sort": {
+          "_id": 1
+        }
+      },
+      {
+        "$skip": 0
+      },
+      {
+        "$limit": 20
+      },
+      {
+        "$group": {
+          "_id": 1,
+          "total": {
+            "$sum": 1
+          },
+          "results": {
+            "$push": "$$ROOT._id"
+          }
+        }
+      }
+    ],
+    "distinct_values_pattern": [
+      {
+        "$match": {
+          "company": "c",
+          "metadata.k": {
+            "$exists": true
+          },
+          "$expr": {
+            "$regexMatch": {
+              "input": "$metadata.k.value",
+              "regex": "x.*",
+              "options": "i"
+            }
+          }
+        }
+      },
+      {
+        "$project": {
+          "value": "$metadata.k.value"
+        }
+      },
+      {
+        "$group": {
+          "_id": "$value"
+        }
+      },
+      {
+        "$sort": {
+          "_id": 1
+        }
+      },
+      {
+        "$skip": 20
+      },
+      {
+        "$limit": 20
+      },
+      {
+        "$group": {
+          "_id": 1,
+          "total": {
+            "$sum": 1
+          },
+          "results": {
+            "$push": "$$ROOT._id"
+          }
+        }
+      }
+    ]
+  }
+}

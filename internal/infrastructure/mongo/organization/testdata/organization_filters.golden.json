@@ -1,0 +1,995 @@
+{
+  "count/model/private_hidden": {
+    "$and": [
+      {
+        "company": "c1"
+      },
+      {
+        "system_tags": {
+          "$ne": "hidden"
+        }
+      }
+    ]
+  },
+  "count/model/public": {
+    "company": {
+      "$in": [
+        "c1",
+        ""
+      ]
+    }
+  },
+  "count/model/tags": {
+    "$and": [
+      {
+        "tags": {
+          "$in": [
+            "t"
+          ]
+        }
+      },
+      {
+        "company": {
+          "$in": [
+            "c1",
+            ""
+          ]
+        }
+      }
+    ]
+  },
+  "count/model/user": {
+    "$and": [
+      {
+        "user": {
+          "$in": [
+            "u1"
+          ]
+        }
+      },
+      {
+        "company": {
+          "$in": [
+            "c1",
+            ""
+          ]
+        }
+      },
+      {
+        "system_tags": {
+          "$ne": "hidden"
+        }
+      }
+    ]
+  },
+  "count/project/private_hidden": {
+    "$and": [
+      {
+        "company": "c1"
+      },
+      {
+        "system_tags": {
+          "$ne": "hidden"
+        }
+      }
+    ]
+  },
+  "count/project/public": {
+    "company": {
+      "$in": [
+        "c1",
+        ""
+      ]
+    }
+  },
+  "count/project/tags": {
+    "$and": [
+      {
+        "tags": {
+          "$in": [
+            "t"
+          ]
+        }
+      },
+      {
+        "company": {
+          "$in": [
+            "c1",
+            ""
+          ]
+        }
+      }
+    ]
+  },
+  "count/project/user": {
+    "$and": [
+      {
+        "company": {
+          "$in": [
+            "c1",
+            ""
+          ]
+        }
+      },
+      {
+        "system_tags": {
+          "$ne": "hidden"
+        }
+      }
+    ]
+  },
+  "count/task/private_hidden": {
+    "$and": [
+      {
+        "company": "c1"
+      },
+      {
+        "system_tags": {
+          "$ne": "hidden"
+        }
+      }
+    ]
+  },
+  "count/task/public": {
+    "company": {
+      "$in": [
+        "c1",
+        ""
+      ]
+    }
+  },
+  "count/task/tags": {
+    "$and": [
+      {
+        "tags": {
+          "$in": [
+            "t"
+          ]
+        }
+      },
+      {
+        "company": {
+          "$in": [
+            "c1",
+            ""
+          ]
+        }
+      }
+    ]
+  },
+  "count/task/user": {
+    "$and": [
+      {
+        "user": {
+          "$in": [
+            "u1"
+          ]
+        }
+      },
+      {
+        "company": {
+          "$in": [
+            "c1",
+            ""
+          ]
+        }
+      },
+      {
+        "system_tags": {
+          "$ne": "hidden"
+        }
+      }
+    ]
+  },
+  "entity/model/id": {
+    "$and": [
+      {
+        "_id": {
+          "$in": [
+            "i1"
+          ]
+        }
+      },
+      {
+        "company": {
+          "$in": [
+            "c1",
+            ""
+          ]
+        }
+      }
+    ]
+  },
+  "entity/model/plain": {
+    "company": "c1"
+  },
+  "entity/model/project": {
+    "$and": [
+      {
+        "project": {
+          "$in": [
+            "p1"
+          ]
+        }
+      },
+      {
+        "company": {
+          "$in": [
+            "c1",
+            ""
+          ]
+        }
+      }
+    ]
+  },
+  "entity/model/tags": {
+    "$and": [
+      {
+        "tags": {
+          "$in": [
+            "a"
+          ]
+        }
+      },
+      {
+        "company": {
+          "$in": [
+            "c1",
+            ""
+          ]
+        }
+      }
+    ]
+  },
+  "entity/task/id": {
+    "$and": [
+      {
+        "_id": {
+          "$in": [
+            "i1"
+          ]
+        }
+      },
+      {
+        "company": {
+          "$in": [
+            "c1",
+            ""
+          ]
+        }
+      }
+    ]
+  },
+  "entity/task/plain": {
+    "$and": [
+      {
+        "company": "c1"
+      },
+      {
+        "system_tags": {
+          "$ne": "hidden"
+        }
+      }
+    ]
+  },
+  "entity/task/project": {
+    "$and": [
+      {
+        "project": {
+          "$in": [
+            "p1"
+          ]
+        }
+      },
+      {
+        "company": {
+          "$in": [
+            "c1",
+            ""
+          ]
+        }
+      },
+      {
+        "system_tags": {
+          "$ne": "hidden"
+        }
+      }
+    ]
+  },
+  "entity/task/tags": {
+    "$and": [
+      {
+        "tags": {
+          "$in": [
+            "a"
+          ]
+        }
+      },
+      {
+        "company": {
+          "$in": [
+            "c1",
+            ""
+          ]
+        }
+      },
+      {
+        "system_tags": {
+          "$ne": "hidden"
+        }
+      }
+    ]
+  },
+  "join/project": {
+    "_id": {
+      "$in": [
+        "a",
+        "b"
+      ]
+    }
+  },
+  "join/task": {
+    "_id": {
+      "$in": [
+        "a",
+        "b"
+      ]
+    }
+  },
+  "selected_children/all": {
+    "model": {
+      "$and": [
+        {
+          "company": {
+            "$in": [
+              "c1",
+              ""
+            ]
+          }
+        },
+        {
+          "user": {
+            "$in": [
+              "u1",
+              "u2"
+            ]
+          }
+        }
+      ]
+    },
+    "project": {
+      "$and": [
+        {
+          "company": {
+            "$in": [
+              "c1",
+              ""
+            ]
+          }
+        },
+        {
+          "user": {
+            "$in": [
+              "u1",
+              "u2"
+            ]
+          }
+        }
+      ]
+    },
+    "task": {
+      "$and": [
+        {
+          "company": {
+            "$in": [
+              "c1",
+              ""
+            ]
+          }
+        },
+        {
+          "user": {
+            "$in": [
+              "u1",
+              "u2"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "selected_children/with_ids": {
+    "model": {
+      "$and": [
+        {
+          "company": "c1"
+        },
+        {
+          "user": {
+            "$in": [
+              "u1"
+            ]
+          }
+        },
+        {
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          }
+        }
+      ]
+    },
+    "project": {
+      "$and": [
+        {
+          "company": "c1"
+        },
+        {
+          "user": {
+            "$in": [
+              "u1"
+            ]
+          }
+        },
+        {
+          "_id": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          }
+        }
+      ]
+    },
+    "task": {
+      "$and": [
+        {
+          "company": "c1"
+        },
+        {
+          "user": {
+            "$in": [
+              "u1"
+            ]
+          }
+        },
+        {
+          "project": {
+            "$in": [
+              "p1",
+              "p2"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "tags/filtered": {
+    "$and": [
+      {
+        "company": "c1"
+      },
+      {
+        "tags": {
+          "$in": [
+            "a"
+          ]
+        }
+      },
+      {
+        "tags": {
+          "$nin": [
+            "b"
+          ]
+        }
+      },
+      {
+        "system_tags": {
+          "$in": [
+            "x"
+          ]
+        }
+      }
+    ]
+  },
+  "tags/plain": {
+    "company": "c1"
+  },
+  "workloads/pipeline": [
+    {
+      "$match": {
+        "$or": [
+          {
+            "status": "in_progress"
+          },
+          {
+            "completed": {
+              "$gt": {
+                "$date": {
+                  "$numberLong": "1704067200000"
+                }
+              }
+            }
+          },
+          {
+            "completed": {
+              "$exists": false
+            },
+            "status_changed": {
+              "$gt": {
+                "$date": {
+                  "$numberLong": "1704067200000"
+                }
+              }
+            }
+          }
+        ],
+        "application": {
+          "$eq": null
+        },
+        "company": {
+          "$in": [
+            "",
+            "c1"
+          ]
+        },
+        "project": {
+          "$in": [
+            "p1",
+            "p2"
+          ]
+        },
+        "started": {
+          "$exists": true,
+          "$lt": {
+            "$date": {
+              "$numberLong": "1704239999000"
+            }
+          }
+        },
+        "system_tags": {
+          "$nin": [
+            "dataset",
+            "reports",
+            "hidden"
+          ]
+        },
+        "type": {
+          "$nin": [
+            "dataset_import",
+            "annotation",
+            "annotation_manual",
+            "report",
+            "controller"
+          ]
+        }
+      }
+    },
+    {
+      "$project": {
+        "_id": {
+          "$numberInt": "0"
+        },
+        "project": {
+          "$numberInt": "1"
+        },
+        "queue": "$execution.queue",
+        "started": {
+          "$max": [
+            "$started",
+            {
+              "$date": {
+                "$numberLong": "1704067200000"
+              }
+            }
+          ]
+        },
+        "stopped": {
+          "$cond": {
+            "else": {
+              "$min": [
+                {
+                  "$ifNull": [
+                    "$completed",
+                    "$status_changed"
+                  ]
+                },
+                {
+                  "$date": {
+                    "$numberLong": "1704239999000"
+                  }
+                }
+              ]
+            },
+            "if": {
+              "$eq": [
+                "$status",
+                "in_progress"
+              ]
+            },
+            "then": {
+              "$date": {
+                "$numberLong": "1704239999000"
+              }
+            }
+          }
+        },
+        "user": {
+          "$numberInt": "1"
+        }
+      }
+    },
+    {
+      "$lookup": {
+        "as": "queues",
+        "foreignField": "_id",
+        "from": "queue",
+        "localField": "queue",
+        "pipeline": [
+          {
+            "$project": {
+              "_id": {
+                "$numberInt": "0"
+              },
+              "resources": {
+                "$numberInt": "1"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$addFields": {
+        "cpu_usage": {
+          "$ifNull": [
+            {
+              "$first": "$queues.resources.cpu_usage"
+            },
+            {
+              "$numberDouble": "1.0"
+            }
+          ]
+        },
+        "dates": {
+          "$map": {
+            "in": {
+              "$dateTrunc": {
+                "date": {
+                  "$dateAdd": {
+                    "amount": "$$this",
+                    "startDate": "$started",
+                    "timezone": "+0000",
+                    "unit": "day"
+                  }
+                },
+                "timezone": "+0000",
+                "unit": "day"
+              }
+            },
+            "input": {
+              "$range": [
+                {
+                  "$numberInt": "0"
+                },
+                {
+                  "$add": [
+                    {
+                      "$numberInt": "1"
+                    },
+                    {
+                      "$dateDiff": {
+                        "endDate": "$stopped",
+                        "startDate": "$started",
+                        "timezone": "+0000",
+                        "unit": "day"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "def_cpu": {
+          "$cond": {
+            "else": {
+              "$numberInt": "0"
+            },
+            "if": {
+              "$lte": [
+                {
+                  "$first": "$queues.resources.cpu_usage"
+                },
+                null
+              ]
+            },
+            "then": {
+              "$numberInt": "1"
+            }
+          }
+        },
+        "def_gpu": {
+          "$cond": {
+            "else": {
+              "$numberInt": "0"
+            },
+            "if": {
+              "$lte": [
+                {
+                  "$first": "$queues.resources.gpu_usage"
+                },
+                null
+              ]
+            },
+            "then": {
+              "$numberInt": "1"
+            }
+          }
+        },
+        "gpu_usage": {
+          "$ifNull": [
+            {
+              "$first": "$queues.resources.gpu_usage"
+            },
+            {
+              "$numberDouble": "1.0"
+            }
+          ]
+        },
+        "queues": "$$REMOVE"
+      }
+    },
+    {
+      "$unwind": {
+        "path": "$dates"
+      }
+    },
+    {
+      "$addFields": {
+        "cpu_usage": "$$REMOVE",
+        "gpu_usage": "$$REMOVE",
+        "started": "$$REMOVE",
+        "stopped": "$$REMOVE",
+        "usage": {
+          "$let": {
+            "in": {
+              "cpu_usage": {
+                "$multiply": [
+                  "$$seconds",
+                  "$cpu_usage"
+                ]
+              },
+              "gpu_usage": {
+                "$multiply": [
+                  "$$seconds",
+                  "$gpu_usage"
+                ]
+              },
+              "running_seconds": "$$seconds"
+            },
+            "vars": {
+              "seconds": {
+                "$subtract": [
+                  {
+                    "$min": [
+                      {
+                        "$dateDiff": {
+                          "endDate": "$stopped",
+                          "startDate": "$dates",
+                          "timezone": "+0000",
+                          "unit": "second"
+                        }
+                      },
+                      {
+                        "$numberInt": "86400"
+                      }
+                    ]
+                  },
+                  {
+                    "$max": [
+                      {
+                        "$dateDiff": {
+                          "endDate": "$started",
+                          "startDate": "$dates",
+                          "timezone": "+0000",
+                          "unit": "second"
+                        }
+                      },
+                      {
+                        "$numberInt": "0"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "$facet": {
+        "projects": [
+          {
+            "$group": {
+              "_id": {
+                "date": "$dates",
+                "key": "$project"
+              },
+              "cpu_usage": {
+                "$sum": "$usage.cpu_usage"
+              },
+              "def_cpu": {
+                "$max": "$def_cpu"
+              },
+              "def_gpu": {
+                "$max": "$def_gpu"
+              },
+              "duration": {
+                "$sum": "$usage.running_seconds"
+              },
+              "gpu_usage": {
+                "$sum": "$usage.gpu_usage"
+              }
+            }
+          },
+          {
+            "$addFields": {
+              "_id": "$$REMOVE",
+              "date": "$_id.date",
+              "key": "$_id.key"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "workloads/select": {
+    "$match": {
+      "$or": [
+        {
+          "status": "in_progress"
+        },
+        {
+          "completed": {
+            "$gt": {
+              "$date": {
+                "$numberLong": "1704067200000"
+              }
+            }
+          }
+        },
+        {
+          "completed": {
+            "$exists": false
+          },
+          "status_changed": {
+            "$gt": {
+              "$date": {
+                "$numberLong": "1704067200000"
+              }
+            }
+          }
+        }
+      ],
+      "application": {
+        "$eq": null
+      },
+      "company": {
+        "$in": [
+          "",
+          "c1"
+        ]
+      },
+      "execution.queue": {
+        "$exists": true,
+        "$nin": [
+          null,
+          ""
+        ]
+      },
+      "project": {
+        "$in": [
+          "p1",
+          "p2"
+        ]
+      },
+      "started": {
+        "$exists": true,
+        "$lt": {
+          "$date": {
+            "$numberLong": "1704239999000"
+          }
+        }
+      },
+      "system_tags": {
+        "$nin": [
+          "development",
+          "dataset",
+          "reports",
+          "hidden"
+        ]
+      },
+      "type": {
+        "$nin": [
+          "dataset_import",
+          "annotation",
+          "annotation_manual",
+          "report",
+          "controller"
+        ]
+      }
+    }
+  },
+  "workloads/select_dev": {
+    "$match": {
+      "$or": [
+        {
+          "status": "in_progress"
+        },
+        {
+          "completed": {
+            "$gt": {
+              "$date": {
+                "$numberLong": "1704067200000"
+              }
+            }
+          }
+        },
+        {
+          "completed": {
+            "$exists": false
+          },
+          "status_changed": {
+            "$gt": {
+              "$date": {
+                "$numberLong": "1704067200000"
+              }
+            }
+          }
+        }
+      ],
+      "application": {
+        "$eq": null
+      },
+      "company": {
+        "$in": [
+          "",
+          "c1"
+        ]
+      },
+      "project": {
+        "$in": [
+          "p1"
+        ]
+      },
+      "started": {
+        "$exists": true,
+        "$lt": {
+          "$date": {
+            "$numberLong": "1704239999000"
+          }
+        }
+      },
+      "system_tags": {
+        "$nin": [
+          "dataset",
+          "reports",
+          "hidden"
+        ]
+      },
+      "type": {
+        "$nin": [
+          "dataset_import",
+          "annotation",
+          "annotation_manual",
+          "report",
+          "controller"
+        ]
+      }
+    }
+  }
+}

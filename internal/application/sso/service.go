@@ -374,12 +374,25 @@ func (s *Service) userFromAssertion(cfg ProviderConfig, a *Assertion) (identity.
 			groups = append(groups, g)
 		}
 	}
-	return identity.SAMLLogin{
+	login := identity.SAMLLogin{
 		Provider: cfg.ID, Company: cfg.Company, Subject: subject, Email: email,
 		DisplayName: first(a.Attributes[attrs.Name]), GivenName: first(a.Attributes[attrs.GivenName]),
 		FamilyName: first(a.Attributes[attrs.FamilyName]), Groups: groups, JIT: cfg.JITEnabled(), DefaultRole: cfg.DefaultRole,
-		LinkByEmail: len(cfg.AllowedDomains) > 0 || cfg.LinkByEmail,
-	}, nil
+		LinkByEmail:    len(cfg.AllowedDomains) > 0 || cfg.LinkByEmail,
+		UnmappedGroups: cfg.UnmappedGroups,
+	}
+	groupCompanies := s.Settings.GroupCompanies
+	if len(cfg.GroupCompanies) > 0 {
+		groupCompanies = cfg.GroupCompanies
+	}
+	if len(groupCompanies) > 0 {
+		gc, err := identity.NewGroupCompanies(groupCompanies)
+		if err != nil {
+			return identity.SAMLLogin{}, fail(CodeProvisioning, "group_companies: %v", err)
+		}
+		login.GroupCompanies = gc
+	}
+	return login, nil
 }
 
 func loginFailure(err error) error {

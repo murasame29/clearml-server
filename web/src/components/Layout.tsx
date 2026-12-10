@@ -9,6 +9,8 @@ import { AppShell } from '../features/app/AppShell';
 import { GlobalSearchDialog } from './GlobalSearchDialog';
 import { hasProjectTabs, parseScope, ProjectBreadcrumbs, ProjectTabs } from './ProjectHeader';
 import { containsTarget } from '../lib/dom';
+import { useUserCompanies } from '../features/access/api';
+import '../features/access/access.css';
 
 const sideItems = [
   { to: '/dashboard', label: 'Projects', iconClass: 'al-ico-projects', matches: ['/dashboard', '/projects', '/reports', '/experiments', '/models'] },
@@ -20,6 +22,7 @@ const settingsNames: Record<string, string> = {
   profile: 'Profile',
   'webapp-configuration': 'Configuration',
   'workspace-configuration': 'Workspace',
+  'access-rules': 'Access Rules',
 };
 
 function pathMatches(pathname: string, paths: string[]): boolean {
@@ -87,6 +90,34 @@ function AppearanceDialog({ onClose }: { onClose: () => void }) {
         ))}
       </div>
     </Modal>
+  );
+}
+
+function WorkspaceMenuSection({ close }: { close: () => void }) {
+  const { switchCompany } = useAuth();
+  const companies = useUserCompanies();
+  const [error, setError] = useState('');
+  const list = companies.data ?? [];
+  if (list.length < 2) return null;
+  const choose = async (id: string) => {
+    close();
+    try {
+      await switchCompany(id);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
+  };
+  return (
+    <>
+      <hr />
+      <div className="menu-heading" role="presentation">Workspace</div>
+      {list.map((company) => (
+        <button key={company.id} role="menuitemradio" aria-checked={Boolean(company.current)} className={company.current ? 'workspace-item workspace-item--current' : 'workspace-item'} onClick={() => void choose(company.id)}>
+          <span className={`${company.current ? 'al-ico-success' : ''} menu-icon`} /> {company.name || company.id}
+        </button>
+      ))}
+      {error ? <div className="menu-error" role="alert">{error}</div> : null}
+    </>
   );
 }
 
@@ -194,6 +225,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     <button role="menuitem" onClick={() => { setUserMenuOpen(false); setAppearanceOpen(true); }}>
                       <span className="al-ico-palette menu-icon" /> Appearance
                     </button>
+                    <WorkspaceMenuSection close={() => setUserMenuOpen(false)} />
                     <hr />
                     <button role="menuitem" onClick={() => { setUserMenuOpen(false); void signOut(); }}>
                       <span className="al-ico-logout menu-icon" /> Logout

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -110,9 +111,13 @@ type fakeEntities struct {
 	models   map[string]Entity
 	labels   map[MetricKey]string
 	updates  map[string]map[string]int64
+	// projects maps an entity id to its project, and lastDenied records the filter of the latest Find.
+	projects   map[string]string
+	lastDenied []string
 }
 
-func (f *fakeEntities) Find(_ context.Context, company string, ids []string, modelEvents bool) ([]Entity, error) {
+func (f *fakeEntities) Find(_ context.Context, company string, ids []string, modelEvents bool, denied []string) ([]Entity, error) {
+	f.lastDenied = denied
 	source := f.entities
 	if modelEvents {
 		source = f.models
@@ -120,6 +125,9 @@ func (f *fakeEntities) Find(_ context.Context, company string, ids []string, mod
 	var out []Entity
 	for _, id := range ids {
 		e, ok := source[id]
+		if ok && slices.Contains(denied, f.projects[id]) {
+			continue
+		}
 		if ok && (e.Company == company || e.Company == "") {
 			out = append(out, e)
 		}

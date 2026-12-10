@@ -622,6 +622,9 @@ func buildFilter(p app.ListParams, searchText string) (bson.D, error) {
 	} else {
 		add(bson.D{{Key: "company", Value: p.Company}})
 	}
+	if len(p.DeniedProjects) > 0 {
+		add(bson.D{{Key: "project", Value: bson.D{{Key: "$nin", Value: p.DeniedProjects}}}})
+	}
 	if len(p.IDs) > 0 {
 		add(bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: p.IDs}}}})
 	}

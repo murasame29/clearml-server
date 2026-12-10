@@ -1,0 +1,27 @@
+{
+  "find/company": {
+    "_id": {
+      "$in": [
+        "a",
+        "b"
+      ]
+    },
+    "company": {
+      "$in": [
+        "c1",
+        ""
+      ]
+    }
+  },
+  "find/empty": {
+    "_id": {
+      "$in": null
+    },
+    "company": {
+      "$in": [
+        "",
+        ""
+      ]
+    }
+  }
+}

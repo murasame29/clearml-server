@@ -77,6 +77,29 @@ func (s *Store) GetBySAML(_ context.Context, provider, subject string) (*identit
 	})
 }
 
+func (s *Store) ListBySAML(_ context.Context, provider, subject string) ([]*identity.Identity, error) {
+	return s.filter(func(i identity.Identity) bool {
+		return !i.Deleted && slices.ContainsFunc(i.SAML, func(l identity.SAMLLink) bool { return l.Provider == provider && l.Subject == subject })
+	}), nil
+}
+
+func (s *Store) ListByPerson(_ context.Context, personID string) ([]*identity.Identity, error) {
+	return s.filter(func(i identity.Identity) bool { return !i.Deleted && i.Person() == personID }), nil
+}
+
+func (s *Store) filter(match func(identity.Identity) bool) []*identity.Identity {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []*identity.Identity
+	for _, i := range s.identities {
+		if match(i) {
+			out = append(out, clone(i))
+		}
+	}
+	sort.Slice(out, func(a, b int) bool { return out[a].Company < out[b].Company })
+	return out
+}
+
 func (s *Store) List(_ context.Context, company string) ([]*identity.Identity, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -100,7 +123,7 @@ func (s *Store) conflict(i *identity.Identity) bool {
 			return true
 		}
 		for _, l := range i.SAML {
-			if slices.ContainsFunc(o.SAML, func(ol identity.SAMLLink) bool { return ol.Provider == l.Provider && ol.Subject == l.Subject }) {
+			if o.Company == i.Company && slices.ContainsFunc(o.SAML, func(ol identity.SAMLLink) bool { return ol.Provider == l.Provider && ol.Subject == l.Subject }) {
 				return true
 			}
 		}

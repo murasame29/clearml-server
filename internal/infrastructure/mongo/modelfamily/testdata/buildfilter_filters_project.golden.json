@@ -1,0 +1,22 @@
+{
+  "$and": [
+    {
+      "name": {
+        "$regularExpression": {
+          "pattern": "res",
+          "options": ""
+        }
+      }
+    },
+    {
+      "project": {
+        "$in": [
+          "p1"
+        ]
+      }
+    },
+    {
+      "company": "c1"
+    }
+  ]
+}

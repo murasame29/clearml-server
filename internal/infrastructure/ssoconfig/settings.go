@@ -16,7 +16,16 @@ import (
 const (
 	ssoPrefix  = "CLEARML__apiserver__auth__sso__"
 	scimPrefix = "CLEARML__apiserver__auth__scim__"
+	// companiesKey is the JSON list of companies created at startup in addition to the default one.
+	companiesKey      = "CLEARML__apiserver__auth__companies"
+	groupCompaniesKey = "CLEARML__apiserver__auth__group_companies"
 )
+
+// Company is an additional company created at startup.
+type Company struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
 
 // Token is a SCIM client token from the configuration.
 type Token struct {
@@ -43,6 +52,84 @@ type Settings struct {
 	// WebURL is where the browser returns after sign-in, by default the origin of the SSO base URL.
 	WebURL string
 	SCIM   SCIM
+	// Companies are created at startup in addition to the default company.
+	Companies []Company
+}
+
+// MultiCompany reports whether one person can belong to several companies.
+func (s Settings) MultiCompany() bool { return len(s.SSO.GroupCompanies) > 0 || s.SSO.MultiCompany() }
+
+// LoadCompanies reads the additional companies from the process environment.
+func LoadCompanies() ([]Company, error) { return companies(os.Getenv) }
+
+func companies(get getenv) ([]Company, error) {
+	raw := strings.TrimSpace(get(companiesKey))
+	if raw == "" {
+		return nil, nil
+	}
+	var list []Company
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&list); err != nil {
+		return nil, fmt.Errorf("%s must be a JSON list of {id, name}: %w", companiesKey, err)
+	}
+	seen := map[string]bool{}
+	for i := range list {
+		c := &list[i]
+		c.ID, c.Name = strings.TrimSpace(c.ID), strings.TrimSpace(c.Name)
+		if c.ID == "" {
+			return nil, fmt.Errorf("%s: entry %d has no id", companiesKey, i)
+		}
+		if c.Name == "" {
+			c.Name = c.ID
+		}
+		if seen[c.ID] {
+			return nil, fmt.Errorf("%s: company %q is listed twice", companiesKey, c.ID)
+		}
+		seen[c.ID] = true
+	}
+	return list, nil
+}
+
+// checkCompanies rejects settings that name a company that does not exist. It only applies when
+// multiple companies are in use, so a single-company setup keeps its current behaviour.
+func (s Settings) checkCompanies(defaultCompany string) error {
+	if !s.MultiCompany() && len(s.Companies) == 0 {
+		return nil
+	}
+	known := map[string]bool{defaultCompany: true}
+	for _, c := range s.Companies {
+		known[c.ID] = true
+	}
+	for group, grants := range s.SSO.GroupCompanies {
+		for _, grant := range grants {
+			if !known[grant.Company] {
+				return fmt.Errorf("group %q maps to company %q, which is neither the default company nor listed in %s",
+					group, grant.Company, companiesKey)
+			}
+		}
+	}
+	for _, p := range s.SSO.Providers {
+		if !known[p.Company] {
+			return fmt.Errorf("sso provider %q: company %q is neither the default company nor listed in %s", p.ID, p.Company, companiesKey)
+		}
+		for group, grants := range p.GroupCompanies {
+			for _, grant := range grants {
+				if !known[grant.Company] {
+					return fmt.Errorf("sso provider %q: group %q maps to company %q, which is neither the default company nor listed in %s",
+						p.ID, group, grant.Company, companiesKey)
+				}
+			}
+		}
+	}
+	if s.SCIM.Enabled {
+		for _, t := range s.SCIM.Tokens {
+			if !known[t.Company] {
+				return fmt.Errorf("scim token %q: company %q is neither the default company nor listed in %s", t.Name, t.Company, companiesKey)
+			}
+		}
+	}
+	return nil
 }
 
 type getenv func(string) string
@@ -104,6 +191,11 @@ func load(environ []string, get getenv, defaultCompany string) (Settings, error)
 	}
 	s.SSO.BaseURL = strings.TrimRight(strings.TrimSpace(get(ssoPrefix+"base_url")), "/")
 	s.WebURL = strings.TrimRight(strings.TrimSpace(get(ssoPrefix+"web_url")), "/")
+	if raw := strings.TrimSpace(get(groupCompaniesKey)); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &s.SSO.GroupCompanies); err != nil {
+			return s, fmt.Errorf("%s must be a JSON object of group grants: %w", groupCompaniesKey, err)
+		}
+	}
 	if raw := strings.TrimSpace(get(ssoPrefix + "providers")); raw != "" && s.SSO.Enabled {
 		dec := json.NewDecoder(strings.NewReader(raw))
 		dec.DisallowUnknownFields()
@@ -114,6 +206,9 @@ func load(environ []string, get getenv, defaultCompany string) (Settings, error)
 	if err := s.SSO.Validate(); err != nil {
 		return s, err
 	}
+	if s.SSO.GroupCompanies, err = identity.NewGroupCompanies(s.SSO.GroupCompanies); err != nil {
+		return s, err
+	}
 	for i := range s.SSO.Providers {
 		s.SSO.Providers[i] = s.SSO.Providers[i].WithDefaults(s.SSO, defaultCompany)
 	}
@@ -121,6 +216,12 @@ func load(environ []string, get getenv, defaultCompany string) (Settings, error)
 		s.WebURL = origin(s.SSO.BaseURL)
 	}
 	if err := loadSCIM(&s.SCIM, environ, get, defaultCompany); err != nil {
+		return s, err
+	}
+	if s.Companies, err = companies(get); err != nil {
+		return s, err
+	}
+	if err := s.checkCompanies(defaultCompany); err != nil {
 		return s, err
 	}
 	return s, nil

@@ -15,6 +15,8 @@ type ListParams struct {
 	Join bool
 	// FilterOnly applies Params to the query only, ignoring paging, ordering, projection and search.
 	FilterOnly bool
+	// DeniedProjects lists the projects whose models the caller must not see.
+	DeniedProjects []string
 	// IncludeHidden keeps the fields that are excluded by default (ui_cache etc.).
 	IncludeHidden bool
 }

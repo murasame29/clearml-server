@@ -119,7 +119,7 @@ func TestJoinRefsExpandsReferenceIDs(t *testing.T) {
 		"execution": map[string]any{"queue": "q1"},
 		"models":    map[string]any{"input": []any{map[string]any{"model": "m1"}}},
 	}}
-	if err := joinRefs(context.Background(), nil, TaskEntity, docs, projectionPlan{}); err != nil {
+	if err := joinRefs(context.Background(), nil, TaskEntity, docs, projectionPlan{}, FindParams{}); err != nil {
 		t.Fatal(err)
 	}
 	d := docs[0]

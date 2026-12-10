@@ -161,16 +161,24 @@ func (s *Store) Delete(ctx context.Context, company, id string) (int64, error) {
 	return res.DeletedCount, nil
 }
 
-// Frameworks returns the distinct frameworks of company and public models.
-func (s *Store) Frameworks(ctx context.Context, company string, projectIDs []string) ([]string, error) {
+func frameworksFilter(company string, projects []string) bson.D {
 	filter := bson.D{{Key: "company", Value: bson.D{{Key: "$in", Value: []string{company, ""}}}}}
+	if len(projects) > 0 {
+		filter = append(filter, bson.E{Key: "project", Value: bson.D{{Key: "$in", Value: projects}}})
+	}
+	return filter
+}
+
+// Frameworks returns the distinct frameworks of company and public models.
+func (s *Store) Frameworks(ctx context.Context, company string, projectIDs, denied []string) ([]string, error) {
+	var all []string
 	if len(projectIDs) > 0 {
-		all, err := s.ProjectsWithChildren(ctx, projectIDs)
-		if err != nil {
+		var err error
+		if all, err = s.ProjectsWithChildren(ctx, projectIDs); err != nil {
 			return nil, err
 		}
-		filter = append(filter, bson.E{Key: "project", Value: bson.D{{Key: "$in", Value: all}}})
 	}
+	filter := withDenied(frameworksFilter(company, all), denied)
 	var values []any
 	if err := s.coll("model").Distinct(ctx, "framework", filter).Decode(&values); err != nil {
 		return nil, translateMongoErr(err)
