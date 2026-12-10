@@ -48,8 +48,14 @@ func (h *Handler) webURL(path string, query url.Values) string {
 	return u
 }
 
-// acsPath is the request path of the ACS as the browser sees it, including any proxy prefix before PathPrefix.
-func acsPath(r *http.Request, id string) string {
+// acsPath is the path the browser posts the ACS to. It is taken from base_url because a proxy in front may strip
+// its own prefix (the web nginx forwards /api/sso/... as /sso/...); the request path is the fallback.
+func (h *Handler) acsPath(r *http.Request, id string) string {
+	if h.Service != nil && h.Service.Settings.BaseURL != "" {
+		if u, err := url.Parse(h.Service.Settings.ACSURL(id)); err == nil && u.Path != "" {
+			return u.Path
+		}
+	}
 	prefix := ""
 	if i := strings.Index(r.URL.Path, PathPrefix); i > 0 {
 		prefix = r.URL.Path[:i]
@@ -137,7 +143,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request, id string) {
 	// The ACS is a cross-site POST from the identity provider, which a Lax or Strict cookie would not accompany.
 	// Secure is required for SameSite=None; the cookie only holds a single-use value bound to the stored flow.
 	http.SetCookie(w, &http.Cookie{
-		Name: flowCookie, Value: st.Nonce, Path: acsPath(r, id), MaxAge: flowMaxAge,
+		Name: flowCookie, Value: st.Nonce, Path: h.acsPath(r, id), MaxAge: flowMaxAge,
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteNoneMode,
 	})
 	writeRedirect(w, r, &st.Redirect)
@@ -159,7 +165,7 @@ func (h *Handler) acs(w http.ResponseWriter, r *http.Request, id string) {
 		nonce = c.Value
 	}
 	// The flow is single use, so the cookie is dropped whatever the outcome.
-	http.SetCookie(w, &http.Cookie{Name: flowCookie, Path: acsPath(r, id), MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteNoneMode})
+	http.SetCookie(w, &http.Cookie{Name: flowCookie, Path: h.acsPath(r, id), MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteNoneMode})
 	res, err := h.Service.Complete(r.Context(), id, r.PostForm.Get("SAMLResponse"), r.PostForm.Get("RelayState"), nonce)
 	if h.unknown(w, r, err) {
 		return
