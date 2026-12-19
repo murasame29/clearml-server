@@ -18,8 +18,8 @@ function S3Form({ request, onSave, onCancel }: { request: PopupRequest; onSave: 
   const set = (key: keyof S3Credential, value: string) => setForm({ ...form, [key]: value });
   const submit = () => { setSubmitted(true); if (!invalid) onSave(form); };
   const header = request.error
-    ? `${request.error}, please check credentials for bucket <b>${bucket.Bucket}</b>.`
-    : isGcs ? '' : `Please provide credentials for bucket <b>${bucket.Bucket}</b>.`;
+    ? <>{request.error}, please check credentials for bucket <b>{bucket.Bucket}</b>.</>
+    : isGcs ? null : <>Please provide credentials for bucket <b>{bucket.Bucket}</b>.</>;
   const secured = window.location.protocol === 'https:';
   const field = (key: keyof S3Credential, label: string, placeholder: string, required = false, disabled = false) => (
     <label className="app-outline" key={key}>
@@ -31,7 +31,7 @@ function S3Form({ request, onSave, onCancel }: { request: PopupRequest; onSave: 
   );
   return (
     <form className="s3-form" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-      {header ? <div className="s3-sub-header" dangerouslySetInnerHTML={{ __html: header }} /> : null}
+      {header ? <div className="s3-sub-header">{header}</div> : null}
       {!isAzure ? field('Key', 'Key', 'Key', true) : null}
       {field('Secret', 'Secret', isAzure ? 'Shared access signature (SAS)' : 'Secret', true)}
       {!isAzure ? field('Token', 'Token', 'Token') : null}
