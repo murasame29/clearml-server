@@ -72,16 +72,6 @@ func (s *Service) dequeueTask(ctx context.Context, a Actor, taskID, message, rea
 	if newStatus != "" && !validStatuses[newStatus] {
 		return nil, errValidation("Invalid task status: " + newStatus)
 	}
-	exists, err := s.tasks.ExistsIncludingPublic(ctx, a.Company, taskID)
-	if err != nil {
-		return nil, err
-	}
-	if !exists {
-		if _, err := s.launches.Cancel(ctx, taskID); err != nil {
-			return nil, err
-		}
-		return &DequeueResult{Dequeued: 1, Res: statusResult{Fields: map[string]any{}}}, nil
-	}
 	task, err := s.getTaskForWriting(ctx, a.Company, taskID)
 	if err != nil {
 		return nil, err

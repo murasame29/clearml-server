@@ -268,15 +268,14 @@ func TestDequeue(t *testing.T) {
 		}
 	})
 
-	t.Run("unknown task is removed from all queues", func(t *testing.T) {
+	t.Run("unknown task is rejected and leaves foreign launches alone", func(t *testing.T) {
 		e := newEnv(t)
 		e.launches.active["ghost"], e.launches.queue["ghost"] = true, "q1"
-		body := okBody(t, e.call(t, "tasks.dequeue", map[string]any{"task": "ghost"}))
-		if body["dequeued"] != float64(1) || body["updated"] != float64(0) {
-			t.Fatalf("body = %v", body)
+		if resp := e.call(t, "tasks.dequeue", map[string]any{"task": "ghost"}); resp.Code == 200 {
+			t.Fatalf("status = %d, want an error", resp.Code)
 		}
-		if e.launches.queued("q1", "ghost") {
-			t.Fatal("ghost still queued")
+		if !e.launches.queued("q1", "ghost") {
+			t.Fatal("foreign launch was cancelled")
 		}
 	})
 
