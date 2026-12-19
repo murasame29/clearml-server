@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -42,6 +43,8 @@ type Options struct {
 	Routes map[string]http.Handler
 	// Guard runs the RBAC checks of the endpoints; nil when RBAC is off.
 	Guard model.AccessGuard
+	// MaxBodyBytes caps authenticated request bodies; zero means DefaultMaxBodyBytes.
+	MaxBodyBytes int64
 }
 
 func NewServer(registry model.Registry, opts Options) (*Server, error) {
@@ -160,6 +163,12 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if mutatesState(name) && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+		w.Header().Set("Allow", "POST, PUT, PATCH, DELETE")
+		writeResponse(w, req, model.Error(http.StatusMethodNotAllowed, 0, "method not allowed for "+name, nil))
+		return
+	}
+
 	if resp := s.authenticate(r, endpoint, req); resp != nil {
 		writeResponse(w, req, resp)
 		return
@@ -173,8 +182,13 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeResponse(w, req, model.Error(http.StatusForbidden, 20, msg, nil))
 		return
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, s.bodyLimit(endpoint))
 	if err := s.readRequestData(r, req); err != nil {
-		writeResponse(w, req, model.Error(http.StatusBadRequest, 0, err.Error(), nil))
+		status := http.StatusBadRequest
+		if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+			status = http.StatusRequestEntityTooLarge
+		}
+		writeResponse(w, req, model.Error(status, 0, err.Error(), nil))
 		return
 	}
 
