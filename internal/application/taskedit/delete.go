@@ -102,7 +102,8 @@ func (s *Service) verifyTaskChildrenAndOutputs(ctx context.Context, task domain.
 				domain.A("task", id), domain.A("children", len(children)))
 		}
 	}
-	owned, err := s.Models.Find(ctx, domain.Filter{Equals: map[string]any{"task": id}})
+	companies := []string{docString(task, "company")}
+	owned, err := s.Models.Find(ctx, domain.Filter{Companies: companies, Equals: map[string]any{"task": id}})
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -118,7 +119,7 @@ func (s *Service) verifyTaskChildrenAndOutputs(ctx context.Context, task domain.
 			domain.A("task", id), domain.A("models", len(published)))
 	}
 	if outputs := modelRefs(task, "output"); len(outputs) > 0 {
-		found, err := s.Models.Find(ctx, domain.Filter{IDs: outputs})
+		found, err := s.Models.Find(ctx, domain.Filter{IDs: outputs, Companies: companies})
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -185,6 +186,7 @@ func (s *Service) cleanupTask(ctx context.Context, c *call, task domain.Doc, for
 
 	id := docString(task, "_id")
 	deletedID := deletedPrefix + id
+	companies := []string{docString(task, "company")}
 	if updateChildren {
 		res.updatedChildren, _, err = s.Tasks.Update(ctx, domain.Filter{Equals: map[string]any{"parent": id}}, domain.Update{
 			Set: map[string]any{"parent": deletedID, "last_changed_by": c.user},
@@ -223,7 +225,7 @@ func (s *Service) cleanupTask(ctx context.Context, c *call, task domain.Doc, for
 					ids = append(ids, mid)
 				}
 				sort.Strings(ids)
-				if _, _, err := s.Models.Update(ctx, domain.Filter{IDs: ids}, touch); err != nil {
+				if _, _, err := s.Models.Update(ctx, domain.Filter{IDs: ids, Companies: companies}, touch); err != nil {
 					return res, err
 				}
 			}
@@ -234,7 +236,7 @@ func (s *Service) cleanupTask(ctx context.Context, c *call, task domain.Doc, for
 			ids = append(ids, docString(m, "_id"))
 		}
 		if updateChildren {
-			n, _, err := s.Models.Update(ctx, domain.Filter{IDs: ids}, domain.Update{
+			n, _, err := s.Models.Update(ctx, domain.Filter{IDs: ids, Companies: companies}, domain.Update{
 				Set: map[string]any{"task": deletedID, "last_changed_by": c.user},
 				Now: []string{"last_change"},
 			})
@@ -242,7 +244,7 @@ func (s *Service) cleanupTask(ctx context.Context, c *call, task domain.Doc, for
 				return res, err
 			}
 			res.updatedModels += n
-		} else if _, _, err := s.Models.Update(ctx, domain.Filter{IDs: ids}, touch); err != nil {
+		} else if _, _, err := s.Models.Update(ctx, domain.Filter{IDs: ids, Companies: companies}, touch); err != nil {
 			return res, err
 		}
 	}

@@ -558,3 +558,18 @@ func TestClone(t *testing.T) {
 	e.fail("tasks.clone", `{"task":"src","new_task_input_models":[{"name":"n","model":"ghost"}]}`, 400, 201)
 	e.fail("tasks.clone", `{"task":"src","new_task_project":"ghost","validate_references":true}`, 400, 401)
 }
+
+func TestDeleteLeavesForeignCompanyModelsAlone(t *testing.T) {
+	e := newEnv(t)
+	e.addTask("t1", map[string]any{
+		"models": map[string]any{"output": []any{map[string]any{"name": "o", "model": "foreign"}}},
+	})
+	e.models.put(map[string]any{"_id": "foreign", "company": "other", "task": "t1", "ready": false})
+
+	e.ok("tasks.delete", `{"task":"t1","force":true}`)
+
+	if e.models.get("foreign") == nil {
+		t.Fatal("model of another company was deleted")
+	}
+	assertEqual(t, "foreign task ref kept", e.models.get("foreign")["task"], "t1")
+}
