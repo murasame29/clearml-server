@@ -40,6 +40,18 @@ API 側は同じ値の `webserver` 資格情報を `CLEARML__secure__credentials
 `CLEARML__secure__credentials__webserver__user_secret` で受け取る。
 Compose では `CLEARML_WEB_USER_KEY` / `CLEARML_WEB_USER_SECRET` を設定すると両方に反映される。
 
+## 必須のシークレット
+
+既定のシークレットは同梱しない。次が未設定、32 文字未満、または過去に同梱していた値の場合、起動に失敗する。
+
+| 変数 | 対象 |
+|---|---|
+| `CLEARML__secure__auth__token_secret` (Compose では `CLEARML_TOKEN_SECRET`) | apiserver, async-delete |
+| `CLEARML__secure__credentials__<name>__user_key` / `user_secret` (`apiserver`, `fileserver`, `webserver`, `tests`) | 設定した名前のみ作成される |
+
+`user_key` と `user_secret` は両方設定するか、両方空にする。空にした内部ユーザーの認証情報は起動時に削除される。
+過去の既定値を使っていた環境は、すべて新しい値に更新する。
+
 固定ユーザー認証を有効にする場合は、API に次を設定する。
 
 ```bash
