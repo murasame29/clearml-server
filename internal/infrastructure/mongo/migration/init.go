@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clearml/clearml-server/internal/securepolicy"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -137,6 +138,10 @@ func EnsureData(ctx context.Context, backend, auth Database, o InitOptions) erro
 		return err
 	}
 
+	if err := validateCredentials(o.Credentials); err != nil {
+		return err
+	}
+
 	internalEmails := map[string]struct{}{}
 	for _, c := range o.Credentials {
 		email := c.Name + "@example.com"
@@ -176,6 +181,26 @@ func EnsureData(ctx context.Context, backend, auth Database, o InitOptions) erro
 			if err := ensureFixedUser(ctx, backend, auth, u, o, log); err != nil {
 				log.Error("failed creating fixed user", "name", u.Name, "error", err)
 			}
+		}
+	}
+	return nil
+}
+
+// validateCredentials rejects partial, short or publicly known service credentials.
+func validateCredentials(creds []Credential) error {
+	for _, c := range creds {
+		if c.Key == "" && c.Secret == "" {
+			continue
+		}
+		name := "CLEARML__secure__credentials__" + c.Name
+		if c.Key == "" || c.Secret == "" {
+			return fmt.Errorf("%s: user_key and user_secret must be set together", name)
+		}
+		if err := securepolicy.CheckKey(name+"__user_key", c.Key); err != nil {
+			return err
+		}
+		if err := securepolicy.CheckSecret(name+"__user_secret", c.Secret); err != nil {
+			return err
 		}
 	}
 	return nil

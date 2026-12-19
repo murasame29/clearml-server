@@ -16,12 +16,12 @@ import (
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/infrastructure/database"
 	mongoasync "github.com/clearml/clearml-server/internal/infrastructure/mongo/asyncjob"
+	"github.com/clearml/clearml-server/internal/securepolicy"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 const (
-	defaultTokenSecret = "Rq8FW84sSqVgq7WvBB_4EzNl9y8z8IGiDXX3C345_a5AZfcwZcwCIA"
-	envPrefix          = "CLEARML__services__async_urls_delete__"
+	envPrefix = "CLEARML__services__async_urls_delete__"
 )
 
 func main() {
@@ -75,6 +75,10 @@ func run(args []string) error {
 		TokenExpiration: time.Duration(envInt(envPrefix+"fileserver__token_expiration_sec", 600)) * time.Second,
 	}
 
+	tokenSecret := os.Getenv("CLEARML__secure__auth__token_secret")
+	if err := securepolicy.CheckSecret("CLEARML__secure__auth__token_secret", tokenSecret); err != nil {
+		return err
+	}
 	repo := mongoasync.NewRepository(backend)
 	runner := &asyncjob.Runner{
 		Repo:         repo,
@@ -86,7 +90,7 @@ func run(args []string) error {
 			asyncjob.StorageFileserver: func(company string) (asyncjob.Storage, error) {
 				tokens := &mongoasync.TokenIssuer{
 					Auth: auth, Backend: backend, UserID: "__apiserver__", CompanyID: cfg.APIServer.DefaultCompany,
-					Secret:        envOr("CLEARML__secure__auth__token_secret", defaultTokenSecret),
+					Secret:        tokenSecret,
 					APIVersion:    cfg.APIServer.MaxVersion,
 					ServerVersion: envOr("CLEARML_SERVER_VERSION", "2.4.0"),
 					ServerBuild:   os.Getenv("CLEARML_SERVER_BUILD"),
