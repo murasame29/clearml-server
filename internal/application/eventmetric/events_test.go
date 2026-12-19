@@ -189,3 +189,18 @@ func TestScalarMetricsIterRawBatchLimit(t *testing.T) {
 	}
 	jsonEqual(t, out["variants"], `{"a":{"y":[1,1],"iter":[1,2]}}`)
 }
+
+func TestGetTaskEventsRejectsScrollForAnotherTask(t *testing.T) {
+	h := newHarness(t)
+	token, err := encodeScrollID(h.svc.settings.ScrollIDKey, obj{"from_key_value": "1", "request": obj{"task": "victim"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp := h.call(t, "events.get_task_events", v(2, 20), map[string]any{"task": "t1", "scroll_id": token})
+	if resp.Code == 200 {
+		t.Fatalf("status = %d, want an error", resp.Code)
+	}
+	if len(h.store.searches) != 0 {
+		t.Error("forged scroll reached Elasticsearch")
+	}
+}
