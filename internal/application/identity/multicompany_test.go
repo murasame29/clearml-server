@@ -323,3 +323,35 @@ func TestSCIMGroupsSynchronizeCompanyMemberships(t *testing.T) {
 		t.Fatalf("intern memberships = %+v", members)
 	}
 }
+
+func TestSCIMDeleteDeprovisionsEveryCompanyOfThePerson(t *testing.T) {
+	groups, err := identity.NewGroupCompanies(identity.GroupCompanies{
+		"clearml-employee": {{Company: company, Role: "user"}, {Company: companyB, Role: "user"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := multiEnv(t)
+	e.svc.Settings.GroupCompanies = groups
+	ctx := context.Background()
+	employee, err := e.svc.CreateUser(ctx, company, attrs("leaver@example.com"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.CreateGroup(ctx, company, identity.GroupAttrs{DisplayName: "clearml-employee", Members: []string{employee.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	members, err := e.svc.PersonCompanies(ctx, employee.ID)
+	if err != nil || len(members) != 2 {
+		t.Fatalf("memberships = %+v, %v", members, err)
+	}
+
+	if err := e.svc.DeleteUser(ctx, company, employee.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range members {
+		if access, _ := e.gate.Check(ctx, m.UserID); access.Active {
+			t.Errorf("identity %s in %s is still active after SCIM DELETE", m.UserID, m.Company)
+		}
+	}
+}
