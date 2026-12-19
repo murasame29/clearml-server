@@ -1,218 +1,118 @@
-<div align="center">
+# ClearML Server (Go fork)
 
-<img src="docs/clearml_server_logo.png" width="250px">
+[![GitHub license](https://img.shields.io/badge/license-SSPL-green.svg)](LICENSE)
 
-**ClearML - Auto-Magical Suite of tools to streamline your ML workflow 
-</br>Experiment Manager, ML-Ops and Data-Management**
+This repository is a fork of [clearml/clearml-server](https://github.com/clearml/clearml-server).
+It replaces the server-side Python implementation with Go while staying compatible with existing
+ClearML SDKs, ClearML Agents and stored data (MongoDB, Elasticsearch, Redis).
 
-[![GitHub license](https://img.shields.io/badge/license-SSPL-green.svg)](https://img.shields.io/badge/license-SSPL-green.svg)
-[![Python versions](https://img.shields.io/badge/python-3.11-blue.svg)](https://img.shields.io/badge/python-3.11-blue.svg)
-[![GitHub version](https://img.shields.io/github/release-pre/clearml/clearml-server.svg)](https://img.shields.io/github/release-pre/clearml/clearml-server.svg)
-[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/clearml)](https://artifacthub.io/packages/search?repo=clearml)
-
-</div>
-
-## ClearML Server
-
-The **ClearML Server** is the backend service infrastructure for [ClearML](https://github.com/clearml/clearml).
-It allows multiple users to collaborate and manage their experiments.
-**ClearML** offers a [free hosted service](https://app.clear.ml/), which is maintained by **ClearML** and open to anyone.
-In order to host your own server, you will need to launch the **ClearML Server** and point **ClearML** to it.
-
-The **ClearML Server** contains the following components:
-
-* The **ClearML** Web-App, a single-page UI for experiment management and browsing
-* RESTful API for:
-    * Documenting and logging experiment information, statistics and results
-    * Querying experiments history, logs and results
-* Locally-hosted file server for storing images and models making them easily accessible using the Web-App
-
-You can quickly [deploy](#launching-the-clearml-server)  your **ClearML Server** using Docker, AWS EC2 AMI, or Kubernetes. 
+This is a modified version. It is not an official ClearML release and is not endorsed by ClearML.
 
 ## System design
 
+![System overview](docs/architecture/system-overview.svg)
 
-![Alt Text](docs/ClearML_Server_Diagram.png)
+| Component | Implementation | Port | Entry point |
+|---|---|---|---|
+| apiserver | Go | 8008 | `cmd/apiserver` |
+| fileserver | Go | 8081 | `cmd/fileserver` |
+| async-delete | Go | none | `cmd/async-delete` |
+| webserver | React 19 + Vite + TypeScript, served by nginx | 8080 | `web/` |
+| healthprobe | Go, container health check | none | `cmd/healthprobe` |
 
-The **ClearML Server** has two supported configurations:
-- Single IP (domain) with the following open ports
-    - Web application on port 8080
-    - API service on port 8008
-    - File storage service on port 8081
+- The data stores are the same MongoDB, Elasticsearch and Redis as upstream. There is no schema migration.
+- All 205 endpoints defined in `apiserver/schema/services/*.conf` are implemented in Go. See the [endpoint matrix](docs/compat/endpoint-matrix.md).
+- The Go images are distroless (`gcr.io/distroless/static-debian12:nonroot`) and run as UID/GID 65532. They contain no Python runtime.
+- The Web UI is a reimplementation in this fork, not the `clearml-web` distribution. It is not part of the Go server images.
+- The Python code in `apiserver/` and `fileserver/` and `docker/docker-compose.yml` remain as the reference implementation for compatibility checks.
+  The configuration that Go reads at runtime (`apiserver/config`, `apiserver/elastic`, `fileserver/config`) also lives there.
+- The ClearML-Agent Services container is not part of this fork's Compose stack.
 
-- Sub-Domain configuration with default http/s ports (80 or 443)
-    - Web application on sub-domain: app.\*.\*
-    - API service on sub-domain: api.\*.\*
-    - File storage service on sub-domain: files.\*.\*
-    
-## Launching The ClearML Server
+Compatibility results are in [docs/compat/verification.md](docs/compat/verification.md).
+The plan and its history are in [docs/golang-replacement-plan.md](docs/golang-replacement-plan.md).
 
-### Prerequisites
+## Launching the server
 
-The ports 8080/8081/8008 must be available for the **ClearML Server** services.
-   
-For example, to see if port `8080` is in use:
+Prerequisites: Docker with Compose, and ports 8008, 8081 and 8080 free.
 
-* Linux or macOS: 
-   
-        sudo lsof -Pn -i4 | grep :8080 | grep LISTEN
-
-* Windows:
-
-        netstat -an |find /i "8080"
-   
-### Launching   
-    
-Launch The **ClearML Server** in any of the following formats:
-
-- Pre-built [AWS EC2 AMI](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_aws_ec2_ami)
-- Pre-built [GCP Custom Image](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_gcp)
-- Pre-built Docker Image
-    - [Linux](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_linux_mac)
-    - [macOS](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_linux_mac)
-    - [Windows 10](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_win)
-- Kubernetes    
-    - [Kubernetes Helm](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_kubernetes_helm)
-    - Manual [Kubernetes installation](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_kubernetes)
-
-## Connecting ClearML to your ClearML Server
-
-In order to set up the **ClearML** client to work with your **ClearML Server**:
-- Run the `clearml-init` command for an interactive setup.
-- Or manually edit `~/clearml.conf` file, making sure the server settings (`api_server`, `web_server`, `file_server`) are configured correctly, for example:
-
-        api {
-            # API server on port 8008
-            api_server: "http://localhost:8008"
-
-            # web_server on port 8080
-            web_server: "http://localhost:8080"
-
-            # file server on port 8081
-            files_server: "http://localhost:8081"
-        }
-
-**Note**: If you have set up your **ClearML Server** in a sub-domain configuration, then there is no need to specify a port number,
-it will be inferred from the http/s scheme.
-
-After launching the **ClearML Server** and configuring the **ClearML** client to use the **ClearML Server**,
-you can [use](https://github.com/clearml/clearml) **ClearML** in your experiments and view them in your **ClearML Server** web server,
-for example http://localhost:8080.  
-For more information about the ClearML client, see [**ClearML**](https://github.com/clearml/clearml).
-
-## ClearML-Agent Services  <a name="services"></a> 
-
-As of version 0.15 of **ClearML Server**, dockerized deployment includes a **ClearML-Agent Services** container running as 
-part of the docker container collection.
-
-ClearML-Agent Services is an extension of ClearML-Agent that provides the ability to launch long-lasting jobs 
-that previously had to be executed on local / dedicated machines. It allows a single agent to 
-launch multiple dockers (Tasks) for different use cases. To name a few use cases, auto-scaler service (spinning instances 
-when the need arises and the budget allows), Controllers (Implementing pipelines and more sophisticated DevOps logic),
-Optimizer (such as Hyper-parameter Optimization or sweeping), and Application (such as interactive Bokeh apps for 
-increased data transparency)
-
-ClearML-Agent Services container will spin **any** task enqueued into the dedicated `services` queue. 
-Every task launched by ClearML-Agent Services  will be registered as a new node in the system, 
-providing tracking and transparency capabilities.  
-You can also run the ClearML-Agent Services manually, see details in [ClearML-agent services mode](https://github.com/clearml/clearml-agent#clearml-agent-services-mode-)
-
-**Note**: It is the user's responsibility to make sure the proper tasks are pushed into the `services` queue. 
-Do not enqueue training / inference tasks into the `services` queue, as it will put unnecessary load on the server.
-
-## Advanced Functionality
-
-The **ClearML Server** provides a few additional useful features, which can be manually enabled:
- 
-* [Web login authentication](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_config#web-login-authentication)
-* [Non-responsive experiments watchdog](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_config#non-responsive-task-watchdog)  
-
-## Restarting ClearML Server
-
-To restart the **ClearML Server**, you must first stop the containers, and then restart them.
+1. Give the data directories to the runtime user (65532).
 
    ```bash
-   docker-compose down
-   docker-compose -f docker-compose.yml up
+   sudo chown -R 65532:65532 /opt/clearml/data/fileserver /opt/clearml/logs
    ```
 
-## Upgrading <a name="upgrade"></a>
+2. Start the stack from the repository root.
 
-**ClearML Server** releases are also reflected in the [docker compose configuration file](https://github.com/clearml/clearml-server/blob/master/docker/docker-compose.yml).  
-We strongly encourage you to keep your **ClearML Server** up to date, by keeping up with the current release.
-
-**Note**: The following upgrade instructions use the Linux OS as an example.
-
-To upgrade your existing **ClearML Server** deployment:
-
-1. Shut down the docker containers
    ```bash
-   docker-compose down
+   docker compose -f docker/compose.go.yaml up -d --build
    ```
 
-1. We highly recommend backing up your data directory before upgrading.
+   `make up` does the same. `make down` stops it.
 
-   Assuming your data directory is `/opt/clearml`, to archive all data into `~/clearml_backup.tgz` execute:
+3. Open <http://localhost:8080>.
 
-   ```bash
-   sudo tar czvf ~/clearml_backup.tgz /opt/clearml/data
-   ```    
+Notes:
 
-   <details>
-   <summary>Restore instructions:</summary>
+- The stack uses the same host paths (`/opt/clearml/...`) and ports as the Python Compose files. Do not run both at once.
+- When you alternate with the Python stack, repeat step 1 before every Go start.
+- On first start, pre-populate (`apiserver.pre_populate`) loads the sample data.
+- A database initialized by an older Go build gets some MongoDB indexes rebuilt at startup.
+  If the task collection is large, raise `apiserver.db_init_timout` (default 120 seconds) or start one replica first.
 
-   To restore this example backup, execute:
-   ```bash
-   sudo rm -R /opt/clearml/data
-   sudo tar -xzf ~/clearml_backup.tgz -C /opt/clearml/data
-   ```
-   </details>
+Login modes, environment variables and the comparison procedure with the Python stack are in [deploy/README.md](deploy/README.md).
 
-1. Download the latest `docker-compose.yml` file.
+## Connecting the ClearML SDK
 
-   ```bash
-   curl https://raw.githubusercontent.com/clearml/clearml-server/master/docker/docker-compose.yml -o docker-compose.yml 
-   ```
+Run `clearml-init`, or edit `~/clearml.conf`:
 
-1. Configure the ClearML-Agent Services (not supported on Windows installation). 
-   If `CLEARML_HOST_IP` is not provided, ClearML-Agent Services will use the external 
-   public address of the **ClearML Server**. If `CLEARML_AGENT_GIT_USER` / `CLEARML_AGENT_GIT_PASS` are not provided, 
-   the ClearML-Agent Services will not be able to access any private repositories for running service tasks.
-   
-   ```bash
-   export CLEARML_HOST_IP=server_host_ip_here
-   export CLEARML_AGENT_GIT_USER=git_username_here
-   export CLEARML_AGENT_GIT_PASS=git_password_here
-   ```
+```
+api {
+    api_server: "http://localhost:8008"
+    web_server: "http://localhost:8080"
+    files_server: "http://localhost:8081"
+}
+```
 
-1. Spin up the docker containers, it will automatically pull the latest **ClearML Server** build    
-   ```bash
-   docker-compose -f docker-compose.yml pull
-   docker-compose -f docker-compose.yml up
-   ```
+Create credentials in the Web UI settings page.
 
-**\* If something went wrong along the way, check our FAQ: [Common Docker Upgrade Errors](https://clear.ml/docs/latest/docs/faq/).**
+## Development
 
+Requires Go (the version in `go.mod`), and Node.js for `web/`.
 
-## Community & Support
+| Goal | Command |
+|---|---|
+| All checks (fix-check, fmt-check, vet, test, build) | `make all` |
+| Build into `bin/` | `make build` |
+| Tests with `-race` | `make test` |
+| Lint, including golangci-lint | `make lint` |
+| Build the Docker images | `make docker-build` |
 
-If you have any questions, look to the ClearML [FAQ](https://clear.ml/docs/latest/docs/faq), or
-tag your questions on [stackoverflow](https://stackoverflow.com/questions/tagged/clearml) with '**clearml**' tag.
+- Some tests use MongoDB and Redis. Set `CLEARML_TEST_MONGO_URI` and `CLEARML_TEST_REDIS_ADDR` to enable them (see `.github/workflows/go-ci.yml`).
+- Web UI development and E2E: [web/README.md](web/README.md).
+- Differential tests against the Python server: [test/compat/README.md](test/compat/README.md).
+  Switch-over checks from a Python-initialized database: [test/upgrade/README.md](test/upgrade/README.md).
+- The endpoint inventory and matrix are generated by `python3 hack/api_inventory.py`. Do not edit them by hand. CI runs it with `--check`.
+- Package layering is described in [docs/architecture/dependency-direction.md](docs/architecture/dependency-direction.md) and enforced by `internal/archtest`.
 
-For feature requests or bug reports, please use [GitHub issues](https://github.com/clearml/clearml-server/issues).
+## CI
 
-Additionally, you can always find us at *clearml@allegro.ai*
+- `go-ci`: gofmt, `go fix`, `go vet`, golangci-lint, `go test` with MongoDB and Redis, build, apiserver image build, startup and switch-over checks
+- `web-ci`: starts the Go stack and runs the Playwright E2E tests
+- `trivy`: scans dependencies, Dockerfiles and runtime images ([docs/security/trivy.md](docs/security/trivy.md))
 
-## License and Legal Information
+## Relation to upstream
 
-Use of this **ClearML Server** is governed by ClearML's [Terms of Use](https://clear.ml/legal/open-source/terms) and [Privacy Policy](https://clear.ml/legal/open-source/privacy).
+- Upstream: <https://github.com/clearml/clearml-server>
+- Base commit: `01c46945cc15ddb9d007310f6c60128a46d76fcc`
+- `docs/install_*.md` and `docs/faq.md` come from upstream and only point to the official ClearML documentation.
+  Distribution formats that upstream provides (AWS EC2 AMI, GCP image, Helm chart) are not provided for this Go implementation.
 
-The **ClearML Server** is provided under the [Server Side Public License v1.0](https://github.com/mongodb/mongo/blob/master/LICENSE-Community.txt)
+## License
 
-The **ClearML Server** relies on both [MongoDB](https://github.com/mongodb/mongo) and [ElasticSearch](https://github.com/elastic/elasticsearch).
-With the recent changes in both MongoDB's and ElasticSearch's OSS license, we feel it is our responsibility as a
-member of the community to support the projects we love and cherish.
-We believe the cause for the license change in both cases is more than just,
-and chose [SSPL](https://www.mongodb.com/licensing/server-side-public-license) because it is the more general and flexible of the two licenses.
+[Server Side Public License v1.0](LICENSE), the same as upstream. The root `LICENSE` and copyright notices are kept.
 
-This is our way to say - we support you guys!
+ClearML Server depends on [MongoDB](https://github.com/mongodb/mongo) and [Elasticsearch](https://github.com/elastic/elasticsearch).
+These, Redis and the Go dependencies are under their own licenses; follow each LICENSE / NOTICE.
+
+For upstream's terms, see ClearML's [Terms of Use](https://clear.ml/legal/open-source/terms) and
+[Privacy Policy](https://clear.ml/legal/open-source/privacy).

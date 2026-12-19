@@ -1,6 +1,6 @@
 # ClearML Server Go 置き換え計画
 
-ステータス: Go 実装へ移行中。API/データ互換の検証結果は [compat/verification.md](compat/verification.md) を参照。
+ステータス: 全 205 エンドポイントを Go で実装済み。Go 実行経路から Python 実装とランタイムは外れている。残りは Python コードの削除と、実データ相当の環境での移行検証。API/データ互換の検証結果は [compat/verification.md](compat/verification.md) を参照。
 
 基準日: 2026-12-04
 
@@ -87,7 +87,8 @@ Agent Services も別イメージであり、置き換え対象ではなく接�
 
 ### 4. Python 版を互換性の基準実装として残す
 
-完全移行が終わるまで Python 版を削除しない。
+互換性検証が終わるまで Python 版を残す。検証が済んだ後、Python 実装（`apiserver/`、`fileserver/` の Python コードと Python イメージのビルド）は削除してよい（2026-12-06 決定）。
+Go が実行時に読む設定とデータ（`apiserver/config`、`apiserver/elastic/index_templates`、`apiserver/apierrors/errors.conf` など）は残すか移す。
 Python 版は differential test の比較対象、障害時の切り戻し先、仕様調査の基準として使う。
 
 ## 互換性テスト基盤
@@ -176,20 +177,20 @@ Python 版は differential test の比較対象、障害時の切り戻し先、
 
 完了条件: Python 版なしで全 E2E と互換性テストが通り、既存環境からの移行手順と切り戻し手順が検証済みである。
 
-## 推奨する Go 側の分割
+## Go 側の構成
 
-実装開始時に ADR で確定するが、初期案は次とする。
+実装した構成は次のとおり。層の依存規則は [architecture/dependency-direction.md](architecture/dependency-direction.md) にある。
 
-- `cmd/apiserver`: API サーバーのエントリポイント。
-- `cmd/fileserver`: ファイルサーバーのエントリポイント。
-- `cmd/async-delete`: 非同期削除ジョブのエントリポイント。
-- `cmd/webserver`: Web UI 静的配信のエントリポイント。
-- `internal/domain`: task、model、project、queue などのドメインモデルと業務ルール。
-- `internal/application`: ユースケースとトランザクション境界。
-- `internal/httpapi`: HTTP handler、認証、API バージョン交渉、エラー応答。
-- `internal/store`: MongoDB、Elasticsearch、Redis の実装。
-- `internal/compat`: 旧 API との変換、後方互換処理。
-- `test/compat`: Python 版との differential test と SDK E2E。
+- `cmd/apiserver`、`cmd/fileserver`、`cmd/async-delete`: 各サービスのエントリポイント。
+- `cmd/webserver`: 静的配信用のエントリポイント。Compose の Web UI は `web/Dockerfile`（nginx）で配信する。
+- `cmd/healthprobe`: distroless イメージ用のヘルスチェック。
+- `internal/model`: ドメイン型、インターフェース、エラー（`apierr`）。
+- `internal/application`: ドメイン単位のユースケースと port（auth、project、queue、taskedit、tasklifecycle、eventingest など）。
+- `internal/infrastructure`: MongoDB、Elasticsearch、Redis、認証、ストレージ、HTTP の実装。
+- `internal/container`: 実装を組み立てる composition root。
+- `internal/apicompat`: API バージョンとモデルの互換定義。
+- `internal/archtest`: 依存方向の検査。
+- `test/compat`: Python 版との differential test。`test/upgrade`: Python で初期化した DB からの切り替え検証。
 
 最初から過度な共通化をせず、移植した縦割り機能ごとに domain / application / infrastructure をそろえる。
 
