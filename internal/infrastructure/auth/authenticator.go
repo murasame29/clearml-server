@@ -84,10 +84,18 @@ func (a *Authenticator) authorizeToken(ctx context.Context, encoded string) (*mo
 	if err := a.checkAccess(ctx, tok.Identity.User, tok.Iat); err != nil {
 		return nil, err
 	}
+	// The stored role and company win over the claims, so demotions apply to tokens already issued.
+	user, err := a.Users.Get(ctx, tok.Identity.User, "")
+	if err != nil && !errors.Is(err, model.ErrNotFound) {
+		return nil, fmt.Errorf("get token user: %w", err)
+	}
+	if err != nil || user == nil || user.Company != tok.Identity.Company {
+		return nil, contract.InvalidToken("token user no longer matches")
+	}
 	return &model.Identity{
-		UserID:      tok.Identity.User,
-		CompanyID:   tok.Identity.Company,
-		Role:        tok.Identity.Role,
+		UserID:      user.ID,
+		CompanyID:   user.Company,
+		Role:        user.Role,
 		UserName:    tok.Identity.UserName,
 		CompanyName: tok.Identity.CompanyName,
 	}, nil

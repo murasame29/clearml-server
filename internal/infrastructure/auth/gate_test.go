@@ -76,3 +76,28 @@ func TestGateNotBeforeInvalidatesOlderTokensOnly(t *testing.T) {
 		t.Fatalf("a token issued at NotBefore is valid: %v", err)
 	}
 }
+
+func TestTokenRoleComesFromStoredUser(t *testing.T) {
+	mem := NewMemory()
+	seed(mem)
+	a := newAuthenticator(mem, testSettings())
+	tok, err := a.Tokens.Create(contract.TokenIdentity{User: "u1", Company: "c1", Role: contract.RoleRoot, UserName: "Bob", CompanyName: "Acme"}, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := http.Header{}
+	h.Set("Authorization", "Bearer "+tok)
+	id, err := a.Authenticate(context.Background(), h, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id.Role == contract.RoleRoot {
+		t.Fatalf("token claim granted role %q", id.Role)
+	}
+
+	forged, _ := a.Tokens.Create(contract.TokenIdentity{User: "u1", Company: "other", Role: contract.RoleUser}, 0, nil)
+	h.Set("Authorization", "Bearer "+forged)
+	if _, err := a.Authenticate(context.Background(), h, nil); err == nil {
+		t.Fatal("a token with a foreign company claim must be rejected")
+	}
+}

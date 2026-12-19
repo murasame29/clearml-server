@@ -12,7 +12,7 @@ import (
 )
 
 func TestRegistrations_DoNotConflict(t *testing.T) {
-	t.Parallel()
+	t.Setenv("CLEARML__secure__auth__token_secret", "0123456789abcdef0123456789abcdef")
 
 	deps := Dependencies{
 		Config: config.Config{
