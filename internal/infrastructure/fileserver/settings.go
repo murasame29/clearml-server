@@ -12,7 +12,8 @@ import (
 const (
 	defaultAPIServer      = "http://apiserver:8008"
 	defaultServerHeader   = "clearml"
-	defaultTokensCacheSec = 43200
+	defaultTokensCacheSec = 60
+	maxTokensCacheSec     = 300
 )
 
 // LoadSettings merges config.Config with the remaining CLEARML__* overrides read via getenv.
@@ -33,7 +34,7 @@ func LoadSettings(cfg config.Config, getenv func(string) string) app.Settings {
 		Auth: app.AuthSettings{
 			Enabled:        envBool(getenv("CLEARML__fileserver__auth__enabled"), true),
 			CookieNames:    splitList(envString(getenv("CLEARML__fileserver__auth__cookie_names"), "clearml_token_basic")),
-			TokensCacheSec: envInt(getenv("CLEARML__fileserver__auth__tokens_cache_threshold_sec"), defaultTokensCacheSec),
+			TokensCacheSec: min(envInt(getenv("CLEARML__fileserver__auth__tokens_cache_threshold_sec"), defaultTokensCacheSec), maxTokensCacheSec),
 			APIServer:      strings.TrimRight(envString(getenv("CLEARML__hosts__api_server"), defaultAPIServer), "/"),
 			UserKey:        getenv("CLEARML__secure__credentials__fileserver__user_key"),
 			UserSecret:     getenv("CLEARML__secure__credentials__fileserver__user_secret"),

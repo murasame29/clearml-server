@@ -20,6 +20,9 @@ import (
 	app "github.com/clearml/clearml-server/internal/application/fileserver"
 )
 
+// defaultMaxUploadBytes applies when no upload limit is configured.
+const defaultMaxUploadBytes int64 = 2 << 30
+
 const corsMethods = "GET, HEAD, POST, OPTIONS, PUT, PATCH, DELETE"
 
 // Handler implements the fileserver routes.
@@ -152,13 +155,15 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	if !h.authorize(w, r) {
 		return
 	}
-	if max := h.Settings.MaxUploadBytes; max > 0 {
-		if r.ContentLength > max {
-			writeError(w, http.StatusRequestEntityTooLarge)
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, max)
+	limit := h.Settings.MaxUploadBytes
+	if limit <= 0 {
+		limit = defaultMaxUploadBytes
 	}
+	if r.ContentLength > limit {
+		writeError(w, http.StatusRequestEntityTooLarge)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 
 	results := []string{}
 	mt, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -266,7 +271,14 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request, rel string) {
 
 	hd := w.Header()
 	hd.Set("Content-Type", contentType(path.Base(rel)))
-	if _, ok := r.URL.Query()["download"]; ok {
+	hd.Set("X-Content-Type-Options", "nosniff")
+	hd.Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	_, forceDownload := r.URL.Query()["download"]
+	if isActiveContent(path.Base(rel)) {
+		hd.Set("Content-Type", "application/octet-stream")
+		forceDownload = true
+	}
+	if forceDownload {
 		hd.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(rel)}))
 	}
 	etag := fmt.Sprintf(`"%d-%d-%d"`, st.ModTime().Unix(), st.Size(), adler32.Checksum([]byte(full)))
@@ -300,6 +312,15 @@ func contentType(name string) string {
 	return "application/octet-stream"
 }
 
+// isActiveContent reports file types a browser would execute on the file server origin.
+func isActiveContent(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".html", ".htm", ".xhtml", ".shtml", ".svg", ".svgz", ".xml", ".xsl", ".js", ".mjs", ".mht", ".mhtml":
+		return true
+	}
+	return false
+}
+
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request, rel string) {
 	if !h.authorize(w, r) {
 		return
@@ -324,6 +345,7 @@ func (h *Handler) batchDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body any
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest)
 		return
