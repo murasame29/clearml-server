@@ -90,6 +90,9 @@ func (s *Service) metricVariantCounts(ctx context.Context, companies []string, e
 	return int(count), s.settings.maxESBuckets() / int(count), nil
 }
 
+// maxPlotBytes bounds the inflated size of one stored plot.
+const maxPlotBytes = 64 << 20
+
 // uncompressPlot expands plot_data into plot_str and removes the compressed field.
 func uncompressPlot(event obj) {
 	data, had := event["plot_data"]
@@ -110,8 +113,8 @@ func uncompressPlot(event obj) {
 		return
 	}
 	defer reader.Close()
-	plain, err := io.ReadAll(reader)
-	if err != nil {
+	plain, err := io.ReadAll(io.LimitReader(reader, maxPlotBytes+1))
+	if err != nil || len(plain) > maxPlotBytes {
 		return
 	}
 	event["plot_str"] = string(plain)

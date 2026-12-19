@@ -770,6 +770,7 @@ var imgSourceRegex = regexp.MustCompile(`(?i)['"]source['"]:\s?['"]([a-z][a-z0-9
 
 // preparePlot sets plot_len and source_urls and compresses large plots as the Python server does.
 func preparePlot(event map[string]any) {
+	delete(event, "plot_data") // generated server-side only; a client value would be inflated on read
 	plot, _ := event["plot_str"].(string)
 	if plot == "" {
 		event["plot_len"] = 0
