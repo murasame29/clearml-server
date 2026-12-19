@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 600" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <title>ClearML Server (Go) system overview</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f2937"/>
+    </marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
+    </marker>
+  </defs>
+  <rect width="980" height="600" fill="#ffffff"/>
+
+  <!-- clients -->
+  <rect x="20" y="210" width="140" height="90" rx="10" fill="#f3f4f6" stroke="#1f2937" stroke-width="2"/>
+  <text x="90" y="250" text-anchor="middle" fill="#1f2937">Browser</text>
+  <text x="90" y="272" text-anchor="middle" fill="#1f2937">ClearML SDK</text>
+
+  <!-- server boundary -->
+  <rect x="200" y="20" width="360" height="420" rx="14" fill="none" stroke="#1f2937" stroke-width="2"/>
+  <text x="216" y="46" font-size="15" font-weight="bold" fill="#1f2937">ClearML Server (Compose or Helm)</text>
+
+  <rect x="230" y="70" width="190" height="64" rx="10" fill="#dbeafe" stroke="#1f2937" stroke-width="2"/>
+  <text x="325" y="97" text-anchor="middle" font-weight="bold" fill="#1f2937">webserver :8080</text>
+  <text x="325" y="118" text-anchor="middle" fill="#1f2937">nginx + React UI</text>
+
+  <rect x="230" y="170" width="190" height="64" rx="10" fill="#dcfce7" stroke="#1f2937" stroke-width="2"/>
+  <text x="325" y="197" text-anchor="middle" font-weight="bold" fill="#1f2937">apiserver :8008</text>
+  <text x="325" y="218" text-anchor="middle" fill="#1f2937">Go</text>
+
+  <rect x="230" y="270" width="190" height="64" rx="10" fill="#dcfce7" stroke="#1f2937" stroke-width="2"/>
+  <text x="325" y="297" text-anchor="middle" font-weight="bold" fill="#1f2937">fileserver :8081</text>
+  <text x="325" y="318" text-anchor="middle" fill="#1f2937">Go</text>
+
+  <rect x="230" y="360" width="140" height="56" rx="10" fill="#dcfce7" stroke="#1f2937" stroke-width="2"/>
+  <text x="300" y="393" text-anchor="middle" font-weight="bold" fill="#1f2937">async-delete</text>
+
+  <rect x="390" y="360" width="150" height="56" rx="10" fill="#dcfce7" stroke="#1f2937" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="465" y="385" text-anchor="middle" font-weight="bold" fill="#1f2937">launcher</text>
+  <text x="465" y="405" text-anchor="middle" font-size="12" fill="#1f2937">optional, Helm only</text>
+
+  <!-- data stores -->
+  <rect x="640" y="70" width="190" height="64" rx="10" fill="#fef3c7" stroke="#1f2937" stroke-width="2"/>
+  <text x="735" y="97" text-anchor="middle" fill="#1f2937">MongoDB</text>
+  <text x="735" y="118" text-anchor="middle" font-size="12" fill="#1f2937">or DocumentDB</text>
+
+  <rect x="640" y="170" width="190" height="64" rx="10" fill="#fef3c7" stroke="#1f2937" stroke-width="2"/>
+  <text x="735" y="197" text-anchor="middle" fill="#1f2937">Elasticsearch</text>
+  <text x="735" y="218" text-anchor="middle" font-size="12" fill="#1f2937">or OpenSearch</text>
+
+  <rect x="640" y="270" width="190" height="64" rx="10" fill="#f3f4f6" stroke="#1f2937" stroke-width="2"/>
+  <text x="735" y="297" text-anchor="middle" fill="#1f2937">File storage</text>
+  <text x="735" y="318" text-anchor="middle" font-size="12" fill="#1f2937">/mnt/fileserver (host dir or PVC)</text>
+
+  <!-- kubernetes -->
+  <rect x="600" y="400" width="360" height="180" rx="14" fill="none" stroke="#1f2937" stroke-width="2"/>
+  <text x="616" y="426" font-size="15" font-weight="bold" fill="#1f2937">Kubernetes</text>
+  <rect x="620" y="440" width="140" height="56" rx="10" fill="#ede9fe" stroke="#1f2937" stroke-width="2"/>
+  <text x="690" y="465" text-anchor="middle" fill="#1f2937">Kueue</text>
+  <text x="690" y="484" text-anchor="middle" font-size="12" fill="#1f2937">LocalQueue = queue</text>
+  <rect x="790" y="440" width="150" height="56" rx="10" fill="#ede9fe" stroke="#1f2937" stroke-width="2"/>
+  <text x="865" y="465" text-anchor="middle" fill="#1f2937">Job Pod</text>
+  <text x="865" y="484" text-anchor="middle" font-size="12" fill="#1f2937">clearml-agent execute</text>
+
+  <!-- client arrows -->
+  <path d="M160,255 H195 V102 H228" fill="none" stroke="#1f2937" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M160,255 H195 V202 H228" fill="none" stroke="#1f2937" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M195,255 V302 H228" fill="none" stroke="#1f2937" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- nginx proxy -->
+  <path d="M420,102 H460 V196 H422" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#g)"/>
+  <path d="M460,196 V296 H422" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#g)"/>
+  <text x="466" y="150" fill="#6b7280" font-size="12">/api</text>
+  <text x="466" y="250" fill="#6b7280" font-size="12">/files</text>
+
+  <!-- apiserver to stores -->
+  <path d="M420,186 H520 V102 H638" fill="none" stroke="#1f2937" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M420,212 H638" fill="none" stroke="#1f2937" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- fileserver to storage -->
+  <path d="M420,302 H638" fill="none" stroke="#1f2937" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- async-delete -->
+  <path d="M300,360 V336" fill="none" stroke="#1f2937" stroke-width="2" marker-end="url(#a)"/>
+  <text x="306" y="352" fill="#1f2937" font-size="12">delete files</text>
+
+  <!-- launcher -->
+  <path d="M540,375 H590 V120 H638" fill="none" stroke="#1f2937" stroke-width="2" marker-end="url(#a)"/>
+  <text x="596" y="250" fill="#1f2937" font-size="12">launch requests</text>
+  <path d="M540,400 H580 V468 H618" fill="none" stroke="#1f2937" stroke-width="2" marker-end="url(#a)"/>
+  <text x="548" y="500" fill="#1f2937" font-size="12">suspended Job</text>
+  <path d="M760,468 H788" fill="none" stroke="#1f2937" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M865,496 V560 H182 V222 H228" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#g)"/>
+  <text x="560" y="578" fill="#6b7280" font-size="12">tasks.started / completed / failed</text>
+</svg>
