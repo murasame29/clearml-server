@@ -486,6 +486,9 @@ func (s *Service) addOrUpdateModel(ctx context.Context, c *call) (any, error) {
 	if _, err := s.taskForUpdate(ctx, c.company, task, false, true); err != nil {
 		return nil, err
 	}
+	if err := s.checkModelAccess(ctx, c.company, modelID, kind); err != nil {
+		return nil, err
+	}
 	item := domain.Doc{"name": name, "model": modelID, "updated": domain.NowStamp{}}
 	matched, err := s.Tasks.UpdateModelItem(ctx, task, kind, name, item)
 	if err != nil {
@@ -500,6 +503,22 @@ func (s *Service) addOrUpdateModel(ctx context.Context, c *call) (any, error) {
 		return nil, err
 	}
 	return map[string]any{"updated": updated}, nil
+}
+
+// checkModelAccess requires the model to belong to the company; input models may also be public.
+func (s *Service) checkModelAccess(ctx context.Context, company, modelID, kind string) error {
+	companies := []string{company}
+	if kind == "input" {
+		companies = append(companies, "")
+	}
+	found, err := s.Models.Find(ctx, domain.Filter{IDs: []string{modelID}, Companies: companies})
+	if err != nil {
+		return err
+	}
+	if len(found) == 0 {
+		return domain.InvalidModelID("", domain.A("models", []string{modelID}))
+	}
+	return nil
 }
 
 // updateStatistics mirrors TaskBLL.update_statistics for the iteration and extra updates.

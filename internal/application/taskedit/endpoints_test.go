@@ -303,6 +303,13 @@ func TestArtifactsRuntimeAndModels(t *testing.T) {
 	assertEqual(t, "runtime", dig(t, e.tasks.get("t1"), "runtime.b.c"), 2)
 	assertEqual(t, "no change", e.ok("tasks.edit_runtime", `{"task":"t1"}`)["updated"], 0)
 
+	for _, id := range []string{"m1", "m2", "m3"} {
+		e.models.put(map[string]any{"_id": id, "company": testCompany})
+	}
+	e.models.put(map[string]any{"_id": "foreign", "company": "other"})
+	e.models.put(map[string]any{"_id": "pub", "company": ""})
+	e.fail("tasks.add_or_update_model", `{"task":"t1","name":"x","model":"foreign","type":"input"}`, 400, 201)
+	e.fail("tasks.add_or_update_model", `{"task":"t1","name":"x","model":"pub","type":"output"}`, 400, 201)
 	e.ok("tasks.add_or_update_model", `{"task":"t1","name":"out","model":"m1","type":"output","iteration":7}`)
 	doc := e.tasks.get("t1")
 	assertEqual(t, "pushed", len(dig(t, doc, "models.output").([]any)), 1)

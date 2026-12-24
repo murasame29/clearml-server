@@ -340,7 +340,7 @@ func (f *fakeProjects) FindOrCreate(_ context.Context, _, company, id, name stri
 
 type fakeLaunches struct{ cancelled []string }
 
-func (f *fakeLaunches) Cancel(_ context.Context, taskID string) (bool, error) {
+func (f *fakeLaunches) Cancel(_ context.Context, _, taskID string) (bool, error) {
 	f.cancelled = append(f.cancelled, taskID)
 	return true, nil
 }

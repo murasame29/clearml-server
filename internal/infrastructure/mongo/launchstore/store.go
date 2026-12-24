@@ -170,10 +170,10 @@ func (s *Store) Request(ctx context.Context, company, taskID, queueID string) er
 	return nil
 }
 
-// Cancel asks the launcher to remove the Job of the task and reports whether a request was still active.
-func (s *Store) Cancel(ctx context.Context, taskID string) (bool, error) {
+// Cancel asks the launcher to remove the Job of the company task and reports whether a request was still active.
+func (s *Store) Cancel(ctx context.Context, company, taskID string) (bool, error) {
 	res, err := s.requests.UpdateOne(ctx,
-		bson.M{"_id": taskID, "state": bson.M{"$ne": domain.StateDone}},
+		bson.M{"_id": taskID, "company": company, "state": bson.M{"$ne": domain.StateDone}},
 		bson.M{"$set": bson.M{"desired": domain.DesiredCancel, "updated": s.now.Now()}})
 	if err != nil {
 		return false, fmt.Errorf("cancel %s: %w", taskID, err)

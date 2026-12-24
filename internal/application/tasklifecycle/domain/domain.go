@@ -121,7 +121,7 @@ type LaunchRequests interface {
 	// Request asks the launcher to run the task on the queue; a newer call supersedes an earlier one.
 	Request(ctx context.Context, company, taskID, queueID string) error
 	// Cancel withdraws the active request and reports whether there was one.
-	Cancel(ctx context.Context, taskID string) (bool, error)
+	Cancel(ctx context.Context, company, taskID string) (bool, error)
 }
 
 // ModelRepository accesses the model collection.

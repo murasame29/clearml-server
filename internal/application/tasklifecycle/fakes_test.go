@@ -243,9 +243,12 @@ func (f *fakeLaunches) Request(_ context.Context, company, taskID, queueID strin
 	return nil
 }
 
-func (f *fakeLaunches) Cancel(_ context.Context, taskID string) (bool, error) {
+func (f *fakeLaunches) Cancel(_ context.Context, company, taskID string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if c, ok := f.company[taskID]; ok && c != company {
+		return false, nil
+	}
 	was := f.active[taskID]
 	f.active[taskID] = false
 	return was, nil

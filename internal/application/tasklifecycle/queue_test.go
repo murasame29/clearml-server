@@ -315,11 +315,11 @@ func TestDequeueFromQueueNonSilent(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
 	var apiErr *APIError
-	_, err := e.svc.dequeueFromQueue(ctx, &Task{ID: "t", Status: StatusCreated}, false)
+	_, err := e.svc.dequeueFromQueue(ctx, Actor{Company: "c"}, &Task{ID: "t", Status: StatusCreated}, false)
 	if !asAPIError(err, &apiErr) || apiErr.Subcode != 101 {
 		t.Fatalf("expected invalid task id, got %v", err)
 	}
-	_, err = e.svc.dequeueFromQueue(ctx, &Task{ID: "t", Status: StatusQueued}, false)
+	_, err = e.svc.dequeueFromQueue(ctx, Actor{Company: "c"}, &Task{ID: "t", Status: StatusQueued}, false)
 	if !asAPIError(err, &apiErr) || apiErr.Subcode != 11 {
 		t.Fatalf("expected missing required fields, got %v", err)
 	}
@@ -391,5 +391,18 @@ func TestAgentStartDequeueKeepsTheJob(t *testing.T) {
 	}
 	if !e.launches.queued("q1", "t1") {
 		t.Fatal("the agent's own dequeue removed the Job it runs in")
+	}
+}
+
+func TestCancelIgnoresRequestsOfOtherCompanies(t *testing.T) {
+	e := newEnv(t)
+	if err := e.launches.Request(t.Context(), "owner", "t1", "q1"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := e.launches.Cancel(t.Context(), "intruder", "t1"); ok || !e.launches.active["t1"] {
+		t.Fatal("a company cancelled the request of another company")
+	}
+	if ok, _ := e.launches.Cancel(t.Context(), "owner", "t1"); !ok {
+		t.Fatal("the owner must cancel its request")
 	}
 }
