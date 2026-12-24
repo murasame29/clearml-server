@@ -261,7 +261,7 @@ func (s *Server) originAllowed(r *http.Request) bool {
 	if cookie, err := r.Cookie(s.opts.Config.APIServer.SessionCookieName); err != nil || cookie.Value == "" {
 		return true
 	}
-	for _, allowed := range strings.Split(s.opts.Config.APIServer.CORSOrigins, ",") {
+	for allowed := range strings.SplitSeq(s.opts.Config.APIServer.CORSOrigins, ",") {
 		if allowed = strings.TrimSpace(allowed); allowed != "" && allowed != "*" && allowed == origin {
 			return true
 		}
