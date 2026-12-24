@@ -97,8 +97,15 @@ start_go() { # name, db suffix, host port or "none", extra docker args...
   run "$name" "${publish[@]}" -v "$HERE/conf:/opt/clearml/config:ro" -e "CLEARML__secure__auth__token_secret=$TOKEN_SECRET" $(backend_env "$suffix") "$@" "$GO_IMAGE"
 }
 
-users_summary() { # mongo suffix
-  mongo_eval "$1" 'db.getSiblingDB("auth").user.find({},{name:1,role:1,"credentials.key":1}).sort({_id:1}).forEach(d=>print(JSON.stringify(d)))'
+# Keys shipped by the Python server; Go revokes them on purpose, so they are left out of the comparison.
+SHIPPED_KEYS='["62T8CP7HGBC6647XF9314C2VY67RJO","GSQWPEKSKNKF354LC9V6BHXKTYFD5I","EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP","EGRTCO8JMSIGI6S39GTP43NFWXDQOW"]'
+
+users_summary() { # mongo suffix; prints users without the shipped keys
+  mongo_eval "$1" "const s=$SHIPPED_KEYS; db.getSiblingDB('auth').user.find({},{name:1,role:1,'credentials.key':1}).sort({_id:1}).forEach(d=>{d.credentials=(d.credentials||[]).filter(c=>!s.includes(c.key)); print(JSON.stringify(d))})"
+}
+
+shipped_key_count() { # mongo suffix
+  mongo_eval "$1" "db.getSiblingDB('auth').user.countDocuments({'credentials.key':{\$in:$SHIPPED_KEYS}})"
 }
 
 # Python initializes a database, the data is copied to an empty Mongo, and the Go server takes over.
@@ -130,6 +137,9 @@ scenario_switchover() {
   after=$(users_summary go)
   [ "$before" = "$after" ]
   check "users and credentials from Python survive the first Go start" $?
+  [ "$before" = "$after" ] || diff <(echo "$before") <(echo "$after") >&2
+  [ "$(shipped_key_count go)" = 0 ]
+  check "credentials shipped by the Python server are revoked" $?
   [ "$(login_code "$GO_PORT")" = 200 ]
   check "login with a secure.conf credential works on Go" $?
   logs=$(docker logs "$P-go-switch" 2>&1)
