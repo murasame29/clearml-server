@@ -27,6 +27,9 @@ func (t *Tokens) Create(identity contract.TokenIdentity, expirationSec int64, en
 	if identity.Role != contract.RoleSystem && expirationSec == 0 {
 		expirationSec = t.Settings.DefaultExpirationSec
 	}
+	if max := t.Settings.MaxExpirationSec; identity.Role != contract.RoleSystem && max > 0 && expirationSec > max {
+		expirationSec = max
+	}
 	session, err := contract.NewSessionID()
 	if err != nil {
 		return "", err

@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -169,6 +170,10 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if endpoint.Authorize && !s.originAllowed(r) {
+		writeResponse(w, req, model.Error(http.StatusForbidden, 0, "cross-origin request with session cookie is not allowed", nil))
+		return
+	}
 	if resp := s.authenticate(r, endpoint, req); resp != nil {
 		writeResponse(w, req, resp)
 		return
@@ -240,6 +245,39 @@ func (s *Server) parseEndpointPath(path string) (model.Version, string, error) {
 		return model.Version{}, "", fmt.Errorf("Invalid request path %s", path)
 	}
 	return version, name, nil
+}
+
+// originAllowed rejects state-changing cookie-authenticated requests whose Origin is foreign (CSRF).
+// Requests with an Authorization header or without an Origin header (non-browser clients) pass.
+func (s *Server) originAllowed(r *http.Request) bool {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return true
+	}
+	origin := r.Header.Get("Origin")
+	if origin == "" || r.Header.Get("Authorization") != "" {
+		return true
+	}
+	if cookie, err := r.Cookie(s.opts.Config.APIServer.SessionCookieName); err != nil || cookie.Value == "" {
+		return true
+	}
+	for _, allowed := range strings.Split(s.opts.Config.APIServer.CORSOrigins, ",") {
+		if allowed = strings.TrimSpace(allowed); allowed != "" && allowed != "*" && allowed == origin {
+			return true
+		}
+	}
+	u, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(u.Hostname(), hostOnly(r.Host))
+}
+
+func hostOnly(hostport string) string {
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		return h
+	}
+	return strings.Trim(hostport, "[]")
 }
 
 func (s *Server) authenticate(r *http.Request, endpoint model.Endpoint, req *model.Request) *model.Response {
