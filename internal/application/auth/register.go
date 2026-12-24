@@ -169,7 +169,7 @@ func (h *handlers) validateToken(ctx context.Context, req *model.Request) *model
 		return invalid(err)
 	}
 	return model.OK(map[string]any{
-		"valid": !revoked, "user": tok.Identity.User, "company": tok.Identity.Company,
+		"valid": !revoked, "user": tok.Identity.User, "company": tok.Identity.Company, "role": tok.Identity.Role,
 	})
 }
 

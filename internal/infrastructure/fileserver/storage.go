@@ -6,6 +6,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"unicode"
@@ -14,6 +16,17 @@ import (
 // Storage maps request paths onto a root directory without escaping it.
 type Storage struct {
 	Root string
+	// CompanyPrefixed makes DeleteMany expect "<company>/<path>" entries (internal callers only).
+	CompanyPrefixed bool
+}
+
+var companyIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+// ValidCompanyID reports whether id is safe to use as a single directory name.
+func ValidCompanyID(id string) bool { return companyIDPattern.MatchString(id) }
+
+func hasParentSegment(p string) bool {
+	return slices.Contains(strings.Split(strings.ReplaceAll(p, "\\", "/"), "/"), "..")
 }
 
 // SafeJoin mirrors werkzeug safe_join: it returns false for absolute or parent-escaping paths.
@@ -80,6 +93,17 @@ func (s Storage) DeleteMany(files []string) BatchResult {
 		if p == "" || strings.Trim(p, "/") == "" {
 			res.addError("Empty path not allowed", file)
 			continue
+		}
+		if hasParentSegment(p) {
+			res.addError("Not found", file)
+			continue
+		}
+		if s.CompanyPrefixed {
+			parts := strings.Split(strings.Trim(p, "/"), "/")
+			if len(parts) < 2 || !ValidCompanyID(parts[0]) {
+				res.addError("Not found", file)
+				continue
+			}
 		}
 		full, ok := s.SafeJoin(p)
 		if !ok {

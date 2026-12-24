@@ -253,7 +253,8 @@ func TestAuth(t *testing.T) {
 	cache := memCache{}
 	auth := &app.Authenticator{Validator: val, Cache: cache, CookieNames: []string{"clearml_token_basic"}, CacheTTL: time.Minute}
 	h, root := newTestHandler(t, nil, auth)
-	_ = os.WriteFile(filepath.Join(root, "f"), []byte("x"), 0o644)
+	_ = os.MkdirAll(filepath.Join(root, "c"), 0o755)
+	_ = os.WriteFile(filepath.Join(root, "c", "f"), []byte("x"), 0o644)
 
 	if rec := do(h, httptest.NewRequest(http.MethodGet, "/", nil)); rec.Code != 200 {
 		t.Errorf("anonymous ping = %d", rec.Code)
@@ -284,7 +285,7 @@ func TestAuth(t *testing.T) {
 	if rec := do(h, req); rec.Code != 401 || rec.Body.String() != "bad token" {
 		t.Errorf("invalid = %d %q", rec.Code, rec.Body.String())
 	}
-	if _, err := os.Stat(filepath.Join(root, "f")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "c", "f")); err != nil {
 		t.Error("file deleted despite failed auth")
 	}
 }

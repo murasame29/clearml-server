@@ -24,6 +24,7 @@ func (e *AuthError) Error() string { return e.Message }
 type TokenInfo struct {
 	Company string  `json:"company"`
 	User    *string `json:"user"`
+	Role    string  `json:"role,omitempty"`
 }
 
 // TokenValidator asks the API server whether a token is valid; failures are *AuthError.
@@ -65,18 +66,24 @@ func (a *Authenticator) Token(r *http.Request) (string, *AuthError) {
 
 // Validate requires a valid token on the request.
 func (a *Authenticator) Validate(r *http.Request) *AuthError {
+	_, aerr := a.Authenticate(r)
+	return aerr
+}
+
+// Authenticate requires a valid token on the request and returns its owner.
+func (a *Authenticator) Authenticate(r *http.Request) (TokenInfo, *AuthError) {
 	token, aerr := a.Token(r)
 	if aerr != nil {
-		return aerr
+		return TokenInfo{}, aerr
 	}
 	if token == "" {
 		a.log().Error("Error getting token")
-		return &AuthError{Status: http.StatusUnauthorized}
+		return TokenInfo{}, &AuthError{Status: http.StatusUnauthorized}
 	}
 	return a.validateToken(r.Context(), token)
 }
 
-func (a *Authenticator) validateToken(ctx context.Context, token string) *AuthError {
+func (a *Authenticator) validateToken(ctx context.Context, token string) (TokenInfo, *AuthError) {
 	hash := token
 	if len(token) > 256 {
 		sum := sha256.Sum256([]byte(token))
@@ -89,7 +96,7 @@ func (a *Authenticator) validateToken(ctx context.Context, token string) *AuthEr
 		} else if ok {
 			var info TokenInfo
 			if json.Unmarshal([]byte(v), &info) == nil {
-				return nil
+				return info, nil
 			}
 		}
 	}
@@ -97,10 +104,10 @@ func (a *Authenticator) validateToken(ctx context.Context, token string) *AuthEr
 	info, err := a.Validator.ValidateToken(ctx, token)
 	if err != nil {
 		if aerr, ok := errors.AsType[*AuthError](err); ok {
-			return aerr
+			return TokenInfo{}, aerr
 		}
 		a.log().Error("Failed decoding token", slog.Any("error", err))
-		return &AuthError{Status: http.StatusInternalServerError}
+		return TokenInfo{}, &AuthError{Status: http.StatusInternalServerError}
 	}
 	if a.Cache != nil {
 		if data, err := json.Marshal(info); err == nil {
@@ -109,7 +116,7 @@ func (a *Authenticator) validateToken(ctx context.Context, token string) *AuthEr
 			}
 		}
 	}
-	return nil
+	return info, nil
 }
 
 func (a *Authenticator) log() *slog.Logger {

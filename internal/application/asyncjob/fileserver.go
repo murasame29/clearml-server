@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -161,12 +162,31 @@ type fileserverClient struct {
 
 func (c *fileserverClient) ChunkSize() int { return 10000 }
 
+// Path pins the URL to its owner's fileserver directory: "<company>/<path>".
 func (c *fileserverClient) Path(u URL) (string, error) {
 	path := strings.Trim(u.URL, "/")
 	if path == "" {
 		return "", errors.New("Empty path")
 	}
-	return path, nil
+	if !validCompanyID(u.Company) {
+		return "", errors.New("Invalid company")
+	}
+	if decoded, err := url.PathUnescape(path); err != nil || slices.Contains(strings.Split(decoded, "/"), "..") {
+		return "", errors.New("Path escapes the company folder")
+	}
+	return u.Company + "/" + path, nil
+}
+
+func validCompanyID(id string) bool {
+	if id == "" || len(id) > 64 {
+		return false
+	}
+	for _, r := range id {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-') {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *fileserverClient) DeleteMany(ctx context.Context, paths []string) ([]string, map[string][]string, error) {

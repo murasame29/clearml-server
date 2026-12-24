@@ -165,9 +165,9 @@ func TestDeleteURLsDecisions(t *testing.T) {
 		errs := map[string][]string{}
 		for _, f := range files {
 			switch f {
-			case "ok/1", "dup/file":
+			case "c/ok/1", "c/dup/file":
 				deleted[f] = map[string]any{}
-			case "missing/1":
+			case "c/missing/1":
 				errs["Not found"] = append(errs["Not found"], f)
 			}
 			// "silent/1" is neither deleted nor reported.
@@ -185,6 +185,8 @@ func TestDeleteURLsDecisions(t *testing.T) {
 		mk("silent", "https://files.example.com/silent/1"),
 		mk("foreign", "https://elsewhere.example.com/x"),
 		mk("emptypath", "https://files.example.com/"),
+		mk("escape", "https://files.example.com/a/../../other/x"),
+		mk("escape2", "https://files.example.com/%2e%2e/other/x"),
 	)
 	d := &Deleter{Repo: repo, Logger: discardLogger(), MaxRetries: 3}
 	q := Query{Now: time.Now(), MaxRetries: 3, RetryTimeout: time.Minute, Company: "c", StorageType: StorageFileserver}
@@ -208,6 +210,11 @@ func TestDeleteURLsDecisions(t *testing.T) {
 	}
 	if repo.urls["emptypath"].Status != StatusFailed || repo.reasons["emptypath"] != "Empty path" {
 		t.Errorf("empty path must fail immediately, got %+v reason %q", repo.urls["emptypath"], repo.reasons["emptypath"])
+	}
+	for _, id := range []string{"escape", "escape2"} {
+		if repo.urls[id].Status != StatusFailed {
+			t.Errorf("%s: path leaving the company folder must fail immediately", id)
+		}
 	}
 	if len(*calls) != 1 || len((*calls)[0]) != 5 {
 		t.Errorf("want one delete_many call with 5 paths, got %v", *calls)

@@ -23,6 +23,8 @@ import (
 // defaultMaxUploadBytes applies when no upload limit is configured.
 const defaultMaxUploadBytes int64 = 2 << 30
 
+const roleSystem = "system"
+
 const corsMethods = "GET, HEAD, POST, OPTIONS, PUT, PATCH, DELETE"
 
 // Handler implements the fileserver routes.
@@ -126,15 +128,25 @@ func (h *Handler) route(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) authEnabled() bool { return h.Settings.Auth.Enabled && h.Auth != nil }
 
-func (h *Handler) authorize(w http.ResponseWriter, r *http.Request) bool {
+// authorize validates the caller and returns the storage it may touch: its own company directory.
+// Internal callers (role system) get the whole root and must name the company in each path.
+func (h *Handler) authorize(w http.ResponseWriter, r *http.Request, internalOK bool) (Storage, bool) {
 	if !h.authEnabled() {
-		return true
+		return h.Storage, true
 	}
-	if aerr := h.Auth.Validate(r); aerr != nil {
+	info, aerr := h.Auth.Authenticate(r)
+	if aerr != nil {
 		writeAuthError(w, aerr)
-		return false
+		return Storage{}, false
 	}
-	return true
+	if internalOK && info.Role == roleSystem {
+		return Storage{Root: h.Storage.Root, CompanyPrefixed: true}, true
+	}
+	if !ValidCompanyID(info.Company) {
+		writeError(w, http.StatusForbidden)
+		return Storage{}, false
+	}
+	return Storage{Root: filepath.Join(h.Storage.Root, info.Company)}, true
 }
 
 func (h *Handler) ping(w http.ResponseWriter, r *http.Request) {
@@ -152,7 +164,8 @@ func (h *Handler) ping(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
-	if !h.authorize(w, r) {
+	st, ok := h.authorize(w, r, false)
+	if !ok {
 		return
 	}
 	limit := h.Settings.MaxUploadBytes
@@ -172,7 +185,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest)
 			return
 		}
-		status := h.saveParts(r, &results)
+		status := h.saveParts(r, st, &results)
 		if status != 0 {
 			writeError(w, status)
 			return
@@ -183,7 +196,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 }
 
 // saveParts stores every file part (first one per field name); it returns a non-zero status on failure.
-func (h *Handler) saveParts(r *http.Request, results *[]string) int {
+func (h *Handler) saveParts(r *http.Request, st Storage, results *[]string) int {
 	mr, err := r.MultipartReader()
 	if err != nil {
 		return http.StatusBadRequest
@@ -206,7 +219,7 @@ func (h *Handler) saveParts(r *http.Request, results *[]string) int {
 		}
 		seen[name] = true
 		filePath := strings.TrimLeft(name, "/")
-		full, ok := h.Storage.SafeJoin(filePath)
+		full, ok := st.SafeJoin(filePath)
 		if !ok {
 			return http.StatusNotFound
 		}
@@ -249,10 +262,11 @@ func readStatus(err error) int {
 }
 
 func (h *Handler) download(w http.ResponseWriter, r *http.Request, rel string) {
-	if !h.authorize(w, r) {
+	scope, ok := h.authorize(w, r, false)
+	if !ok {
 		return
 	}
-	full, ok := h.Storage.SafeJoin(rel)
+	full, ok := scope.SafeJoin(rel)
 	if !ok || !IsFile(full) {
 		writeError(w, http.StatusNotFound)
 		return
@@ -322,10 +336,11 @@ func isActiveContent(name string) bool {
 }
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request, rel string) {
-	if !h.authorize(w, r) {
+	st, ok := h.authorize(w, r, false)
+	if !ok {
 		return
 	}
-	full, ok := h.Storage.SafeJoin(rel)
+	full, ok := st.SafeJoin(rel)
 	if !ok || !IsFile(full) {
 		h.Logger.Error("error deleting file: not found or not a file", slog.String("path", rel))
 		writeText(w, http.StatusNotFound, fmt.Sprintf("File %s not found", rel))
@@ -341,7 +356,8 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request, rel string) {
 }
 
 func (h *Handler) batchDelete(w http.ResponseWriter, r *http.Request) {
-	if !h.authorize(w, r) {
+	st, ok := h.authorize(w, r, true)
+	if !ok {
 		return
 	}
 	var body any
@@ -373,7 +389,7 @@ func (h *Handler) batchDelete(w http.ResponseWriter, r *http.Request) {
 		}
 		files = append(files, s)
 	}
-	res := h.Storage.DeleteMany(files)
+	res := st.DeleteMany(files)
 	for _, g := range res.Errors {
 		h.Logger.Error("files/folders cannot be deleted", slog.Int("count", len(g.Files)), slog.String("reason", g.Message))
 	}

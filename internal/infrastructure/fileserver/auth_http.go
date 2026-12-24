@@ -51,6 +51,7 @@ func (v *APIValidator) ValidateToken(ctx context.Context, token string) (app.Tok
 			Msg     string  `json:"msg"`
 			Company *string `json:"company"`
 			User    *string `json:"user"`
+			Role    string  `json:"role"`
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&payload); err != nil {
@@ -59,7 +60,7 @@ func (v *APIValidator) ValidateToken(ctx context.Context, token string) (app.Tok
 	if !payload.Data.Valid {
 		return app.TokenInfo{}, &app.AuthError{Status: http.StatusUnauthorized, Message: payload.Data.Msg}
 	}
-	info := app.TokenInfo{Company: "unknown", User: payload.Data.User}
+	info := app.TokenInfo{User: payload.Data.User, Role: payload.Data.Role}
 	if payload.Data.Company != nil {
 		info.Company = *payload.Data.Company
 	}
