@@ -12,6 +12,7 @@ PY_PORT=${PY_PORT:-39008}
 GO_PORT=${GO_PORT:-39009}
 KEY=EXTRAKEY123456789012
 SECRET=EXTRASECRET1234567890123456789012345678901234567890
+TOKEN_SECRET=$(openssl rand -hex 32)
 PREPOP="-e CLEARML__apiserver__pre_populate__enabled=true -e CLEARML__apiserver__pre_populate__zip_files=/opt/clearml/db-pre-populate -e CLEARML__apiserver__pre_populate__artifacts_path=/tmp/artifacts"
 failures=0
 containers=()
@@ -93,7 +94,7 @@ start_go() { # name, db suffix, host port or "none", extra docker args...
   local publish=()
   if [ "$port" != none ]; then publish=(-p "127.0.0.1:$port:8008"); fi
   # shellcheck disable=SC2046
-  run "$name" "${publish[@]}" -v "$HERE/conf:/opt/clearml/config:ro" $(backend_env "$suffix") "$@" "$GO_IMAGE"
+  run "$name" "${publish[@]}" -v "$HERE/conf:/opt/clearml/config:ro" -e "CLEARML__secure__auth__token_secret=$TOKEN_SECRET" $(backend_env "$suffix") "$@" "$GO_IMAGE"
 }
 
 users_summary() { # mongo suffix
