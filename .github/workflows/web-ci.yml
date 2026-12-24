@@ -42,6 +42,17 @@ jobs:
           sudo mkdir -p /opt/clearml/logs /opt/clearml/config /opt/clearml/data/fileserver /opt/clearml/data/mongo_4/db /opt/clearml/data/mongo_4/configdb /opt/clearml/data/elastic_7 /opt/clearml/data/redis
           sudo chown -R 65532:65532 /opt/clearml/logs /opt/clearml/config /opt/clearml/data/fileserver
           sudo chown -R 1000:1000 /opt/clearml/data/elastic_7
+      - name: Generate per-run credentials
+        run: |
+          {
+            echo "CLEARML_TOKEN_SECRET=$(openssl rand -hex 32)"
+            echo "CLEARML_FILESERVER_USER_KEY=$(openssl rand -hex 10)"
+            echo "CLEARML_FILESERVER_USER_SECRET=$(openssl rand -hex 32)"
+            echo "CLEARML_WEB_USER_KEY=$(openssl rand -hex 10)"
+            echo "CLEARML_WEB_USER_SECRET=$(openssl rand -hex 32)"
+            echo "CLEARML_TESTS_USER_KEY=$(openssl rand -hex 10)"
+            echo "CLEARML_TESTS_USER_SECRET=$(openssl rand -hex 32)"
+          } >> "$GITHUB_ENV"
       - name: Start the Go stack
         run: docker compose -f docker/compose.go.yaml up -d --build --wait --wait-timeout 300
       - name: Install Playwright
@@ -54,6 +65,8 @@ jobs:
         env:
           E2E_BASE_URL: http://127.0.0.1:8080
           E2E_API_URL: http://127.0.0.1:8008
+          E2E_ACCESS_KEY: ${{ env.CLEARML_TESTS_USER_KEY }}
+          E2E_SECRET_KEY: ${{ env.CLEARML_TESTS_USER_SECRET }}
         run: npm run test:e2e
       - name: Upload Playwright report
         if: failure()

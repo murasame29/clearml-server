@@ -36,6 +36,8 @@ services:
       CLEARML__secure__credentials__fileserver__user_secret: ${CLEARML_FILESERVER_USER_SECRET:?set CLEARML_FILESERVER_USER_SECRET}
       CLEARML__secure__credentials__webserver__user_key: ${CLEARML_WEB_USER_KEY:?set CLEARML_WEB_USER_KEY}
       CLEARML__secure__credentials__webserver__user_secret: ${CLEARML_WEB_USER_SECRET:?set CLEARML_WEB_USER_SECRET}
+      CLEARML__secure__credentials__tests__user_key: ${CLEARML_TESTS_USER_KEY:-}
+      CLEARML__secure__credentials__tests__user_secret: ${CLEARML_TESTS_USER_SECRET:-}
     volumes:
       - /opt/clearml/logs:/var/log/clearml
       - /opt/clearml/config:/opt/clearml/config
@@ -117,6 +119,7 @@ services:
     environment:
       <<: *backend-env
       CLEARML__services__async_urls_delete__fileserver__url_prefixes: "[${CLEARML_FILES_HOST:-http://localhost:8081}]"
+      CLEARML__secure__auth__token_secret: ${CLEARML_TOKEN_SECRET:?set CLEARML_TOKEN_SECRET}
     volumes:
       - /opt/clearml/logs:/var/log/clearml
       - /opt/clearml/config:/opt/clearml/config
