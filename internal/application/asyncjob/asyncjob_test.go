@@ -9,9 +9,12 @@ import (
 	"net/http/httptest"
 	"slices"
 	"sort"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
+
+	fsapp "github.com/clearml/clearml-server/internal/application/fileserver"
 )
 
 type memRepo struct {
@@ -323,5 +326,23 @@ func TestFileserverClientPathFlatWhenAuthDisabled(t *testing.T) {
 	scoped := &fileserverClient{}
 	if got, _ := scoped.Path(URL{Company: "c", URL: "/a/b"}); got != "c/a/b" {
 		t.Fatalf("scoped path = %q", got)
+	}
+}
+
+func TestFileserverClientSendsInternalHeaders(t *testing.T) {
+	var secret, mode string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		secret, mode = r.Header.Get(fsapp.HeaderInternalSecret), r.Header.Get(fsapp.HeaderAuthMode)
+		_, _ = w.Write([]byte(`{"deleted":{},"errors":{}}`))
+	}))
+	defer srv.Close()
+	for _, flat := range []bool{false, true} {
+		c := &fileserverClient{http: srv.Client(), timeout: time.Second, deleteURL: srv.URL, flat: flat, secret: "s3"}
+		if _, _, err := c.DeleteMany(context.Background(), []string{"a"}); err != nil {
+			t.Fatal(err)
+		}
+		if secret != "s3" || mode != strconv.FormatBool(!flat) {
+			t.Fatalf("flat=%v headers secret=%q mode=%q", flat, secret, mode)
+		}
 	}
 }

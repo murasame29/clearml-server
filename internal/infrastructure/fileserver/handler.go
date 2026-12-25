@@ -2,6 +2,7 @@
 package fileserver
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -126,6 +127,14 @@ func (h *Handler) route(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// internalSecretOK reports whether the caller proves it is the async-delete worker. The web system
+// credentials reach browsers, so the role alone must not grant cross-company deletes.
+func (h *Handler) internalSecretOK(r *http.Request) bool {
+	want := h.Settings.Auth.InternalDeleteSecret
+	got := r.Header.Get(app.HeaderInternalSecret)
+	return want != "" && subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
+
 func (h *Handler) authEnabled() bool { return h.Settings.Auth.Enabled && h.Auth != nil }
 
 // authorize validates the caller and returns the storage it may touch: its own company directory.
@@ -139,7 +148,7 @@ func (h *Handler) authorize(w http.ResponseWriter, r *http.Request, internalOK b
 		writeAuthError(w, aerr)
 		return Storage{}, false
 	}
-	if internalOK && info.Role == roleSystem {
+	if internalOK && info.Role == roleSystem && h.internalSecretOK(r) {
 		return Storage{Root: h.Storage.Root, CompanyPrefixed: true}, true
 	}
 	if !ValidCompanyID(info.Company) {
@@ -361,6 +370,10 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request, rel string) {
 }
 
 func (h *Handler) batchDelete(w http.ResponseWriter, r *http.Request) {
+	if mode := r.Header.Get(app.HeaderAuthMode); (mode != "" || r.Header.Get(app.HeaderInternalSecret) != "") && mode != strconv.FormatBool(h.authEnabled()) {
+		writeText(w, http.StatusConflict, "fileserver auth mode does not match the caller")
+		return
+	}
 	st, ok := h.authorize(w, r, true)
 	if !ok {
 		return

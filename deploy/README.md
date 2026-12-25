@@ -46,6 +46,8 @@ Compose では `CLEARML_WEB_USER_KEY` / `CLEARML_WEB_USER_SECRET` を設定す�
 
 | 変数 | 対象 |
 |---|---|
+| `CLEARML__fileserver__internal__delete_secret` (Compose では `CLEARML_INTERNAL_DELETE_SECRET`) | fileserver, async-delete (同じ値。cross-company 削除は async-delete だけに許可) |
+| `CLEARML__fileserver__auth__enabled` (Compose では `CLEARML_FILESERVER_AUTH_ENABLED`) | fileserver, async-delete (同じ値。Helm は `fileserverAuth.enabled` 1 か所) |
 | `CLEARML__secure__auth__token_secret` (Compose では `CLEARML_TOKEN_SECRET`) | apiserver, async-delete |
 | `CLEARML__secure__credentials__<name>__user_key` / `user_secret` (`apiserver`, `fileserver`, `webserver`, `tests`) | 設定した名前のみ作成される |
 

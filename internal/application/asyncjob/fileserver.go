@@ -10,8 +10,11 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	fsapp "github.com/clearml/clearml-server/internal/application/fileserver"
 )
 
 // TokenSource issues bearer tokens for the fileserver.
@@ -28,6 +31,8 @@ type FileserverConfig struct {
 	HTTPClient      *http.Client
 	// FlatPaths matches a fileserver with auth disabled, which stores files without a company folder.
 	FlatPaths bool
+	// InternalSecret is the shared secret that authorizes cross-company deletes.
+	InternalSecret string
 }
 
 type urlPrefix struct{ host, path string }
@@ -135,7 +140,7 @@ func (s *FileserverStorage) NewClient(ctx context.Context, base string, _ []URL)
 	if err != nil {
 		return nil, err
 	}
-	c := &fileserverClient{http: s.cfg.HTTPClient, token: token, timeout: s.cfg.Timeout, deleteURL: base + "/delete_many", flat: s.cfg.FlatPaths}
+	c := &fileserverClient{http: s.cfg.HTTPClient, token: token, timeout: s.cfg.Timeout, deleteURL: base + "/delete_many", flat: s.cfg.FlatPaths, secret: s.cfg.InternalSecret}
 	reqCtx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, base, nil)
@@ -161,6 +166,7 @@ type fileserverClient struct {
 	timeout   time.Duration
 	deleteURL string
 	flat      bool
+	secret    string
 }
 
 func (c *fileserverClient) ChunkSize() int { return 10000 }
@@ -208,6 +214,8 @@ func (c *fileserverClient) DeleteMany(ctx context.Context, paths []string) ([]st
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(fsapp.HeaderInternalSecret, c.secret)
+	req.Header.Set(fsapp.HeaderAuthMode, strconv.FormatBool(!c.flat))
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, nil, err

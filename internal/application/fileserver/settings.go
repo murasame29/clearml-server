@@ -23,4 +23,12 @@ type AuthSettings struct {
 	APIServer      string
 	UserKey        string
 	UserSecret     string
+	// InternalDeleteSecret authorizes cross-company delete_many for the async-delete worker only.
+	InternalDeleteSecret string
 }
+
+// Headers the async-delete worker sends: a shared secret and the auth mode it assumes for path layout.
+const (
+	HeaderInternalSecret = "X-ClearML-Internal-Secret"
+	HeaderAuthMode       = "X-ClearML-Fileserver-Auth"
+)

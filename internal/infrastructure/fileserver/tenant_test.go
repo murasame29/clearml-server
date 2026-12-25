@@ -33,8 +33,10 @@ func tenantHandler(t *testing.T) (http.Handler, string) {
 		},
 		CacheTTL: time.Minute,
 	}
-	return newTestHandler(t, nil, auth)
+	return newTestHandler(t, func(s *app.Settings) { s.Auth.InternalDeleteSecret = internalSecret }, auth)
 }
+
+const internalSecret = "worker-only-secret"
 
 func withToken(r *http.Request, token string) *http.Request {
 	r.Header.Set("Authorization", "Bearer "+token)
@@ -88,7 +90,12 @@ func TestInternalBatchDeleteNeedsCompanyPrefix(t *testing.T) {
 		return err == nil
 	}
 	post := func(token, files string) {
-		rec := do(h, withToken(httptest.NewRequest(http.MethodPost, "/delete_many", strings.NewReader(`{"files":[`+files+`]}`)), token))
+		req := withToken(httptest.NewRequest(http.MethodPost, "/delete_many", strings.NewReader(`{"files":[`+files+`]}`)), token)
+		if token == "sys" {
+			req.Header.Set(app.HeaderInternalSecret, internalSecret)
+			req.Header.Set(app.HeaderAuthMode, "true")
+		}
+		rec := do(h, req)
 		if rec.Code != 200 {
 			t.Fatalf("delete_many = %d", rec.Code)
 		}
@@ -105,5 +112,55 @@ func TestInternalBatchDeleteNeedsCompanyPrefix(t *testing.T) {
 	post("a", `"compB/p/f"`)
 	if !exists("compA") {
 		t.Error("tenant entries stay inside the tenant folder")
+	}
+}
+
+func TestSystemRoleWithoutWorkerSecretStaysInOwnCompany(t *testing.T) {
+	h, root := tenantHandler(t)
+	_ = os.MkdirAll(filepath.Join(root, "compB", "p"), 0o755)
+	_ = os.WriteFile(filepath.Join(root, "compB", "p", "f"), []byte("x"), 0o644)
+	for _, secret := range []string{"", "wrong"} {
+		req := withToken(httptest.NewRequest(http.MethodPost, "/delete_many", strings.NewReader(`{"files":["compB/p/f"]}`)), "sys")
+		if secret != "" {
+			req.Header.Set(app.HeaderInternalSecret, secret)
+		}
+		do(h, req)
+		if _, err := os.Stat(filepath.Join(root, "compB", "p", "f")); err != nil {
+			t.Fatalf("web system user deleted another company's file (secret %q): %v", secret, err)
+		}
+	}
+}
+
+func TestInternalDeleteDisabledWithoutConfiguredSecret(t *testing.T) {
+	auth := &app.Authenticator{Validator: tenantValidator{"sys": {Company: "compA", Role: "system"}}, CacheTTL: time.Minute}
+	h, root := newTestHandler(t, nil, auth)
+	_ = os.MkdirAll(filepath.Join(root, "compB", "p"), 0o755)
+	_ = os.WriteFile(filepath.Join(root, "compB", "p", "f"), []byte("x"), 0o644)
+	req := withToken(httptest.NewRequest(http.MethodPost, "/delete_many", strings.NewReader(`{"files":["compB/p/f"]}`)), "sys")
+	do(h, req)
+	if _, err := os.Stat(filepath.Join(root, "compB", "p", "f")); err != nil {
+		t.Fatalf("empty configured secret must not enable internal delete: %v", err)
+	}
+}
+
+func TestBatchDeleteRejectsAuthModeMismatch(t *testing.T) {
+	h, root := tenantHandler(t)
+	_ = os.MkdirAll(filepath.Join(root, "compB", "p"), 0o755)
+	_ = os.WriteFile(filepath.Join(root, "compB", "p", "f"), []byte("x"), 0o644)
+	req := withToken(httptest.NewRequest(http.MethodPost, "/delete_many", strings.NewReader(`{"files":["compB/p/f"]}`)), "sys")
+	req.Header.Set(app.HeaderInternalSecret, internalSecret)
+	req.Header.Set(app.HeaderAuthMode, "false")
+	if rec := do(h, req); rec.Code != http.StatusConflict {
+		t.Fatalf("auth mode mismatch = %d, want 409", rec.Code)
+	}
+	if _, err := os.Stat(filepath.Join(root, "compB", "p", "f")); err != nil {
+		t.Fatalf("file deleted despite mode mismatch: %v", err)
+	}
+
+	flat, _ := newTestHandler(t, nil, nil)
+	req = httptest.NewRequest(http.MethodPost, "/delete_many", strings.NewReader(`{"files":["x"]}`))
+	req.Header.Set(app.HeaderAuthMode, "true")
+	if rec := do(flat, req); rec.Code != http.StatusConflict {
+		t.Fatalf("auth-on worker against auth-off fileserver = %d, want 409", rec.Code)
 	}
 }

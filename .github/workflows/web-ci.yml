@@ -46,6 +46,7 @@ jobs:
         run: |
           {
             echo "CLEARML_TOKEN_SECRET=$(openssl rand -hex 32)"
+            echo "CLEARML_INTERNAL_DELETE_SECRET=$(openssl rand -hex 32)"
             echo "CLEARML_FILESERVER_USER_KEY=$(openssl rand -hex 10)"
             echo "CLEARML_FILESERVER_USER_SECRET=$(openssl rand -hex 32)"
             echo "CLEARML_WEB_USER_KEY=$(openssl rand -hex 10)"

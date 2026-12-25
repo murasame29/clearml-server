@@ -1,7 +1,7 @@
 {{- if gt (int .Values.asyncDelete.replicas) 0 }}
 {{- $host := default (printf "http://%s-fileserver:%d" (include "clearml-server.fullname" .) (int .Values.fileserver.service.port)) .Values.asyncDelete.fileserverHost -}}
 {{- $c := dict "root" . "component" "async-delete" "cfg" .Values.asyncDelete "args" (list "--fileserver-host" $host) -}}
-{{- $_ := set $c "env" (trim (include "clearml-server.env" (dict "root" . "global" true "extra" .Values.asyncDelete.extraEnv))) -}}
+{{- $_ := set $c "env" (trim (printf "%s\n%s" (include "clearml-server.fileserverAuthEnv" (dict "root" . "secret" true)) (include "clearml-server.env" (dict "root" . "global" true "extra" .Values.asyncDelete.extraEnv)))) -}}
 {{- $_ := set $c "envFrom" (concat .Values.global.envFrom .Values.asyncDelete.envFrom) -}}
 apiVersion: apps/v1
 kind: Deployment

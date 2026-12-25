@@ -59,6 +59,20 @@ app.kubernetes.io/component: {{ .component }}
 {{- end }}
 {{- end -}}
 
+{{/* Fileserver auth mode and internal delete secret, set once in fileserverAuth and passed to fileserver and async-delete. Context: root, secret (bool). */}}
+{{- define "clearml-server.fileserverAuthEnv" -}}
+- name: CLEARML__fileserver__auth__enabled
+  value: {{ .root.Values.fileserverAuth.enabled | quote }}
+{{- if and .root.Values.fileserverAuth.enabled .secret }}
+{{- $name := required "fileserverAuth.internalDeleteSecret.existingSecret is required when fileserverAuth.enabled and async-delete is on" .root.Values.fileserverAuth.internalDeleteSecret.existingSecret }}
+- name: CLEARML__fileserver__internal__delete_secret
+  valueFrom:
+    secretKeyRef:
+      name: {{ $name }}
+      key: {{ .root.Values.fileserverAuth.internalDeleteSecret.key }}
+{{- end }}
+{{- end -}}
+
 {{/* Pod template shared by all components. Context: root, component, cfg, name, port, env (list), envFrom (list), args, probe (map), mounts, volumes. */}}
 {{- define "clearml-server.podTemplate" -}}
 metadata:

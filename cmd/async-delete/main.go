@@ -75,8 +75,12 @@ func run(args []string) error {
 		Timeout:         time.Duration(envInt(envPrefix+"fileserver__timeout_sec", 300)) * time.Second,
 		TokenExpiration: time.Duration(envInt(envPrefix+"fileserver__token_expiration_sec", 600)) * time.Second,
 		FlatPaths:       !fileserverAuthEnabled(),
+		InternalSecret:  os.Getenv("CLEARML__fileserver__internal__delete_secret"),
 	}
 
+	if err := checkInternalSecret(fileserverAuthEnabled(), fsConfig.InternalSecret); err != nil {
+		return err
+	}
 	tokenSecret := os.Getenv("CLEARML__secure__auth__token_secret")
 	if err := securepolicy.CheckSecret("CLEARML__secure__auth__token_secret", tokenSecret); err != nil {
 		return err
@@ -140,4 +144,12 @@ func fileserverAuthEnabled() bool {
 		return false
 	}
 	return true
+}
+
+// checkInternalSecret fails closed: with fileserver auth on, the worker cannot delete without the shared secret.
+func checkInternalSecret(authEnabled bool, secret string) error {
+	if !authEnabled {
+		return nil
+	}
+	return securepolicy.CheckSecret("CLEARML__fileserver__internal__delete_secret", secret)
 }

@@ -68,6 +68,8 @@ services:
     restart: unless-stopped
     environment:
       CLEARML__fileserver__delete__allow_batch: "true"
+      CLEARML__fileserver__auth__enabled: ${CLEARML_FILESERVER_AUTH_ENABLED:-true}
+      CLEARML__fileserver__internal__delete_secret: ${CLEARML_INTERNAL_DELETE_SECRET:?set CLEARML_INTERNAL_DELETE_SECRET}
       CLEARML__secure__credentials__fileserver__user_key: ${CLEARML_FILESERVER_USER_KEY:?set CLEARML_FILESERVER_USER_KEY}
       CLEARML__secure__credentials__fileserver__user_secret: ${CLEARML_FILESERVER_USER_SECRET:?set CLEARML_FILESERVER_USER_SECRET}
     volumes:
@@ -120,6 +122,8 @@ services:
       <<: *backend-env
       CLEARML__services__async_urls_delete__fileserver__url_prefixes: "[${CLEARML_FILES_HOST:-http://localhost:8081}]"
       CLEARML__secure__auth__token_secret: ${CLEARML_TOKEN_SECRET:?set CLEARML_TOKEN_SECRET}
+      CLEARML__fileserver__auth__enabled: ${CLEARML_FILESERVER_AUTH_ENABLED:-true}
+      CLEARML__fileserver__internal__delete_secret: ${CLEARML_INTERNAL_DELETE_SECRET:?set CLEARML_INTERNAL_DELETE_SECRET}
     volumes:
       - /opt/clearml/logs:/var/log/clearml
       - /opt/clearml/config:/opt/clearml/config
