@@ -102,7 +102,7 @@ type ProjectRepository interface {
 
 // LaunchRequests cancels the Kueue Job of a task that leaves the queued or running status.
 type LaunchRequests interface {
-	Cancel(ctx context.Context, taskID string) (bool, error)
+	Cancel(ctx context.Context, company, taskID string) (bool, error)
 }
 
 // TagsCache invalidates the cached tags of projects.

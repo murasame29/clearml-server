@@ -341,3 +341,25 @@ func TestAuthenticateStoreFailureIsNotInvalidCredentials(t *testing.T) {
 		}
 	})
 }
+
+func TestTokenExpirationCappedForNonSystem(t *testing.T) {
+	tokens := newTokens(NewMemory())
+	tokens.Settings.MaxExpirationSec = 3600
+	exp := func(role string, sec int64) int64 {
+		enc, err := tokens.Create(contract.TokenIdentity{User: "u", Company: "c", Role: role}, sec, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tok, err := tokens.Decode(enc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tok.Exp
+	}
+	if got, want := exp(contract.RoleUser, 999999), fixedNow.Unix()+3600; got != want {
+		t.Errorf("user exp = %d, want %d", got, want)
+	}
+	if got := exp(contract.RoleSystem, 999999); got != fixedNow.Unix()+999999 {
+		t.Errorf("system exp = %d, want uncapped", got)
+	}
+}

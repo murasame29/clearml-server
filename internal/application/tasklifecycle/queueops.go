@@ -5,7 +5,7 @@ import (
 )
 
 // dequeueFromQueue withdraws the launch request of a queued task. A nil result with a nil error means a silent no-op.
-func (s *Service) dequeueFromQueue(ctx context.Context, task *Task, silent bool) (*int, error) {
+func (s *Service) dequeueFromQueue(ctx context.Context, a Actor, task *Task, silent bool) (*int, error) {
 	if task.Status != StatusQueued {
 		if silent {
 			return nil, nil
@@ -19,7 +19,7 @@ func (s *Service) dequeueFromQueue(ctx context.Context, task *Task, silent bool)
 		return nil, errMissingRequiredFields("task has no queue value", "field", "execution.queue")
 	}
 	removed := 0
-	cancelled, err := s.launches.Cancel(ctx, task.ID)
+	cancelled, err := s.launches.Cancel(ctx, a.Company, task.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -34,11 +34,11 @@ func (s *Service) dequeueAndChangeStatus(ctx context.Context, a Actor, task *Tas
 	// clearml-agent dequeues its own task with new_status=in_progress right after it starts inside the Job,
 	// so that call must not remove the Job it runs in.
 	if newStatus != StatusInProgress {
-		if _, err := s.dequeueFromQueue(ctx, task, true); err != nil && !isAPIError(err) {
+		if _, err := s.dequeueFromQueue(ctx, a, task, true); err != nil && !isAPIError(err) {
 			return nil, err
 		}
 		if removeFromAll || task.Status == StatusInProgress {
-			if _, err := s.launches.Cancel(ctx, task.ID); err != nil {
+			if _, err := s.launches.Cancel(ctx, a.Company, task.ID); err != nil {
 				return nil, err
 			}
 		}
