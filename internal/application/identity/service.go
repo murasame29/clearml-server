@@ -365,7 +365,7 @@ func (s *Service) DeleteUser(ctx context.Context, company, id string) error {
 	if ident.Company != company || ident.Deleted {
 		return model.ErrNotFound
 	}
-	targets := []*Identity{ident}
+	targets := []*Identity{}
 	if !ident.Secondary() {
 		siblings, err := s.Identities.ListByPerson(ctx, ident.Person())
 		if err != nil {
@@ -377,6 +377,8 @@ func (s *Service) DeleteUser(ctx context.Context, company, id string) error {
 			}
 		}
 	}
+	// Primary last: a failed retry stays reachable because the primary is still not deleted.
+	targets = append(targets, ident)
 	for _, target := range targets {
 		if err := s.deleteIdentity(ctx, target); err != nil {
 			return err

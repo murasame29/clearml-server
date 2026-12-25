@@ -306,3 +306,24 @@ func TestAPIValidator(t *testing.T) {
 		t.Fatalf("got %+v, %v", info, err)
 	}
 }
+
+func TestUploadOverLimitKeepsExistingFile(t *testing.T) {
+	h, root := newTestHandler(t, func(s *app.Settings) { s.MaxUploadBytes = 100 }, nil)
+	target := filepath.Join(root, "keep")
+	if err := os.WriteFile(target, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	body, ct := multipartBody(t, map[string]string{"keep": strings.Repeat("x", 1000)})
+	req := httptest.NewRequest(http.MethodPost, "/", body)
+	req.ContentLength = -1
+	req.Header.Set("Content-Type", ct)
+	if rec := do(h, req); rec.Code != 413 {
+		t.Fatalf("got %d", rec.Code)
+	}
+	if got, _ := os.ReadFile(target); string(got) != "old" {
+		t.Fatalf("existing file = %q", got)
+	}
+	if left, _ := filepath.Glob(filepath.Join(root, ".upload-*")); len(left) != 0 {
+		t.Fatalf("temp files left: %v", left)
+	}
+}

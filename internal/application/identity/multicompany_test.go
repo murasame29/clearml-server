@@ -355,3 +355,58 @@ func TestSCIMDeleteDeprovisionsEveryCompanyOfThePerson(t *testing.T) {
 		}
 	}
 }
+
+type failingClear struct {
+	identity.UserAdmin
+	fail map[string]bool
+}
+
+func (f *failingClear) ClearCredentials(ctx context.Context, id string) error {
+	if f.fail[id] {
+		return errors.New("injected failure")
+	}
+	return f.UserAdmin.ClearCredentials(ctx, id)
+}
+
+func TestSCIMDeleteRetryAfterPartialFailure(t *testing.T) {
+	groups, err := identity.NewGroupCompanies(identity.GroupCompanies{
+		"clearml-employee": {{Company: company, Role: "user"}, {Company: companyB, Role: "user"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := multiEnv(t)
+	e.svc.Settings.GroupCompanies = groups
+	ctx := context.Background()
+	employee, err := e.svc.CreateUser(ctx, company, attrs("partial@example.com"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.CreateGroup(ctx, company, identity.GroupAttrs{DisplayName: "clearml-employee", Members: []string{employee.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	members, err := e.svc.PersonCompanies(ctx, employee.ID)
+	if err != nil || len(members) != 2 {
+		t.Fatalf("memberships = %+v, %v", members, err)
+	}
+	fail := &failingClear{UserAdmin: e.svc.Users, fail: map[string]bool{}}
+	for _, m := range members {
+		if m.UserID != employee.ID {
+			fail.fail[m.UserID] = true
+		}
+	}
+	e.svc.Users = fail
+
+	if err := e.svc.DeleteUser(ctx, company, employee.ID); err == nil {
+		t.Fatal("expected the injected failure")
+	}
+	fail.fail = map[string]bool{}
+	if err := e.svc.DeleteUser(ctx, company, employee.ID); err != nil {
+		t.Fatalf("retry must succeed, got %v", err)
+	}
+	for _, m := range members {
+		if access, _ := e.gate.Check(ctx, m.UserID); access.Active {
+			t.Errorf("identity %s in %s is still active after retry", m.UserID, m.Company)
+		}
+	}
+}

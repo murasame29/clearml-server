@@ -222,7 +222,7 @@ func (h *Handler) saveFile(full string, src io.Reader) int {
 		h.Logger.Error("create upload folder", slog.Any("error", err))
 		return http.StatusInternalServerError
 	}
-	f, err := os.Create(full)
+	f, err := os.CreateTemp(filepath.Dir(full), ".upload-*")
 	if err != nil {
 		h.Logger.Error("create upload file", slog.Any("error", err))
 		return http.StatusInternalServerError
@@ -231,7 +231,12 @@ func (h *Handler) saveFile(full string, src io.Reader) int {
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
+	// Rename only on success so a failed upload keeps the existing file.
+	if err == nil {
+		err = os.Rename(f.Name(), full)
+	}
 	if err != nil {
+		_ = os.Remove(f.Name())
 		if status := readStatus(err); status != http.StatusBadRequest {
 			return status
 		}
