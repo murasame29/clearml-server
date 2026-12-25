@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -73,6 +74,7 @@ func run(args []string) error {
 		URLPrefixes:     envList(envPrefix + "fileserver__url_prefixes"),
 		Timeout:         time.Duration(envInt(envPrefix+"fileserver__timeout_sec", 300)) * time.Second,
 		TokenExpiration: time.Duration(envInt(envPrefix+"fileserver__token_expiration_sec", 600)) * time.Second,
+		FlatPaths:       !fileserverAuthEnabled(),
 	}
 
 	tokenSecret := os.Getenv("CLEARML__secure__auth__token_secret")
@@ -129,4 +131,13 @@ func envInt(key string, fallback int) int {
 // envList parses "[a, b]" style values used for list settings in environment overrides.
 func envList(key string) []string {
 	return config.ParseStringList(os.Getenv(key))
+}
+
+// fileserverAuthEnabled mirrors the fileserver's own switch (default on).
+func fileserverAuthEnabled() bool {
+	switch strings.ToLower(os.Getenv("CLEARML__fileserver__auth__enabled")) {
+	case "n", "no", "f", "false", "off", "0":
+		return false
+	}
+	return true
 }

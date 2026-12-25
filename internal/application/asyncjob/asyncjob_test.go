@@ -311,3 +311,17 @@ func TestRunnerSkipsRecentFailuresAndStopsOnCancel(t *testing.T) {
 		t.Fatalf("want a single delete call, got %v", *calls)
 	}
 }
+
+func TestFileserverClientPathFlatWhenAuthDisabled(t *testing.T) {
+	flat := &fileserverClient{flat: true}
+	if got, err := flat.Path(URL{Company: "c", URL: "/a/b"}); err != nil || got != "a/b" {
+		t.Fatalf("flat path = %q, %v", got, err)
+	}
+	if _, err := flat.Path(URL{Company: "c", URL: "/a/../b"}); err == nil {
+		t.Fatal("flat path must still reject parent segments")
+	}
+	scoped := &fileserverClient{}
+	if got, _ := scoped.Path(URL{Company: "c", URL: "/a/b"}); got != "c/a/b" {
+		t.Fatalf("scoped path = %q", got)
+	}
+}

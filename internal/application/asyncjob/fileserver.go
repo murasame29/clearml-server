@@ -26,6 +26,8 @@ type FileserverConfig struct {
 	Timeout         time.Duration
 	TokenExpiration time.Duration
 	HTTPClient      *http.Client
+	// FlatPaths matches a fileserver with auth disabled, which stores files without a company folder.
+	FlatPaths bool
 }
 
 type urlPrefix struct{ host, path string }
@@ -133,7 +135,7 @@ func (s *FileserverStorage) NewClient(ctx context.Context, base string, _ []URL)
 	if err != nil {
 		return nil, err
 	}
-	c := &fileserverClient{http: s.cfg.HTTPClient, token: token, timeout: s.cfg.Timeout, deleteURL: base + "/delete_many"}
+	c := &fileserverClient{http: s.cfg.HTTPClient, token: token, timeout: s.cfg.Timeout, deleteURL: base + "/delete_many", flat: s.cfg.FlatPaths}
 	reqCtx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, base, nil)
@@ -158,6 +160,7 @@ type fileserverClient struct {
 	token     string
 	timeout   time.Duration
 	deleteURL string
+	flat      bool
 }
 
 func (c *fileserverClient) ChunkSize() int { return 10000 }
@@ -168,11 +171,14 @@ func (c *fileserverClient) Path(u URL) (string, error) {
 	if path == "" {
 		return "", errors.New("Empty path")
 	}
-	if !validCompanyID(u.Company) {
-		return "", errors.New("Invalid company")
-	}
 	if decoded, err := url.PathUnescape(path); err != nil || slices.Contains(strings.Split(decoded, "/"), "..") {
 		return "", errors.New("Path escapes the company folder")
+	}
+	if c.flat {
+		return path, nil
+	}
+	if !validCompanyID(u.Company) {
+		return "", errors.New("Invalid company")
 	}
 	return u.Company + "/" + path, nil
 }

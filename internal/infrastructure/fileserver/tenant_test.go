@@ -94,7 +94,7 @@ func TestInternalBatchDeleteNeedsCompanyPrefix(t *testing.T) {
 		}
 	}
 
-	post("sys", `"compA","compB","compA/../compB/p/f","compB/%2e%2e/compA/p/f"`)
+	post("sys", `"compA","compB","compA/.","compA//","./compA","compA/./","compA/../compB/p/f","compB/%2e%2e/compA/p/f"`)
 	if !exists("compA") || !exists("compB") {
 		t.Fatal("whole-company or traversal entries must be refused")
 	}
