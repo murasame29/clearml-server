@@ -25,3 +25,7 @@ apiserver:
       mountPath: /etc/ssl/docdb
 asyncDelete:
   replicas: 1
+
+fileserverAuth:
+  internalDeleteSecret:
+    existingSecret: clearml-internal-delete
