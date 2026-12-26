@@ -135,6 +135,12 @@ func (h *Handler) internalSecretOK(r *http.Request) bool {
 	return want != "" && subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
 }
 
+func isInternalRequest(r *http.Request) bool {
+	_, secret := r.Header[http.CanonicalHeaderKey(app.HeaderInternalSecret)]
+	_, mode := r.Header[http.CanonicalHeaderKey(app.HeaderAuthMode)]
+	return secret || mode
+}
+
 func (h *Handler) authEnabled() bool { return h.Settings.Auth.Enabled && h.Auth != nil }
 
 // authorize validates the caller and returns the storage it may touch: its own company directory.
@@ -148,7 +154,12 @@ func (h *Handler) authorize(w http.ResponseWriter, r *http.Request, internalOK b
 		writeAuthError(w, aerr)
 		return Storage{}, false
 	}
-	if internalOK && info.Role == roleSystem && h.internalSecretOK(r) {
+	if internalOK && isInternalRequest(r) {
+		// Internal-marked requests never fall back to the company area: a bad secret must fail, not delete elsewhere.
+		if info.Role != roleSystem || !h.internalSecretOK(r) {
+			writeError(w, http.StatusForbidden)
+			return Storage{}, false
+		}
 		return Storage{Root: h.Storage.Root, CompanyPrefixed: true}, true
 	}
 	if !ValidCompanyID(info.Company) {

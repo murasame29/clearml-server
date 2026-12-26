@@ -164,3 +164,40 @@ func TestBatchDeleteRejectsAuthModeMismatch(t *testing.T) {
 		t.Fatalf("auth-on worker against auth-off fileserver = %d, want 409", rec.Code)
 	}
 }
+
+func TestInternalRequestWithBadCredentialsIsForbidden(t *testing.T) {
+	cases := map[string]struct {
+		token, secret string
+		noSecretCfg   bool
+	}{
+		"secret mismatch":   {"sys", "wrong", false},
+		"role mismatch":     {"a", internalSecret, false},
+		"secret not set":    {"sys", internalSecret, true},
+		"empty secret sent": {"sys", "", false},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			auth := &app.Authenticator{Validator: tenantValidator{"a": {Company: "compA"}, "sys": {Company: "compA", Role: "system"}}, CacheTTL: time.Minute}
+			h, root := newTestHandler(t, func(s *app.Settings) {
+				if !c.noSecretCfg {
+					s.Auth.InternalDeleteSecret = internalSecret
+				}
+			}, auth)
+			for _, co := range []string{"compA", "compB"} {
+				_ = os.MkdirAll(filepath.Join(root, co, "p"), 0o755)
+				_ = os.WriteFile(filepath.Join(root, co, "p", "f"), []byte("x"), 0o644)
+			}
+			req := withToken(httptest.NewRequest(http.MethodPost, "/delete_many", strings.NewReader(`{"files":["p","compB/p"]}`)), c.token)
+			req.Header.Set(app.HeaderInternalSecret, c.secret)
+			req.Header.Set(app.HeaderAuthMode, "true")
+			if rec := do(h, req); rec.Code != http.StatusForbidden {
+				t.Fatalf("code = %d, want 403", rec.Code)
+			}
+			for _, co := range []string{"compA", "compB"} {
+				if _, err := os.Stat(filepath.Join(root, co, "p", "f")); err != nil {
+					t.Errorf("%s file removed: %v", co, err)
+				}
+			}
+		})
+	}
+}
