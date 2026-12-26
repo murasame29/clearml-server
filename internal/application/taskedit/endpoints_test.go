@@ -303,6 +303,13 @@ func TestArtifactsRuntimeAndModels(t *testing.T) {
 	assertEqual(t, "runtime", dig(t, e.tasks.get("t1"), "runtime.b.c"), 2)
 	assertEqual(t, "no change", e.ok("tasks.edit_runtime", `{"task":"t1"}`)["updated"], 0)
 
+	for _, id := range []string{"m1", "m2", "m3"} {
+		e.models.put(map[string]any{"_id": id, "company": testCompany})
+	}
+	e.models.put(map[string]any{"_id": "foreign", "company": "other"})
+	e.models.put(map[string]any{"_id": "pub", "company": ""})
+	e.fail("tasks.add_or_update_model", `{"task":"t1","name":"x","model":"foreign","type":"input"}`, 400, 201)
+	e.fail("tasks.add_or_update_model", `{"task":"t1","name":"x","model":"pub","type":"output"}`, 400, 201)
 	e.ok("tasks.add_or_update_model", `{"task":"t1","name":"out","model":"m1","type":"output","iteration":7}`)
 	doc := e.tasks.get("t1")
 	assertEqual(t, "pushed", len(dig(t, doc, "models.output").([]any)), 1)
@@ -557,4 +564,19 @@ func TestClone(t *testing.T) {
 	e.fail("tasks.clone", `{"task":"src","new_task_parent":"ghost"}`, 400, 101)
 	e.fail("tasks.clone", `{"task":"src","new_task_input_models":[{"name":"n","model":"ghost"}]}`, 400, 201)
 	e.fail("tasks.clone", `{"task":"src","new_task_project":"ghost","validate_references":true}`, 400, 401)
+}
+
+func TestDeleteLeavesForeignCompanyModelsAlone(t *testing.T) {
+	e := newEnv(t)
+	e.addTask("t1", map[string]any{
+		"models": map[string]any{"output": []any{map[string]any{"name": "o", "model": "foreign"}}},
+	})
+	e.models.put(map[string]any{"_id": "foreign", "company": "other", "task": "t1", "ready": false})
+
+	e.ok("tasks.delete", `{"task":"t1","force":true}`)
+
+	if e.models.get("foreign") == nil {
+		t.Fatal("model of another company was deleted")
+	}
+	assertEqual(t, "foreign task ref kept", e.models.get("foreign")["task"], "t1")
 }

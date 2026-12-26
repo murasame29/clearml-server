@@ -31,8 +31,13 @@ services:
       CLEARML__apiserver__pre_populate__artifacts_path: "/mnt/fileserver"
       CLEARML__services__async_urls_delete__enabled: "true"
       CLEARML__services__async_urls_delete__fileserver__url_prefixes: "[${CLEARML_FILES_HOST:-http://localhost:8081}]"
-      CLEARML__secure__credentials__webserver__user_key: ${CLEARML_WEB_USER_KEY:-EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP}
-      CLEARML__secure__credentials__webserver__user_secret: ${CLEARML_WEB_USER_SECRET:-XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes}
+      CLEARML__secure__auth__token_secret: ${CLEARML_TOKEN_SECRET:?set CLEARML_TOKEN_SECRET}
+      CLEARML__secure__credentials__fileserver__user_key: ${CLEARML_FILESERVER_USER_KEY:?set CLEARML_FILESERVER_USER_KEY}
+      CLEARML__secure__credentials__fileserver__user_secret: ${CLEARML_FILESERVER_USER_SECRET:?set CLEARML_FILESERVER_USER_SECRET}
+      CLEARML__secure__credentials__webserver__user_key: ${CLEARML_WEB_USER_KEY:?set CLEARML_WEB_USER_KEY}
+      CLEARML__secure__credentials__webserver__user_secret: ${CLEARML_WEB_USER_SECRET:?set CLEARML_WEB_USER_SECRET}
+      CLEARML__secure__credentials__tests__user_key: ${CLEARML_TESTS_USER_KEY:-}
+      CLEARML__secure__credentials__tests__user_secret: ${CLEARML_TESTS_USER_SECRET:-}
     volumes:
       - /opt/clearml/logs:/var/log/clearml
       - /opt/clearml/config:/opt/clearml/config
@@ -63,6 +68,10 @@ services:
     restart: unless-stopped
     environment:
       CLEARML__fileserver__delete__allow_batch: "true"
+      CLEARML__fileserver__auth__enabled: ${CLEARML_FILESERVER_AUTH_ENABLED:-true}
+      CLEARML__fileserver__internal__delete_secret: ${CLEARML_INTERNAL_DELETE_SECRET:?set CLEARML_INTERNAL_DELETE_SECRET}
+      CLEARML__secure__credentials__fileserver__user_key: ${CLEARML_FILESERVER_USER_KEY:?set CLEARML_FILESERVER_USER_KEY}
+      CLEARML__secure__credentials__fileserver__user_secret: ${CLEARML_FILESERVER_USER_SECRET:?set CLEARML_FILESERVER_USER_SECRET}
     volumes:
       - /opt/clearml/logs:/var/log/clearml
       - /opt/clearml/data/fileserver:/mnt/fileserver
@@ -84,8 +93,8 @@ services:
     container_name: clearml-webserver
     restart: unless-stopped
     environment:
-      USER_KEY: ${CLEARML_WEB_USER_KEY:-EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP}
-      USER_SECRET: ${CLEARML_WEB_USER_SECRET:-XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes}
+      USER_KEY: ${CLEARML_WEB_USER_KEY:?set CLEARML_WEB_USER_KEY}
+      USER_SECRET: ${CLEARML_WEB_USER_SECRET:?set CLEARML_WEB_USER_SECRET}
       COMPANY_ID: ${CLEARML_API_DEFAULT_COMPANY:-d1bd92a3b039400cbafc60a7a5b1e52b}
     depends_on:
       apiserver:
@@ -112,6 +121,9 @@ services:
     environment:
       <<: *backend-env
       CLEARML__services__async_urls_delete__fileserver__url_prefixes: "[${CLEARML_FILES_HOST:-http://localhost:8081}]"
+      CLEARML__secure__auth__token_secret: ${CLEARML_TOKEN_SECRET:?set CLEARML_TOKEN_SECRET}
+      CLEARML__fileserver__auth__enabled: ${CLEARML_FILESERVER_AUTH_ENABLED:-true}
+      CLEARML__fileserver__internal__delete_secret: ${CLEARML_INTERNAL_DELETE_SECRET:?set CLEARML_INTERNAL_DELETE_SECRET}
     volumes:
       - /opt/clearml/logs:/var/log/clearml
       - /opt/clearml/config:/opt/clearml/config

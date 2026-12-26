@@ -102,7 +102,10 @@ func TestLaunchStore(t *testing.T) {
 		if n, _ := s.CountActive(ctx, queue.ID); n != 1 {
 			t.Fatalf("active = %d", n)
 		}
-		if ok, err := s.Cancel(ctx, "t1"); err != nil || !ok {
+		if ok, _ := s.Cancel(ctx, "other", "t1"); ok {
+			t.Fatal("a company must not cancel another company's request")
+		}
+		if ok, err := s.Cancel(ctx, "c", "t1"); err != nil || !ok {
 			t.Fatalf("cancel = %v, %v", ok, err)
 		}
 		if l, _ := s.Launched(ctx); len(l) != 0 {
@@ -115,13 +118,13 @@ func TestLaunchStore(t *testing.T) {
 		if err := s.MarkDone(ctx, "t1", 99); err != nil {
 			t.Fatal(err)
 		}
-		if ok, _ := s.Cancel(ctx, "t1"); !ok {
+		if ok, _ := s.Cancel(ctx, "c", "t1"); !ok {
 			t.Fatal("a request of another Seq must not be ended")
 		}
 		if err := s.MarkDone(ctx, "t1", 1); err != nil {
 			t.Fatal(err)
 		}
-		if ok, _ := s.Cancel(ctx, "t1"); ok {
+		if ok, _ := s.Cancel(ctx, "c", "t1"); ok {
 			t.Fatal("cancel of a finished request must report false")
 		}
 		if err := s.Request(ctx, "c", "t1", queue.ID); err != nil {

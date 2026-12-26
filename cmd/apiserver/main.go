@@ -56,6 +56,7 @@ func run() error {
 		Addr:              deps.Config.APIListenAddress(),
 		Handler:           server,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       2 * time.Minute,
 		IdleTimeout:       60 * time.Second,
 	}
 

@@ -125,6 +125,9 @@ func (s *Service) getTaskEventsEndpoint(ctx context.Context, company string, r *
 		}
 		fromKey = key.castValue(payload["from_key_value"])
 		saved := taskEventsRequestFromStruct(asMap(payload["request"]))
+		if saved.Task != req.Task || saved.ModelEvents != req.ModelEvents {
+			return nil, s.scrollError(scrollID) // restored state must match the authorized subject
+		}
 		if req.BatchSize != 0 {
 			saved.BatchSize = req.BatchSize
 		}

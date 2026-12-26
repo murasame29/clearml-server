@@ -3,12 +3,14 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -42,6 +44,8 @@ type Options struct {
 	Routes map[string]http.Handler
 	// Guard runs the RBAC checks of the endpoints; nil when RBAC is off.
 	Guard model.AccessGuard
+	// MaxBodyBytes caps authenticated request bodies; zero means DefaultMaxBodyBytes.
+	MaxBodyBytes int64
 }
 
 func NewServer(registry model.Registry, opts Options) (*Server, error) {
@@ -160,6 +164,16 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if mutatesState(name) && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+		w.Header().Set("Allow", "POST, PUT, PATCH, DELETE")
+		writeResponse(w, req, model.Error(http.StatusMethodNotAllowed, 0, "method not allowed for "+name, nil))
+		return
+	}
+
+	if endpoint.Authorize && !s.originAllowed(r) {
+		writeResponse(w, req, model.Error(http.StatusForbidden, 0, "cross-origin request with session cookie is not allowed", nil))
+		return
+	}
 	if resp := s.authenticate(r, endpoint, req); resp != nil {
 		writeResponse(w, req, resp)
 		return
@@ -173,8 +187,13 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeResponse(w, req, model.Error(http.StatusForbidden, 20, msg, nil))
 		return
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, s.bodyLimit(endpoint))
 	if err := s.readRequestData(r, req); err != nil {
-		writeResponse(w, req, model.Error(http.StatusBadRequest, 0, err.Error(), nil))
+		status := http.StatusBadRequest
+		if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+			status = http.StatusRequestEntityTooLarge
+		}
+		writeResponse(w, req, model.Error(status, 0, err.Error(), nil))
 		return
 	}
 
@@ -226,6 +245,39 @@ func (s *Server) parseEndpointPath(path string) (model.Version, string, error) {
 		return model.Version{}, "", fmt.Errorf("Invalid request path %s", path)
 	}
 	return version, name, nil
+}
+
+// originAllowed rejects state-changing cookie-authenticated requests whose Origin is foreign (CSRF).
+// Requests with an Authorization header or without an Origin header (non-browser clients) pass.
+func (s *Server) originAllowed(r *http.Request) bool {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return true
+	}
+	origin := r.Header.Get("Origin")
+	if origin == "" || r.Header.Get("Authorization") != "" {
+		return true
+	}
+	if cookie, err := r.Cookie(s.opts.Config.APIServer.SessionCookieName); err != nil || cookie.Value == "" {
+		return true
+	}
+	for allowed := range strings.SplitSeq(s.opts.Config.APIServer.CORSOrigins, ",") {
+		if allowed = strings.TrimSpace(allowed); allowed != "" && allowed != "*" && allowed == origin {
+			return true
+		}
+	}
+	u, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(u.Hostname(), hostOnly(r.Host))
+}
+
+func hostOnly(hostport string) string {
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		return h
+	}
+	return strings.Trim(hostport, "[]")
 }
 
 func (s *Server) authenticate(r *http.Request, endpoint model.Endpoint, req *model.Request) *model.Response {

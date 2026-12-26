@@ -93,12 +93,12 @@ func copyFields(m map[string]any) map[string]any {
 }
 
 // leaveActiveStatus moves a queued (legacy) or running task out of that state.
-func (s *Service) leaveActiveStatus(ctx context.Context, user string, task domain.Doc, message, reason string, newStatus, newStatusForAborted string) (map[string]any, error) {
+func (s *Service) leaveActiveStatus(ctx context.Context, company, user string, task domain.Doc, message, reason string, newStatus, newStatusForAborted string) (map[string]any, error) {
 	status := docString(task, "status")
 	if status != statusQueued && status != statusInProgress {
 		return map[string]any{"updated": int64(0)}, nil
 	}
-	if _, err := s.Launches.Cancel(ctx, docString(task, "_id")); err != nil {
+	if _, err := s.Launches.Cancel(ctx, company, docString(task, "_id")); err != nil {
 		return nil, err
 	}
 	if newStatusForAborted != "" && status == statusInProgress {

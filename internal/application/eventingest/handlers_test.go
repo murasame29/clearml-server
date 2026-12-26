@@ -682,3 +682,11 @@ func TestClearScroll(t *testing.T) {
 		t.Errorf("cleared = %v", store.cleared)
 	}
 }
+
+func TestPreparePlotDropsClientPlotData(t *testing.T) {
+	ev := map[string]any{"plot_data": "eJwDAAAAAAE=", "plot_str": "x"}
+	preparePlot(ev)
+	if _, ok := ev["plot_data"]; ok {
+		t.Error("client plot_data was kept")
+	}
+}

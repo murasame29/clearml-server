@@ -365,6 +365,31 @@ func (s *Service) DeleteUser(ctx context.Context, company, id string) error {
 	if ident.Company != company || ident.Deleted {
 		return model.ErrNotFound
 	}
+	targets := []*Identity{}
+	if !ident.Secondary() {
+		siblings, err := s.Identities.ListByPerson(ctx, ident.Person())
+		if err != nil {
+			return fmt.Errorf("list person identities: %w", err)
+		}
+		for _, sibling := range siblings {
+			if sibling.ID != ident.ID && !sibling.Deleted {
+				targets = append(targets, sibling)
+			}
+		}
+	}
+	// Primary last: a failed retry stays reachable because the primary is still not deleted.
+	targets = append(targets, ident)
+	for _, target := range targets {
+		if err := s.deleteIdentity(ctx, target); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// deleteIdentity clears credentials, memberships and sessions of one company identity.
+func (s *Service) deleteIdentity(ctx context.Context, ident *Identity) error {
+	id, company := ident.ID, ident.Company
 	au, err := s.Users.Get(ctx, id, company)
 	if err != nil && !errors.Is(err, model.ErrNotFound) {
 		return err

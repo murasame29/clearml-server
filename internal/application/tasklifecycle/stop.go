@@ -13,7 +13,7 @@ func (s *Service) isRunByWorker(t *Task) bool {
 
 func (s *Service) stopCore(ctx context.Context, a Actor, task *Task, reason string, force bool) (*statusResult, error) {
 	isQueued := task.Status == StatusQueued
-	cancelled, err := s.launches.Cancel(ctx, task.ID)
+	cancelled, err := s.launches.Cancel(ctx, a.Company, task.ID)
 	if err != nil {
 		return nil, err
 	}

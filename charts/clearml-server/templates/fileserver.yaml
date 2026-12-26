@@ -1,6 +1,6 @@
 {{- $claim := .Values.fileserver.persistence.existingClaim -}}
 {{- $c := dict "root" . "component" "fileserver" "cfg" .Values.fileserver "port" (int .Values.fileserver.service.port) "probe" (dict "path" "/") -}}
-{{- $_ := set $c "env" (trim (include "clearml-server.env" (dict "root" . "extra" .Values.fileserver.extraEnv))) -}}
+{{- $_ := set $c "env" (trim (printf "%s\n%s" (include "clearml-server.fileserverAuthEnv" (dict "root" . "secret" (gt (int .Values.asyncDelete.replicas) 0))) (include "clearml-server.env" (dict "root" . "extra" .Values.fileserver.extraEnv)))) -}}
 {{- $_ := set $c "envFrom" .Values.fileserver.envFrom -}}
 {{- $_ := set $c "mounts" (list (dict "name" "data" "mountPath" "/mnt/fileserver")) -}}
 {{- if $claim }}

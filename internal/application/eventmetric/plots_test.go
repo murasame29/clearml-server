@@ -216,3 +216,15 @@ func TestTopIterUniqueEventsPerTask(t *testing.T) {
 		"t1":{"3":{"name":"one","plots":[{"task":"t1","metric":"m","variant":"v","iter":3,"n":2},{"task":"t1","metric":"m","variant":"v","iter":3,"n":3}]}},
 		"t2":{"2":{"name":null,"plots":[{"task":"t2","metric":"m","variant":"v","iter":2,"n":4}]}}}}}`)
 }
+
+func TestUncompressPlotDropsOversizedBomb(t *testing.T) {
+	var buf bytes.Buffer
+	w := zlib.NewWriter(&buf)
+	_, _ = w.Write(make([]byte, maxPlotBytes+1))
+	_ = w.Close()
+	event := obj{"plot_data": base64.StdEncoding.EncodeToString(buf.Bytes())}
+	uncompressPlot(event)
+	if _, ok := event["plot_str"]; ok {
+		t.Error("oversized plot was inflated")
+	}
+}

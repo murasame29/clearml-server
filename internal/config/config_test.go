@@ -41,8 +41,8 @@ func TestLoad_ReadsDefaultHOCON(t *testing.T) {
 	if cfg.Mongo.BackendURI != "mongodb://127.0.0.1:27017/backend" {
 		t.Errorf("mongo uri = %q", cfg.Mongo.BackendURI)
 	}
-	if _, ok := os.LookupEnv("CLEARML__secure__auth__token_secret"); !ok {
-		t.Error("expected secure.auth.token_secret to be exported from HOCON")
+	if v := os.Getenv("CLEARML__secure__auth__token_secret"); v != "" {
+		t.Error("token_secret must not ship in the default config")
 	}
 }
 

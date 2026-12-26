@@ -127,12 +127,6 @@ export type LoginUser = {
   name: string;
 };
 
-const DEFAULT_WEB_CREDENTIALS: WebCredentials = {
-  userKey: 'EYVQ385RW7Y2QQUH88CZ7DWIQ1WUHP',
-  userSecret: 'XhkH6a6ds9JBnM_MrahYyYdO-wS2bqFSm8gl-V0UZXH26Ydd6Eyi28TeBEoSr6Z3Bes',
-  companyID: 'd1bd92a3b039400cbafc60a7a5b1e52b',
-};
-
 /** Reads which login mode the server supports. */
 export async function getLoginMode(): Promise<LoginMode> {
   const data = await api<{
@@ -154,7 +148,7 @@ export async function getLoginMode(): Promise<LoginMode> {
   };
 }
 
-/** Loads the web app credentials, falling back to the official built-in ones. */
+/** Loads the web app credentials, served by the web server (no built-in defaults). */
 export async function getWebCredentials(): Promise<WebCredentials> {
   try {
     const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
@@ -165,9 +159,9 @@ export async function getWebCredentials(): Promise<WebCredentials> {
       return { userKey: data.userKey, userSecret: data.userSecret, companyID: data.companyID };
     }
   } catch {
-    // The official web server also falls back to its built-in web credentials.
+    // Handled below: credentials must be provisioned by the deployment.
   }
-  return DEFAULT_WEB_CREDENTIALS;
+  throw new Error('web credentials are not configured');
 }
 
 /** Lists the users offered on the simple login page. */

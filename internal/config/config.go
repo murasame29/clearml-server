@@ -92,7 +92,7 @@ type Fileserver struct {
 	ListenIP      string `env:"CLEARML_FILESERVER_LISTEN_IP" envDefault:"0.0.0.0"`
 	ListenPort    int    `env:"CLEARML_FILESERVER_LISTEN_PORT" envDefault:"8081"`
 	Root          string `env:"CLEARML_UPLOAD_FOLDER" envDefault:"/mnt/fileserver"`
-	MaxUploadMB   int    `env:"CLEARML_FILESERVER_MAX_UPLOAD_MB" envDefault:"0"`
+	MaxUploadMB   int    `env:"CLEARML_FILESERVER_MAX_UPLOAD_MB" envDefault:"2048"`
 	CacheTimeout  int    `env:"CLEARML_FILESERVER_CACHE_TIMEOUT" envDefault:"300"`
 	AllowBatchDel bool   `env:"CLEARML__fileserver__delete__allow_batch" envDefault:"false"`
 }

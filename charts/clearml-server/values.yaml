@@ -53,6 +53,14 @@ apiserver:
   extraVolumes: []
   extraVolumeMounts: []
 
+# Single source for the fileserver auth mode; fileserver and async-delete both receive it.
+fileserverAuth:
+  enabled: true
+  # Secret shared by fileserver and async-delete to authorize cross-company deletes (32+ chars).
+  internalDeleteSecret:
+    existingSecret: ""
+    key: delete-secret
+
 fileserver:
   replicas: 1
   # A ReadWriteOnce volume cannot be attached by the old and new Pod at once.

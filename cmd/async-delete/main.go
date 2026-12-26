@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -16,12 +17,12 @@ import (
 	"github.com/clearml/clearml-server/internal/config"
 	"github.com/clearml/clearml-server/internal/infrastructure/database"
 	mongoasync "github.com/clearml/clearml-server/internal/infrastructure/mongo/asyncjob"
+	"github.com/clearml/clearml-server/internal/securepolicy"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 const (
-	defaultTokenSecret = "Rq8FW84sSqVgq7WvBB_4EzNl9y8z8IGiDXX3C345_a5AZfcwZcwCIA"
-	envPrefix          = "CLEARML__services__async_urls_delete__"
+	envPrefix = "CLEARML__services__async_urls_delete__"
 )
 
 func main() {
@@ -73,8 +74,17 @@ func run(args []string) error {
 		URLPrefixes:     envList(envPrefix + "fileserver__url_prefixes"),
 		Timeout:         time.Duration(envInt(envPrefix+"fileserver__timeout_sec", 300)) * time.Second,
 		TokenExpiration: time.Duration(envInt(envPrefix+"fileserver__token_expiration_sec", 600)) * time.Second,
+		FlatPaths:       !fileserverAuthEnabled(),
+		InternalSecret:  os.Getenv("CLEARML__fileserver__internal__delete_secret"),
 	}
 
+	if err := checkInternalSecret(fileserverAuthEnabled(), fsConfig.InternalSecret); err != nil {
+		return err
+	}
+	tokenSecret := os.Getenv("CLEARML__secure__auth__token_secret")
+	if err := securepolicy.CheckSecret("CLEARML__secure__auth__token_secret", tokenSecret); err != nil {
+		return err
+	}
 	repo := mongoasync.NewRepository(backend)
 	runner := &asyncjob.Runner{
 		Repo:         repo,
@@ -86,7 +96,7 @@ func run(args []string) error {
 			asyncjob.StorageFileserver: func(company string) (asyncjob.Storage, error) {
 				tokens := &mongoasync.TokenIssuer{
 					Auth: auth, Backend: backend, UserID: "__apiserver__", CompanyID: cfg.APIServer.DefaultCompany,
-					Secret:        envOr("CLEARML__secure__auth__token_secret", defaultTokenSecret),
+					Secret:        tokenSecret,
 					APIVersion:    cfg.APIServer.MaxVersion,
 					ServerVersion: envOr("CLEARML_SERVER_VERSION", "2.4.0"),
 					ServerBuild:   os.Getenv("CLEARML_SERVER_BUILD"),
@@ -125,4 +135,21 @@ func envInt(key string, fallback int) int {
 // envList parses "[a, b]" style values used for list settings in environment overrides.
 func envList(key string) []string {
 	return config.ParseStringList(os.Getenv(key))
+}
+
+// fileserverAuthEnabled mirrors the fileserver's own switch (default on).
+func fileserverAuthEnabled() bool {
+	switch strings.ToLower(os.Getenv("CLEARML__fileserver__auth__enabled")) {
+	case "n", "no", "f", "false", "off", "0":
+		return false
+	}
+	return true
+}
+
+// checkInternalSecret fails closed: with fileserver auth on, the worker cannot delete without the shared secret.
+func checkInternalSecret(authEnabled bool, secret string) error {
+	if !authEnabled {
+		return nil
+	}
+	return securepolicy.CheckSecret("CLEARML__fileserver__internal__delete_secret", secret)
 }

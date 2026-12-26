@@ -9,8 +9,12 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	fsapp "github.com/clearml/clearml-server/internal/application/fileserver"
 )
 
 // TokenSource issues bearer tokens for the fileserver.
@@ -25,6 +29,10 @@ type FileserverConfig struct {
 	Timeout         time.Duration
 	TokenExpiration time.Duration
 	HTTPClient      *http.Client
+	// FlatPaths matches a fileserver with auth disabled, which stores files without a company folder.
+	FlatPaths bool
+	// InternalSecret is the shared secret that authorizes cross-company deletes.
+	InternalSecret string
 }
 
 type urlPrefix struct{ host, path string }
@@ -132,7 +140,7 @@ func (s *FileserverStorage) NewClient(ctx context.Context, base string, _ []URL)
 	if err != nil {
 		return nil, err
 	}
-	c := &fileserverClient{http: s.cfg.HTTPClient, token: token, timeout: s.cfg.Timeout, deleteURL: base + "/delete_many"}
+	c := &fileserverClient{http: s.cfg.HTTPClient, token: token, timeout: s.cfg.Timeout, deleteURL: base + "/delete_many", flat: s.cfg.FlatPaths, secret: s.cfg.InternalSecret}
 	reqCtx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, base, nil)
@@ -157,16 +165,40 @@ type fileserverClient struct {
 	token     string
 	timeout   time.Duration
 	deleteURL string
+	flat      bool
+	secret    string
 }
 
 func (c *fileserverClient) ChunkSize() int { return 10000 }
 
+// Path pins the URL to its owner's fileserver directory: "<company>/<path>".
 func (c *fileserverClient) Path(u URL) (string, error) {
 	path := strings.Trim(u.URL, "/")
 	if path == "" {
 		return "", errors.New("Empty path")
 	}
-	return path, nil
+	if decoded, err := url.PathUnescape(path); err != nil || slices.Contains(strings.Split(decoded, "/"), "..") {
+		return "", errors.New("Path escapes the company folder")
+	}
+	if c.flat {
+		return path, nil
+	}
+	if !validCompanyID(u.Company) {
+		return "", errors.New("Invalid company")
+	}
+	return u.Company + "/" + path, nil
+}
+
+func validCompanyID(id string) bool {
+	if id == "" || len(id) > 64 {
+		return false
+	}
+	for _, r := range id {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-') {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *fileserverClient) DeleteMany(ctx context.Context, paths []string) ([]string, map[string][]string, error) {
@@ -182,6 +214,8 @@ func (c *fileserverClient) DeleteMany(ctx context.Context, paths []string) ([]st
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(fsapp.HeaderInternalSecret, c.secret)
+	req.Header.Set(fsapp.HeaderAuthMode, strconv.FormatBool(!c.flat))
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, nil, err

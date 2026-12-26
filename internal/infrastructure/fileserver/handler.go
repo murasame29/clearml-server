@@ -2,6 +2,7 @@
 package fileserver
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,11 @@ import (
 
 	app "github.com/clearml/clearml-server/internal/application/fileserver"
 )
+
+// defaultMaxUploadBytes applies when no upload limit is configured.
+const defaultMaxUploadBytes int64 = 2 << 30
+
+const roleSystem = "system"
 
 const corsMethods = "GET, HEAD, POST, OPTIONS, PUT, PATCH, DELETE"
 
@@ -121,17 +127,46 @@ func (h *Handler) route(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// internalSecretOK reports whether the caller proves it is the async-delete worker. The web system
+// credentials reach browsers, so the role alone must not grant cross-company deletes.
+func (h *Handler) internalSecretOK(r *http.Request) bool {
+	want := h.Settings.Auth.InternalDeleteSecret
+	got := r.Header.Get(app.HeaderInternalSecret)
+	return want != "" && subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
+
+func isInternalRequest(r *http.Request) bool {
+	_, secret := r.Header[http.CanonicalHeaderKey(app.HeaderInternalSecret)]
+	_, mode := r.Header[http.CanonicalHeaderKey(app.HeaderAuthMode)]
+	return secret || mode
+}
+
 func (h *Handler) authEnabled() bool { return h.Settings.Auth.Enabled && h.Auth != nil }
 
-func (h *Handler) authorize(w http.ResponseWriter, r *http.Request) bool {
+// authorize validates the caller and returns the storage it may touch: its own company directory.
+// Internal callers (role system) get the whole root and must name the company in each path.
+func (h *Handler) authorize(w http.ResponseWriter, r *http.Request, internalOK bool) (Storage, bool) {
 	if !h.authEnabled() {
-		return true
+		return h.Storage, true
 	}
-	if aerr := h.Auth.Validate(r); aerr != nil {
+	info, aerr := h.Auth.Authenticate(r)
+	if aerr != nil {
 		writeAuthError(w, aerr)
-		return false
+		return Storage{}, false
 	}
-	return true
+	if internalOK && isInternalRequest(r) {
+		// Internal-marked requests never fall back to the company area: a bad secret must fail, not delete elsewhere.
+		if info.Role != roleSystem || !h.internalSecretOK(r) {
+			writeError(w, http.StatusForbidden)
+			return Storage{}, false
+		}
+		return Storage{Root: h.Storage.Root, CompanyPrefixed: true}, true
+	}
+	if !ValidCompanyID(info.Company) {
+		writeError(w, http.StatusForbidden)
+		return Storage{}, false
+	}
+	return Storage{Root: filepath.Join(h.Storage.Root, info.Company)}, true
 }
 
 func (h *Handler) ping(w http.ResponseWriter, r *http.Request) {
@@ -149,16 +184,19 @@ func (h *Handler) ping(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
-	if !h.authorize(w, r) {
+	st, ok := h.authorize(w, r, false)
+	if !ok {
 		return
 	}
-	if max := h.Settings.MaxUploadBytes; max > 0 {
-		if r.ContentLength > max {
-			writeError(w, http.StatusRequestEntityTooLarge)
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, max)
+	limit := h.Settings.MaxUploadBytes
+	if limit <= 0 {
+		limit = defaultMaxUploadBytes
 	}
+	if r.ContentLength > limit {
+		writeError(w, http.StatusRequestEntityTooLarge)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 
 	results := []string{}
 	mt, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -167,7 +205,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest)
 			return
 		}
-		status := h.saveParts(r, &results)
+		status := h.saveParts(r, st, &results)
 		if status != 0 {
 			writeError(w, status)
 			return
@@ -178,7 +216,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 }
 
 // saveParts stores every file part (first one per field name); it returns a non-zero status on failure.
-func (h *Handler) saveParts(r *http.Request, results *[]string) int {
+func (h *Handler) saveParts(r *http.Request, st Storage, results *[]string) int {
 	mr, err := r.MultipartReader()
 	if err != nil {
 		return http.StatusBadRequest
@@ -201,7 +239,7 @@ func (h *Handler) saveParts(r *http.Request, results *[]string) int {
 		}
 		seen[name] = true
 		filePath := strings.TrimLeft(name, "/")
-		full, ok := h.Storage.SafeJoin(filePath)
+		full, ok := st.SafeJoin(filePath)
 		if !ok {
 			return http.StatusNotFound
 		}
@@ -217,7 +255,7 @@ func (h *Handler) saveFile(full string, src io.Reader) int {
 		h.Logger.Error("create upload folder", slog.Any("error", err))
 		return http.StatusInternalServerError
 	}
-	f, err := os.Create(full)
+	f, err := os.CreateTemp(filepath.Dir(full), ".upload-*")
 	if err != nil {
 		h.Logger.Error("create upload file", slog.Any("error", err))
 		return http.StatusInternalServerError
@@ -226,7 +264,12 @@ func (h *Handler) saveFile(full string, src io.Reader) int {
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
+	// Rename only on success so a failed upload keeps the existing file.
+	if err == nil {
+		err = os.Rename(f.Name(), full)
+	}
 	if err != nil {
+		_ = os.Remove(f.Name())
 		if status := readStatus(err); status != http.StatusBadRequest {
 			return status
 		}
@@ -244,10 +287,11 @@ func readStatus(err error) int {
 }
 
 func (h *Handler) download(w http.ResponseWriter, r *http.Request, rel string) {
-	if !h.authorize(w, r) {
+	scope, ok := h.authorize(w, r, false)
+	if !ok {
 		return
 	}
-	full, ok := h.Storage.SafeJoin(rel)
+	full, ok := scope.SafeJoin(rel)
 	if !ok || !IsFile(full) {
 		writeError(w, http.StatusNotFound)
 		return
@@ -266,7 +310,14 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request, rel string) {
 
 	hd := w.Header()
 	hd.Set("Content-Type", contentType(path.Base(rel)))
-	if _, ok := r.URL.Query()["download"]; ok {
+	hd.Set("X-Content-Type-Options", "nosniff")
+	hd.Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	_, forceDownload := r.URL.Query()["download"]
+	if isActiveContent(path.Base(rel)) {
+		hd.Set("Content-Type", "application/octet-stream")
+		forceDownload = true
+	}
+	if forceDownload {
 		hd.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(rel)}))
 	}
 	etag := fmt.Sprintf(`"%d-%d-%d"`, st.ModTime().Unix(), st.Size(), adler32.Checksum([]byte(full)))
@@ -300,11 +351,21 @@ func contentType(name string) string {
 	return "application/octet-stream"
 }
 
+// isActiveContent reports file types a browser would execute on the file server origin.
+func isActiveContent(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".html", ".htm", ".xhtml", ".shtml", ".svg", ".svgz", ".xml", ".xsl", ".js", ".mjs", ".mht", ".mhtml":
+		return true
+	}
+	return false
+}
+
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request, rel string) {
-	if !h.authorize(w, r) {
+	st, ok := h.authorize(w, r, false)
+	if !ok {
 		return
 	}
-	full, ok := h.Storage.SafeJoin(rel)
+	full, ok := st.SafeJoin(rel)
 	if !ok || !IsFile(full) {
 		h.Logger.Error("error deleting file: not found or not a file", slog.String("path", rel))
 		writeText(w, http.StatusNotFound, fmt.Sprintf("File %s not found", rel))
@@ -320,10 +381,16 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request, rel string) {
 }
 
 func (h *Handler) batchDelete(w http.ResponseWriter, r *http.Request) {
-	if !h.authorize(w, r) {
+	if mode := r.Header.Get(app.HeaderAuthMode); (mode != "" || r.Header.Get(app.HeaderInternalSecret) != "") && mode != strconv.FormatBool(h.authEnabled()) {
+		writeText(w, http.StatusConflict, "fileserver auth mode does not match the caller")
+		return
+	}
+	st, ok := h.authorize(w, r, true)
+	if !ok {
 		return
 	}
 	var body any
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest)
 		return
@@ -351,7 +418,7 @@ func (h *Handler) batchDelete(w http.ResponseWriter, r *http.Request) {
 		}
 		files = append(files, s)
 	}
-	res := h.Storage.DeleteMany(files)
+	res := st.DeleteMany(files)
 	for _, g := range res.Errors {
 		h.Logger.Error("files/folders cannot be deleted", slog.Int("count", len(g.Files)), slog.String("reason", g.Message))
 	}
